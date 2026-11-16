@@ -136,6 +136,9 @@ export function createMediaController(options = {}) {
     }
 
     const handled = await actions.execute(media, norm, value, { isPureGet, cmdId, isProgrammatic: true, instanceId, logger });
+    if (handled && typeof handled === 'object' && handled.autoplayBlocked) {
+      return handled;
+    }
     if (handled && isPureGet) {
       notifyState?.(action, state.get(media));
     }

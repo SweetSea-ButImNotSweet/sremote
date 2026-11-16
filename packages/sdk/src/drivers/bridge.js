@@ -128,6 +128,14 @@ export class BridgeDriver {
         return this._callRequired('rate', payload, instanceId, passkey);
       case 'pip':
         return this._callRequired('pip', payload, instanceId, passkey);
+      case 'fullscreen':
+        return this._callOptional('fullscreen', false, payload, instanceId, passkey);
+      case 'enterfullscreen':
+      case 'requestFullscreen':
+        return this._callOptional('requestFullscreen', false, instanceId, passkey);
+      case 'exitfullscreen':
+      case 'exitFullscreen':
+        return this._callOptional('exitFullscreen', false, instanceId, passkey);
       case 'load':
         return this._callRequired('load', payload, instanceId, passkey);
       case 'quality':

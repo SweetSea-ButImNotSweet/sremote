@@ -267,6 +267,50 @@ export function createRemoteProxy(adapter, sremoteClient = null, instanceId = nu
         return Promise.resolve();
       });
     }
+
+    fullscreen(enable = true) {
+      return this._enqueue(async () => {
+        const shouldEnter = typeof enable === 'boolean' ? enable : !this.isFullscreen();
+        return shouldEnter ? this.requestFullscreen() : this.exitFullscreen();
+      });
+    }
+
+    requestFullscreen() {
+      return this._enqueue(async () => {
+        if (typeof safeAdapter.requestFullscreen === 'function') return safeAdapter.requestFullscreen();
+        const el = safeAdapter.iframe || safeAdapter.element || safeAdapter.mediaElement;
+        if (el && typeof el.requestFullscreen === 'function') return el.requestFullscreen();
+        return Promise.resolve();
+      });
+    }
+
+    exitFullscreen() {
+      return this._enqueue(async () => {
+        if (typeof safeAdapter.exitFullscreen === 'function') return safeAdapter.exitFullscreen();
+        if (typeof document !== 'undefined' && document.fullscreenElement && typeof document.exitFullscreen === 'function') {
+          return document.exitFullscreen();
+        }
+        return Promise.resolve();
+      });
+    }
+
+    isFullscreen() {
+      if (typeof document !== 'undefined' && document.fullscreenElement) {
+        const el = safeAdapter.iframe || safeAdapter.element || safeAdapter.mediaElement;
+        if (el && (document.fullscreenElement === el || document.fullscreenElement.contains?.(el))) {
+          return true;
+        }
+      }
+      return Boolean(this.state?.fullscreen);
+    }
+
+    bufferedRanges() {
+      return Array.isArray(this.state?.bufferedRanges) ? this.state.bufferedRanges : [];
+    }
+
+    seekableRanges() {
+      return Array.isArray(this.state?.seekableRanges) ? this.state.seekableRanges : [];
+    }
   }
 
   return new FluentRemoteProxy();

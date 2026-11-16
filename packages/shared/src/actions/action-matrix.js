@@ -5,6 +5,7 @@
  */
 
 import { getNativeMediaProp, setNativeMediaProp, callNative } from '../dom/native-media.js';
+import { setMediaDiagnostics } from '../events/snapshot.js';
 
 export const adapterPreviousVolumeMap = new WeakMap();
 
@@ -14,7 +15,7 @@ export const adapterPreviousVolumeMap = new WeakMap();
  * @param {HTMLMediaElement} el
  * @returns {Promise<any>}
  */
-export async function safePlayMedia(el) {
+export async function safePlayMedia(el, options = {}) {
   if (!el) return;
   try {
     const isEnded = Boolean(el.ended);
@@ -57,25 +58,34 @@ export async function safePlayMedia(el) {
     if (res && typeof res.then === 'function') {
       try {
         await res;
+        setMediaDiagnostics(el, { autoplayBlocked: false });
       } catch (err) {
         if (err && (err.name === 'AbortError' || String(err?.message || err).includes('interrupted'))) {
           return res;
         }
 
-        if (err?.name === 'NotAllowedError' && el.paused) {
+        if (err?.name === 'NotAllowedError') {
+          setMediaDiagnostics(el, { autoplayBlocked: true, isBuffering: false });
           try {
-            const playBtn = el.parentElement?.querySelector?.('.ytp-large-play-button, .vjs-big-play-button, .bpx-player-ctrl-play') || null;
-            if (playBtn) {
-              playBtn.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window }));
-            } else {
-              const container = el.closest?.('.bpx-player-video-area, .bilibili-player-video, .player-container') || null;
-              if (container && container !== el) {
-                container.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window }));
-              }
-            }
+            const blockedEvt =
+              typeof CustomEvent === 'function'
+                ? new CustomEvent('autoplay:blocked', { detail: { code: 'NOT_ALLOWED_ERROR', message: err.message } })
+                : new Event('autoplay:blocked');
+            el.dispatchEvent?.(blockedEvt);
           } catch {}
+          try {
+            options?.onAutoplayBlocked?.(err);
+          } catch {}
+          return {
+            handled: false,
+            error: 'NOT_ALLOWED_ERROR',
+            autoplayBlocked: true,
+            message: err?.message || 'Autoplay blocked by browser policy',
+          };
         }
       }
+    } else {
+      setMediaDiagnostics(el, { autoplayBlocked: false });
     }
     return res;
   } catch (err) {
@@ -130,6 +140,13 @@ export function normalizeActionKey(action) {
       return 'enterpip';
     case 'exitpip':
       return 'exitpip';
+    case 'requestfullscreen':
+    case 'enterfullscreen':
+      return 'enterfullscreen';
+    case 'exitfullscreen':
+      return 'exitfullscreen';
+    case 'fullscreen':
+      return 'fullscreen';
     default:
       return norm;
   }
@@ -146,13 +163,17 @@ export const ACTION_MATRIX = {
     executeAdapter: async targetAdapter => {
       if (typeof targetAdapter.play === 'function') {
         const res = await targetAdapter.play();
+        setMediaDiagnostics(targetAdapter, { autoplayBlocked: false });
         return { handled: true, result: res ?? true };
       }
       return { handled: false };
     },
     polyfill: null,
-    executeNative: async mediaElement => {
-      await safePlayMedia(mediaElement);
+    executeNative: async (mediaElement, _payload, options) => {
+      const res = await safePlayMedia(mediaElement, options);
+      if (res && typeof res === 'object' && res.autoplayBlocked) {
+        return res;
+      }
       return { handled: true, result: true };
     },
     mediaSessionAction: 'play',
@@ -514,6 +535,94 @@ export const ACTION_MATRIX = {
     },
     mediaSessionAction: null,
     eventsToEmit: () => [{ event: 'leavepictureinpicture' }],
+  },
+
+  // ----------------------------------------------------
+  // 5b. Fullscreen Orchestration
+  // ----------------------------------------------------
+  enterfullscreen: {
+    executeAdapter: async targetAdapter => {
+      if (typeof targetAdapter.requestFullscreen === 'function') {
+        const res = await targetAdapter.requestFullscreen();
+        return { handled: true, result: res ?? true };
+      }
+      if (typeof targetAdapter.fullscreen === 'function') {
+        const res = await targetAdapter.fullscreen(true);
+        return { handled: true, result: res ?? true };
+      }
+      return { handled: false };
+    },
+    polyfill: null,
+    executeNative: async mediaElement => {
+      const targetEl = mediaElement;
+      if (targetEl) {
+        if (typeof targetEl.requestFullscreen === 'function') {
+          await targetEl.requestFullscreen();
+          return { handled: true, result: true };
+        }
+        if (typeof targetEl.webkitRequestFullscreen === 'function') {
+          await targetEl.webkitRequestFullscreen();
+          return { handled: true, result: true };
+        }
+        if (typeof targetEl.webkitEnterFullscreen === 'function') {
+          await targetEl.webkitEnterFullscreen();
+          return { handled: true, result: true };
+        }
+      }
+      return { handled: false };
+    },
+    mediaSessionAction: null,
+    eventsToEmit: () => [{ event: 'fullscreenchange', payload: { fullscreen: true } }],
+  },
+
+  exitfullscreen: {
+    executeAdapter: async targetAdapter => {
+      if (typeof targetAdapter.exitFullscreen === 'function') {
+        const res = await targetAdapter.exitFullscreen();
+        return { handled: true, result: res ?? true };
+      }
+      if (typeof targetAdapter.fullscreen === 'function') {
+        const res = await targetAdapter.fullscreen(false);
+        return { handled: true, result: res ?? true };
+      }
+      return { handled: false };
+    },
+    polyfill: null,
+    executeNative: async mediaElement => {
+      if (typeof document !== 'undefined') {
+        if (document.fullscreenElement && typeof document.exitFullscreen === 'function') {
+          await document.exitFullscreen();
+          return { handled: true, result: true };
+        }
+        if (document.webkitFullscreenElement && typeof document.webkitExitFullscreen === 'function') {
+          await document.webkitExitFullscreen();
+          return { handled: true, result: true };
+        }
+      }
+      if (mediaElement && typeof mediaElement.webkitExitFullscreen === 'function') {
+        await mediaElement.webkitExitFullscreen();
+        return { handled: true, result: true };
+      }
+      return { handled: true, result: true };
+    },
+    mediaSessionAction: null,
+    eventsToEmit: () => [{ event: 'fullscreenchange', payload: { fullscreen: false } }],
+  },
+
+  fullscreen: {
+    executeAdapter: async (targetAdapter, actionPayload) => {
+      const shouldEnter = typeof actionPayload === 'boolean' ? actionPayload : !(typeof document !== 'undefined' && Boolean(document.fullscreenElement));
+      const subAction = shouldEnter ? ACTION_MATRIX.enterfullscreen : ACTION_MATRIX.exitfullscreen;
+      return subAction.executeAdapter(targetAdapter, actionPayload);
+    },
+    polyfill: null,
+    executeNative: async (mediaElement, actionPayload) => {
+      const shouldEnter = typeof actionPayload === 'boolean' ? actionPayload : !(typeof document !== 'undefined' && Boolean(document.fullscreenElement));
+      const subAction = shouldEnter ? ACTION_MATRIX.enterfullscreen : ACTION_MATRIX.exitfullscreen;
+      return subAction.executeNative(mediaElement, actionPayload);
+    },
+    mediaSessionAction: null,
+    eventsToEmit: res => [{ event: 'fullscreenchange', payload: { fullscreen: Boolean(res?.result) } }],
   },
 
   // ----------------------------------------------------

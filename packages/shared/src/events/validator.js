@@ -64,6 +64,7 @@ export function evaluateCapabilities(target) {
       speed: false,
       playbackRate: false,
       pip: false,
+      fullscreen: false,
       quality: false,
       subtitles: false,
       shuffle: false,
@@ -99,6 +100,10 @@ export function evaluateCapabilities(target) {
     speed: hasNative || hasFn('speed') || hasFn('setPlaybackRate'),
     playbackRate: hasNative || hasFn('setPlaybackRate'),
     pip: (isVideo && typeof document !== 'undefined' && Boolean(document.pictureInPictureEnabled || target.requestPictureInPicture)) || hasFn('requestPip') || hasFn('pip'),
+    fullscreen:
+      (hasNative && typeof document !== 'undefined' && Boolean(document.fullscreenEnabled || target.requestFullscreen || target.webkitRequestFullscreen || target.webkitEnterFullscreen)) ||
+      hasFn('requestFullscreen') ||
+      hasFn('fullscreen'),
     quality: hasFn('setQuality'),
     subtitles: Boolean(hasNative && target.textTracks?.length > 0) || hasFn('setSubtitle') || hasFn('getSubtitles'),
     shuffle: hasFn('setShuffle'),

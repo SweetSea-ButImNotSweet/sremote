@@ -548,6 +548,130 @@ export class SRemoteClient {
     return this.execute('pip', enable);
   }
 
+  /**
+   * Resolves a host DOM element (iframe or media container) on the parent page for fullscreen orchestration.
+   * @private
+   */
+  _resolveHostFullscreenElement(targetOrId = null) {
+    if (typeof document === 'undefined') return null;
+    if (targetOrId && typeof targetOrId === 'object' && targetOrId.nodeType === 1) {
+      return targetOrId;
+    }
+    if (typeof targetOrId === 'string') {
+      const iframe = this.instances?.getIframe?.(targetOrId);
+      if (iframe) return iframe;
+      const ad = this.adapterDriver?.get?.(targetOrId);
+      if (ad?.iframe || ad?.element) return ad.iframe || ad.element;
+      try {
+        const byId = typeof document.getElementById === 'function' ? document.getElementById(targetOrId) : null;
+        if (byId) return byId;
+        const byAttr = document.querySelector(`[data-sremote-id="${targetOrId}"]`);
+        if (byAttr) return byAttr;
+        const el = document.querySelector(targetOrId);
+        if (el) return el;
+      } catch {}
+    }
+    const defaultIframe = this.instances?.getIframe?.();
+    if (defaultIframe) return defaultIframe;
+    const defaultAd = this.adapterDriver?.get?.();
+    return defaultAd?.iframe || defaultAd?.element || null;
+  }
+
+  /**
+   * Ensures an iframe element has `allow="fullscreen"` and `allowfullscreen` attributes.
+   * @private
+   */
+  _ensureIframeFullscreenAllow(el) {
+    if (!el || el.tagName !== 'IFRAME') return;
+    try {
+      if (!el.hasAttribute('allowfullscreen')) {
+        el.setAttribute('allowfullscreen', '');
+      }
+      const curAllow = el.getAttribute('allow') || '';
+      const tokens = curAllow
+        .split(';')
+        .map(s => s.trim())
+        .filter(Boolean);
+      if (!tokens.some(t => t === 'fullscreen' || t.startsWith('fullscreen '))) {
+        tokens.push('fullscreen');
+        el.setAttribute('allow', tokens.join('; '));
+      }
+    } catch {}
+  }
+
+  async fullscreen(enable = true, targetOrId = null) {
+    const shouldEnter = typeof enable === 'boolean' ? enable : !this.isFullscreen(targetOrId);
+    return shouldEnter ? this.requestFullscreen(targetOrId) : this.exitFullscreen(targetOrId);
+  }
+
+  async requestFullscreen(targetOrId = null) {
+    const hostEl = this._resolveHostFullscreenElement(targetOrId);
+    if (hostEl) {
+      this._ensureIframeFullscreenAllow(hostEl);
+      if (hostEl.tagName === 'IFRAME' || typeof hostEl.requestFullscreen === 'function' || typeof hostEl.webkitRequestFullscreen === 'function') {
+        try {
+          if (typeof document !== 'undefined' && document.fullscreenElement === hostEl) {
+            return true;
+          }
+          if (typeof hostEl.requestFullscreen === 'function') {
+            await hostEl.requestFullscreen();
+            return true;
+          }
+          if (typeof hostEl.webkitRequestFullscreen === 'function') {
+            await hostEl.webkitRequestFullscreen();
+            return true;
+          }
+        } catch (err) {
+          this.logger?.debug?.('Parent requestFullscreen failed, falling back to driver:', err);
+        }
+      }
+    }
+    return this.execute('enterfullscreen', true, { targetId: targetOrId });
+  }
+
+  async exitFullscreen(targetOrId = null) {
+    let exitedParent = false;
+    if (typeof document !== 'undefined') {
+      try {
+        if (document.fullscreenElement && typeof document.exitFullscreen === 'function') {
+          await document.exitFullscreen();
+          exitedParent = true;
+        } else if (document.webkitFullscreenElement && typeof document.webkitExitFullscreen === 'function') {
+          await document.webkitExitFullscreen();
+          exitedParent = true;
+        }
+      } catch {}
+    }
+    try {
+      const driverRes = await this.execute('exitfullscreen', false, { targetId: targetOrId });
+      return exitedParent || driverRes;
+    } catch {
+      return exitedParent;
+    }
+  }
+
+  isFullscreen(targetOrId = null) {
+    if (typeof document !== 'undefined' && (document.fullscreenElement || document.webkitFullscreenElement)) {
+      const fsEl = document.fullscreenElement || document.webkitFullscreenElement;
+      const hostEl = this._resolveHostFullscreenElement(targetOrId);
+      if (hostEl && (fsEl === hostEl || fsEl.contains?.(hostEl) || hostEl.contains?.(fsEl))) {
+        return true;
+      }
+      if (!targetOrId) return true;
+    }
+    return Boolean(this.status(typeof targetOrId === 'string' ? targetOrId : undefined)?.fullscreen);
+  }
+
+  bufferedRanges(targetOrId = null) {
+    const st = this.status(typeof targetOrId === 'string' ? targetOrId : undefined);
+    return Array.isArray(st?.bufferedRanges) ? st.bufferedRanges : [];
+  }
+
+  seekableRanges(targetOrId = null) {
+    const st = this.status(typeof targetOrId === 'string' ? targetOrId : undefined);
+    return Array.isArray(st?.seekableRanges) ? st.seekableRanges : [];
+  }
+
   async load(source) {
     return this.execute('load', source);
   }

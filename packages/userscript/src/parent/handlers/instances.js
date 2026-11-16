@@ -97,6 +97,7 @@ export function createInstancesHandlers({ instanceManager, transportManager = nu
           speed: true,
           playbackRate: true,
           pip: inst.mediaType === 'video',
+          fullscreen: true,
           quality: false,
           subtitles: false,
           shuffle: false,
@@ -191,6 +192,28 @@ export function createInstancesHandlers({ instanceManager, transportManager = nu
     return inst?.capabilities?.subtitles || [];
   };
 
+  const isFullscreen = (instanceId, key) => {
+    if (!validateDomainAccess(key)) return false;
+    if (typeof document !== 'undefined' && (document.fullscreenElement || document.webkitFullscreenElement)) {
+      const fsEl = document.fullscreenElement || document.webkitFullscreenElement;
+      const iframeEl = instanceId ? getIframeElement(instanceId, key) : null;
+      if (iframeEl && (fsEl === iframeEl || fsEl.contains?.(iframeEl))) return true;
+      if (!instanceId) return true;
+    }
+    const st = getStatus(instanceId, key);
+    return Boolean(st?.fullscreen);
+  };
+
+  const bufferedRanges = (instanceId, key) => {
+    const st = getStatus(instanceId, key);
+    return Array.isArray(st?.bufferedRanges) ? st.bufferedRanges : [];
+  };
+
+  const seekableRanges = (instanceId, key) => {
+    const st = getStatus(instanceId, key);
+    return Array.isArray(st?.seekableRanges) ? st.seekableRanges : [];
+  };
+
   return {
     assignIframeId,
     getIframeElement,
@@ -204,6 +227,9 @@ export function createInstancesHandlers({ instanceManager, transportManager = nu
     queryInstances,
     getQualities,
     getSubtitles,
+    isFullscreen,
+    bufferedRanges,
+    seekableRanges,
     removeInstance,
   };
 }

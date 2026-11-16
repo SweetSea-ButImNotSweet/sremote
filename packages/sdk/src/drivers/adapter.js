@@ -182,6 +182,8 @@ export class AdapterDriver {
     let mappedAction = actionName;
     if (actionName === 'seekTo') mappedAction = 'seekto';
     if (actionName === 'mute') mappedAction = 'muted';
+    if (actionName === 'requestFullscreen') mappedAction = 'enterfullscreen';
+    if (actionName === 'exitFullscreen') mappedAction = 'exitfullscreen';
 
     const cmdId = context?.cmdId || null;
     return actions.execute(resolved.instance, mappedAction, payload, { cmdId, isProgrammatic: true, instanceId: instId, logger: this.logger });

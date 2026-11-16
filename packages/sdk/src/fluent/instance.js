@@ -215,6 +215,18 @@ export class FluentInstance {
     return this._enqueue('pip', enable);
   }
 
+  fullscreen(enable = true) {
+    return this._enqueue(() => this.client.fullscreen(enable, this.resolveTarget() ?? this.target));
+  }
+
+  requestFullscreen() {
+    return this._enqueue(() => this.client.requestFullscreen(this.resolveTarget() ?? this.target));
+  }
+
+  exitFullscreen() {
+    return this._enqueue(() => this.client.exitFullscreen(this.resolveTarget() ?? this.target));
+  }
+
   load(source) {
     return this._enqueue('load', source);
   }
@@ -250,6 +262,20 @@ export class FluentInstance {
   // --- Scoped Inspection & Events ---
   status() {
     return this.state;
+  }
+
+  isFullscreen() {
+    return this.client.isFullscreen(this.resolveTarget() ?? this.target);
+  }
+
+  bufferedRanges() {
+    const st = this.state;
+    return Array.isArray(st?.bufferedRanges) ? st.bufferedRanges : [];
+  }
+
+  seekableRanges() {
+    const st = this.state;
+    return Array.isArray(st?.seekableRanges) ? st.seekableRanges : [];
   }
 
   capabilities() {

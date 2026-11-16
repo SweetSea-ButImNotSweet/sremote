@@ -95,6 +95,17 @@ function annotateElement(element, instanceId, providerName, adapter, bare = fals
   if (!element) return;
   element.setAttribute('data-sremote-id', instanceId);
   element.setAttribute('data-sremote-provider', providerName);
+  if (element.tagName === 'IFRAME') {
+    try {
+      if (!element.hasAttribute('allowfullscreen')) element.setAttribute('allowfullscreen', '');
+      const curAllow = element.getAttribute('allow') || '';
+      const tokens = curAllow.split(';').map(s => s.trim()).filter(Boolean);
+      if (!tokens.some(t => t === 'fullscreen' || t.startsWith('fullscreen '))) {
+        tokens.push('fullscreen');
+        element.setAttribute('allow', tokens.join('; '));
+      }
+    } catch {}
+  }
   if (adapter) {
     try {
       element[Symbol.for('__sremote_adapter__')] = adapter;
@@ -185,6 +196,7 @@ export class BaseProvider {
       speed: hasFn('setPlaybackRate'),
       playbackRate: hasFn('setPlaybackRate'),
       pip: hasFn('requestPip') || hasFn('pip'),
+      fullscreen: true,
       quality: hasFn('setQuality'),
       subtitles: hasFn('setSubtitle') || hasFn('getSubtitles'),
       shuffle: hasFn('setShuffle'),

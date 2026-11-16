@@ -9,6 +9,7 @@ export interface SRemoteCapabilities {
   speed: boolean;
   playbackRate?: boolean;
   pip: boolean;
+  fullscreen?: boolean;
   quality: boolean;
   subtitles: boolean;
   shuffle: boolean;
@@ -39,16 +40,30 @@ export interface SRemoteInstanceData {
   capabilities?: SRemoteCapabilities;
 }
 
+export interface TimeRangeSegmentDTO {
+  start: number;
+  end: number;
+}
+
 export interface SRemoteMediaState {
   paused: boolean;
   ended?: boolean;
   currentTime: number;
   duration: number | null;
   buffered?: number;
+  bufferedRanges?: TimeRangeSegmentDTO[];
+  seekableRanges?: TimeRangeSegmentDTO[];
   volume: number;
   muted: boolean;
   playbackRate: number;
   readyState?: number;
+  networkState?: number;
+  isBuffering?: boolean;
+  isStalled?: boolean;
+  autoplayBlocked?: boolean;
+  videoWidth?: number;
+  videoHeight?: number;
+  aspectRatio?: number | null;
   src?: string;
   loop?: boolean;
   repeat?: 'off' | 'one' | 'all' | boolean;
@@ -102,6 +117,7 @@ export declare const SREMOTE_EVENTS: {
   readonly STATE_CHANGE: 'sremote:state-change';
   readonly DISCONNECT: 'sremote:disconnect';
   readonly PERMISSION_DECISION: 'sremote:permission_decision';
+  readonly AUTOPLAY_BLOCKED: 'autoplay:blocked';
 };
 
 export type SRemoteEventName = (typeof SREMOTE_EVENTS)[keyof typeof SREMOTE_EVENTS];
@@ -120,6 +136,9 @@ export declare const SREMOTE_ACTIONS: {
   readonly PIP: 'pip';
   readonly ENTER_PIP: 'enterpip';
   readonly EXIT_PIP: 'exitpip';
+  readonly FULLSCREEN: 'fullscreen';
+  readonly REQUEST_FULLSCREEN: 'enterfullscreen';
+  readonly EXIT_FULLSCREEN: 'exitfullscreen';
   readonly QUALITY: 'quality';
   readonly GET_QUALITIES: 'getQualities';
   readonly SUBTITLE: 'subtitle';

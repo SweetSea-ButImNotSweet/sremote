@@ -146,6 +146,9 @@ export class DomDriver {
     if (actionName === 'speed' || actionName === 'playbackRate') mappedAction = 'rate';
     if (actionName === 'mute') mappedAction = 'muted';
     if (actionName === 'pip') mappedAction = payload ? 'pip' : 'exitpip';
+    if (actionName === 'fullscreen') mappedAction = payload === false ? 'exitfullscreen' : 'enterfullscreen';
+    if (actionName === 'requestFullscreen') mappedAction = 'enterfullscreen';
+    if (actionName === 'exitFullscreen') mappedAction = 'exitfullscreen';
 
     const cmdId = context?.cmdId || null;
     return actions.execute(resolved.instance, mappedAction, payload, { cmdId, isProgrammatic: true, instanceId: instId, logger: this.logger });

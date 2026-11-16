@@ -198,6 +198,14 @@ export class FluentGroupInstance {
     return this._enqueue('pip', enable);
   }
 
+  fullscreen(enable = true) {
+    return this._enqueue('fullscreen', enable);
+  }
+
+  exitFullscreen() {
+    return this._enqueue('exitFullscreen');
+  }
+
   load(source) {
     return this._enqueue('load', source);
   }

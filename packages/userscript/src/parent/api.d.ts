@@ -261,6 +261,12 @@ export interface SRemoteParentApi {
   next(instanceId?: string, key?: string): Promise<SRemoteCommandResult>;
   previous(instanceId?: string, key?: string): Promise<SRemoteCommandResult>;
   pip(enable?: boolean | string, instanceId?: string, key?: string): Promise<SRemoteCommandResult>;
+  fullscreen(enable?: boolean | string, instanceId?: string, key?: string): Promise<SRemoteCommandResult>;
+  requestFullscreen(instanceId?: string, key?: string): Promise<SRemoteCommandResult>;
+  exitFullscreen(instanceId?: string, key?: string): Promise<SRemoteCommandResult>;
+  isFullscreen(instanceId?: string, key?: string): boolean;
+  bufferedRanges(instanceId?: string, key?: string): Array<{ start: number; end: number }>;
+  seekableRanges(instanceId?: string, key?: string): Array<{ start: number; end: number }>;
   load(source: any, instanceId?: string, key?: string): Promise<SRemoteCommandResult>;
   status(instanceId?: string, key?: string): SRemoteMediaState | null;
   capabilities(instanceId?: string, key?: string): SRemoteCapabilities | null;

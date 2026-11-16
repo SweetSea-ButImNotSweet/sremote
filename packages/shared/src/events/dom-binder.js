@@ -1,5 +1,5 @@
 import { MEDIA_EVENTS, TIMEUPDATE_THROTTLE_MS, PROGRESS_THROTTLE_MS, ALMOST_END_THRESHOLD_SEC, ALMOST_END_MIN_DURATION_SEC, ALMOST_END_RESET_THRESHOLD_SEC } from './constants.js';
-import { captureMediaSnapshot } from './snapshot.js';
+import { captureMediaSnapshot, setMediaDiagnostics } from './snapshot.js';
 import { buildEventPayload } from './payload.js';
 import { isProgrammatic, getActiveActionScope } from './origin-detector.js';
 
@@ -122,6 +122,20 @@ export function bindDomMedia(media, onEvent, options = {}) {
         hasEmittedAlmostEnd = false;
       }
 
+      if (evtName === 'waiting') {
+        setMediaDiagnostics(media, { isBuffering: true });
+      } else if (evtName === 'stalled') {
+        setMediaDiagnostics(media, { isStalled: true, isBuffering: true });
+      } else if (evtName === 'playing' || evtName === 'canplay' || evtName === 'canplaythrough') {
+        setMediaDiagnostics(media, { isBuffering: false, isStalled: false, autoplayBlocked: false });
+      } else if (evtName === 'play') {
+        setMediaDiagnostics(media, { autoplayBlocked: false });
+      } else if (evtName === 'loadstart') {
+        setMediaDiagnostics(media, { isBuffering: false, isStalled: false, autoplayBlocked: false });
+      } else if (evtName === 'autoplay:blocked') {
+        setMediaDiagnostics(media, { autoplayBlocked: true, isBuffering: false });
+      }
+
       dispatchStandardizedEvent(evtName, eventObj);
     };
 
@@ -129,6 +143,20 @@ export function bindDomMedia(media, onEvent, options = {}) {
       media.addEventListener(evtName, listener, { passive: true });
       boundListeners.push({ event: evtName, listener });
     } catch {}
+  }
+
+  // Listen for document-level fullscreenchange to keep media fullscreen state in sync
+  const docListeners = [];
+  if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+    const onFullscreenChange = eventObj => {
+      dispatchStandardizedEvent('fullscreenchange', eventObj);
+    };
+    for (const fsEvt of ['fullscreenchange', 'webkitfullscreenchange']) {
+      try {
+        document.addEventListener(fsEvt, onFullscreenChange, { passive: true });
+        docListeners.push({ event: fsEvt, listener: onFullscreenChange });
+      } catch {}
+    }
   }
 
   // Return clean detach function
@@ -147,5 +175,13 @@ export function bindDomMedia(media, onEvent, options = {}) {
       } catch {}
     }
     boundListeners.length = 0;
+    if (typeof document !== 'undefined' && typeof document.removeEventListener === 'function') {
+      for (const { event, listener } of docListeners) {
+        try {
+          document.removeEventListener(event, listener);
+        } catch {}
+      }
+    }
+    docListeners.length = 0;
   };
 }

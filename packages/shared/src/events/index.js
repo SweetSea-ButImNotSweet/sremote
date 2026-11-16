@@ -1,6 +1,6 @@
 // --- Canonical Concise Modern API ---
 export * from './constants.js';
-export { captureMediaSnapshot } from './snapshot.js';
+export { captureMediaSnapshot, serializeTimeRanges, setMediaDiagnostics, getMediaDiagnostics, normalizeMediaSnapshot } from './snapshot.js';
 export { buildEventPayload } from './payload.js';
 export { isValidMedia, hasMediaSource, evaluateCapabilities } from './validator.js';
 export { isProgrammatic, runInActionScope, getActiveActionScope } from './origin-detector.js';

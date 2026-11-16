@@ -10,6 +10,7 @@ import type {
   RepeatModeDTO,
   QualityDTO,
   SubtitleDTO,
+  TimeRangeSegmentDTO,
 } from '@sremote/shared';
 
 export type {
@@ -24,6 +25,7 @@ export type {
   RepeatModeDTO,
   QualityDTO,
   SubtitleDTO,
+  TimeRangeSegmentDTO,
 };
 
 export { SREMOTE_EVENTS, SREMOTE_ACTIONS, SREMOTE_STORAGE_KEYS, MEDIA_EVENTS } from '@sremote/shared';
@@ -132,6 +134,9 @@ export interface SRemoteCustomAdapter {
   paused?: boolean | (() => boolean);
   pip?: (enable?: boolean) => void | Promise<void>;
   requestPip?: (enable?: boolean) => void | Promise<void>;
+  fullscreen?: (enable?: boolean) => void | Promise<void>;
+  requestFullscreen?: () => void | Promise<void>;
+  exitFullscreen?: () => void | Promise<void>;
   setQuality?: (quality: string | number) => void | Promise<void>;
   getQualities?: () => string[] | Promise<string[]>;
   setSubtitle?: (sub: string | null) => void | Promise<void>;
@@ -467,6 +472,12 @@ export class SRemoteClient {
   mute(muted?: boolean): Promise<any>;
   speed(rate: number): Promise<any>;
   pip(enable?: boolean): Promise<any>;
+  fullscreen(enable?: boolean, targetOrId?: string | HTMLElement | null): Promise<any>;
+  requestFullscreen(targetOrId?: string | HTMLElement | null): Promise<any>;
+  exitFullscreen(targetOrId?: string | HTMLElement | null): Promise<any>;
+  isFullscreen(targetOrId?: string | HTMLElement | null): boolean;
+  bufferedRanges(targetOrId?: string | HTMLElement | null): TimeRangeSegmentDTO[];
+  seekableRanges(targetOrId?: string | HTMLElement | null): TimeRangeSegmentDTO[];
   quality(level: string | number): Promise<any>;
   getQualities(): Promise<string[]>;
   subtitle(track: string | null): Promise<any>;
@@ -513,6 +524,9 @@ export interface SRemoteFluentInstance extends PromiseLike<SRemoteFluentInstance
   mute(val?: boolean): this;
   speed(rate: number): this;
   pip(enable?: boolean): this;
+  fullscreen(enable?: boolean): this;
+  requestFullscreen(): this;
+  exitFullscreen(): this;
   load(source: string | LoadSourceDTO): this;
   quality(level: string | number): this;
   subtitle(track: string | null): this;
@@ -524,6 +538,9 @@ export interface SRemoteFluentInstance extends PromiseLike<SRemoteFluentInstance
 
   // Scoped Inspection & Events
   status(): SRemoteMediaState | null;
+  isFullscreen(): boolean;
+  bufferedRanges(): TimeRangeSegmentDTO[];
+  seekableRanges(): TimeRangeSegmentDTO[];
   capabilities(): SRemoteCapabilities | null;
   bindMetadata(meta: any): void;
   on(event: string, handler: (data: any) => void): () => void;
@@ -561,6 +578,9 @@ export interface SRemoteFluentGroupInstance extends PromiseLike<SRemoteFluentGro
   mute(val?: boolean): this;
   speed(rate: number): this;
   pip(enable?: boolean): this;
+  fullscreen(enable?: boolean): this;
+  requestFullscreen(): this;
+  exitFullscreen(): this;
   load(source: string | LoadSourceDTO): this;
   quality(level: string | number): this;
   subtitle(track: string | null): this;

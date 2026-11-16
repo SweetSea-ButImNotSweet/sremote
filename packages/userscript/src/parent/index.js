@@ -199,6 +199,42 @@ export function initParentController() {
       return executeTopMediaAction(target.mediaElement, action, value).then(ok => ({ success: ok, instanceId: targetId, source: 'top-dom', action }));
     }
 
+    // 1b. Hybrid Parent-First Fullscreen Orchestration for Cross-Origin Iframes
+    const normAction = String(action || '').toLowerCase();
+    if (normAction === 'enterfullscreen' || normAction === 'exitfullscreen' || normAction === 'fullscreen') {
+      const iframeEl = target?.iframeEl || (targetId ? assignedIframeIdMap.get(targetId) : null);
+      const shouldEnter = normAction === 'enterfullscreen' || (normAction === 'fullscreen' && (typeof value === 'boolean' ? value : !(typeof document !== 'undefined' && document.fullscreenElement)));
+
+      if (shouldEnter && iframeEl) {
+        try {
+          if (!iframeEl.hasAttribute('allowfullscreen')) iframeEl.setAttribute('allowfullscreen', '');
+          const curAllow = iframeEl.getAttribute('allow') || '';
+          const tokens = curAllow.split(';').map(s => s.trim()).filter(Boolean);
+          if (!tokens.some(t => t === 'fullscreen' || t.startsWith('fullscreen '))) {
+            tokens.push('fullscreen');
+            iframeEl.setAttribute('allow', tokens.join('; '));
+          }
+          if (typeof iframeEl.requestFullscreen === 'function') {
+            await iframeEl.requestFullscreen();
+            if (target?.state) target.state = { ...target.state, fullscreen: true };
+            return { success: true, instanceId: targetId, source: 'parent-iframe-fullscreen', action };
+          }
+        } catch (err) {
+          logger.debug('[sremote:fullscreen] Parent iframe.requestFullscreen failed, forwarding to iframe port:', err);
+        }
+      } else if (!shouldEnter && typeof document !== 'undefined' && (document.fullscreenElement || document.webkitFullscreenElement)) {
+        try {
+          if (document.fullscreenElement && typeof document.exitFullscreen === 'function') {
+            await document.exitFullscreen();
+          } else if (document.webkitFullscreenElement && typeof document.webkitExitFullscreen === 'function') {
+            await document.webkitExitFullscreen();
+          }
+          if (target?.state) target.state = { ...target.state, fullscreen: false };
+          return { success: true, instanceId: targetId, source: 'parent-iframe-fullscreen', action };
+        } catch {}
+      }
+    }
+
     const multi = isMultiModeActive();
     if (multi && instances.size > 1 && !targetInstanceId) {
       emitWhereIsInstanceIdError(action);

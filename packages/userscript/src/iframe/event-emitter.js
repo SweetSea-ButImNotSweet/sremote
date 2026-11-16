@@ -1,7 +1,7 @@
 import { MEDIA_EVENTS, descriptors } from '../config.js';
 import { safeGetProp } from '../core/utils.js';
 import { getVideoState } from './controller.js';
-import { isProgrammatic, getActiveActionScope, TIMEUPDATE_THROTTLE_MS, PROGRESS_THROTTLE_MS } from '@sremote/shared';
+import { isProgrammatic, getActiveActionScope, setMediaDiagnostics, TIMEUPDATE_THROTTLE_MS, PROGRESS_THROTTLE_MS } from '@sremote/shared';
 
 /**
  * Creates the media event listener and rVFC frame-loop manager for video elements inside the iframe.
@@ -93,6 +93,18 @@ export function createMediaEventEmitter(options) {
         const isProg = isProgrammatic({ eventName: evtName, instanceId: instId });
         const causedBy = activeScope?.cmdId || null;
 
+        if (evtName === 'waiting') {
+          setMediaDiagnostics(video, { isBuffering: true });
+        } else if (evtName === 'stalled') {
+          setMediaDiagnostics(video, { isStalled: true, isBuffering: true });
+        } else if (evtName === 'playing' || evtName === 'canplay' || evtName === 'canplaythrough') {
+          setMediaDiagnostics(video, { isBuffering: false, isStalled: false, autoplayBlocked: false });
+        } else if (evtName === 'play' || evtName === 'loadstart') {
+          setMediaDiagnostics(video, { autoplayBlocked: false });
+        } else if (evtName === 'autoplay:blocked') {
+          setMediaDiagnostics(video, { autoplayBlocked: true, isBuffering: false });
+        }
+
         const currentState = getVideoState(video, activeResolver?.getActiveMedia(), activeResolver?.resolveActiveMedia);
 
         if (evtName === 'play' || evtName === 'pause') {
@@ -155,6 +167,16 @@ export function createMediaEventEmitter(options) {
 
     if (!video.paused && !video.ended) {
       startRVFCLoop();
+    }
+
+    if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+      const onFsChange = () => {
+        const activeResolver = getResolver();
+        const currentState = getVideoState(video, activeResolver?.getActiveMedia(), activeResolver?.resolveActiveMedia);
+        emitToParent('fullscreenchange', { isProgrammatic: false, state: currentState });
+      };
+      document.addEventListener('fullscreenchange', onFsChange, { passive: true });
+      document.addEventListener('webkitfullscreenchange', onFsChange, { passive: true });
     }
   }
 

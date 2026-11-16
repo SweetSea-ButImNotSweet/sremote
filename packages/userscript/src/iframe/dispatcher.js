@@ -4,7 +4,23 @@ import { getVideoState, getIframeCapabilities } from './controller.js';
 import { IFRAME_TRANSPORT_STATE } from './transport.js';
 import { parseEnvelope, createEnvelope, createCmdAck, PACKET_TYPE, isHandshakePacket, HANDSHAKE_STEPS } from '@sremote/shared';
 
-export const MEDIA_COMMANDS = new Set(['play', 'pause', 'toggle', 'stop', 'seek', 'seekto', 'currenttime', 'volume', 'muted', 'speed', 'rate']);
+export const MEDIA_COMMANDS = new Set([
+  'play',
+  'pause',
+  'toggle',
+  'stop',
+  'seek',
+  'seekto',
+  'currenttime',
+  'volume',
+  'muted',
+  'speed',
+  'rate',
+  'fullscreen',
+  'enterfullscreen',
+  'exitfullscreen',
+  'requestfullscreen',
+]);
 
 /**
  * Creates the unified message dispatcher for both MessagePort and Window fallback channels.
@@ -147,8 +163,17 @@ export function createIframeDispatcher(options) {
           const val = data.value !== undefined ? data.value : envelope.payload?.value;
           let handled = false;
           let errStr = null;
+          let errCode = null;
           try {
-            handled = await handleIncomingControl(action, val);
+            const res = await handleIncomingControl(action, val);
+            if (res && typeof res === 'object' && res.autoplayBlocked) {
+              handled = false;
+              errCode = res.error || 'NOT_ALLOWED_ERROR';
+              errStr = res.message || 'Autoplay blocked by browser policy';
+              emitToParent('autoplay:blocked', { error: errCode, message: errStr, state: getVideoState(null, resolver.getActiveMedia(), resolver.resolveActiveMedia) });
+            } else {
+              handled = Boolean(res);
+            }
           } catch (err) {
             errStr = String(err?.message || err);
           }
@@ -159,7 +184,7 @@ export function createIframeDispatcher(options) {
             const curState = getVideoState(null, resolver.getActiveMedia(), resolver.resolveActiveMedia);
             try {
               port.postMessage(
-                createCmdAck(envelope.id, handled && !errStr, { handled, state: curState }, !handled ? errStr || 'NO_MEDIA_FOUND' : null, { source: 'iframe', instanceId }),
+                createCmdAck(envelope.id, handled && !errStr, { handled, state: curState }, !handled ? errCode || errStr || 'NO_MEDIA_FOUND' : null, { source: 'iframe', instanceId }),
               );
             } catch {}
           }

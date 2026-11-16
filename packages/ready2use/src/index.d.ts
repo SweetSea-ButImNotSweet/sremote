@@ -77,6 +77,12 @@ export interface PlayerRemoteControl extends PromiseLike<PlayerRemoteControl> {
   shuffle(enable?: boolean): this;
   repeat(mode?: RepeatModeDTO): this;
   swap(urlOrOptions: string | object): this;
+  fullscreen(enable?: boolean): this;
+  requestFullscreen(): this;
+  exitFullscreen(): this;
+  isFullscreen(): boolean;
+  bufferedRanges(): Array<{ start: number; end: number }>;
+  seekableRanges(): Array<{ start: number; end: number }>;
 
   // Error boundary
   catch<TResult = never>(onrejected?: ((reason: any) => TResult | PromiseLike<TResult>) | undefined | null): this & Promise<any | TResult>;

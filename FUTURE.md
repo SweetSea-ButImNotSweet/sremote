@@ -116,15 +116,15 @@ Version 4.1 focuses on a complete architectural revamp of `@sremote/ready2use`, 
 
 Elevate SRemote's API coverage to 100% parity with HTML5 MediaElement specifications and professional web players:
 
-- [ ] **Multi-Segment Buffered & Seekable TimeRanges**:
+- [x] **Multi-Segment Buffered & Seekable TimeRanges**:
   - `bufferedRanges()`: Parse native `TimeRanges` into serializable segments `[{ start, end }]` allowing developers to render segmented buffer bars accurately on custom UI.
   - `seekableRanges()`: Expose sliding seekable windows critical for dynamic time-shifting.
-- [ ] **Cross-Origin Fullscreen Orchestration**:
+- [x] **Cross-Origin Fullscreen Orchestration**:
   - `requestFullscreen(target)` / `exitFullscreen()` / `isFullscreen()` bypassing iframe sandbox restrictions (`allow="fullscreen"`).
-- [ ] **Deep Playback Diagnostics & Stall Sensing**:
+- [x] **Deep Playback Diagnostics & Stall Sensing**:
   - Expose `isBuffering`, `isStalled`, `readyState`, and `networkState` across all drivers.
   - Detect browser Autoplay Policy rejection (`NotAllowedError`), enabling host applications to prompt users with a clean *"Click to unmute / play"* fallback banner.
-- [ ] **Video Frame Metrics & Dimension Sensing**:
+- [x] **Video Frame Metrics & Dimension Sensing**:
   - Dynamically read `videoWidth`, `videoHeight`, and computed `aspectRatio` directly from active video frames to allow responsive layout auto-fitting on the host page.
 
 ---

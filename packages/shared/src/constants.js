@@ -3,6 +3,7 @@ export const SREMOTE_EVENTS = {
   STATE_CHANGE: 'sremote:state-change',
   DISCONNECT: 'sremote:disconnect',
   PERMISSION_DECISION: 'sremote:permission_decision',
+  AUTOPLAY_BLOCKED: 'autoplay:blocked',
 };
 
 export const SREMOTE_ACTIONS = {
@@ -19,6 +20,9 @@ export const SREMOTE_ACTIONS = {
   PIP: 'pip',
   ENTER_PIP: 'enterpip',
   EXIT_PIP: 'exitpip',
+  FULLSCREEN: 'fullscreen',
+  REQUEST_FULLSCREEN: 'enterfullscreen',
+  EXIT_FULLSCREEN: 'exitfullscreen',
   QUALITY: 'quality',
   GET_QUALITIES: 'getQualities',
   SUBTITLE: 'subtitle',

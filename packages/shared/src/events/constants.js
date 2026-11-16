@@ -35,6 +35,10 @@ export const MEDIA_EVENTS = [
   'encrypted',
   'enterpictureinpicture',
   'exitpictureinpicture',
+  'resize',
+  'fullscreenchange',
+  'webkitfullscreenchange',
+  'autoplay:blocked',
   'provider:loading',
   'provider:ready',
   'provider:error',
@@ -58,14 +62,31 @@ export const SAFE_FALLBACK_EVENTS = [
   'stalled',
   'loadedmetadata',
   'loadeddata',
+  'resize',
 ];
 
 /**
  * Events that automatically trigger a unified 'state' event update.
  */
-export const STATE_CHANGING_EVENTS = new Set(['play', 'pause', 'playing', 'ended', 'seeked', 'ratechange', 'volumechange', 'loadedmetadata']);
+export const STATE_CHANGING_EVENTS = new Set([
+  'play',
+  'pause',
+  'playing',
+  'ended',
+  'seeked',
+  'ratechange',
+  'volumechange',
+  'loadedmetadata',
+  'resize',
+  'waiting',
+  'stalled',
+  'canplay',
+  'canplaythrough',
+  'fullscreenchange',
+  'autoplay:blocked',
+]);
 
 /**
  * Standard action methods to intercept on adapters for programmatic tracking.
  */
-export const ACTION_METHODS = ['play', 'pause', 'toggle', 'stop', 'seekTo', 'seek', 'volume', 'mute', 'speed', 'playbackRate', 'repeat', 'swap'];
+export const ACTION_METHODS = ['play', 'pause', 'toggle', 'stop', 'seekTo', 'seek', 'volume', 'mute', 'speed', 'playbackRate', 'repeat', 'swap', 'fullscreen', 'requestFullscreen', 'exitFullscreen'];
