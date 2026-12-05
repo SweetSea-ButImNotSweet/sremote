@@ -35,6 +35,12 @@ export { SREMOTE_EVENTS, SREMOTE_ACTIONS, SREMOTE_STORAGE_KEYS, MEDIA_EVENTS } f
 /**
  * Configuration options for initializing the SRemote client SDK.
  */
+export interface SRemoteSubscribeOptions {
+  key?: string | null;
+  dialect?: SRemoteEventDialect;
+  signal?: AbortSignal;
+}
+
 export interface SRemoteClientOptions {
   /**
    * Whether to fallback to direct DOM query execution when the userscript is not available
@@ -361,8 +367,8 @@ export declare abstract class BaseDriver {
   removeAdapter(instanceId: string, key?: string): boolean;
   getCustomAdapter(instanceId?: string, key?: string): SRemoteCustomAdapter | null;
 
-  on(event: string, handler: (data: any) => void, key?: string): () => void;
-  off(event: string, handler: (data: any) => void): void;
+  on(event: string, handler: (data: any) => void, keyOrOptions?: string | SRemoteSubscribeOptions | null): () => void;
+  off(event: string, handler?: (data: any) => void): void;
 }
 
 /**
@@ -509,8 +515,8 @@ export class SRemoteClient {
   hello(options?: SRemoteHelloOptions, key?: string): Promise<boolean | void>;
   bindMetadata(meta: any, instanceId?: string, key?: string): void;
   emit(event: string, payload?: any): void;
-  on(event: string, handler: (data: any) => void, key?: string): () => void;
-  off(event: string, handler: (data: any) => void): void;
+  on(event: string, handler: (data: any) => void, keyOrOptions?: string | SRemoteSubscribeOptions | null): () => void;
+  off(event: string, handler?: (data: any) => void): void;
   destroy(): void;
 
   showInstallModal(options?: SRemoteInstallModalOptions): SRemoteInstallModalHandle;
@@ -561,8 +567,8 @@ export interface SRemoteFluentInstance extends PromiseLike<SRemoteFluentInstance
   isLive(): boolean;
   capabilities(): SRemoteCapabilities | null;
   bindMetadata(meta: any): void;
-  on(event: string, handler: (data: any) => void): () => void;
-  off(event: string, handler: (data: any) => void): void;
+  on(event: string, handler: (data: any) => void, options?: SRemoteSubscribeOptions): () => void;
+  off(event: string, handler?: (data: any) => void): void;
 
   // Thenable Interface & Error Boundary
   then<TResult1 = SRemoteFluentInstance, TResult2 = never>(

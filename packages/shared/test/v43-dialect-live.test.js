@@ -1,13 +1,18 @@
 import {
+  CANONICAL_EVENTS,
   EVENT_DIALECT_TABLE,
   normalizeDialect,
   resolveCanonicalEvents,
+  resolvePrimaryCanonical,
   toDialectEvent,
+  normalizeIngressEvent,
+  createCanonicalEventBus,
   captureMediaSnapshot,
   normalizeMediaSnapshot,
   actions,
   instance,
 } from '../src/index.js';
+import { createLifecycleHandlers } from '../../userscript/src/parent/handlers/lifecycle.js';
 import { createSRemote } from '../../sdk/dist/index.mjs';
 
 let passed = 0;
@@ -48,26 +53,28 @@ async function runTests() {
     const resolvedSRemote = resolveCanonicalEvents(row.sremote, 'sremote');
     const resolvedVivid = resolveCanonicalEvents(row.vivid, 'vivid');
     assert(
-      JSON.stringify(resolvedSRemote) === JSON.stringify(row.html5),
-      `sremote '${row.sremote}' resolves to [${row.html5.join(', ')}]`,
+      JSON.stringify(resolvedSRemote) === JSON.stringify(row.canonical),
+      `sremote '${row.sremote}' resolves to [${row.canonical.join(', ')}]`,
     );
     assert(
-      JSON.stringify(resolvedVivid) === JSON.stringify(row.html5),
-      `vivid '${row.vivid}' resolves to [${row.html5.join(', ')}]`,
+      JSON.stringify(resolvedVivid) === JSON.stringify(row.canonical),
+      `vivid '${row.vivid}' resolves to [${row.canonical.join(', ')}]`,
     );
-    for (const canonical of row.html5) {
-      assert(toDialectEvent(canonical, 'sremote') === row.sremote, `toDialectEvent('${canonical}', 'sremote') === '${row.sremote}'`);
-      assert(toDialectEvent(canonical, 'vivid') === row.vivid, `toDialectEvent('${canonical}', 'vivid') === '${row.vivid}'`);
-    }
+    row.canonical.forEach((canonicalId, idx) => {
+      assert(toDialectEvent(canonicalId, 'html5') === (row.html5[idx] || row.html5[0]), `toDialectEvent('${canonicalId}', 'html5') === '${row.html5[idx] || row.html5[0]}'`);
+      assert(toDialectEvent(canonicalId, 'sremote') === row.sremote, `toDialectEvent('${canonicalId}', 'sremote') === '${row.sremote}'`);
+      assert(toDialectEvent(canonicalId, 'vivid') === row.vivid, `toDialectEvent('${canonicalId}', 'vivid') === '${row.vivid}'`);
+    });
   }
 
-  // 2. 'progress' Collision Guard
-  console.log('\nTest 2: Collision guard for "progress"');
-  assert(JSON.stringify(resolveCanonicalEvents('progress', 'html5')) === '["progress"]', "html5 'progress' -> ['progress']");
-  assert(JSON.stringify(resolveCanonicalEvents('progress', 'vivid')) === '["progress"]', "vivid 'progress' -> ['progress']");
-  assert(JSON.stringify(resolveCanonicalEvents('progress', 'sremote')) === '["timeupdate"]', "sremote 'progress' -> ['timeupdate']");
-  assert(JSON.stringify(resolveCanonicalEvents('buffer:update', 'html5')) === '["progress"]', "zero-config 'buffer:update' -> ['progress']");
-  assert(JSON.stringify(resolveCanonicalEvents('preload', 'html5')) === '["progress"]', "zero-config 'preload' -> ['progress']");
+  // 2. 'progress' Collision Guard & Canonical ID Separation
+  console.log('\nTest 2: Collision guard for "progress" & Canonical IDs');
+  assert(JSON.stringify(resolveCanonicalEvents('progress', 'html5')) === JSON.stringify([CANONICAL_EVENTS.BUFFER_PROGRESS]), "html5 'progress' -> ['buffer:progress']");
+  assert(JSON.stringify(resolveCanonicalEvents('progress', 'vivid')) === JSON.stringify([CANONICAL_EVENTS.BUFFER_PROGRESS]), "vivid 'progress' -> ['buffer:progress']");
+  assert(JSON.stringify(resolveCanonicalEvents('progress', 'sremote')) === JSON.stringify([CANONICAL_EVENTS.TIME_UPDATE]), "sremote 'progress' -> ['timeupdate']");
+  assert(JSON.stringify(resolveCanonicalEvents('buffer:update', 'html5')) === JSON.stringify([CANONICAL_EVENTS.BUFFER_PROGRESS]), "zero-config 'buffer:update' -> ['buffer:progress']");
+  assert(JSON.stringify(resolveCanonicalEvents('preload', 'html5')) === JSON.stringify([CANONICAL_EVENTS.BUFFER_PROGRESS]), "zero-config 'preload' -> ['buffer:progress']");
+  assert(resolvePrimaryCanonical('buffering', 'html5') === 'waiting', "resolvePrimaryCanonical('buffering') -> 'waiting'");
 
   // 3. Zero-Config Multi-Alias Dispatch & off() on SRemoteClient
   console.log('\nTest 3: SRemoteClient dialect dispatch, wildcard, and off() cleanup');
@@ -101,8 +108,8 @@ async function runTests() {
   const sremoteClient = createSRemote({ fallbackToDom: false, eventDialect: 'sremote' });
   let semanticProgressCount = 0;
   sremoteClient.on('progress', () => semanticProgressCount++);
-  sremoteClient._dispatchClientEvent('progress', { instanceId: 's1' }); // network buffer progress should NOT trigger sremote 'progress'
-  assert(semanticProgressCount === 0, "sremote dialect ignores network 'progress' on 'progress' listener");
+  sremoteClient._dispatchClientEvent('progress', { instanceId: 's1', sourceDialect: 'html5' }); // HTML5 network buffer progress -> buffer:progress
+  assert(semanticProgressCount === 0, "sremote dialect ignores HTML5 network 'progress' on 'progress' listener");
   sremoteClient._dispatchClientEvent('timeupdate', { instanceId: 's1' });
   assert(semanticProgressCount === 1, "sremote dialect triggers 'progress' listener on 'timeupdate'");
 
@@ -186,6 +193,81 @@ async function runTests() {
   assert(inst.isLive() === true, 'FluentInstance.isLive() returns true for live adapter');
   await inst.seekToLive();
   assert(fluentSeekedToLive === true, 'await FluentInstance.seekToLive() executes seekToLive on live adapter');
+
+  // 9. Engine Refactor: wrapAdapter Ingress Normalization (YouTube 'buffering' -> 'waiting' + 'state')
+  console.log('\nTest 9: wrapAdapter ingress normalization & STATE_CHANGING_EVENTS');
+  const emittedFromAdapter = [];
+  const ytMockAdapter = actions.wrapAdapter(
+    {
+      getState: () => ({ paused: false, isBuffering: true, currentTime: 10, duration: 100 }),
+    },
+    {
+      instanceId: 'yt_buf_1',
+      onEmit: (ev, payload) => emittedFromAdapter.push({ ev, payload }),
+    },
+  );
+  ytMockAdapter.emit('buffering', { state: { paused: false } });
+  assert(emittedFromAdapter.some(e => e.ev === 'waiting'), "wrapAdapter normalizes 'buffering' -> 'waiting'");
+  assert(emittedFromAdapter.some(e => e.ev === 'state'), "Normalized 'waiting' triggers STATE_CHANGING_EVENTS ('state')");
+
+  // 10. Runtime Dialect Switching (Snapshot Policy), AbortSignal, Re-entrancy & Provenance Dedup
+  console.log('\nTest 10: CanonicalEventBus Snapshot Policy, AbortSignal, Re-entrancy & Provenance Dedup');
+  const bus = createCanonicalEventBus({ defaultDialect: 'html5' });
+  let html5ProgressHits = 0;
+  let sremoteProgressHits = 0;
+  bus.on('progress', () => html5ProgressHits++); // Snapshot: html5 -> buffer:progress
+  bus.setDialect('sremote');
+  bus.on('progress', () => sremoteProgressHits++); // Snapshot: sremote -> timeupdate
+
+  const netEv = normalizeIngressEvent('progress', {}, { sourceDialect: 'html5' });
+  bus.emit(netEv.canonicalEvent, netEv.payload);
+  assert(html5ProgressHits === 1 && sremoteProgressHits === 0, 'Snapshot policy preserves old html5 listener after setDialect("sremote")');
+
+  const timeEv = normalizeIngressEvent('progress', {}, { sourceDialect: 'sremote' });
+  bus.emit(timeEv.canonicalEvent, timeEv.payload);
+  assert(html5ProgressHits === 1 && sremoteProgressHits === 1, 'New sremote listener receives timeupdate without colliding with html5 listener');
+
+  // AbortSignal cleanup
+  const ac = new AbortController();
+  let abortedHits = 0;
+  bus.on('waiting', () => abortedHits++, { signal: ac.signal });
+  bus.emit('waiting', { eventId: 9001 });
+  ac.abort();
+  bus.emit('waiting', { eventId: 9002 });
+  assert(abortedHits === 1, 'AbortSignal cleanly unsubscribes listener and allows consecutive distinct waiting events');
+
+  // Provenance dedup (same eventId forwarded twice -> fires once)
+  let dedupHits = 0;
+  bus.on('waiting', () => dedupHits++);
+  bus.emit('waiting', { eventId: 9003 });
+  bus.emit('waiting', { eventId: 9003 });
+  assert(dedupHits === 1, 'Provenance dedup blocks duplicate forward of same eventId');
+
+  // Re-entrant off() inside handler
+  let reentrantOtherHits = 0;
+  const selfOff = () => bus.off('pause', selfOff);
+  bus.on('pause', selfOff);
+  bus.on('pause', () => reentrantOtherHits++);
+  bus.emit('pause', { eventId: 9004 });
+  assert(reentrantOtherHits === 1, 'Re-entrant off() during dispatch does not break sibling listener iteration');
+  bus.destroy();
+
+  // 11. Userscript Lifecycle Delegation
+  console.log('\nTest 11: Userscript lifecycle handler delegates dialect events through InstanceManager');
+  const usMgr = instance.createManager();
+  const lifecycle = createLifecycleHandlers({
+    instanceManager: usMgr,
+    validateDomainAccess: () => true,
+    dispatchCommand: async () => {},
+    logger: { scope: () => ({ log: () => {}, error: () => {} }) },
+  });
+  let usDropHits = 0;
+  const unbindUs = lifecycle.onEvent('drop', () => usDropHits++);
+  usMgr.emitGlobalEvent('play', { instanceId: 'us_1' });
+  assert(usDropHits === 1, 'Userscript lifecycle.onEvent("drop") receives "play" via InstanceManager bus');
+  unbindUs();
+  usMgr.emitGlobalEvent('play', { instanceId: 'us_1' });
+  assert(usDropHits === 1, 'Userscript lifecycle unbind removes dialect listener cleanly');
 
   console.log('\n====================================================');
   console.log(`Results: ${passed} passed, ${failed} failed`);

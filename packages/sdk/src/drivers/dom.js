@@ -1,4 +1,4 @@
-import { dom, state, capabilities, actions, events, instance } from '@sremote/shared';
+import { dom, state, capabilities, actions, events, instance, createCanonicalEventBus, normalizeIngressEvent } from '@sremote/shared';
 
 export class DomDriver {
   constructor(options = {}) {
@@ -9,9 +9,11 @@ export class DomDriver {
       options.instanceManager ||
       instance.createManager({ ns: 'sremote:', logger: this.logger, getIframeCount: () => (typeof document !== 'undefined' ? document.querySelectorAll('iframe').length : 0) });
 
+    this._eventBus = options.eventBus || createCanonicalEventBus({ defaultDialect: options.eventDialect || 'html5', logger: this.logger });
+
     if (this.instanceManager?.on) {
       this.instanceManager.on('*', payload => {
-        const event = payload?.event;
+        const event = payload?.canonicalEvent || payload?.event;
         if (event) {
           this.emit(event, payload);
         }
@@ -20,7 +22,6 @@ export class DomDriver {
 
     this.trackedMediaElements = new WeakSet();
     this.treatAlmostEndAsEnd = Boolean(options.treatAlmostEndAsEnd);
-    this._listeners = new Map();
 
     // Auto-discover existing media in document
     if (typeof document !== 'undefined') {
@@ -166,35 +167,19 @@ export class DomDriver {
     return capabilities.get(el);
   }
 
-  on(event, callback) {
-    if (!this._listeners.has(event)) {
-      this._listeners.set(event, new Set());
-    }
-    this._listeners.get(event).add(callback);
-    return () => this.off(event, callback);
+  on(event, callback, keyOrOptions) {
+    return this._eventBus.on(event, callback, keyOrOptions);
   }
 
   off(event, callback) {
-    if (this._listeners.has(event)) {
-      this._listeners.get(event).delete(callback);
-    }
+    return this._eventBus.off(event, callback);
   }
 
   emit(event, payload) {
-    if (this._listeners.has(event)) {
-      for (const cb of this._listeners.get(event)) {
-        try {
-          cb(payload);
-        } catch {}
-      }
-    }
-    if (this._listeners.has('*')) {
-      for (const cb of this._listeners.get('*')) {
-        try {
-          cb({ ...payload, event });
-        } catch {}
-      }
-    }
+    const { canonicalEvent, payload: normalized } = normalizeIngressEvent(event, payload, {
+      sourceDialect: payload?.sourceDialect || 'html5',
+    });
+    this._eventBus.emit(canonicalEvent, normalized);
   }
 
   destroy() {
@@ -204,6 +189,6 @@ export class DomDriver {
       } catch {}
       this._mediaWatcher = null;
     }
-    this._listeners.clear();
+    this._eventBus.destroy();
   }
 }

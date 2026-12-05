@@ -337,7 +337,7 @@ export class FluentInstance {
     return false;
   }
 
-  on(event, handler) {
+  on(event, handler, options = {}) {
     if (typeof handler !== 'function') return () => {};
     const evKey = String(event || '').toLowerCase().trim();
 
@@ -354,7 +354,11 @@ export class FluentInstance {
     };
 
     wrappedMap.set(handler, wrappedHandler);
-    const unbind = this.client.on(evKey, wrappedHandler, this.options.key);
+    const subscribeOpts =
+      typeof options === 'object' && options !== null
+        ? { ...options, key: options.key ?? this.options.key }
+        : { key: options || this.options.key };
+    const unbind = this.client.on(evKey, wrappedHandler, subscribeOpts);
 
     return () => {
       unbind();

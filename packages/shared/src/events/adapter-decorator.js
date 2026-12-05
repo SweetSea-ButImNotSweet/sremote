@@ -4,6 +4,7 @@ import { buildEventPayload } from './payload.js';
 import { isProgrammatic, runInActionScope, getActiveActionScope } from './origin-detector.js';
 import { bindDomMedia } from './dom-binder.js';
 import { evaluateCapabilities } from './validator.js';
+import { normalizeIngressEvent } from './normalizer.js';
 import { defaultLogger } from '../logger.js';
 
 /**
@@ -68,7 +69,10 @@ export function wrapAdapter(rawAdapter, options = {}) {
     if (isEmitting) return;
     isEmitting = true;
     try {
-      const ev = String(event || '').toLowerCase();
+      const payloadObj = typeof payload === 'object' && payload !== null ? payload : { value: payload };
+      const { canonicalEvent: ev, payload: normalizedPayload } = normalizeIngressEvent(event, payloadObj, {
+        sourceDialect: rawAdapter.eventDialect || options.sourceDialect || 'html5',
+      });
       const now = Date.now();
       lastAdapterEmitTimeMap.set(ev, now);
 
@@ -76,9 +80,8 @@ export function wrapAdapter(rawAdapter, options = {}) {
         originalEmit?.(event, payload);
       } catch {}
 
-      const payloadObj = typeof payload === 'object' && payload !== null ? payload : { value: payload };
       const activeScope = getActiveActionScope();
-      const isProg = payloadObj.isProgrammatic ?? payloadObj.programmatic ?? isProgrammatic({ eventName: ev, instanceId, value: payloadObj.value });
+      const isProg = normalizedPayload.isProgrammatic ?? normalizedPayload.programmatic ?? isProgrammatic({ eventName: ev, instanceId, value: normalizedPayload.value });
 
       const state = captureMediaSnapshot(adapter);
       const fullPayload = buildEventPayload(ev, {
@@ -88,7 +91,7 @@ export function wrapAdapter(rawAdapter, options = {}) {
         isProgrammatic: isProg,
         ...(activeScope?.cmdId ? { causedBy: activeScope.cmdId } : {}),
         ...(state ? { state } : {}),
-        ...payloadObj,
+        ...normalizedPayload,
       });
 
       const shouldLogAdapterEvent = ev !== 'timeupdate' || now - lastTimeupdateAdapterLog >= TIMEUPDATE_LOG_THROTTLE_MS;

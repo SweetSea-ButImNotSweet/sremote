@@ -2,49 +2,16 @@
  * Creates lifecycle, event and metadata handlers for parent API (SRemote Handshake v4).
  */
 export function createLifecycleHandlers({ instanceManager, validateDomainAccess, dispatchCommand, topMediaTracker, transportManager, logger }) {
-  const { instances, globalEventListeners } = instanceManager;
-
-  const onEvent = (event, handler, key) => {
+  const onEvent = (event, handler, keyOrOptions) => {
+    const key = typeof keyOrOptions === 'object' && keyOrOptions !== null ? keyOrOptions.key : keyOrOptions;
     if (!validateDomainAccess(key)) {
       logger.scope('auth').error('Blocked on()! Valid Passkey is required.');
       return () => {};
     }
-    const ev = String(event || '').toLowerCase();
-    if (!globalEventListeners.has(ev)) globalEventListeners.set(ev, new Set());
-    globalEventListeners.get(ev).add(handler);
-
-    // Sticky replay
-    const lastAcceptedData = instanceManager.lastAcceptedData;
-    if ((ev === 'accept' || ev === '*') && lastAcceptedData && instances.has(lastAcceptedData.instanceId)) {
-      try {
-        const payload = ev === '*' ? { ...lastAcceptedData, event: 'accept' } : lastAcceptedData;
-        setTimeout(() => {
-          try {
-            handler(payload);
-          } catch {}
-        }, 0);
-      } catch {}
-    }
-
-    const lastStateData = instanceManager.lastStateData;
-    if (ev === 'state' && lastStateData && instances.has(lastStateData.instanceId)) {
-      try {
-        const payload = { ...lastStateData, event: 'state' };
-        setTimeout(() => {
-          try {
-            handler(payload);
-          } catch {}
-        }, 0);
-      } catch {}
-    }
-
-    return () => offEvent(ev, handler);
+    return instanceManager.on(event, handler, keyOrOptions);
   };
 
-  const offEvent = (event, handler) => {
-    const ev = String(event || '').toLowerCase();
-    globalEventListeners.get(ev)?.delete(handler);
-  };
+  const offEvent = (event, handler) => instanceManager.off(event, handler);
 
   const lockSession = (passkey = null) => {
     instanceManager.setSessionLocked(true, passkey);

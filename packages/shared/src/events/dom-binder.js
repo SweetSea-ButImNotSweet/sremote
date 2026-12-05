@@ -2,6 +2,7 @@ import { MEDIA_EVENTS, TIMEUPDATE_THROTTLE_MS, PROGRESS_THROTTLE_MS, ALMOST_END_
 import { captureMediaSnapshot, setMediaDiagnostics } from './snapshot.js';
 import { buildEventPayload } from './payload.js';
 import { isProgrammatic, getActiveActionScope } from './origin-detector.js';
+import { normalizeIngressEvent } from './normalizer.js';
 
 /**
  * Attaches standardized event listeners to an HTMLMediaElement with smart end/almostend handling and throttled progress/timeupdate.
@@ -35,10 +36,9 @@ export function bindDomMedia(media, onEvent, options = {}) {
   const dispatchStandardizedEvent = (evtName, eventObj) => {
     const activeScope = getActiveActionScope();
     const isProg = isProgrammatic({ eventName: evtName, instanceId, media });
-
-    onEvent(
+    const { canonicalEvent, payload } = normalizeIngressEvent(
       evtName,
-      buildEventPayload(evtName, {
+      {
         source,
         instanceId,
         mediaType: media.tagName?.toLowerCase() ?? 'video',
@@ -46,8 +46,11 @@ export function bindDomMedia(media, onEvent, options = {}) {
         isProgrammatic: isProg,
         ...(activeScope?.cmdId ? { causedBy: activeScope.cmdId } : {}),
         originalEvent: eventObj,
-      }),
+      },
+      { sourceDialect: 'html5' },
     );
+
+    onEvent(canonicalEvent, buildEventPayload(canonicalEvent, payload));
   };
 
   for (const evtName of targetEvents) {

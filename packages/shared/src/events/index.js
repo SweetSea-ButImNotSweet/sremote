@@ -1,6 +1,8 @@
 // --- Canonical Concise Modern API ---
 export * from './constants.js';
 export * from './dialect.js';
+export { nextEventId, normalizeIngressEvent } from './normalizer.js';
+export { createCanonicalEventBus } from './event-bus.js';
 export { captureMediaSnapshot, serializeTimeRanges, setMediaDiagnostics, getMediaDiagnostics, normalizeMediaSnapshot } from './snapshot.js';
 export { buildEventPayload } from './payload.js';
 export { isValidMedia, hasMediaSource, evaluateCapabilities } from './validator.js';

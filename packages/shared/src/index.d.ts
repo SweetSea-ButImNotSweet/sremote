@@ -351,11 +351,49 @@ export declare function createCmd(action: string, value?: any, meta?: any, id?: 
 export declare function createCmdAck(cmdId: string, success?: boolean, result?: any, error?: any, meta?: any): SRemoteEnvelope;
 export declare const createCommand: typeof createCmd;
 export declare const createCommandAck: typeof createCmdAck;
+export declare const CANONICAL_EVENTS: Readonly<{
+  readonly PLAY: 'play';
+  readonly PLAYING: 'playing';
+  readonly PAUSE: 'pause';
+  readonly SEEKING: 'seeking';
+  readonly SEEKED: 'seeked';
+  readonly CAN_PLAY: 'canplay';
+  readonly CAN_PLAY_THROUGH: 'canplaythrough';
+  readonly WAITING: 'waiting';
+  readonly STALLED: 'stalled';
+  readonly TIME_UPDATE: 'timeupdate';
+  readonly ENDED: 'ended';
+  readonly ERROR: 'error';
+  readonly VOLUME_CHANGE: 'volumechange';
+  readonly RATE_CHANGE: 'ratechange';
+  readonly LOAD_START: 'loadstart';
+  readonly LOADED_METADATA: 'loadedmetadata';
+  readonly BUFFER_PROGRESS: 'buffer:progress';
+  readonly EMPTIED: 'emptied';
+}>;
 export declare const DEFAULT_EVENT_DIALECT: SRemoteEventDialect;
 export declare const EVENT_DIALECTS: readonly SRemoteEventDialect[];
 export declare function normalizeDialect(dialect?: string): SRemoteEventDialect;
 export declare function resolveCanonicalEvents(eventName: string, dialect?: SRemoteEventDialect): string[];
+export declare function resolvePrimaryCanonical(eventName: string, sourceDialect?: SRemoteEventDialect): string;
 export declare function toDialectEvent(canonicalEvent: string, dialect?: SRemoteEventDialect): string;
+export declare function nextEventId(): number;
+export declare function normalizeIngressEvent(rawEvent: string, payload?: any, options?: { sourceDialect?: SRemoteEventDialect }): { canonicalEvent: string; payload: Record<string, any> };
+export declare function createCanonicalEventBus(options?: {
+  defaultDialect?: SRemoteEventDialect;
+  stripPrefix?: string | null;
+  logger?: any;
+  onSubscribe?: (meta: any) => void;
+  provenanceCacheSize?: number;
+}): {
+  on(event: string, handler: (data: any) => void, keyOrOptions?: string | { key?: string | null; dialect?: SRemoteEventDialect; signal?: AbortSignal } | null): () => void;
+  off(event: string, handler?: (data: any) => void): void;
+  emit(canonicalEvent: string, payload?: any): void;
+  getDialect(): SRemoteEventDialect;
+  setDialect(dialect: SRemoteEventDialect): SRemoteEventDialect;
+  destroy(): void;
+  readonly buckets: Map<string, Set<any>>;
+};
 
 export declare function createEventEnvelope(eventName: string, payload?: any, meta?: any): SRemoteEnvelope;
 export declare function parseEnvelope(raw: any, namespace?: string): SRemoteEnvelope | null;

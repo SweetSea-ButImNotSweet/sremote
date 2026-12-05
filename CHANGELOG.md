@@ -7,18 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-## [4.0.0-alpha.1] - Unreleased
+## [4.3.0] - 2026-12-05
 
-### 🎨 Tri-Dialect Event System & Live Stream Synchronization (v4.3)
-- **Zero-Config Tri-Dialect Event System (`@sremote/shared`, `@sremote/sdk`)**:
-  - Added `packages/shared/src/events/dialect.js` mapping all 15 canonical HTML5 media event groups across `'html5'`, `'sremote'`, and `'vivid'` (Vivid BAD SQUAD) presets.
-  - Added `createSRemote({ eventDialect })`, `getEventDialect()`, and `setEventDialect()` on `SRemoteClient`, defaulting to `'html5'`.
-  - Enabled zero-config cross-dialect event aliases across both `SRemoteClient` and `InstanceManager` (`'drop'`, `'catch-breath'`, `'seek:start'`, `'buffer:update'`, etc.) with deterministic `'progress'` collision resolution (`'sremote'` -> `timeupdate`, `'html5'`/`'vivid'` -> `progress`) and clean `off()` unbinding.
-  - Enriched dispatched event payloads with `canonicalEvent` alongside the dialect-resolved `event`.
+### 🎨 Tri-Dialect Event System & Live Stream Synchronization
+- **Canonical-Inside, Dialect-at-Edges Event Engine (`@sremote/shared`, `@sremote/sdk`, `@sremote/userscript`)**:
+  - Separated unambiguous internal `CANONICAL_EVENTS` (isolating `'buffer:progress'` from `'timeupdate'`) from public dialect labels (`'html5'`, `'sremote'`, `'vivid'`) in `packages/shared/src/events/dialect.js`.
+  - Added `EventNormalizer` (`packages/shared/src/events/normalizer.js`) with `sourceDialect` context and monotonic `eventId` provenance, normalizing adapter/DOM/lifecycle events at ingress (fixing YouTube `'buffering'` → `'waiting'` so `STATE_CHANGING_EVENTS` and dialect listeners trigger reliably).
+  - Created `createCanonicalEventBus()` (`packages/shared/src/events/event-bus.js`) with per-subscription dialect snapshots (safe runtime `setEventDialect()`), `AbortSignal` (`{ signal }`) cleanup, bounded `eventId` provenance deduplication, and re-entrant safe dispatch.
+  - Unified `InstanceManager`, `DomDriver`, `SRemoteClient`, and `@sremote/userscript` `lifecycle.js` onto `createCanonicalEventBus`.
+  - Added `createSRemote({ eventDialect })`, `getEventDialect()`, `setEventDialect()`, and `on(event, handler, { key, dialect, signal })`.
 - **Live Stream Detection & Live-Edge Catchup (`isLive()`, `seekToLive()`)**:
   - Updated `captureMediaSnapshot()` and `normalizeMediaSnapshot()` to detect `duration === Infinity` and explicit `adapter.isLive()` flags, exposing `state.isLive` and preventing false `ended: true` states on live streams.
   - Added `SREMOTE_ACTIONS.SEEK_TO_LIVE` (`'seekToLive'`) to `ACTION_MATRIX` (supporting native `seekable`/`buffered` edge fallback and adapter hooks) and `MEDIA_COMMANDS` in `@sremote/userscript`.
   - Exposed `isLive()` and `seekToLive()` across `SRemoteClient`, `FluentInstance`, `FluentGroupInstance`, `@sremote/ready2use` (`remote-proxy.js`, `youtube.js`, `twitch.js`), and `@sremote/userscript`.
+
+## [4.0.0-alpha.1] - Unreleased
 
 ### 🚀 Fluent Multi-Instance & Developer Ergonomics
 - **Callable Singleton & Polymorphic Selector Syntax (`sremote(...)`)**:
