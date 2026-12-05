@@ -1,7 +1,5 @@
 /* ==========================================================================
-   SRemote Demo - 2010 Classic Developer Test Harness Stylesheet
-   Design Guidelines: Simple, utilitarian, clean borders, high contrast,
-   no glassmorphism, no flashy SaaS animations, proper accessible focus states.
+   SRemote Demo - Developer Test Harness Stylesheet (Ink & Emerald)
    ========================================================================== */
 
 /* CSS Reset & Basic Layout */
@@ -12,57 +10,28 @@
 }
 
 :root {
-  --bg-page: #ebedef;
-  --bg-header: #34495e;
-  --text-header: #ffffff;
-  --bg-panel: #ffffff;
-  --border-panel: #cbd5e1;
-  --border-subtle: #e2e8f0;
-  --text-primary: #34495e;
-  --text-muted: #7f8c8d;
-  --btn-bg: #ffffff;
-  --btn-border: #d5dbdb;
-  --btn-hover-bg: #f8fafc;
-  --btn-primary-bg: #3498db;
-  --btn-primary-text: #ffffff;
-  --btn-primary-hover: #2980b9;
-  --btn-disabled-bg: #f8fafc;
-  --btn-disabled-text: #bdc3c7;
-  --btn-disabled-border: #e2e8f0;
-  --focus-ring: #3498db;
-  --badge-idle: #7f8c8d;
-  --badge-ready: #2ecc71;
-  --badge-waiting: #f39c12;
-  --badge-error: #e74c3c;
-}
-
-[data-theme="dark"] {
-  --bg-page: #1a252f;
-  --bg-header: #243342;
-  --text-header: #ffffff;
-  --bg-panel: #2c3e50;
-  --border-panel: #475d73;
-  --border-subtle: #34495e;
-  --text-primary: #ecf0f1;
-  --text-muted: #bdc3c7;
-  --btn-bg: #34495e;
-  --btn-border: #475d73;
-  --btn-hover-bg: #3e5368;
-  --btn-primary-bg: #3498db;
-  --btn-primary-text: #ffffff;
-  --btn-primary-hover: #2980b9;
-  --btn-disabled-bg: #243342;
-  --btn-disabled-text: #7f8c8d;
-  --btn-disabled-border: #34495e;
-  --focus-ring: #5dade2;
-  --badge-idle: #95a5a6;
-  --badge-ready: #27ae60;
-  --badge-waiting: #e67e22;
-  --badge-error: #c0392b;
+  --bg-header: var(--color-primary, #18181b);
+  --text-header: var(--text-inverse, #ffffff);
+  --bg-panel: var(--bg-surface, #ffffff);
+  --text-primary: var(--text-main, #18181b);
+  --btn-bg: var(--bg-surface, #ffffff);
+  --btn-border: var(--border-strong, #d4d4d8);
+  --btn-hover-bg: var(--bg-surface-alt, #f4f4f5);
+  --btn-primary-bg: var(--color-emerald, #059669);
+  --btn-primary-text: var(--text-inverse, #ffffff);
+  --btn-primary-hover: var(--color-emerald-hover, #047857);
+  --btn-disabled-bg: var(--bg-surface-alt, #f4f4f5);
+  --btn-disabled-text: var(--text-muted, #71717a);
+  --btn-disabled-border: var(--border-color, #e4e4e7);
+  --focus-ring: var(--border-focus, #18181b);
+  --badge-idle: var(--text-muted, #71717a);
+  --badge-ready: var(--color-emerald, #059669);
+  --badge-waiting: var(--color-warning, #d97706);
+  --badge-error: var(--color-danger, #dc2626);
 }
 
 body {
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Tahoma, Arial, sans-serif;
+  font-family: var(--font-sans, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif);
   font-size: 13px;
   line-height: 1.4;
   color: var(--text-primary);

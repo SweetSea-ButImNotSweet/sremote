@@ -10,7 +10,7 @@
   <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
 
   <!-- Highlight.js for Syntax Highlighting -->
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/vs2015.min.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css">
   <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
 
   <link rel="stylesheet" href="assets/css/header.css">
@@ -23,20 +23,25 @@
 
   <!-- Main Single Column Clean Layout -->
   <main class="single-doc-container">
-    <div class="doc-meta-bar">
-      <h1 id="sec-doc-title" style="font-size: 18px; margin: 0; font-weight: 700; color: var(--text-heading);">📋 Nhật ký thay đổi (Changelog)</h1>
-      <span id="doc-renderer-badge">Rendered by <strong>Marked.js</strong></span>
+    <div class="panel">
+      <div class="panel-heading">
+        <div class="doc-heading-row">
+          <h1 id="sec-doc-title" class="doc-heading-title">📋 Nhật ký thay đổi (Changelog)</h1>
+        </div>
+        <span id="doc-renderer-badge" class="doc-renderer-badge">Rendered by <strong>Marked.js</strong></span>
+      </div>
+      <div class="panel-body">
+        <!-- Dynamic Markdown Container -->
+        <article class="markdown-body" id="markdown-container">
+          <div class="loading-spinner">Đang tải và xử lý nội dung Markdown...</div>
+        </article>
+      </div>
     </div>
-
-    <!-- Dynamic Markdown Container (Frameless) -->
-    <article class="markdown-body" id="markdown-container">
-      <div class="loading-spinner">Đang tải và xử lý nội dung Markdown...</div>
-    </article>
   </main>
 
   <!-- Footer -->
   <footer class="footer">
-    <div style="max-width: 1000px; margin: 0 auto; padding: 0 20px;">
+    <div class="footer-inner">
       <p id="footer-text">
         SRemote Frame Controller &copy; 2026 sweetsea &bull; Giấy phép LGPL-3.0 &bull; Hỗ trợ mọi trình duyệt & Tampermonkey.
       </p>
@@ -132,8 +137,8 @@
       } catch (err) {
         console.error('Lỗi khi tải file markdown:', err);
         container.innerHTML = `
-          <div style="border-left: 4px solid #d9534f; background: #fdf7f7; color: #a94442; padding: 12px; border-radius: 3px;">
-            <h4 style="margin-bottom: 6px;">⚠️ Không thể tải file Changelog (${sourceFile})</h4>
+          <div class="callout callout-danger">
+            <h4>⚠️ Không thể tải file Changelog (${sourceFile})</h4>
             <p>Chi tiết lỗi: ${err.message}. Vui lòng kiểm tra lại đường dẫn file hoặc web server.</p>
           </div>
         `;
@@ -163,8 +168,8 @@
       setLanguage(savedLang);
     });
 
-    window.addEventListener('sremote:lang-change', (e) => {
-      if (e.detail && e.detail.lang) {
+    window.addEventListener('i18n:changed', (e) => {
+      if (e.detail?.lang && e.detail.lang !== currentLang) {
         setLanguage(e.detail.lang);
       }
     });

@@ -1,10 +1,8 @@
 /* ==========================================================================
-   SRemote Design System: Flat 2.0 / Almost Flat (2014-2015 Classic)
-   - Inspired by Designmodo Flat UI Pro, Material 2014 subtle depth, Windows 10 crisp borders
-   - Vibrant solid colors: Turquoise, Emerald, Peter River, Sun Flower, Alizarin, Wet Asphalt
-   - Subtle tactile elevation (1-3px shadows) with crisp 1px solid borders
-   - Micro-interactions: hover elevation, active tap feedback (translateY 1px)
+   SRemote Core Stylesheet — Ink & Emerald (Light-Only)
    ========================================================================== */
+
+@import url('./assets/css/tokens.css');
 
 /* 1. Global Reset & Box Sizing */
 *, *::before, *::after {
@@ -13,112 +11,7 @@
   padding: 0;
 }
 
-/* 2. Flat 2.0 Theme Tokens */
-:root {
-  /* Surface & Page Backgrounds (Light Default) */
-  --bg-page: #ebedef;
-  --bg-surface: #ffffff;
-  --bg-surface-alt: #f8fafc;
-  --bg-panel-header: #f4f6f7;
-  --bg-code: #2c3e50;
-  --bg-code-inline: #eef2f5;
-
-  /* Crisp Borders */
-  --border-color: #d5dbdb;
-  --border-panel: #cbd5e1;
-  --border-subtle: #e2e8f0;
-  --border-focus: #3498db;
-
-  /* Typography Colors */
-  --text-main: #34495e;
-  --text-heading: #2c3e50;
-  --text-muted: #7f8c8d;
-  --text-inverse: #ffffff;
-  --text-link: #2980b9;
-  --text-link-hover: #1b4f72;
-
-  /* Iconic Flat 2.0 Color Palette (Designmodo Classic) */
-  --color-turquoise: #1abc9c;
-  --color-green-sea: #16a085;
-  --color-emerald: #2ecc71;
-  --color-nephritis: #27ae60;
-  --color-peter-river: #3498db;
-  --color-belize-hole: #2980b9;
-  --color-amethyst: #9b59b6;
-  --color-wisteria: #8e44ad;
-  --color-wet-asphalt: #34495e;
-  --color-midnight-blue: #2c3e50;
-  --color-sun-flower: #f1c40f;
-  --color-orange: #f39c12;
-  --color-carrot: #e67e22;
-  --color-pumpkin: #d35400;
-  --color-alizarin: #e74c3c;
-  --color-pomegranate: #c0392b;
-  --color-clouds: #ecf0f1;
-  --color-silver: #bdc3c7;
-  --color-concrete: #95a5a6;
-  --color-asbestos: #7f8c8d;
-
-  /* Semantic Aliases */
-  --color-primary: var(--color-peter-river);
-  --color-primary-dark: var(--color-belize-hole);
-  --color-success: var(--color-emerald);
-  --color-success-dark: var(--color-nephritis);
-  --color-warning: var(--color-sun-flower);
-  --color-warning-dark: var(--color-orange);
-  --color-danger: var(--color-alizarin);
-  --color-danger-dark: var(--color-pomegranate);
-  --color-info: var(--color-turquoise);
-  --color-info-dark: var(--color-green-sea);
-
-  /* Flat 2.0 Depth: Subtle layered elevation & crisp 1px borders */
-  --elevation-0: none;
-  --elevation-1: 0 1px 3px rgba(0, 0, 0, 0.08), 0 1px 2px rgba(0, 0, 0, 0.05);
-  --elevation-2: 0 3px 6px -1px rgba(0, 0, 0, 0.12), 0 2px 4px -1px rgba(0, 0, 0, 0.07);
-  --elevation-3: 0 10px 15px -3px rgba(0, 0, 0, 0.12), 0 4px 6px -2px rgba(0, 0, 0, 0.06);
-
-  --radius-xs: 2px;
-  --radius-sm: 4px;
-  --radius-md: 6px;
-  --radius-lg: 8px;
-
-  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  --font-mono: SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
-  --transition-fast: all 0.15s ease-in-out;
-}
-
-/* 3. Dark Theme Tokens (Wet Asphalt / Midnight Blue Mode) */
-[data-theme="dark"] {
-  --bg-page: #1a252f;
-  --bg-surface: #2c3e50;
-  --bg-surface-alt: #243342;
-  --bg-panel-header: #243342;
-  --bg-code: #18222c;
-  --bg-code-inline: #34495e;
-
-  --border-color: #3e5368;
-  --border-panel: #475d73;
-  --border-subtle: #34495e;
-  --border-focus: #5dade2;
-
-  --text-main: #ecf0f1;
-  --text-heading: #ffffff;
-  --text-muted: #bdc3c7;
-  --text-inverse: #2c3e50;
-  --text-link: #5dade2;
-  --text-link-hover: #85c1e9;
-
-  --color-primary: #3498db;
-  --color-primary-dark: #2980b9;
-  --color-clouds: #243342;
-  --color-silver: #3e5368;
-
-  --elevation-1: 0 1px 3px rgba(0, 0, 0, 0.35);
-  --elevation-2: 0 4px 8px rgba(0, 0, 0, 0.45);
-  --elevation-3: 0 10px 20px rgba(0, 0, 0, 0.55);
-}
-
-/* Accessibility helper */
+/* Accessibility Helper */
 .visually-hidden {
   position: absolute !important;
   width: 1px !important;
@@ -131,12 +24,14 @@
   border: 0 !important;
 }
 
-/* 4. Base Typography & Body */
+/* 2. Base Typography & Document Flow */
 html, body {
   min-height: 100%;
 }
 
 body {
+  display: flex;
+  flex-direction: column;
   font-family: var(--font-sans);
   font-size: 14px;
   line-height: 1.6;
@@ -153,11 +48,11 @@ h1, h2, h3, h4, h5, h6 {
   margin-bottom: 0.5rem;
 }
 
-h1 { font-size: 1.85rem; letter-spacing: -0.5px; }
-h2 { font-size: 1.45rem; letter-spacing: -0.3px; }
-h3 { font-size: 1.2rem; }
-h4 { font-size: 1.05rem; }
-h5 { font-size: 0.95rem; }
+h1 { font-size: 1.75rem; letter-spacing: -0.025em; }
+h2 { font-size: 1.375rem; letter-spacing: -0.02em; }
+h3 { font-size: 1.15rem; letter-spacing: -0.01em; }
+h4 { font-size: 1.025rem; }
+h5 { font-size: 0.925rem; }
 h6 { font-size: 0.85rem; }
 
 p {
@@ -181,7 +76,12 @@ hr {
   margin: 1.5rem 0;
 }
 
-/* 5. Flat 2.0 Buttons (Tactile, Vibrant, Crisp) */
+:focus-visible {
+  outline: 2px solid var(--border-focus);
+  outline-offset: 2px;
+}
+
+/* 3. Buttons */
 .btn {
   display: inline-flex;
   align-items: center;
@@ -206,120 +106,91 @@ hr {
 
 .btn:hover {
   box-shadow: var(--elevation-2);
-  transform: translateY(-1px);
 }
 
 .btn:active {
   transform: translateY(1px);
-  box-shadow: 0 1px 1px rgba(0, 0, 0, 0.1);
+  box-shadow: none;
 }
 
 .btn:disabled, .btn.disabled {
-  opacity: 0.6;
+  opacity: 0.55;
   cursor: not-allowed;
   transform: none !important;
   box-shadow: none !important;
 }
 
-/* Button Variants */
 .btn-default {
   background-color: var(--bg-surface);
   color: var(--text-main);
-  border-color: var(--border-color);
+  border-color: var(--border-strong);
 }
 
 .btn-default:hover {
   background-color: var(--bg-surface-alt);
-  border-color: var(--border-panel);
+  border-color: var(--border-strong);
   color: var(--text-heading);
 }
 
 .btn-primary {
   background-color: var(--color-primary);
-  border-color: var(--color-primary-dark);
-  color: #ffffff;
+  border-color: var(--color-primary);
+  color: var(--text-inverse);
 }
 
 .btn-primary:hover {
-  background-color: var(--color-primary-dark);
-  color: #ffffff;
+  background-color: var(--color-primary-hover);
+  color: var(--text-inverse);
 }
 
 .btn-success {
-  background-color: var(--color-success);
-  border-color: var(--color-success-dark);
-  color: #ffffff;
+  background-color: var(--color-emerald);
+  border-color: var(--color-emerald);
+  color: var(--text-inverse);
 }
 
 .btn-success:hover {
-  background-color: var(--color-success-dark);
-  color: #ffffff;
+  background-color: var(--color-emerald-hover);
+  color: var(--text-inverse);
 }
 
 .btn-warning {
   background-color: var(--color-warning);
   border-color: var(--color-warning-dark);
-  color: #2c3e50;
+  color: var(--text-inverse);
 }
 
 .btn-warning:hover {
   background-color: var(--color-warning-dark);
-  color: #ffffff;
+  color: var(--text-inverse);
 }
 
 .btn-danger {
   background-color: var(--color-danger);
   border-color: var(--color-danger-dark);
-  color: #ffffff;
+  color: var(--text-inverse);
 }
 
 .btn-danger:hover {
   background-color: var(--color-danger-dark);
-  color: #ffffff;
+  color: var(--text-inverse);
 }
 
 .btn-info {
   background-color: var(--color-info);
   border-color: var(--color-info-dark);
-  color: #ffffff;
+  color: var(--text-inverse);
 }
 
 .btn-info:hover {
   background-color: var(--color-info-dark);
-  color: #ffffff;
+  color: var(--text-inverse);
 }
 
-.btn-dark {
-  background-color: var(--color-wet-asphalt);
-  border-color: var(--color-midnight-blue);
-  color: #ffffff;
-}
+.btn-xs { padding: 2px 7px; font-size: 11px; border-radius: var(--radius-xs); }
+.btn-sm { padding: 4px 10px; font-size: 12px; border-radius: var(--radius-sm); }
+.btn-lg { padding: 10px 20px; font-size: 15px; border-radius: var(--radius-md); }
 
-.btn-dark:hover {
-  background-color: var(--color-midnight-blue);
-  color: #ffffff;
-}
-
-/* Button Sizes */
-.btn-xs {
-  padding: 2px 7px;
-  font-size: 11px;
-  border-radius: var(--radius-xs);
-}
-
-.btn-sm {
-  padding: 4px 10px;
-  font-size: 12px;
-  border-radius: var(--radius-sm);
-}
-
-.btn-lg {
-  padding: 10px 20px;
-  font-size: 15px;
-  border-radius: var(--radius-md);
-}
-
-/* Button Groups */
 .btn-group {
   display: inline-flex;
   vertical-align: middle;
@@ -343,8 +214,15 @@ hr {
   border-bottom-right-radius: var(--radius-sm);
 }
 
-/* 6. Form Controls & Inputs */
-.form-control, input[type="text"], input[type="search"], input[type="password"], input[type="email"], select, textarea {
+/* 4. Form Controls */
+.form-control,
+input[type="text"],
+input[type="search"],
+input[type="password"],
+input[type="email"],
+input[type="url"],
+select,
+textarea {
   display: block;
   width: 100%;
   padding: 7px 12px;
@@ -353,18 +231,21 @@ hr {
   line-height: 1.5;
   color: var(--text-main);
   background-color: var(--bg-surface);
-  border: 1px solid var(--border-color);
+  border: 1px solid var(--border-strong);
   border-radius: var(--radius-sm);
   transition: var(--transition-fast);
   outline: none;
 }
 
-.form-control:focus, input:focus, select:focus, textarea:focus {
+.form-control:focus,
+input:focus,
+select:focus,
+textarea:focus {
   border-color: var(--border-focus);
-  box-shadow: 0 0 0 2px rgba(52, 152, 219, 0.2);
+  box-shadow: 0 0 0 2px var(--color-primary-soft);
 }
 
-/* 7. Panels & Cards (Flat 2.0 Paper Style) */
+/* 5. Panels & Cards */
 .panel {
   background-color: var(--bg-surface);
   border: 1px solid var(--border-panel);
@@ -372,13 +253,13 @@ hr {
   box-shadow: var(--elevation-1);
   margin-bottom: 20px;
   overflow: hidden;
-  transition: var(--transition-fast);
 }
 
 .panel-heading {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 12px;
   padding: 12px 16px;
   background-color: var(--bg-panel-header);
   border-bottom: 1px solid var(--border-panel);
@@ -387,8 +268,24 @@ hr {
   font-weight: 700;
 }
 
+.panel-heading-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.panel-title-badge {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 7px;
+  border-radius: var(--radius-xs);
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-strong);
+  color: var(--text-muted);
+}
+
 .panel-body {
-  padding: 16px;
+  padding: 18px;
 }
 
 .panel-footer {
@@ -399,7 +296,7 @@ hr {
   font-size: 12.5px;
 }
 
-/* 8. Badges & Tags */
+/* 6. Badges & Tags */
 .badge, .tag {
   display: inline-flex;
   align-items: center;
@@ -408,30 +305,32 @@ hr {
   font-weight: 700;
   line-height: 1.2;
   text-transform: uppercase;
-  letter-spacing: 0.5px;
+  letter-spacing: 0.4px;
   border-radius: var(--radius-xs);
   border: 1px solid transparent;
 }
 
-.badge-default { background: var(--bg-surface-alt); color: var(--text-main); border-color: var(--border-color); }
-.badge-primary { background: var(--color-primary); color: #ffffff; }
-.badge-success { background: var(--color-success); color: #ffffff; }
-.badge-warning { background: var(--color-warning); color: #2c3e50; }
-.badge-danger { background: var(--color-danger); color: #ffffff; }
-.badge-info { background: var(--color-info); color: #ffffff; }
+.badge-default { background: var(--bg-surface-alt); color: var(--text-main); border-color: var(--border-strong); }
+.badge-primary { background: var(--color-primary); color: var(--text-inverse); }
+.badge-success { background: var(--color-emerald); color: var(--text-inverse); }
+.badge-warning { background: var(--color-warning); color: var(--text-inverse); }
+.badge-danger { background: var(--color-danger); color: var(--text-inverse); }
+.badge-info { background: var(--color-info); color: var(--text-inverse); }
 
-/* 9. Flat 2.0 Layout Structure (Shared Across Hub & Docs) */
+/* 7. Shared Page Layouts */
 .app-layout {
   display: flex;
-  max-width: 1240px;
+  width: 100%;
+  max-width: var(--container-max);
   margin: 24px auto;
   padding: 0 16px;
   gap: 24px;
   align-items: flex-start;
+  flex: 1;
 }
 
 .sidebar {
-  width: 290px;
+  width: 285px;
   flex-shrink: 0;
 }
 
@@ -440,17 +339,57 @@ hr {
   min-width: 0;
 }
 
+.single-doc-container {
+  width: 100%;
+  max-width: 980px;
+  margin: 24px auto;
+  padding: 0 16px;
+  flex: 1;
+}
+
+.doc-meta-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding-bottom: 14px;
+  margin-bottom: 20px;
+  border-bottom: 1px solid var(--border-color);
+}
+
+.doc-heading-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.doc-heading-title {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--text-heading);
+  margin: 0;
+}
+
+.doc-renderer-badge {
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
 @media (max-width: 900px) {
   .app-layout {
     flex-direction: column;
     padding: 0 12px;
+    margin: 16px auto;
+    gap: 16px;
   }
   .sidebar {
     width: 100%;
   }
 }
 
-/* 10. Tables (Crisp 2015 Flat Style) */
+/* 8. Tables */
 table {
   width: 100%;
   border-collapse: collapse;
@@ -465,47 +404,88 @@ table {
 th, td {
   padding: 10px 14px;
   text-align: left;
-  border-bottom: 1px solid var(--border-subtle);
+  border-bottom: 1px solid var(--border-color);
 }
 
 th {
   background-color: var(--bg-panel-header);
   font-weight: 700;
   color: var(--text-heading);
-  border-bottom: 2px solid var(--border-panel);
+  border-bottom: 1px solid var(--border-strong);
   text-transform: uppercase;
   font-size: 11.5px;
-  letter-spacing: 0.5px;
+  letter-spacing: 0.4px;
 }
 
 tr:nth-child(even) td {
-  background-color: var(--bg-surface-alt);
+  background-color: var(--bg-page);
 }
 
 tr:hover td {
-  background-color: rgba(52, 152, 219, 0.05);
+  background-color: var(--color-primary-soft);
 }
 
-/* 11. Code Blocks & Inlines */
+/* 9. Inline Code & Dark Code Blocks */
 code {
   font-family: var(--font-mono);
-  font-size: 0.88em;
+  font-size: 0.875em;
   padding: 2px 5px;
   border-radius: var(--radius-xs);
   background-color: var(--bg-code-inline);
-  color: var(--color-alizarin);
+  color: var(--text-code-inline);
   border: 1px solid var(--border-color);
+}
+
+.code-block-shell {
+  position: relative;
+  margin-bottom: 1.25rem;
 }
 
 pre {
   background-color: var(--bg-code);
-  color: #ecf0f1;
+  color: #e4e4e7;
   padding: 14px 18px;
   border-radius: var(--radius-md);
   overflow-x: auto;
   margin-bottom: 1.25rem;
-  border: 1px solid var(--border-panel);
+  border: 1px solid #27272a;
   box-shadow: var(--elevation-1);
+}
+
+.code-block-shell pre {
+  margin-bottom: 0;
+  padding-top: 16px;
+}
+
+.code-copy-btn {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 9px;
+  font-family: var(--font-sans);
+  font-size: 11px;
+  font-weight: 600;
+  color: #d4d4d8;
+  background-color: #27272a;
+  border: 1px solid #3f3f46;
+  border-radius: var(--radius-xs);
+  cursor: pointer;
+  transition: var(--transition-fast);
+}
+
+.code-copy-btn:hover {
+  background-color: #3f3f46;
+  color: #ffffff;
+}
+
+.code-copy-btn.copied {
+  background-color: var(--color-emerald);
+  border-color: var(--color-emerald);
+  color: #ffffff;
 }
 
 pre code {
@@ -514,45 +494,86 @@ pre code {
   border: none !important;
   padding: 0 !important;
   font-size: 13px;
-  line-height: 1.5;
+  line-height: 1.55;
 }
 
-/* 12. Callouts / Alerts (Left Accent Border Flat 2.0) */
+/* 10. Callouts / Alerts */
 .callout {
   padding: 12px 16px;
   margin-bottom: 1.25rem;
+  border: 1px solid var(--border-color);
   border-left: 4px solid var(--color-primary);
-  border-radius: var(--radius-xs);
+  border-radius: var(--radius-sm);
   background-color: var(--bg-surface);
   box-shadow: var(--elevation-1);
-  border-top: 1px solid var(--border-subtle);
-  border-right: 1px solid var(--border-subtle);
-  border-bottom: 1px solid var(--border-subtle);
+}
+
+.callout p:last-child {
+  margin-bottom: 0;
 }
 
 .callout-info { border-left-color: var(--color-info); }
-.callout-success { border-left-color: var(--color-success); }
-.callout-warning { border-left-color: var(--color-warning); }
-.callout-danger { border-left-color: var(--color-danger); }
+.callout-success { border-left-color: var(--color-emerald); background-color: var(--color-emerald-soft); }
+.callout-warning { border-left-color: var(--color-warning); background-color: var(--color-warning-bg); color: var(--color-warning-text); }
+.callout-danger { border-left-color: var(--color-danger); background-color: var(--color-danger-bg); color: var(--color-danger-text); }
 
-/* 14. Flat 2.0 TOC Navigation (Shared across Hub and Docs) */
+/* GitHub Flavored Markdown Alerts */
+.markdown-body .gfm-alert {
+  padding: 12px 16px;
+  margin: 16px 0;
+  border: 1px solid var(--border-color);
+  border-left: 4px solid;
+  border-radius: var(--radius-sm);
+  font-size: 13.5px;
+  line-height: 1.6;
+  background-color: var(--bg-surface);
+  box-shadow: var(--elevation-1);
+}
+
+.markdown-body .gfm-alert p:last-child { margin-bottom: 0; }
+
+.markdown-body .gfm-alert-title {
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 6px;
+  text-transform: uppercase;
+  font-size: 11.5px;
+  letter-spacing: 0.5px;
+}
+
+.markdown-body .gfm-alert-note { border-left-color: var(--color-info); }
+.markdown-body .gfm-alert-note .gfm-alert-title { color: var(--color-info); }
+.markdown-body .gfm-alert-tip { border-left-color: var(--color-emerald); }
+.markdown-body .gfm-alert-tip .gfm-alert-title { color: var(--color-emerald); }
+.markdown-body .gfm-alert-important { border-left-color: var(--color-important); }
+.markdown-body .gfm-alert-important .gfm-alert-title { color: var(--color-important); }
+.markdown-body .gfm-alert-warning { border-left-color: var(--color-warning); }
+.markdown-body .gfm-alert-warning .gfm-alert-title { color: var(--color-warning-dark); }
+.markdown-body .gfm-alert-caution { border-left-color: var(--color-danger); }
+.markdown-body .gfm-alert-caution .gfm-alert-title { color: var(--color-danger); }
+
+/* 11. TOC Navigation */
 .toc-list, .toc-nav {
   display: flex;
   flex-direction: column;
   gap: 4px;
+  list-style: none;
 }
 
 .toc-link {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 8px;
   width: 100%;
   padding: 8px 12px;
   background-color: var(--bg-surface);
-  border: 1px solid var(--border-subtle);
+  border: 1px solid transparent;
   border-left: 3px solid transparent;
   border-radius: var(--radius-sm);
-  color: var(--text-main);
+  color: var(--text-secondary);
   font-family: var(--font-sans);
   font-size: 13px;
   font-weight: 500;
@@ -564,36 +585,35 @@ pre code {
 
 .toc-link:hover {
   background-color: var(--bg-surface-alt);
-  border-color: var(--border-color);
   color: var(--text-heading);
 }
 
 .toc-link.active {
-  background-color: var(--bg-surface-alt);
-  border-color: var(--border-color);
-  border-left: 3px solid var(--color-primary);
-  color: var(--color-primary-dark);
+  background-color: var(--color-emerald-soft);
+  border-color: var(--color-emerald-border);
+  border-left: 3px solid var(--color-emerald);
+  color: var(--text-heading);
   font-weight: 700;
-  box-shadow: var(--elevation-1);
 }
 
 .toc-badge {
   font-size: 10.5px;
   font-weight: 700;
   padding: 2px 6px;
-  background: var(--bg-surface);
+  background: var(--bg-surface-alt);
   border: 1px solid var(--border-color);
   border-radius: var(--radius-xs);
   color: var(--text-muted);
+  flex-shrink: 0;
 }
 
 .toc-link.active .toc-badge {
-  background: var(--color-primary);
-  border-color: var(--color-primary-dark);
-  color: #ffffff;
+  background: var(--color-emerald);
+  border-color: var(--color-emerald);
+  color: var(--text-inverse);
 }
 
-/* 15. Markdown Body Styling (Flat 2.0 Document Theme) */
+/* 12. Markdown Body */
 .markdown-body {
   font-family: var(--font-sans);
   font-size: 14.5px;
@@ -604,8 +624,13 @@ pre code {
 .markdown-body h1, .markdown-body h2 {
   padding-bottom: 8px;
   border-bottom: 1px solid var(--border-color);
-  margin-top: 1.5rem;
+  margin-top: 1.6rem;
   margin-bottom: 1rem;
+}
+
+.markdown-body h1:first-child,
+.markdown-body h2:first-child {
+  margin-top: 0;
 }
 
 .markdown-body h3, .markdown-body h4 {
@@ -623,12 +648,12 @@ pre code {
 }
 
 .markdown-body blockquote {
-  padding: 8px 16px;
-  border-left: 4px solid var(--color-silver);
+  padding: 10px 16px;
+  border-left: 4px solid var(--border-strong);
   background-color: var(--bg-surface-alt);
-  color: var(--text-muted);
+  color: var(--text-secondary);
   margin: 1rem 0;
-  border-radius: var(--radius-xs);
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
 }
 
 .markdown-body img {
@@ -647,18 +672,22 @@ pre code {
   font-style: italic;
 }
 
-/* 16. Footer Flat 2.0 */
+/* 13. Footer */
 .footer {
   margin-top: auto;
   background-color: var(--bg-surface);
   border-top: 1px solid var(--border-panel);
-  padding: 18px 20px;
+  padding: 16px 20px;
   text-align: center;
   font-size: 12.5px;
   color: var(--text-muted);
 }
 
 .footer-inner {
-  max-width: 1240px;
+  max-width: var(--container-max);
   margin: 0 auto;
+}
+
+.footer p {
+  margin-bottom: 0;
 }

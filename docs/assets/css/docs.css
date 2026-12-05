@@ -1,12 +1,10 @@
 /* ==========================================================================
-   SRemote Docs & Tutorials - Flat 2.0 (2014-2015 Classic) Styling
-   - Inspired by Designmodo Flat UI Pro + Bootstrap 3 doc layout
-   - Clean sticky TOC sidebar, crisp search input, tactile dropdowns
-   - Distinct Flat 2.0 alerts / callouts (Peter River, Emerald, Alizarin, Sun Flower)
-   - Refined matrix tables and interactive mermaid diagram highlights
+   SRemote Docs & API Reference — Ink & Emerald (Light-Only)
+   Extends core style.css with sticky TOC sidebar, search, GFM alerts,
+   matrix tables, and Mermaid diagram styling.
    ========================================================================== */
 
-/* 1. Sticky Sidebar & Container */
+/* 1. Sticky Sidebar & TOC Container */
 .sidebar {
   position: sticky;
   top: 20px;
@@ -20,10 +18,6 @@
   flex-direction: column;
   max-height: calc(100vh - 40px);
   margin-bottom: 0;
-  border-radius: var(--radius-md, 6px);
-  background-color: var(--bg-surface, #ffffff);
-  border: 1px solid var(--border-panel, #cbd5e1);
-  box-shadow: var(--elevation-1, 0 1px 3px rgba(0,0,0,0.08));
 }
 
 .sidebar .panel-body {
@@ -32,6 +26,16 @@
   flex: 1;
   overflow: hidden;
   padding: 12px;
+}
+
+@media (max-width: 900px) {
+  .sidebar {
+    position: static;
+    max-height: none;
+  }
+  .sidebar .panel {
+    max-height: 360px;
+  }
 }
 
 /* 2. TOC Navigation & Search Input */
@@ -43,26 +47,25 @@
   width: 100%;
   padding: 7px 12px;
   font-size: 13px;
-  font-family: var(--font-sans, sans-serif);
-  color: var(--text-main, #34495e);
-  background-color: var(--bg-surface-alt, #f8fafc);
-  border: 1px solid var(--border-color, #d5dbdb);
-  border-radius: var(--radius-sm, 4px);
+  font-family: var(--font-sans);
+  color: var(--text-main);
+  background-color: var(--bg-surface-alt);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
   outline: none;
-  transition: var(--transition-fast, all 0.15s ease-in-out);
+  transition: var(--transition-fast);
 }
 
 .toc-search-input:focus {
-  border-color: var(--color-primary, #3498db);
-  background-color: var(--bg-surface, #ffffff);
-  box-shadow: 0 0 0 2px rgba(52, 152, 219, 0.2);
+  border-color: var(--border-focus);
+  background-color: var(--bg-surface);
+  box-shadow: 0 0 0 2px var(--color-primary-soft);
 }
 
 .toc-nav {
   flex: 1;
-  max-height: none !important;
   overflow-y: auto;
-  margin-bottom: 8px;
+  margin-bottom: 4px;
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -78,8 +81,8 @@
   font-size: 11px;
   font-weight: 700;
   text-transform: uppercase;
-  color: var(--text-muted, #7f8c8d);
-  letter-spacing: 0.6px;
+  color: var(--text-muted);
+  letter-spacing: 0.5px;
   padding: 4px 8px;
   display: flex;
   align-items: center;
@@ -88,140 +91,86 @@
 
 .toc-item-count {
   font-size: 10px;
-  background-color: var(--bg-surface-alt, #f8fafc);
-  border: 1px solid var(--border-subtle, #e2e8f0);
+  background-color: var(--bg-surface-alt);
+  border: 1px solid var(--border-color);
   border-radius: 10px;
   padding: 1px 6px;
-  color: var(--text-muted, #7f8c8d);
+  color: var(--text-muted);
+}
+
+.toc-api-callout {
+  margin-top: 12px;
+  padding: 12px;
+  background-color: var(--color-emerald-soft);
+  border: 1px solid var(--color-emerald-border);
+  border-radius: var(--radius-md);
+}
+
+.toc-api-callout-title {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--color-emerald-hover);
+  margin-bottom: 4px;
+}
+
+.toc-api-callout-desc {
+  font-size: 11.5px;
+  color: var(--text-secondary);
+  margin-bottom: 8px;
+}
+
+.toc-api-callout-btn {
+  display: block;
+  text-align: center;
+  width: 100%;
 }
 
 .search-no-results {
   padding: 16px;
   text-align: center;
   font-size: 12.5px;
-  color: var(--text-muted, #7f8c8d);
+  color: var(--text-muted);
   font-style: italic;
 }
 
-/* 3. Header Action Buttons & Download Dropdown */
+/* 3. Header Action Buttons */
 .docs-header-btn-group {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
 }
 
 .btn-copy-url {
   font-size: 12px;
-  padding: 4px 9px;
+  padding: 4px 10px;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  border-radius: var(--radius-sm, 4px);
-  border: 1px solid var(--border-color, #d5dbdb);
-  background: var(--bg-surface, #ffffff);
-  color: var(--text-main, #34495e);
-  transition: var(--transition-fast, all 0.15s ease-in-out);
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-strong);
+  background: var(--bg-surface);
+  color: var(--text-main);
+  transition: var(--transition-fast);
 }
 
 .btn-copy-url:hover {
-  background: var(--bg-surface-alt, #f8fafc);
-  border-color: var(--border-panel, #cbd5e1);
-  color: var(--color-primary, #3498db);
+  background: var(--bg-surface-alt);
+  border-color: var(--color-emerald);
+  color: var(--color-emerald);
 }
 
-/* Tutorial Starter Files Download Dropdown */
-.tutorial-dl-menu {
-  position: absolute;
-  right: 0;
-  top: 100%;
-  margin-top: 6px;
-  background: var(--bg-surface, #ffffff);
-  border: 1px solid var(--border-panel, #cbd5e1);
-  border-radius: var(--radius-md, 6px);
-  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.12);
-  min-width: 240px;
-  padding: 6px;
-  z-index: 100;
-  display: none;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.tutorial-dl-menu.show {
-  display: flex;
-}
-
-.tutorial-dl-menu-header {
-  font-size: 11px;
-  font-weight: 700;
-  text-transform: uppercase;
-  color: var(--text-muted, #7f8c8d);
-  padding: 6px 10px 4px;
-  letter-spacing: 0.5px;
-}
-
-.tutorial-dl-item {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-  padding: 7px 10px;
-  background: transparent;
-  border: none;
-  border-radius: var(--radius-sm, 4px);
-  font-size: 12.5px;
-  color: var(--text-main, #34495e);
-  cursor: pointer;
-  text-align: left;
-  transition: var(--transition-fast, all 0.15s ease-in-out);
-}
-
-.tutorial-dl-item:hover {
-  background-color: var(--bg-surface-alt, #f8fafc);
-  color: var(--color-primary, #3498db);
-}
-
-.tutorial-dl-item .file-name {
-  flex: 1;
-  font-family: var(--font-mono, monospace);
-  font-size: 12px;
-}
-
-.tutorial-dl-item .file-badge {
-  font-size: 10px;
-  font-weight: 600;
-  padding: 1px 5px;
-  border-radius: 3px;
-  background: var(--bg-surface-alt, #f8fafc);
-  border: 1px solid var(--border-subtle, #e2e8f0);
-  color: var(--text-muted, #7f8c8d);
-}
-
-.tutorial-dl-divider {
-  height: 1px;
-  background: var(--border-subtle, #e2e8f0);
-  margin: 4px 0;
-}
-
-.download-all-item {
-  font-weight: 600;
-  color: var(--color-primary, #3498db);
-}
-
-/* 4. GitHub Flavored Markdown Alerts (Flat 2.0 Solid Accent Style) */
+/* 4. GitHub Flavored Markdown Alerts */
 .markdown-body .gfm-alert {
   padding: 12px 16px;
   margin: 16px 0;
+  border: 1px solid var(--border-color);
   border-left: 4px solid;
-  border-radius: var(--radius-xs, 2px);
+  border-radius: var(--radius-sm);
   font-size: 13.5px;
   line-height: 1.6;
-  background-color: var(--bg-surface, #ffffff);
-  border-top: 1px solid var(--border-subtle, #e2e8f0);
-  border-right: 1px solid var(--border-subtle, #e2e8f0);
-  border-bottom: 1px solid var(--border-subtle, #e2e8f0);
-  box-shadow: var(--elevation-1, 0 1px 3px rgba(0,0,0,0.08));
+  background-color: var(--bg-surface);
+  box-shadow: var(--elevation-1);
 }
 
 .markdown-body .gfm-alert p:last-child {
@@ -239,69 +188,22 @@
   letter-spacing: 0.5px;
 }
 
-/* Alert Variants: Flat 2.0 Palette */
-.markdown-body .gfm-alert-note {
-  border-left-color: var(--color-peter-river, #3498db);
-}
-.markdown-body .gfm-alert-note .gfm-alert-title {
-  color: var(--color-peter-river, #3498db);
-}
+.markdown-body .gfm-alert-note { border-left-color: var(--color-info); }
+.markdown-body .gfm-alert-note .gfm-alert-title { color: var(--color-info); }
 
-.markdown-body .gfm-alert-tip {
-  border-left-color: var(--color-emerald, #2ecc71);
-}
-.markdown-body .gfm-alert-tip .gfm-alert-title {
-  color: var(--color-emerald, #2ecc71);
-}
+.markdown-body .gfm-alert-tip { border-left-color: var(--color-emerald); }
+.markdown-body .gfm-alert-tip .gfm-alert-title { color: var(--color-emerald); }
 
-.markdown-body .gfm-alert-important {
-  border-left-color: var(--color-amethyst, #9b59b6);
-}
-.markdown-body .gfm-alert-important .gfm-alert-title {
-  color: var(--color-amethyst, #9b59b6);
-}
+.markdown-body .gfm-alert-important { border-left-color: var(--color-important); }
+.markdown-body .gfm-alert-important .gfm-alert-title { color: var(--color-important); }
 
-.markdown-body .gfm-alert-warning {
-  border-left-color: var(--color-orange, #f39c12);
-}
-.markdown-body .gfm-alert-warning .gfm-alert-title {
-  color: var(--color-carrot, #e67e22);
-}
+.markdown-body .gfm-alert-warning { border-left-color: var(--color-warning); }
+.markdown-body .gfm-alert-warning .gfm-alert-title { color: var(--color-warning-dark); }
 
-.markdown-body .gfm-alert-caution {
-  border-left-color: var(--color-alizarin, #e74c3c);
-}
-.markdown-body .gfm-alert-caution .gfm-alert-title {
-  color: var(--color-pomegranate, #c0392b);
-}
+.markdown-body .gfm-alert-caution { border-left-color: var(--color-danger); }
+.markdown-body .gfm-alert-caution .gfm-alert-title { color: var(--color-danger); }
 
-/* 5. Code Block Container Tweaks (Flat 2.0 Dark Modern) */
-.markdown-body pre {
-  position: relative;
-  background-color: #2c3e50 !important;
-  padding: 14px 18px;
-  border: 1px solid var(--border-panel, #cbd5e1);
-  border-radius: var(--radius-md, 6px);
-  box-shadow: var(--elevation-1, 0 1px 3px rgba(0,0,0,0.08));
-}
-
-.markdown-body pre code {
-  color: #ecf0f1 !important;
-  background: transparent !important;
-  padding: 0 !important;
-  font-size: 13px;
-  font-family: var(--font-mono, monospace);
-  line-height: 1.5;
-}
-
-.markdown-body pre code.hljs {
-  background: transparent !important;
-  padding: 0 !important;
-  font-size: 13px;
-  color: #ecf0f1;
-}
-
-/* 6. Smooth Anchor Targeting & Highlight */
+/* 5. Smooth Anchor Targeting & Highlight */
 .markdown-body h1,
 .markdown-body h2,
 .markdown-body h3,
@@ -317,8 +219,8 @@
 
 @keyframes targetPulse {
   0% {
-    box-shadow: 0 0 0 3px rgba(52, 152, 219, 0.8), 0 0 12px rgba(52, 152, 219, 0.3);
-    background-color: rgba(52, 152, 219, 0.08);
+    box-shadow: 0 0 0 3px var(--color-emerald-border), 0 0 12px var(--color-emerald-soft);
+    background-color: var(--color-emerald-soft);
   }
   100% {
     box-shadow: none;
@@ -326,7 +228,7 @@
   }
 }
 
-/* 7. Matrix Tables (Compatibility & Service Matrix) */
+/* 6. Matrix Tables (Compatibility & Service Matrix) */
 .matrix-table-wrapper {
   overflow-x: auto;
   margin: 16px 0 24px;
@@ -336,21 +238,21 @@
   width: 100%;
   border-collapse: collapse;
   font-size: 13.5px;
-  background: var(--bg-surface, #ffffff);
-  border: 1px solid var(--border-panel, #cbd5e1);
-  border-radius: var(--radius-sm, 4px);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-panel);
+  border-radius: var(--radius-sm);
 }
 
 .matrix-table thead tr {
-  background: var(--bg-panel-header, #f4f6f7);
-  border-bottom: 2px solid var(--border-panel, #cbd5e1);
+  background: var(--bg-panel-header);
+  border-bottom: 1px solid var(--border-strong);
   text-align: center;
 }
 
-.matrix-table th, 
+.matrix-table th,
 .matrix-table td {
   padding: 9px 12px;
-  border-bottom: 1px solid var(--border-subtle, #e2e8f0);
+  border-bottom: 1px solid var(--border-color);
 }
 
 .matrix-table th.left,
@@ -359,18 +261,18 @@
 }
 
 .matrix-table tr.platform-start {
-  border-top: 1px solid var(--border-color, #d5dbdb);
+  border-top: 1px solid var(--border-strong);
 }
 
 .matrix-table tr.platform-end {
-  border-bottom: 1px solid var(--border-color, #d5dbdb);
+  border-bottom: 1px solid var(--border-strong);
 }
 
 .matrix-table td.platform-title {
   vertical-align: top;
   font-weight: 700;
-  color: var(--text-heading, #2c3e50);
-  background: var(--bg-surface-alt, #f8fafc);
+  color: var(--text-heading);
+  background: var(--bg-surface-alt);
   text-align: left;
 }
 
@@ -386,7 +288,17 @@
 .matrix-table td.no::before   { content: "❌"; }
 .matrix-table td.na::before   { content: "➖"; }
 
-/* 8. Mermaid Clickable Interactive Nodes */
+/* 7. Mermaid Diagrams (Light Surface Container) */
+.mermaid {
+  background-color: var(--bg-surface-alt);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  padding: 16px;
+  margin: 16px 0;
+  overflow-x: auto;
+  text-align: center;
+}
+
 .mermaid a {
   cursor: pointer;
   text-decoration: none;
@@ -394,8 +306,8 @@
 
 .mermaid a:hover text,
 .mermaid a:hover span {
-  fill: var(--color-primary, #3498db) !important;
-  color: var(--color-primary, #3498db) !important;
+  fill: var(--color-emerald) !important;
+  color: var(--color-emerald) !important;
   font-weight: bold;
 }
 
@@ -403,7 +315,7 @@
 .mermaid a:hover circle,
 .mermaid a:hover polygon,
 .mermaid a:hover path {
-  stroke: var(--color-primary, #3498db) !important;
+  stroke: var(--color-emerald) !important;
   stroke-width: 2.5px !important;
   transition: all 0.2s ease;
 }

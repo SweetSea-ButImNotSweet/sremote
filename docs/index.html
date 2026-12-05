@@ -12,8 +12,8 @@
   <!-- Mermaid.js via CDN -->
   <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
 
-  <!-- Highlight.js (Full bundle) with VSCode Dark Modern Theme -->
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/vs2015.min.css">
+  <!-- Highlight.js (Full bundle) with GitHub Dark Theme -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css">
   <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
 
   <!-- Dùng chung bộ CSS Flat UI của hệ thống & CSS riêng của Docs -->
@@ -33,7 +33,7 @@
     <aside class="sidebar">
       <div class="panel">
         <div class="panel-heading">
-          <div style="display: flex; align-items: center; gap: 8px;">
+          <div class="panel-heading-group">
             <span>SRemote Docs</span>
             <span class="panel-title-badge">Guides</span>
           </div>
@@ -132,10 +132,10 @@
             </div>
 
             <!-- Callout Link tới API Reference -->
-            <div class="toc-group" style="margin-top: 18px; padding: 12px; background: rgba(59, 130, 246, 0.08); border-radius: 6px; border: 1px solid rgba(59, 130, 246, 0.2);">
-              <div style="font-size: 12px; font-weight: 600; color: #2563eb; margin-bottom: 4px;">📖 Tra cứu hàm & methods?</div>
-              <div style="font-size: 11.5px; color: var(--text-muted); margin-bottom: 8px;">Xem đầy đủ bảng tham chiếu chi tiết các hàm, sự kiện và tùy chọn tại:</div>
-              <a href="api.html" class="btn btn-default btn-sm" style="display: block; text-align: center; font-weight: 600; color: #1d4ed8;">⚡ Mở Tài liệu API</a>
+            <div class="toc-api-callout">
+              <div class="toc-api-callout-title">📖 Tra cứu hàm & methods?</div>
+              <div class="toc-api-callout-desc">Xem đầy đủ bảng tham chiếu chi tiết các hàm, sự kiện và tùy chọn tại:</div>
+              <a href="api.html" class="btn btn-default btn-sm toc-api-callout-btn">⚡ Mở Tài liệu API</a>
             </div>
 
           </nav>
@@ -147,11 +147,12 @@
     <main class="main-content">
       <div class="panel">
         <div class="panel-heading">
-          <div style="display: flex; align-items: center; gap: 8px;">
-            <span id="doc-heading-title">📖 Tài liệu</span>          </div>
+          <div class="panel-heading-group">
+            <span id="doc-heading-title">📖 Tài liệu</span>
+          </div>
 
-          <div class="docs-header-btn-group" style="display: flex; align-items: center; gap: 8px;">
-            <span id="doc-rendered-badge" style="font-size: 11.5px; font-weight: normal; color: var(--text-muted);">Rendered by <strong>Marked.js</strong></span>
+          <div class="docs-header-btn-group">
+            <span id="doc-rendered-badge" class="doc-renderer-badge">Rendered by <strong>Marked.js</strong></span>
 
             <button type="button" class="btn btn-default btn-copy-url" id="btn-copy-link" title="Sao chép liên kết tài liệu này">
               <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -176,7 +177,7 @@
 
   <!-- Footer -->
   <footer class="footer">
-    <div style="max-width: 1200px; margin: 0 auto; padding: 0 20px;">
+    <div class="footer-inner">
       <p id="footer-text">
         SRemote Frame Controller &copy; 2026 sweetsea &bull; Giấy phép LGPL-3.0 &bull; Hỗ trợ mọi trình duyệt & Tampermonkey.
       </p>
