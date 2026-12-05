@@ -21,6 +21,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Added `SREMOTE_ACTIONS.SEEK_TO_LIVE` (`'seekToLive'`) to `ACTION_MATRIX` (supporting native `seekable`/`buffered` edge fallback and adapter hooks) and `MEDIA_COMMANDS` in `@sremote/userscript`.
   - Exposed `isLive()` and `seekToLive()` across `SRemoteClient`, `FluentInstance`, `FluentGroupInstance`, `@sremote/ready2use` (`remote-proxy.js`, `youtube.js`, `twitch.js`), and `@sremote/userscript`.
 
+### 🌐 Web Hub, Docs & Live Demo Rebuild
+- **Ink & Emerald Light-Only Design System**:
+  - Unified all web pages (`index.html`, `changelog.html`, `docs/`, `demo/sdkless-sandbox/`) onto shared `assets/css/tokens.css` with dark code blocks (`github-dark.min.css`), removing the legacy dark theme and Bootstrap 3/Flat 2.0 color remnants.
+  - Added copy-to-clipboard buttons for Markdown code blocks, reorganized the Code Samples Live Preview playback toolbar into two clean rows, and removed legacy/orphaned files and placeholder tables.
+
 ## [4.0.0-alpha.1] - Unreleased
 
 ### 🚀 Fluent Multi-Instance & Developer Ergonomics
