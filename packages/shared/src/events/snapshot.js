@@ -82,7 +82,9 @@ export function normalizeMediaSnapshot(raw = {}, media = null) {
   const readyState = raw.readyState ?? media?.readyState ?? 0;
   const networkState = raw.networkState ?? media?.networkState ?? 0;
   const isPaused = Boolean(raw.paused ?? true);
-  const isEnded = Boolean(raw.ended ?? false);
+  const mediaLive = typeof media?.isLive === 'function' ? media.isLive() : media?.isLive;
+  const isLive = Boolean(raw.isLive !== undefined ? raw.isLive : raw.duration === Infinity || mediaLive === true);
+  const isEnded = isLive ? false : Boolean(raw.ended ?? false);
 
   const isBuffering = Boolean(raw.isBuffering ?? (diag.isBuffering || (!isPaused && !isEnded && readyState > 0 && readyState < 3)));
   const isStalled = Boolean(raw.isStalled ?? diag.isStalled);
@@ -90,6 +92,8 @@ export function normalizeMediaSnapshot(raw = {}, media = null) {
 
   return {
     ...raw,
+    ended: isEnded,
+    isLive,
     buffered: bufferedEnd,
     bufferedRanges,
     seekableRanges,
@@ -135,6 +139,9 @@ export function captureMediaSnapshot(media) {
   const curNetworkState = media.networkState ?? 0;
   const curSrc = media.currentSrc ?? media.src ?? '';
 
+  const explicitLive = typeof media.isLive === 'function' ? media.isLive() : media.isLive;
+  const isLive = Boolean(explicitLive !== undefined ? explicitLive : rawDur === Infinity);
+
   let dur = Number.isFinite(rawDur) && rawDur > 0 ? rawDur : null;
   if (typeof media === 'object') {
     try {
@@ -166,7 +173,8 @@ export function captureMediaSnapshot(media) {
 
   return {
     paused: isPaused,
-    ended: Boolean(isEnded || (dur && dur > 0 && curTime >= dur - 0.1)),
+    ended: isLive ? false : Boolean(isEnded || (dur && dur > 0 && curTime >= dur - 0.1)),
+    isLive,
     currentTime: curTime,
     duration: dur,
     buffered: bufferedEnd,

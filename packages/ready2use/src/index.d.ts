@@ -66,6 +66,7 @@ export interface PlayerRemoteControl extends PromiseLike<PlayerRemoteControl> {
   stop(): this;
   seek(seconds: number): this;
   seekTo(seconds: number): this;
+  seekToLive(): this;
   volume(volume: number): this;
   mute(muted?: boolean): this;
   speed(rate: number): this;
@@ -83,6 +84,7 @@ export interface PlayerRemoteControl extends PromiseLike<PlayerRemoteControl> {
   isFullscreen(): boolean;
   bufferedRanges(): Array<{ start: number; end: number }>;
   seekableRanges(): Array<{ start: number; end: number }>;
+  isLive(): boolean;
 
   // Error boundary
   catch<TResult = never>(onrejected?: ((reason: any) => TResult | PromiseLike<TResult>) | undefined | null): this & Promise<any | TResult>;

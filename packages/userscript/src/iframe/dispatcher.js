@@ -11,6 +11,7 @@ export const MEDIA_COMMANDS = new Set([
   'stop',
   'seek',
   'seekto',
+  'seektolive',
   'currenttime',
   'volume',
   'muted',

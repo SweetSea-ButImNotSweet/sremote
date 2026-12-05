@@ -199,6 +199,10 @@ export class FluentInstance {
     return this._enqueue('seekTo', time);
   }
 
+  seekToLive() {
+    return this._enqueue('seekToLive');
+  }
+
   volume(val) {
     return this._enqueue('volume', val);
   }
@@ -278,6 +282,10 @@ export class FluentInstance {
     return Array.isArray(st?.seekableRanges) ? st.seekableRanges : [];
   }
 
+  isLive() {
+    return Boolean(this.state?.isLive);
+  }
+
   capabilities() {
     const target = this.resolveTarget();
     return this.client.capabilities(target);
@@ -331,11 +339,12 @@ export class FluentInstance {
 
   on(event, handler) {
     if (typeof handler !== 'function') return () => {};
+    const evKey = String(event || '').toLowerCase().trim();
 
-    let wrappedMap = this._scopedListeners.get(event);
+    let wrappedMap = this._scopedListeners.get(evKey);
     if (!wrappedMap) {
       wrappedMap = new Map();
-      this._scopedListeners.set(event, wrappedMap);
+      this._scopedListeners.set(evKey, wrappedMap);
     }
 
     const wrappedHandler = payload => {
@@ -345,7 +354,7 @@ export class FluentInstance {
     };
 
     wrappedMap.set(handler, wrappedHandler);
-    const unbind = this.client.on(event, wrappedHandler, this.options.key);
+    const unbind = this.client.on(evKey, wrappedHandler, this.options.key);
 
     return () => {
       unbind();
@@ -354,24 +363,25 @@ export class FluentInstance {
   }
 
   off(event, handler) {
-    const wrappedMap = this._scopedListeners.get(event);
+    const evKey = String(event || '').toLowerCase().trim();
+    const wrappedMap = this._scopedListeners.get(evKey);
     if (wrappedMap) {
       if (handler) {
         const wrappedHandler = wrappedMap.get(handler);
         if (wrappedHandler) {
-          this.client.off(event, wrappedHandler);
+          this.client.off(evKey, wrappedHandler);
           wrappedMap.delete(handler);
         } else {
-          this.client.off(event, handler);
+          this.client.off(evKey, handler);
         }
       } else {
         for (const wrappedHandler of wrappedMap.values()) {
-          this.client.off(event, wrappedHandler);
+          this.client.off(evKey, wrappedHandler);
         }
         wrappedMap.clear();
       }
     } else {
-      this.client.off(event, handler);
+      this.client.off(evKey, handler);
     }
   }
 }

@@ -48,6 +48,7 @@ export interface TimeRangeSegmentDTO {
 export interface SRemoteMediaState {
   paused: boolean;
   ended?: boolean;
+  isLive?: boolean;
   currentTime: number;
   duration: number | null;
   buffered?: number;
@@ -110,6 +111,8 @@ export interface SRemoteEventPayload {
   [key: string]: any;
 }
 
+export type SRemoteEventDialect = 'html5' | 'sremote' | 'vivid';
+
 export type SRemoteEventHandler = (data: any) => void;
 
 export declare const SREMOTE_EVENTS: {
@@ -129,6 +132,7 @@ export declare const SREMOTE_ACTIONS: {
   readonly STOP: 'stop';
   readonly SEEK: 'seek';
   readonly SEEK_TO: 'seekTo';
+  readonly SEEK_TO_LIVE: 'seekToLive';
   readonly CURRENT_TIME: 'currentTime';
   readonly VOLUME: 'volume';
   readonly MUTE: 'muted';
@@ -347,6 +351,12 @@ export declare function createCmd(action: string, value?: any, meta?: any, id?: 
 export declare function createCmdAck(cmdId: string, success?: boolean, result?: any, error?: any, meta?: any): SRemoteEnvelope;
 export declare const createCommand: typeof createCmd;
 export declare const createCommandAck: typeof createCmdAck;
+export declare const DEFAULT_EVENT_DIALECT: SRemoteEventDialect;
+export declare const EVENT_DIALECTS: readonly SRemoteEventDialect[];
+export declare function normalizeDialect(dialect?: string): SRemoteEventDialect;
+export declare function resolveCanonicalEvents(eventName: string, dialect?: SRemoteEventDialect): string[];
+export declare function toDialectEvent(canonicalEvent: string, dialect?: SRemoteEventDialect): string;
+
 export declare function createEventEnvelope(eventName: string, payload?: any, meta?: any): SRemoteEnvelope;
 export declare function parseEnvelope(raw: any, namespace?: string): SRemoteEnvelope | null;
 

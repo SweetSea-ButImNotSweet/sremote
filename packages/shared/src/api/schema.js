@@ -11,6 +11,8 @@ export const API_SPEC = Object.freeze({
     stop: { action: 'stop', type: 'command', args: ['targetOrId', 'key'] },
     seek: { action: 'seek', type: 'command_value', args: ['offset', 'targetOrId', 'key'] },
     seekTo: { action: 'currentTime', type: 'command_value', args: ['time', 'targetOrId', 'key'] },
+    seekToLive: { action: 'seekToLive', type: 'command', args: ['targetOrId', 'key'] },
+    isLive: { type: 'handler', handler: 'isLive', args: ['targetOrId', 'key'] },
     volume: { action: 'volume', type: 'command_value', args: ['vol', 'targetOrId', 'key'] },
     mute: { action: 'muted', type: 'command_value', args: ['muted', 'targetOrId', 'key'] },
     speed: { action: 'speed', type: 'command_value', args: ['rate', 'targetOrId', 'key'] },

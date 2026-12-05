@@ -69,7 +69,7 @@ for (const [key, val] of Object.entries(SREMOTE_EVENTS)) {
 
 // 5. Check Options & Config interfaces
 console.log('Checking Config Properties & Options...');
-const expectedOptions = ['fallbackToDom', 'timeout', 'passkey', 'treatAlmostEndAsEnd', 'trackParent', 'multiMode', 'target', 'key', 'css'];
+const expectedOptions = ['fallbackToDom', 'timeout', 'passkey', 'treatAlmostEndAsEnd', 'trackParent', 'multiMode', 'target', 'key', 'css', 'eventDialect'];
 
 for (const opt of expectedOptions) {
   checkItem('Client/Hello Option', opt, true, false);

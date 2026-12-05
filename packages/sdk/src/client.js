@@ -6,11 +6,18 @@ import { DriverCache } from './driver-cache.js';
 import { FluentInstance } from './fluent/instance.js';
 import { FluentGroupInstance } from './fluent/group.js';
 import { showInstallModal } from './ui/install-modal.js';
-import { logger, ConnectionManager, HierarchicalFSM, setGlobalLogLevel, getGlobalLogLevel } from '@sremote/shared';
+import { logger, ConnectionManager, HierarchicalFSM, setGlobalLogLevel, getGlobalLogLevel, normalizeDialect, resolveCanonicalEvents, toDialectEvent } from '@sremote/shared';
 
 export class SRemoteClient {
   constructor(options = {}) {
-    this.options = { fallbackToDom: true, timeout: 2000, passkey: null, driverPriority: ['adapter', 'mediasession', 'dom', 'bridge'], ...options };
+    this.options = {
+      fallbackToDom: true,
+      timeout: 2000,
+      passkey: null,
+      driverPriority: ['adapter', 'mediasession', 'dom', 'bridge'],
+      ...options,
+      eventDialect: normalizeDialect(options.eventDialect),
+    };
 
     const initialLogLevel = typeof this.options.logLevel === 'number' ? this.options.logLevel : this.options.debug ? logger.LEVELS.DEBUG : undefined;
 
@@ -672,6 +679,24 @@ export class SRemoteClient {
     return Array.isArray(st?.seekableRanges) ? st.seekableRanges : [];
   }
 
+  isLive(targetOrId = null) {
+    const st = this.status(typeof targetOrId === 'string' ? targetOrId : undefined);
+    return Boolean(st?.isLive);
+  }
+
+  async seekToLive(targetOrId = null, key = null) {
+    return this.execute('seekToLive', undefined, { targetId: targetOrId, passkey: key });
+  }
+
+  getEventDialect() {
+    return this.options.eventDialect;
+  }
+
+  setEventDialect(dialect) {
+    this.options.eventDialect = normalizeDialect(dialect);
+    return this.options.eventDialect;
+  }
+
   async load(source) {
     return this.execute('load', source);
   }
@@ -780,26 +805,34 @@ export class SRemoteClient {
   }
 
   _setupInternalEventHub() {
-    this._eventListeners = new Map(); // event -> Set of { handler, key }
+    this._eventListeners = new Map(); // canonicalEvent -> Set of { handler, key, registeredEvent }
 
     // Central dispatching function
     this._dispatchClientEvent = (event, payload) => {
-      const ev = String(event || '').toLowerCase();
+      const canonicalEv = String(event || '').toLowerCase();
+      const dialectEv = toDialectEvent(canonicalEv, this.options.eventDialect);
 
-      const listeners = this._eventListeners.get(ev);
+      const listeners = this._eventListeners.get(canonicalEv);
       if (listeners) {
         for (const entry of Array.from(listeners)) {
           try {
-            entry.handler(payload);
+            const emittedPayload =
+              typeof payload === 'object' && payload !== null
+                ? { ...payload, event: entry.registeredEvent || dialectEv, canonicalEvent: canonicalEv }
+                : payload;
+            entry.handler(emittedPayload);
           } catch (err) {
-            this.logger.warn(`Error in '${ev}' event handler:`, err);
+            this.logger.warn(`Error in '${canonicalEv}' event handler:`, err);
           }
         }
       }
 
       const wildcardListeners = this._eventListeners.get('*');
       if (wildcardListeners) {
-        const starPayload = typeof payload === 'object' && payload !== null ? { ...payload, event: ev } : { event: ev, value: payload };
+        const starPayload =
+          typeof payload === 'object' && payload !== null
+            ? { ...payload, event: dialectEv, canonicalEvent: canonicalEv }
+            : { event: dialectEv, canonicalEvent: canonicalEv, value: payload };
         for (const entry of Array.from(wildcardListeners)) {
           try {
             entry.handler(starPayload);
@@ -860,13 +893,16 @@ export class SRemoteClient {
   on(event, handler, key) {
     if (typeof handler !== 'function') return () => {};
     this.logger.debug(`Listening to event: ${event}`);
-    const ev = String(event || '').toLowerCase();
+    const registeredEvent = String(event || '').toLowerCase().trim();
+    const canonicalEvents = resolveCanonicalEvents(registeredEvent, this.options.eventDialect);
 
-    if (!this._eventListeners.has(ev)) {
-      this._eventListeners.set(ev, new Set());
+    const entry = { handler, key: key || this.options.passkey, registeredEvent };
+    for (const canonicalEv of canonicalEvents) {
+      if (!this._eventListeners.has(canonicalEv)) {
+        this._eventListeners.set(canonicalEv, new Set());
+      }
+      this._eventListeners.get(canonicalEv).add(entry);
     }
-    const entry = { handler, key: key || this.options.passkey };
-    this._eventListeners.get(ev).add(entry);
 
     // If userscript is active and not yet connected to hub, sync it
     if (this.bridgeDriver.isAvailable()) {
@@ -884,10 +920,15 @@ export class SRemoteClient {
     // Sticky replay check from active drivers (only when Userscript bridge is not active,
     // since the Userscript host already performs sticky replay natively)
     try {
-      if ((ev === 'state' || ev === 'accept' || ev === '*') && !this.bridgeDriver.isAvailable()) {
+      if ((registeredEvent === 'state' || registeredEvent === 'accept' || registeredEvent === '*') && !this.bridgeDriver.isAvailable()) {
         const curStatus = this.status();
         if (curStatus) {
-          const replayPayload = { event: ev === '*' ? 'state' : ev, state: curStatus, source: 'cache-replay', instanceId: this.domDriver?.lastActiveInstanceId || 'dom-media' };
+          const replayPayload = {
+            event: registeredEvent === '*' ? 'state' : registeredEvent,
+            state: curStatus,
+            source: 'cache-replay',
+            instanceId: this.domDriver?.lastActiveInstanceId || 'dom-media',
+          };
           setTimeout(() => {
             try {
               handler(replayPayload);
@@ -902,17 +943,30 @@ export class SRemoteClient {
 
   off(event, handler) {
     this.logger.debug(`Unlistening event: ${event}`);
-    const ev = String(event || '').toLowerCase();
-    const set = this._eventListeners.get(ev);
-    if (set) {
-      if (handler) {
-        for (const entry of Array.from(set)) {
-          if (entry.handler === handler) {
-            set.delete(entry);
+    const registeredEvent = String(event || '').toLowerCase().trim();
+    const canonicalEvents = resolveCanonicalEvents(registeredEvent, this.options.eventDialect);
+
+    for (const canonicalEv of canonicalEvents) {
+      const set = this._eventListeners.get(canonicalEv);
+      if (set) {
+        if (handler) {
+          for (const entry of Array.from(set)) {
+            if (entry.handler === handler) {
+              set.delete(entry);
+            }
           }
+        } else {
+          set.clear();
         }
-      } else {
-        set.clear();
+      }
+    }
+
+    // Also scan across buckets in case setEventDialect() changed between on() and off()
+    for (const set of this._eventListeners.values()) {
+      for (const entry of Array.from(set)) {
+        if (entry.registeredEvent === registeredEvent && (!handler || entry.handler === handler)) {
+          set.delete(entry);
+        }
       }
     }
   }

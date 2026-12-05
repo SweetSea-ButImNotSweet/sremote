@@ -38,6 +38,8 @@
 | :---: | :--- | :--- | :--- | :--- | :--- |
 | 10 | **Tua tương đối** | `remote.seek(offset)` | `adapter.seek(offset)` (hoặc helper `seek(adapter)`) | `SREMOTE_ACTIONS.SEEK` (`'seek'`) | `el.currentTime = clamp(0, dur, el.currentTime + offset)` |
 | 11 | **Tua tuyệt đối** | `remote.seekTo(sec)` | `adapter.setCurrentTime(sec)` | `SREMOTE_ACTIONS.SEEK_TO` (`'seekTo'`) / `CURRENT_TIME` | Gán `el.currentTime = clamp(0, dur, sec)` |
+| 11b | **Nhảy về mốc Live** | `remote.seekToLive()` | `adapter.seekToLive()` | `SREMOTE_ACTIONS.SEEK_TO_LIVE` (`'seekToLive'`) | Gán `el.currentTime = seekable.end(last)` (fallback `buffered.end`) |
+| 11c | **Kiểm tra Live Stream** | `remote.isLive()` / `remote.state.isLive` | `adapter.isLive()` | `captureMediaSnapshot()` đọc `duration === Infinity` | Trả về `boolean` (`isLive`) |
 | 12 | **Đọc thời gian hiện tại** | `remote.state.currentTime` | `adapter.getCurrentTime()` | Snapshot state cache / `el.currentTime` | Đọc descriptor `el.currentTime` |
 | 13 | **Đọc tổng thời lượng** | `remote.state.duration` | `adapter.getDuration()` | Snapshot state cache / `el.duration` | Đọc descriptor `el.duration` |
 
@@ -100,7 +102,7 @@
 
 | STT | Chức Năng | Public User Interface (Clean Fluent) | Adapter Interface (`SRemoteCustomAdapter`) | Private / Internal Driver Interface | Ghi Chú Cơ Chế |
 | :---: | :--- | :--- | :--- | :--- | :--- |
-| 32 | **Đăng ký sự kiện** | `remote.on(evt, handler)` / `sremote.on(...)` | `adapter.emit(evt, payload)` | `events.bind(target, handler)` / `instanceManager.globalEventListeners` | Tự động bắt `sremote:state-change`, `play`, `pause`, `timeupdate`, v.v. |
+| 32 | **Đăng ký sự kiện** | `remote.on(evt, handler)` / `sremote.on(...)` | `adapter.emit(evt, payload)` | `events.bind(target, handler)` / `resolveCanonicalEvents(evt, eventDialect)` | Hỗ trợ zero-config 3 dialect (`html5` / `sremote` / `vivid`) qua `createSRemote({ eventDialect })` |
 | 33 | **Hủy đăng ký sự kiện** | `remote.off(evt, handler)` / `sremote.off(...)` | Không yêu cầu | Hủy handler khỏi `WeakMap` / `Map` | Gỡ bỏ listener để tránh memory leak |
 | 34 | **Discovery Handshake** | `await sremote.hello(options)` | Nhận sự kiện handshake | `SREMOTE_STORAGE_KEYS.HELLO_SEQ` + `postMessage` | Bắt tay hai chiều giữa parent window và child iframe/userscript |
 | 35 | **Đăng ký Adapter** | `sremote.adapters.register(adapter, id)` | Truyền adapter tuân thủ contract | `adapterDriver.register(adapter, id)` | Đăng ký adapter với độ ưu tiên cao nhất trong pipeline |

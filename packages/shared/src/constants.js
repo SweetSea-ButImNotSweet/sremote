@@ -13,6 +13,7 @@ export const SREMOTE_ACTIONS = {
   STOP: 'stop',
   SEEK: 'seek',
   SEEK_TO: 'seekTo',
+  SEEK_TO_LIVE: 'seekToLive',
   CURRENT_TIME: 'currentTime',
   VOLUME: 'volume',
   MUTE: 'muted',

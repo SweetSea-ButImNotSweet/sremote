@@ -128,6 +128,9 @@ export function normalizeActionKey(action) {
     case 'currenttime':
     case 'seekto':
       return 'seekto';
+    case 'seektolive':
+    case 'seek_to_live':
+      return 'seektolive';
     case 'muted':
     case 'mute':
       return 'mute';
@@ -342,6 +345,69 @@ export const ACTION_MATRIX = {
     },
     mediaSessionAction: 'seekto',
     eventsToEmit: () => [{ event: 'seeking' }, { event: 'seeked' }],
+  },
+
+  seektolive: {
+    executeAdapter: async targetAdapter => {
+      if (typeof targetAdapter.seekToLive === 'function') {
+        const res = await targetAdapter.seekToLive();
+        return { handled: true, result: res ?? true };
+      }
+      const canSeekTo = typeof targetAdapter.seekTo === 'function' || typeof targetAdapter.setCurrentTime === 'function';
+      if (canSeekTo) {
+        const state = typeof targetAdapter.getState === 'function' ? targetAdapter.getState() : null;
+        const seekable = Array.isArray(state?.seekableRanges) ? state.seekableRanges : [];
+        const buffered = Array.isArray(state?.bufferedRanges) ? state.bufferedRanges : [];
+        let edge = null;
+        if (seekable.length > 0) {
+          edge = seekable[seekable.length - 1].end;
+        } else if (buffered.length > 0) {
+          edge = buffered[buffered.length - 1].end;
+        } else if (Number.isFinite(state?.duration) && state.duration > 0) {
+          edge = state.duration;
+        }
+        if (Number.isFinite(edge) && edge >= 0) {
+          if (typeof targetAdapter.seekTo === 'function') {
+            await targetAdapter.seekTo(edge);
+          } else {
+            await targetAdapter.setCurrentTime(edge);
+          }
+          return { handled: true, result: true };
+        }
+      }
+      return { handled: false };
+    },
+    polyfill: null,
+    executeNative: async mediaElement => {
+      let edge = null;
+      const seekable = getNativeMediaProp(mediaElement, 'seekable', null);
+      if (seekable && seekable.length > 0) {
+        try {
+          edge = seekable.end(seekable.length - 1);
+        } catch {}
+      }
+      if (!Number.isFinite(edge)) {
+        const buffered = getNativeMediaProp(mediaElement, 'buffered', null);
+        if (buffered && buffered.length > 0) {
+          try {
+            edge = buffered.end(buffered.length - 1);
+          } catch {}
+        }
+      }
+      if (!Number.isFinite(edge)) {
+        const dur = getNativeMediaProp(mediaElement, 'duration', null);
+        if (Number.isFinite(dur) && dur > 0) {
+          edge = dur;
+        }
+      }
+      if (Number.isFinite(edge) && edge >= 0) {
+        setNativeMediaProp(mediaElement, 'currentTime', edge);
+        return { handled: true, result: true };
+      }
+      return { handled: false };
+    },
+    mediaSessionAction: null,
+    eventsToEmit: () => [{ event: 'seeked' }],
   },
 
   // ----------------------------------------------------

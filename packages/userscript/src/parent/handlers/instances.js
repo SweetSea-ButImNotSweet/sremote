@@ -214,6 +214,11 @@ export function createInstancesHandlers({ instanceManager, transportManager = nu
     return Array.isArray(st?.seekableRanges) ? st.seekableRanges : [];
   };
 
+  const isLive = (instanceId, key) => {
+    const st = getStatus(instanceId, key);
+    return Boolean(st?.isLive);
+  };
+
   return {
     assignIframeId,
     getIframeElement,
@@ -230,6 +235,7 @@ export function createInstancesHandlers({ instanceManager, transportManager = nu
     isFullscreen,
     bufferedRanges,
     seekableRanges,
+    isLive,
     removeInstance,
   };
 }

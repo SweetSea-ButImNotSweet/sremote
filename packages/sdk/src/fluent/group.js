@@ -206,6 +206,10 @@ export class FluentGroupInstance {
     return this._enqueue('exitFullscreen');
   }
 
+  seekToLive() {
+    return this._enqueue('seekToLive');
+  }
+
   load(source) {
     return this._enqueue('load', source);
   }

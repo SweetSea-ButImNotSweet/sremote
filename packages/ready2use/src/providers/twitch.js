@@ -128,9 +128,23 @@ export class TwitchProvider extends BaseProvider {
           player.setChannel?.(source.channel);
         }
       },
+      isLive() {
+        return isLive;
+      },
+      seekToLive() {
+        if (player) {
+          const dur = player.getDuration ? Number(player.getDuration()) : 0;
+          if (Number.isFinite(dur) && dur > 0 && typeof player.seek === 'function') {
+            player.seek(dur);
+          } else {
+            player.play?.();
+          }
+        }
+      },
       getState() {
         return {
           paused: player?.isPaused ? player.isPaused() : true,
+          isLive,
           currentTime: player?.getCurrentTime ? player.getCurrentTime() : 0,
           duration: player?.getDuration ? player.getDuration() : 0,
           volume: player?.getVolume ? player.getVolume() : 1,

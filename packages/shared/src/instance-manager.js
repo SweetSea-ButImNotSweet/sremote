@@ -1,5 +1,6 @@
 import { createLogger, LOG_LEVELS } from './logger.js';
 import { TIMEUPDATE_LOG_THROTTLE_MS } from './events/constants.js';
+import { resolveCanonicalEvents } from './events/dialect.js';
 
 /**
  * Generates a unique instance identifier.
@@ -151,9 +152,12 @@ export function createInstanceManager(options = {}) {
       lastStateData = { ...payload, event: ev };
     }
 
+    const invoked = new Set();
     const triggerHandlers = targetMap => {
       if (!targetMap) return;
       for (const fn of targetMap) {
+        if (invoked.has(fn)) continue;
+        invoked.add(fn);
         try {
           fn(payload);
         } catch (e) {
@@ -180,20 +184,33 @@ export function createInstanceManager(options = {}) {
     }
   }
 
+  function resolveListenerKeys(event) {
+    const rawEv = String(event || '').toLowerCase().trim();
+    const isPrefixed = rawEv.startsWith('sremote:');
+    const ev = rawEv.replace(/^sremote:/, '');
+    const canonicals = isPrefixed ? [ev] : resolveCanonicalEvents(ev, 'html5');
+    const keys = new Set(canonicals);
+    if (isPrefixed || ev === 'ready') {
+      keys.add(ev);
+    }
+    return { ev, keys };
+  }
+
   function on(event, handler) {
     if (typeof handler !== 'function') return () => {};
-    const rawEv = String(event || '').toLowerCase();
-    const ev = rawEv.replace(/^sremote:/, '');
-    const fullEv = `sremote:${ev}`;
+    const { ev, keys } = resolveListenerKeys(event);
 
     const addListener = key => {
       if (!globalEventListeners.has(key)) globalEventListeners.set(key, new Set());
       globalEventListeners.get(key).add(handler);
     };
 
-    addListener(ev);
-    if (fullEv !== ev) {
-      addListener(fullEv);
+    for (const k of keys) {
+      addListener(k);
+      const fullK = `sremote:${k}`;
+      if (fullK !== k) {
+        addListener(fullK);
+      }
     }
 
     // Sticky replay for accept / wildcard
@@ -224,9 +241,7 @@ export function createInstanceManager(options = {}) {
   }
 
   function off(event, handler) {
-    const rawEv = String(event || '').toLowerCase();
-    const ev = rawEv.replace(/^sremote:/, '');
-    const fullEv = `sremote:${ev}`;
+    const { keys } = resolveListenerKeys(event);
 
     const removeListener = key => {
       const set = globalEventListeners.get(key);
@@ -236,8 +251,10 @@ export function createInstanceManager(options = {}) {
       }
     };
 
-    removeListener(ev);
-    removeListener(fullEv);
+    for (const k of keys) {
+      removeListener(k);
+      removeListener(`sremote:${k}`);
+    }
   }
 
   function pauseOthersExcept(activeInstanceId) {

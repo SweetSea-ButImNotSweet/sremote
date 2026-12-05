@@ -186,6 +186,25 @@ export function createRemoteProxy(adapter, sremoteClient = null, instanceId = nu
       });
     }
 
+    seekToLive() {
+      return this._enqueue(() => {
+        if (typeof safeAdapter.seekToLive === 'function') return safeAdapter.seekToLive();
+        const seekable = this.seekableRanges();
+        const buffered = this.bufferedRanges();
+        const edge =
+          seekable.length > 0
+            ? seekable[seekable.length - 1].end
+            : buffered.length > 0
+              ? buffered[buffered.length - 1].end
+              : this.state?.duration;
+        if (Number.isFinite(edge) && edge > 0) {
+          if (typeof safeAdapter.seekTo === 'function') return safeAdapter.seekTo(edge);
+          if (typeof safeAdapter.setCurrentTime === 'function') return safeAdapter.setCurrentTime(edge);
+        }
+        return Promise.resolve();
+      });
+    }
+
     volume(val) {
       return this._enqueue(() => {
         if (typeof safeAdapter.setVolume === 'function') return safeAdapter.setVolume(val);
@@ -310,6 +329,10 @@ export function createRemoteProxy(adapter, sremoteClient = null, instanceId = nu
 
     seekableRanges() {
       return Array.isArray(this.state?.seekableRanges) ? this.state.seekableRanges : [];
+    }
+
+    isLive() {
+      return Boolean(this.state?.isLive);
     }
   }
 

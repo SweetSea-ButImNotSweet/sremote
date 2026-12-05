@@ -153,10 +153,10 @@ export class YouTubeProvider extends BaseProvider {
     });
   }
 
-  createAdapter(player) {
+  createAdapter(player, context) {
     const YT = typeof window !== 'undefined' ? window.YT : null;
 
-    let lastKnownState = { paused: true, ended: false, currentTime: 0, duration: 0, volume: 1, muted: false, playbackRate: 1 };
+    let lastKnownState = { paused: true, ended: false, isLive: false, currentTime: 0, duration: 0, volume: 1, muted: false, playbackRate: 1 };
     let timeupdateTimer = null;
     let isSeeking = false;
     let lastReportedTime = 0;
@@ -167,12 +167,31 @@ export class YouTubeProvider extends BaseProvider {
       return isStatePlaying(player.getPlayerState(), YT);
     };
 
+    const detectIsLive = () => {
+      try {
+        if (context?.options?.isLive !== undefined) {
+          return Boolean(context.options.isLive);
+        }
+        const videoData = player?.getVideoData?.();
+        if (videoData && typeof videoData.isLive === 'boolean') {
+          return videoData.isLive;
+        }
+        const dur = player?.getDuration ? player.getDuration() : 0;
+        const cur = player?.getCurrentTime ? player.getCurrentTime() : 0;
+        return dur === Infinity || (dur === 0 && cur > 0 && isPlaying());
+      } catch {
+        return false;
+      }
+    };
+
     const updateStateSnapshot = () => {
       try {
         if (player && typeof player.getPlayerState === 'function') {
           const pState = player.getPlayerState();
+          const live = detectIsLive();
           lastKnownState.paused = !isPlaying();
-          lastKnownState.ended = pState === 0;
+          lastKnownState.isLive = live;
+          lastKnownState.ended = live ? false : pState === 0;
           lastKnownState.currentTime = player.getCurrentTime ? player.getCurrentTime() : 0;
           lastKnownState.duration = player.getDuration ? player.getDuration() : 0;
           lastKnownState.volume = player.getVolume ? player.getVolume() / 100 : 1;
@@ -254,6 +273,22 @@ export class YouTubeProvider extends BaseProvider {
       },
       setCurrentTime(seconds) {
         this.seekTo(seconds);
+      },
+      isLive() {
+        return detectIsLive();
+      },
+      seekToLive() {
+        if (player && typeof player.seekTo === 'function') {
+          const liveEdge = player.getDuration ? Number(player.getDuration()) : 0;
+          if (Number.isFinite(liveEdge) && liveEdge > 0) {
+            isSeeking = true;
+            const state = { ...updateStateSnapshot(), currentTime: liveEdge };
+            adapter.emit?.('seeking', { state });
+            player.seekTo(liveEdge, true);
+          } else {
+            player.playVideo?.();
+          }
+        }
       },
       getCurrentTime() {
         return player && typeof player.getCurrentTime === 'function' ? player.getCurrentTime() : 0;
