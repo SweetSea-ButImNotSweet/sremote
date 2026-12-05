@@ -769,54 +769,10 @@
     }
   }
 
-  /**
-   * Setup copy-to-clipboard handler for sample URLs section.
-   */
-  function setupSampleUrlsSection() {
-    const copyButtons = document.querySelectorAll('.btn-copy');
-    copyButtons.forEach(btn => {
-      btn.addEventListener('click', async () => {
-        const targetId = btn.getAttribute('data-target');
-        const codeEl = document.getElementById(targetId);
-        if (!codeEl) return;
-
-        const textToCopy = codeEl.textContent.trim();
-        try {
-          if (navigator.clipboard && navigator.clipboard.writeText) {
-            await navigator.clipboard.writeText(textToCopy);
-          } else {
-            // Fallback for older browsers / non-HTTPS local contexts
-            const textarea = document.createElement('textarea');
-            textarea.value = textToCopy;
-            textarea.style.position = 'fixed';
-            textarea.style.opacity = '0';
-            document.body.appendChild(textarea);
-            textarea.select();
-            document.execCommand('copy');
-            document.body.removeChild(textarea);
-          }
-
-          const originalText = btn.textContent;
-          const copiedText = window.i18n?.t('samples.copied') || 'Copied!';
-          btn.textContent = copiedText;
-          btn.classList.add('copied');
-
-          setTimeout(() => {
-            btn.textContent = window.i18n?.t('samples.btn_copy') || originalText;
-            btn.classList.remove('copied');
-          }, 1800);
-        } catch (err) {
-          console.warn('[SRemote Demo] Failed to copy sample URL:', err);
-        }
-      });
-    });
-  }
-
   // Initialize
   document.addEventListener('DOMContentLoaded', () => {
     setupSRemoteListener();
     setupGlobalToolbar();
-    setupSampleUrlsSection();
 
     // Listen for language changes and refresh all slots dynamic content
     window.i18n?.onLanguageChange(() => {

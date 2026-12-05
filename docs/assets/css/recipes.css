@@ -265,6 +265,17 @@
   color: var(--text-heading);
 }
 
+.preview-status-badge {
+  font-size: 11.5px;
+  font-family: var(--font-mono);
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: var(--radius-sm);
+  background: var(--color-emerald-soft);
+  color: var(--color-emerald-hover);
+  border: 1px solid var(--color-emerald-border);
+}
+
 .player-container {
   background: #09090b;
   border-radius: var(--radius-md);
@@ -285,9 +296,7 @@
 
 .control-toolbar {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: flex-start;
+  flex-direction: column;
   gap: 6px;
   margin-top: 10px;
   padding: 8px 10px;
@@ -296,10 +305,14 @@
   border-radius: var(--radius-sm);
 }
 
-.control-toolbar .btn-group {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
+.control-toolbar-row {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  width: 100%;
+}
+
+.control-toolbar-row .btn {
   width: 100%;
 }
 
