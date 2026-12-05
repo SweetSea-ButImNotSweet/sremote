@@ -139,6 +139,7 @@ export function normalizeActionKey(action) {
     case 'speed':
       return 'speed';
     case 'pip':
+      return 'pip';
     case 'enterpip':
       return 'enterpip';
     case 'exitpip':
@@ -553,13 +554,25 @@ export const ACTION_MATRIX = {
   // ----------------------------------------------------
   enterpip: {
     executeAdapter: async targetAdapter => {
-      if (typeof targetAdapter.requestPip === 'function') {
-        const res = await targetAdapter.requestPip(true);
-        return { handled: true, result: res ?? true };
-      }
-      if (typeof targetAdapter.pip === 'function') {
-        const res = await targetAdapter.pip(true);
-        return { handled: true, result: res ?? true };
+      try {
+        if (typeof targetAdapter.requestPip === 'function') {
+          const res = await targetAdapter.requestPip(true);
+          return { handled: true, result: res ?? true };
+        }
+        if (typeof targetAdapter.pip === 'function') {
+          const res = await targetAdapter.pip(true);
+          return { handled: true, result: res ?? true };
+        }
+      } catch (err) {
+        if (err?.name === 'NotAllowedError') {
+          return {
+            handled: false,
+            error: 'NOT_ALLOWED_ERROR',
+            requiresUserGesture: true,
+            message: err?.message || 'Picture-in-Picture requires a direct user gesture inside the player frame',
+          };
+        }
+        throw err;
       }
       return { handled: false };
     },
@@ -570,8 +583,20 @@ export const ACTION_MATRIX = {
           throw new Error('[sremote:action] Element must be <video> for picture-in-picture');
         }
         if (document.pictureInPictureElement !== mediaElement && mediaElement.requestPictureInPicture) {
-          const res = await mediaElement.requestPictureInPicture();
-          return { handled: true, result: res ?? true };
+          try {
+            const res = await mediaElement.requestPictureInPicture();
+            return { handled: true, result: res ?? true };
+          } catch (err) {
+            if (err?.name === 'NotAllowedError') {
+              return {
+                handled: false,
+                error: 'NOT_ALLOWED_ERROR',
+                requiresUserGesture: true,
+                message: err?.message || 'Picture-in-Picture requires a direct user gesture inside the player frame',
+              };
+            }
+            throw err;
+          }
         }
       }
       return { handled: true, result: true };
@@ -601,6 +626,29 @@ export const ACTION_MATRIX = {
     },
     mediaSessionAction: null,
     eventsToEmit: () => [{ event: 'leavepictureinpicture' }],
+  },
+
+  pip: {
+    executeAdapter: async (targetAdapter, actionPayload) => {
+      const state = typeof targetAdapter.getState === 'function' ? targetAdapter.getState() : null;
+      const isInPip = Boolean(state?.pictureInPicture || (typeof document !== 'undefined' && document.pictureInPictureElement));
+      const shouldEnter = typeof actionPayload === 'boolean' ? actionPayload : !isInPip;
+      const subAction = shouldEnter ? ACTION_MATRIX.enterpip : ACTION_MATRIX.exitpip;
+      return subAction.executeAdapter(targetAdapter, actionPayload);
+    },
+    polyfill: null,
+    executeNative: async (mediaElement, actionPayload) => {
+      const isInPip = typeof document !== 'undefined' && Boolean(document.pictureInPictureElement);
+      const shouldEnter = typeof actionPayload === 'boolean' ? actionPayload : !isInPip;
+      const subAction = shouldEnter ? ACTION_MATRIX.enterpip : ACTION_MATRIX.exitpip;
+      return subAction.executeNative(mediaElement, actionPayload);
+    },
+    mediaSessionAction: null,
+    eventsToEmit: (_res, actionPayload) => {
+      const isInPip = typeof document !== 'undefined' && Boolean(document.pictureInPictureElement);
+      const shouldEnter = typeof actionPayload === 'boolean' ? actionPayload : isInPip;
+      return [{ event: shouldEnter ? 'enterpictureinpicture' : 'leavepictureinpicture' }];
+    },
   },
 
   // ----------------------------------------------------

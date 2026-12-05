@@ -28,8 +28,8 @@ Expand SRemote beyond browser tabs into hybrid desktop applications.
 
 - [ ] **`@sremote/desktop` Package**:
   - Dedicated helpers and adapters for desktop webview containers:
-    - **Electron**: Interceptors and preload scripts leveraging `webContents.executeJavaScript` / `session.webRequest` to bypass CORS and iframe barriers natively.
-    - **Tauri**: IPC bridge leveraging custom Webview windows and native event emitters.
+    - **Electron**: Interceptors and preload scripts leveraging `webContents.executeJavaScript` / `session.webRequest` to bypass CORS and iframe barriers natively (needs dedicated handling for PiP and Fullscreen cases later).
+    - **Tauri**: IPC bridge leveraging custom Webview windows and native event emitters (needs dedicated handling for PiP and Fullscreen cases later).
 - [ ] **Starter Templates & Recipes**:
   - Ready-to-use desktop dashboard examples managing multi-stream media playback.
 
