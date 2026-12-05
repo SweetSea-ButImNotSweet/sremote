@@ -203,13 +203,18 @@ export function initParentController() {
     const normAction = String(action || '').toLowerCase();
     if (normAction === 'enterfullscreen' || normAction === 'exitfullscreen' || normAction === 'fullscreen') {
       const iframeEl = target?.iframeEl || (targetId ? assignedIframeIdMap.get(targetId) : null);
-      const shouldEnter = normAction === 'enterfullscreen' || (normAction === 'fullscreen' && (typeof value === 'boolean' ? value : !(typeof document !== 'undefined' && document.fullscreenElement)));
+      const shouldEnter =
+        normAction === 'enterfullscreen' ||
+        (normAction === 'fullscreen' && (typeof value === 'boolean' ? value : !(typeof document !== 'undefined' && document.fullscreenElement)));
 
       if (shouldEnter && iframeEl) {
         try {
           if (!iframeEl.hasAttribute('allowfullscreen')) iframeEl.setAttribute('allowfullscreen', '');
           const curAllow = iframeEl.getAttribute('allow') || '';
-          const tokens = curAllow.split(';').map(s => s.trim()).filter(Boolean);
+          const tokens = curAllow
+            .split(';')
+            .map(s => s.trim())
+            .filter(Boolean);
           if (!tokens.some(t => t === 'fullscreen' || t.startsWith('fullscreen '))) {
             tokens.push('fullscreen');
             iframeEl.setAttribute('allow', tokens.join('; '));

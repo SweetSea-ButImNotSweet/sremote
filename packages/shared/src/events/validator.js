@@ -101,7 +101,9 @@ export function evaluateCapabilities(target) {
     playbackRate: hasNative || hasFn('setPlaybackRate'),
     pip: (isVideo && typeof document !== 'undefined' && Boolean(document.pictureInPictureEnabled || target.requestPictureInPicture)) || hasFn('requestPip') || hasFn('pip'),
     fullscreen:
-      (hasNative && typeof document !== 'undefined' && Boolean(document.fullscreenEnabled || target.requestFullscreen || target.webkitRequestFullscreen || target.webkitEnterFullscreen)) ||
+      (hasNative &&
+        typeof document !== 'undefined' &&
+        Boolean(document.fullscreenEnabled || target.requestFullscreen || target.webkitRequestFullscreen || target.webkitEnterFullscreen)) ||
       hasFn('requestFullscreen') ||
       hasFn('fullscreen'),
     quality: hasFn('setQuality'),

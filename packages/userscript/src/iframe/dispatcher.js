@@ -188,7 +188,10 @@ export function createIframeDispatcher(options) {
             const curState = getVideoState(null, resolver.getActiveMedia(), resolver.resolveActiveMedia);
             try {
               port.postMessage(
-                createCmdAck(envelope.id, handled && !errStr, { handled, state: curState }, !handled ? errCode || errStr || 'NO_MEDIA_FOUND' : null, { source: 'iframe', instanceId }),
+                createCmdAck(envelope.id, handled && !errStr, { handled, state: curState }, !handled ? errCode || errStr || 'NO_MEDIA_FOUND' : null, {
+                  source: 'iframe',
+                  instanceId,
+                }),
               );
             } catch {}
           }

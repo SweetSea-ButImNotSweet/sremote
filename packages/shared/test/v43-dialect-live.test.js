@@ -52,14 +52,8 @@ async function runTests() {
   for (const row of EVENT_DIALECT_TABLE) {
     const resolvedSRemote = resolveCanonicalEvents(row.sremote, 'sremote');
     const resolvedVivid = resolveCanonicalEvents(row.vivid, 'vivid');
-    assert(
-      JSON.stringify(resolvedSRemote) === JSON.stringify(row.canonical),
-      `sremote '${row.sremote}' resolves to [${row.canonical.join(', ')}]`,
-    );
-    assert(
-      JSON.stringify(resolvedVivid) === JSON.stringify(row.canonical),
-      `vivid '${row.vivid}' resolves to [${row.canonical.join(', ')}]`,
-    );
+    assert(JSON.stringify(resolvedSRemote) === JSON.stringify(row.canonical), `sremote '${row.sremote}' resolves to [${row.canonical.join(', ')}]`);
+    assert(JSON.stringify(resolvedVivid) === JSON.stringify(row.canonical), `vivid '${row.vivid}' resolves to [${row.canonical.join(', ')}]`);
     row.canonical.forEach((canonicalId, idx) => {
       assert(toDialectEvent(canonicalId, 'html5') === (row.html5[idx] || row.html5[0]), `toDialectEvent('${canonicalId}', 'html5') === '${row.html5[idx] || row.html5[0]}'`);
       assert(toDialectEvent(canonicalId, 'sremote') === row.sremote, `toDialectEvent('${canonicalId}', 'sremote') === '${row.sremote}'`);
@@ -72,7 +66,10 @@ async function runTests() {
   assert(JSON.stringify(resolveCanonicalEvents('progress', 'html5')) === JSON.stringify([CANONICAL_EVENTS.BUFFER_PROGRESS]), "html5 'progress' -> ['buffer:progress']");
   assert(JSON.stringify(resolveCanonicalEvents('progress', 'vivid')) === JSON.stringify([CANONICAL_EVENTS.BUFFER_PROGRESS]), "vivid 'progress' -> ['buffer:progress']");
   assert(JSON.stringify(resolveCanonicalEvents('progress', 'sremote')) === JSON.stringify([CANONICAL_EVENTS.TIME_UPDATE]), "sremote 'progress' -> ['timeupdate']");
-  assert(JSON.stringify(resolveCanonicalEvents('buffer:update', 'html5')) === JSON.stringify([CANONICAL_EVENTS.BUFFER_PROGRESS]), "zero-config 'buffer:update' -> ['buffer:progress']");
+  assert(
+    JSON.stringify(resolveCanonicalEvents('buffer:update', 'html5')) === JSON.stringify([CANONICAL_EVENTS.BUFFER_PROGRESS]),
+    "zero-config 'buffer:update' -> ['buffer:progress']",
+  );
   assert(JSON.stringify(resolveCanonicalEvents('preload', 'html5')) === JSON.stringify([CANONICAL_EVENTS.BUFFER_PROGRESS]), "zero-config 'preload' -> ['buffer:progress']");
   assert(resolvePrimaryCanonical('buffering', 'html5') === 'waiting', "resolvePrimaryCanonical('buffering') -> 'waiting'");
 
@@ -153,12 +150,7 @@ async function runTests() {
   const nativeRes = await actions.execute(liveMediaEl, 'seekToLive');
   assert(nativeRes === true && liveMediaEl.currentTime === 138.5, 'Native seekToLive jumps to end of seekable ranges (138.5)');
 
-  const bufferedOnlyEl = {
-    currentTime: 10,
-    duration: Infinity,
-    seekable: createMockTimeRanges([]),
-    buffered: createMockTimeRanges([[0, 88.25]]),
-  };
+  const bufferedOnlyEl = { currentTime: 10, duration: Infinity, seekable: createMockTimeRanges([]), buffered: createMockTimeRanges([[0, 88.25]]) };
   await actions.execute(bufferedOnlyEl, 'seekToLive');
   assert(bufferedOnlyEl.currentTime === 88.25, 'Native seekToLive falls back to buffered end when seekable is empty');
 
@@ -198,17 +190,18 @@ async function runTests() {
   console.log('\nTest 9: wrapAdapter ingress normalization & STATE_CHANGING_EVENTS');
   const emittedFromAdapter = [];
   const ytMockAdapter = actions.wrapAdapter(
-    {
-      getState: () => ({ paused: false, isBuffering: true, currentTime: 10, duration: 100 }),
-    },
-    {
-      instanceId: 'yt_buf_1',
-      onEmit: (ev, payload) => emittedFromAdapter.push({ ev, payload }),
-    },
+    { getState: () => ({ paused: false, isBuffering: true, currentTime: 10, duration: 100 }) },
+    { instanceId: 'yt_buf_1', onEmit: (ev, payload) => emittedFromAdapter.push({ ev, payload }) },
   );
   ytMockAdapter.emit('buffering', { state: { paused: false } });
-  assert(emittedFromAdapter.some(e => e.ev === 'waiting'), "wrapAdapter normalizes 'buffering' -> 'waiting'");
-  assert(emittedFromAdapter.some(e => e.ev === 'state'), "Normalized 'waiting' triggers STATE_CHANGING_EVENTS ('state')");
+  assert(
+    emittedFromAdapter.some(e => e.ev === 'waiting'),
+    "wrapAdapter normalizes 'buffering' -> 'waiting'",
+  );
+  assert(
+    emittedFromAdapter.some(e => e.ev === 'state'),
+    "Normalized 'waiting' triggers STATE_CHANGING_EVENTS ('state')",
+  );
 
   // 10. Runtime Dialect Switching (Snapshot Policy), AbortSignal, Re-entrancy & Provenance Dedup
   console.log('\nTest 10: CanonicalEventBus Snapshot Policy, AbortSignal, Re-entrancy & Provenance Dedup');

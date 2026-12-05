@@ -89,4 +89,21 @@ export const STATE_CHANGING_EVENTS = new Set([
 /**
  * Standard action methods to intercept on adapters for programmatic tracking.
  */
-export const ACTION_METHODS = ['play', 'pause', 'toggle', 'stop', 'seekTo', 'seek', 'seekToLive', 'volume', 'mute', 'speed', 'playbackRate', 'repeat', 'swap', 'fullscreen', 'requestFullscreen', 'exitFullscreen'];
+export const ACTION_METHODS = [
+  'play',
+  'pause',
+  'toggle',
+  'stop',
+  'seekTo',
+  'seek',
+  'seekToLive',
+  'volume',
+  'mute',
+  'speed',
+  'playbackRate',
+  'repeat',
+  'swap',
+  'fullscreen',
+  'requestFullscreen',
+  'exitFullscreen',
+];

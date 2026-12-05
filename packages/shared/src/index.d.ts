@@ -378,7 +378,11 @@ export declare function resolveCanonicalEvents(eventName: string, dialect?: SRem
 export declare function resolvePrimaryCanonical(eventName: string, sourceDialect?: SRemoteEventDialect): string;
 export declare function toDialectEvent(canonicalEvent: string, dialect?: SRemoteEventDialect): string;
 export declare function nextEventId(): number;
-export declare function normalizeIngressEvent(rawEvent: string, payload?: any, options?: { sourceDialect?: SRemoteEventDialect }): { canonicalEvent: string; payload: Record<string, any> };
+export declare function normalizeIngressEvent(
+  rawEvent: string,
+  payload?: any,
+  options?: { sourceDialect?: SRemoteEventDialect },
+): { canonicalEvent: string; payload: Record<string, any> };
 export declare function createCanonicalEventBus(options?: {
   defaultDialect?: SRemoteEventDialect;
   stripPrefix?: string | null;

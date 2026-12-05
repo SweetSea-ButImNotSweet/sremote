@@ -156,9 +156,7 @@ export function createInstanceManager(options = {}) {
     const rawEv = String(event || '').toLowerCase();
     const stripNs = ns ? String(ns).toLowerCase() : 'sremote:';
     const stripped = rawEv.startsWith(stripNs) ? rawEv.slice(stripNs.length) : rawEv;
-    const { canonicalEvent: ev, payload: normalizedPayload } = normalizeIngressEvent(stripped, payload, {
-      sourceDialect: payload?.sourceDialect || 'html5',
-    });
+    const { canonicalEvent: ev, payload: normalizedPayload } = normalizeIngressEvent(stripped, payload, { sourceDialect: payload?.sourceDialect || 'html5' });
 
     const now = Date.now();
     const shouldLogEvent = ev !== 'timeupdate' || now - lastTimeupdateLogTime >= TIMEUPDATE_LOG_THROTTLE_MS;

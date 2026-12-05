@@ -86,14 +86,7 @@ export function createCanonicalEventBus(options = {}) {
     const subDialect = normalizeDialect(opts.dialect || defaultDialect);
     const { rawEv, ev, keys } = resolveSubscriptionKeys(event, subDialect);
 
-    const sub = {
-      handler,
-      dialect: subDialect,
-      registeredEvent: ev,
-      key: opts.key ?? null,
-      signal,
-      onAbort: null,
-    };
+    const sub = { handler, dialect: subDialect, registeredEvent: ev, key: opts.key ?? null, signal, onAbort: null };
 
     if (signal && typeof signal.addEventListener === 'function') {
       sub.onAbort = () => removeSubscription(sub, keys);
@@ -123,10 +116,7 @@ export function createCanonicalEventBus(options = {}) {
 
     for (const [bucketKey, set] of Array.from(buckets.entries())) {
       for (const sub of Array.from(set)) {
-        const matchesEvent =
-          sub.registeredEvent === ev ||
-          resolveCanonicalEvents(ev, sub.dialect).includes(bucketKey) ||
-          (isPrefixed && bucketKey === ev);
+        const matchesEvent = sub.registeredEvent === ev || resolveCanonicalEvents(ev, sub.dialect).includes(bucketKey) || (isPrefixed && bucketKey === ev);
         if (matchesEvent && (!handler || sub.handler === handler)) {
           removeSubscription(sub, [bucketKey]);
         }
@@ -154,10 +144,7 @@ export function createCanonicalEventBus(options = {}) {
         invokedDirect.add(sub.handler);
         try {
           const dialectEv = toDialectEvent(canonicalId, sub.dialect);
-          const emittedPayload =
-            typeof payload === 'object' && payload !== null
-              ? { ...payload, event: sub.registeredEvent || dialectEv, canonicalEvent: canonicalId }
-              : payload;
+          const emittedPayload = typeof payload === 'object' && payload !== null ? { ...payload, event: sub.registeredEvent || dialectEv, canonicalEvent: canonicalId } : payload;
           sub.handler(emittedPayload);
         } catch (err) {
           logger?.warn?.(`Error in '${canonicalId}' event handler:`, err);

@@ -123,7 +123,8 @@ export function hasActionSupport(target, action) {
   if (norm === 'exitpip' && (typeof target.requestPip === 'function' || typeof target.pip === 'function')) return true;
   if (norm === 'enterfullscreen' && (typeof target.requestFullscreen === 'function' || typeof target.fullscreen === 'function')) return true;
   if (norm === 'exitfullscreen' && (typeof target.exitFullscreen === 'function' || typeof target.fullscreen === 'function')) return true;
-  if (norm === 'fullscreen' && (typeof target.requestFullscreen === 'function' || typeof target.exitFullscreen === 'function' || typeof target.fullscreen === 'function')) return true;
+  if (norm === 'fullscreen' && (typeof target.requestFullscreen === 'function' || typeof target.exitFullscreen === 'function' || typeof target.fullscreen === 'function'))
+    return true;
   if (norm === 'load' && typeof target.load === 'function') return true;
   if (norm === 'quality' && typeof target.setQuality === 'function') return true;
   if (norm === 'getqualities' && typeof target.getQualities === 'function') return true;
@@ -210,12 +211,7 @@ export async function executeMediaAction(target, action, value = undefined, opti
                 });
               } catch {}
             }
-            return {
-              success: false,
-              error: 'NOT_ALLOWED_ERROR',
-              autoplayBlocked: true,
-              message: err?.message || 'Autoplay blocked by browser policy',
-            };
+            return { success: false, error: 'NOT_ALLOWED_ERROR', autoplayBlocked: true, message: err?.message || 'Autoplay blocked by browser policy' };
           }
           if (logger?.warn) logger.warn(`[sremote:action] Error executing '${norm}' on adapter:`, err);
           throw err;
@@ -283,12 +279,7 @@ export async function executeMediaAction(target, action, value = undefined, opti
       try {
         const execResult = await entry.executeNative(target, value, options);
         if (execResult && typeof execResult === 'object' && execResult.autoplayBlocked) {
-          return {
-            success: false,
-            error: execResult.error || 'NOT_ALLOWED_ERROR',
-            autoplayBlocked: true,
-            message: execResult.message || 'Autoplay blocked by browser policy',
-          };
+          return { success: false, error: execResult.error || 'NOT_ALLOWED_ERROR', autoplayBlocked: true, message: execResult.message || 'Autoplay blocked by browser policy' };
         }
         if (!execResult.handled) {
           if (logger?.warn) {

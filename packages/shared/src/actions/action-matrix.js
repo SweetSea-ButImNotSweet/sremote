@@ -76,12 +76,7 @@ export async function safePlayMedia(el, options = {}) {
           try {
             options?.onAutoplayBlocked?.(err);
           } catch {}
-          return {
-            handled: false,
-            error: 'NOT_ALLOWED_ERROR',
-            autoplayBlocked: true,
-            message: err?.message || 'Autoplay blocked by browser policy',
-          };
+          return { handled: false, error: 'NOT_ALLOWED_ERROR', autoplayBlocked: true, message: err?.message || 'Autoplay blocked by browser policy' };
         }
       }
     } else {

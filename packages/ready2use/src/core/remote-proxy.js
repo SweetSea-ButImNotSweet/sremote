@@ -191,12 +191,7 @@ export function createRemoteProxy(adapter, sremoteClient = null, instanceId = nu
         if (typeof safeAdapter.seekToLive === 'function') return safeAdapter.seekToLive();
         const seekable = this.seekableRanges();
         const buffered = this.bufferedRanges();
-        const edge =
-          seekable.length > 0
-            ? seekable[seekable.length - 1].end
-            : buffered.length > 0
-              ? buffered[buffered.length - 1].end
-              : this.state?.duration;
+        const edge = seekable.length > 0 ? seekable[seekable.length - 1].end : buffered.length > 0 ? buffered[buffered.length - 1].end : this.state?.duration;
         if (Number.isFinite(edge) && edge > 0) {
           if (typeof safeAdapter.seekTo === 'function') return safeAdapter.seekTo(edge);
           if (typeof safeAdapter.setCurrentTime === 'function') return safeAdapter.setCurrentTime(edge);

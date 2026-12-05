@@ -39,7 +39,12 @@ export const EVENT_DIALECT_TABLE = Object.freeze([
   { canonical: [CANONICAL_EVENTS.PAUSE], html5: [CANONICAL_EVENTS.PAUSE], sremote: 'pause', vivid: 'break' },
   { canonical: [CANONICAL_EVENTS.SEEKING], html5: [CANONICAL_EVENTS.SEEKING], sremote: 'seek:start', vivid: 'scratch' },
   { canonical: [CANONICAL_EVENTS.SEEKED], html5: [CANONICAL_EVENTS.SEEKED], sremote: 'seek:end', vivid: 'land' },
-  { canonical: [CANONICAL_EVENTS.CAN_PLAY, CANONICAL_EVENTS.CAN_PLAY_THROUGH], html5: [CANONICAL_EVENTS.CAN_PLAY, CANONICAL_EVENTS.CAN_PLAY_THROUGH], sremote: 'ready', vivid: 'standby' },
+  {
+    canonical: [CANONICAL_EVENTS.CAN_PLAY, CANONICAL_EVENTS.CAN_PLAY_THROUGH],
+    html5: [CANONICAL_EVENTS.CAN_PLAY, CANONICAL_EVENTS.CAN_PLAY_THROUGH],
+    sremote: 'ready',
+    vivid: 'standby',
+  },
   { canonical: [CANONICAL_EVENTS.WAITING, CANONICAL_EVENTS.STALLED], html5: [CANONICAL_EVENTS.WAITING, CANONICAL_EVENTS.STALLED], sremote: 'buffering', vivid: 'catch-breath' },
   { canonical: [CANONICAL_EVENTS.TIME_UPDATE], html5: [CANONICAL_EVENTS.TIME_UPDATE], sremote: 'progress', vivid: 'beat' },
   { canonical: [CANONICAL_EVENTS.ENDED], html5: [CANONICAL_EVENTS.ENDED], sremote: 'finish', vivid: 'complete' },
@@ -53,15 +58,8 @@ export const EVENT_DIALECT_TABLE = Object.freeze([
 ]);
 
 const CANONICAL_ID_SET = new Set();
-const DIALECT_TO_CANONICAL = {
-  sremote: new Map(),
-  vivid: new Map(),
-};
-const CANONICAL_TO_DIALECT = {
-  html5: new Map(),
-  sremote: new Map(),
-  vivid: new Map(),
-};
+const DIALECT_TO_CANONICAL = { sremote: new Map(), vivid: new Map() };
+const CANONICAL_TO_DIALECT = { html5: new Map(), sremote: new Map(), vivid: new Map() };
 
 for (const row of EVENT_DIALECT_TABLE) {
   row.canonical.forEach((canonicalId, idx) => {
@@ -142,7 +140,12 @@ export function resolveCanonicalEvents(eventName, dialect = DEFAULT_EVENT_DIALEC
  */
 export function resolvePrimaryCanonical(eventName, sourceDialect = DEFAULT_EVENT_DIALECT) {
   const resolved = resolveCanonicalEvents(eventName, sourceDialect);
-  return resolved[0] || String(eventName || '').toLowerCase().trim();
+  return (
+    resolved[0] ||
+    String(eventName || '')
+      .toLowerCase()
+      .trim()
+  );
 }
 
 /**

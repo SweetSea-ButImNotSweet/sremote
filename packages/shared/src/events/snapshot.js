@@ -40,9 +40,7 @@ export function getMediaDiagnostics(media) {
 export function serializeTimeRanges(ranges) {
   if (!ranges) return [];
   if (Array.isArray(ranges)) {
-    return ranges
-      .map(r => ({ start: Number(r?.start ?? 0), end: Number(r?.end ?? 0) }))
-      .filter(r => Number.isFinite(r.start) && Number.isFinite(r.end) && r.end >= r.start);
+    return ranges.map(r => ({ start: Number(r?.start ?? 0), end: Number(r?.end ?? 0) })).filter(r => Number.isFinite(r.start) && Number.isFinite(r.end) && r.end >= r.start);
   }
   const result = [];
   try {
@@ -69,12 +67,7 @@ export function normalizeMediaSnapshot(raw = {}, media = null) {
   const diag = getMediaDiagnostics(media);
   const videoWidth = Number(raw.videoWidth ?? media?.videoWidth ?? 0) || 0;
   const videoHeight = Number(raw.videoHeight ?? media?.videoHeight ?? 0) || 0;
-  const aspectRatio =
-    raw.aspectRatio !== undefined
-      ? raw.aspectRatio
-      : videoWidth > 0 && videoHeight > 0
-        ? Number((videoWidth / videoHeight).toFixed(4))
-        : null;
+  const aspectRatio = raw.aspectRatio !== undefined ? raw.aspectRatio : videoWidth > 0 && videoHeight > 0 ? Number((videoWidth / videoHeight).toFixed(4)) : null;
 
   const bufferedRanges = serializeTimeRanges(raw.bufferedRanges ?? media?.buffered);
   const seekableRanges = serializeTimeRanges(raw.seekableRanges ?? media?.seekable);

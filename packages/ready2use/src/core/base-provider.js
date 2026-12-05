@@ -99,7 +99,10 @@ function annotateElement(element, instanceId, providerName, adapter, bare = fals
     try {
       if (!element.hasAttribute('allowfullscreen')) element.setAttribute('allowfullscreen', '');
       const curAllow = element.getAttribute('allow') || '';
-      const tokens = curAllow.split(';').map(s => s.trim()).filter(Boolean);
+      const tokens = curAllow
+        .split(';')
+        .map(s => s.trim())
+        .filter(Boolean);
       if (!tokens.some(t => t === 'fullscreen' || t.startsWith('fullscreen '))) {
         tokens.push('fullscreen');
         element.setAttribute('allow', tokens.join('; '));

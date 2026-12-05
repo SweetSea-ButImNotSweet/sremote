@@ -1,12 +1,4 @@
-import {
-  actions,
-  events,
-  captureMediaSnapshot,
-  serializeTimeRanges,
-  evaluateCapabilities,
-  hasActionSupport,
-  wrapAdapter,
-} from '../src/index.js';
+import { actions, events, captureMediaSnapshot, serializeTimeRanges, evaluateCapabilities, hasActionSupport, wrapAdapter } from '../src/index.js';
 import { SRemoteClient } from '../../sdk/dist/index.mjs';
 
 let passed = 0;

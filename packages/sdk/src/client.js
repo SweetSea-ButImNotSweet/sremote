@@ -6,7 +6,16 @@ import { DriverCache } from './driver-cache.js';
 import { FluentInstance } from './fluent/instance.js';
 import { FluentGroupInstance } from './fluent/group.js';
 import { showInstallModal } from './ui/install-modal.js';
-import { logger, ConnectionManager, HierarchicalFSM, setGlobalLogLevel, getGlobalLogLevel, normalizeDialect, createCanonicalEventBus, normalizeIngressEvent } from '@sremote/shared';
+import {
+  logger,
+  ConnectionManager,
+  HierarchicalFSM,
+  setGlobalLogLevel,
+  getGlobalLogLevel,
+  normalizeDialect,
+  createCanonicalEventBus,
+  normalizeIngressEvent,
+} from '@sremote/shared';
 
 export class SRemoteClient {
   constructor(options = {}) {
@@ -853,9 +862,7 @@ export class SRemoteClient {
 
     // Central dispatching function
     this._dispatchClientEvent = (event, payload) => {
-      const { canonicalEvent, payload: normalized } = normalizeIngressEvent(event, payload, {
-        sourceDialect: payload?.sourceDialect || 'html5',
-      });
+      const { canonicalEvent, payload: normalized } = normalizeIngressEvent(event, payload, { sourceDialect: payload?.sourceDialect || 'html5' });
       this._eventBus.emit(canonicalEvent, normalized);
     };
 
@@ -909,7 +916,10 @@ export class SRemoteClient {
   on(event, handler, keyOrOptions) {
     if (typeof handler !== 'function') return () => {};
     this.logger.debug(`Listening to event: ${event}`);
-    const opts = typeof keyOrOptions === 'object' && keyOrOptions !== null ? { ...keyOrOptions, key: keyOrOptions.key ?? this.options.passkey } : { key: keyOrOptions || this.options.passkey };
+    const opts =
+      typeof keyOrOptions === 'object' && keyOrOptions !== null
+        ? { ...keyOrOptions, key: keyOrOptions.key ?? this.options.passkey }
+        : { key: keyOrOptions || this.options.passkey };
     return this._eventBus.on(event, handler, opts);
   }
 

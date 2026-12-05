@@ -176,9 +176,7 @@ export class DomDriver {
   }
 
   emit(event, payload) {
-    const { canonicalEvent, payload: normalized } = normalizeIngressEvent(event, payload, {
-      sourceDialect: payload?.sourceDialect || 'html5',
-    });
+    const { canonicalEvent, payload: normalized } = normalizeIngressEvent(event, payload, { sourceDialect: payload?.sourceDialect || 'html5' });
     this._eventBus.emit(canonicalEvent, normalized);
   }
 
