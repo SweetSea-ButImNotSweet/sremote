@@ -4,13 +4,13 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>SRemote - Universal Embedded Media Controller</title>
-  <meta name="description" content="SRemote Documentation Hub - Root Ecosystem, Userscript, Wrapper & Ready2Use">
+  <meta name="description" content="SRemote Documentation Hub - Root Ecosystem, Userscript, SDK & Ready2Use">
 
   <!-- Marked.js via CDN -->
   <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
 
   <!-- Highlight.js for Syntax Highlighting -->
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/vs2015.min.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css">
   <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
 
   <link rel="stylesheet" href="assets/css/header.css">
@@ -39,7 +39,7 @@
               <span>🔌 <strong>SRemote Userscript</strong></span>
               <span class="toc-badge">Extension</span>
             </button>
-            <button type="button" class="toc-link" data-target="sdk" id="btn-doc-wrapper">
+            <button type="button" class="toc-link" data-target="sdk" id="btn-doc-sdk">
               <span>📦 <strong>@sremote/sdk</strong></span>
               <span class="toc-badge">SDK</span>
             </button>
@@ -238,6 +238,31 @@
               hljs.highlightElement(block);
             });
           }
+          container.querySelectorAll('pre').forEach((preEl) => {
+            if (preEl.parentElement?.classList.contains('code-block-shell')) return;
+            const shell = document.createElement('div');
+            shell.className = 'code-block-shell';
+            preEl.parentNode.insertBefore(shell, preEl);
+            shell.appendChild(preEl);
+
+            const copyBtn = document.createElement('button');
+            copyBtn.type = 'button';
+            copyBtn.className = 'code-copy-btn';
+            copyBtn.textContent = currentLang === 'vi' ? 'Sao chép' : 'Copy';
+            copyBtn.addEventListener('click', async () => {
+              const codeText = preEl.querySelector('code')?.textContent || preEl.textContent || '';
+              try {
+                await navigator.clipboard.writeText(codeText);
+                copyBtn.textContent = currentLang === 'vi' ? '✓ Đã chép' : '✓ Copied';
+                copyBtn.classList.add('copied');
+                setTimeout(() => {
+                  copyBtn.textContent = currentLang === 'vi' ? 'Sao chép' : 'Copy';
+                  copyBtn.classList.remove('copied');
+                }, 1800);
+              } catch {}
+            });
+            shell.appendChild(copyBtn);
+          });
         } else {
           container.innerHTML = `<pre>${markdownText}</pre>`;
         }
@@ -245,8 +270,8 @@
       } catch (err) {
         console.error('Lỗi khi tải file markdown:', err);
         container.innerHTML = `
-          <div style="border-left: 4px solid #d9534f; background: #fdf7f7; color: #a94442; padding: 12px; border-radius: 3px;">
-            <h4 style="margin-bottom: 6px;">⚠️ Không thể tải file tài liệu Markdown (${sourceFile})</h4>
+          <div class="callout callout-danger">
+            <h4>⚠️ Không thể tải file tài liệu Markdown (${sourceFile})</h4>
             <p>Chi tiết lỗi: ${err.message}. Vui lòng kiểm tra lại đường dẫn file hoặc web server.</p>
           </div>
         `;

@@ -1,6 +1,6 @@
-import type { SRemoteClient, SRemoteCustomAdapter, SRemoteCapabilities } from '@sremote/sdk';
+import type { SRemoteClient, SRemoteCustomAdapter, SRemoteCapabilities, LoadSourceDTO, RepeatModeDTO } from '@sremote/sdk';
 
-export type { SRemoteClient, SRemoteCustomAdapter, SRemoteCapabilities };
+export type { SRemoteClient, SRemoteCustomAdapter, SRemoteCapabilities, LoadSourceDTO, RepeatModeDTO };
 
 /**
  * Standard options accepted by all player providers
@@ -44,28 +44,50 @@ export interface BaseProviderOptions {
 }
 
 /**
- * Unified remote control interface for player instance.
+ * Unified fluent remote control interface for player instance.
  */
-export interface PlayerRemoteControl {
+export interface PlayerRemoteControl extends PromiseLike<PlayerRemoteControl> {
   readonly instanceId: string;
   readonly adapter: SRemoteCustomAdapter;
   readonly capabilities: SRemoteCapabilities;
-  play(): Promise<any>;
-  pause(): Promise<any>;
-  toggle(): Promise<any>;
-  stop(): Promise<any>;
-  seek(seconds: number): Promise<any>;
-  seekTo(seconds: number): Promise<any>;
-  setVolume(volume: number): Promise<any>;
-  getVolume(): Promise<number>;
-  setMuted(muted: boolean): Promise<any>;
-  isMuted(): Promise<boolean>;
-  setPlaybackRate(rate: number): Promise<any>;
-  getPlaybackRate(): Promise<number>;
-  next(): Promise<any>;
-  previous(): Promise<any>;
-  load(source: any): Promise<any>;
-  getState(): Promise<Record<string, any>>;
+
+  // Flow Modifiers
+  lenient(): this;
+  strict(): this;
+
+  // Reactive State & Tap
+  readonly state: Record<string, any>;
+  tap(fn: (state: Record<string, any>) => void): this;
+
+  // Playback Controls (Clean Verbs)
+  play(): this;
+  pause(): this;
+  toggle(): this;
+  stop(): this;
+  seek(seconds: number): this;
+  seekTo(seconds: number): this;
+  seekToLive(): this;
+  volume(volume: number): this;
+  mute(muted?: boolean): this;
+  speed(rate: number): this;
+  next(): this;
+  previous(): this;
+  load(source: string | LoadSourceDTO): this;
+  quality(level: string | number): this;
+  subtitle(track: string | null): this;
+  shuffle(enable?: boolean): this;
+  repeat(mode?: RepeatModeDTO): this;
+  swap(urlOrOptions: string | object): this;
+  fullscreen(enable?: boolean): this;
+  requestFullscreen(): this;
+  exitFullscreen(): this;
+  isFullscreen(): boolean;
+  bufferedRanges(): Array<{ start: number; end: number }>;
+  seekableRanges(): Array<{ start: number; end: number }>;
+  isLive(): boolean;
+
+  // Error boundary
+  catch<TResult = never>(onrejected?: ((reason: any) => TResult | PromiseLike<TResult>) | undefined | null): this & Promise<any | TResult>;
 }
 
 /**
@@ -111,6 +133,11 @@ export interface ProviderCreateResult<TPlayer = any> {
    * Destroys the player, cleans up DOM, and releases memory listeners.
    */
   destroy: () => void;
+
+  /**
+   * Seamlessly swaps media in-place or cross-platform while preserving instanceId.
+   */
+  swap: (urlOrOptions: string | object) => Promise<ProviderMountResult<any>>;
 }
 
 /**
@@ -118,24 +145,16 @@ export interface ProviderCreateResult<TPlayer = any> {
  */
 export interface ProviderMountResult<TPlayer = any> extends ProviderCreateResult<TPlayer> {}
 
-/**
- * Polyfill helpers for provider custom adapters.
- */
-export declare function toggle<T extends SRemoteCustomAdapter>(adapter: T): T;
-export declare function seek<T extends SRemoteCustomAdapter>(adapter: T): T;
-export declare function seekTo<T extends SRemoteCustomAdapter>(adapter: T): T;
-export declare function setCurrentTime<T extends SRemoteCustomAdapter>(adapter: T): T;
+export declare function create(urlOrOptions: string | object, options?: BaseProviderOptions): Promise<ProviderCreateResult>;
+export declare function mount(container: string | HTMLElement, urlOrOptions: string | object, options?: BaseProviderOptions): Promise<ProviderMountResult>;
+export declare function resolveProviderFromUrl(url: string, extraOptions?: object): { providerName: string; options: Record<string, any> } | null;
+export declare function isSupportedMediaUrl(url: string): boolean;
+export declare function getProvider(name: string): BaseProvider | null;
+export declare function hasProvider(name: string): boolean;
+export declare function registerProvider(name: string, provider: BaseProvider): void;
+export declare function listProviders(): string[];
 
-export declare class Volume {
-  previousVolume: number;
-  constructor(initialVolume?: number);
-  record(vol: number): void;
-  apply<T extends SRemoteCustomAdapter>(adapter: T): T;
-}
-
-export declare const Polyfills: readonly [typeof toggle, typeof seek, typeof seekTo, typeof setCurrentTime, typeof Volume];
-
-export declare function createRemoteProxy(adapter: SRemoteCustomAdapter, sremoteClient?: any, instanceId?: string): PlayerRemoteControl;
+export declare function createRemoteProxy(adapter: SRemoteCustomAdapter, sremoteClient?: any, instanceId?: string, swapper?: any): PlayerRemoteControl;
 
 /**
  * Abstract BaseProvider class for creating provider implementations

@@ -1,5 +1,4 @@
-import { capabilities, dom, events, state } from '@sremote/shared';
-import { generateInstanceId } from '../core/utils.js';
+import { capabilities, dom, events, generateInstanceId, state, TIMEUPDATE_THROTTLE_MS, TIMEUPDATE_LOG_THROTTLE_MS } from '@sremote/shared';
 import { logger } from '../config.js';
 
 /**
@@ -62,8 +61,11 @@ export function setupTopMediaTracker(instanceManager, options = {}) {
           if (mediaEl && oldEl && (oldEl === mediaEl || oldEl.contains?.(mediaEl) || mediaEl.contains?.(oldEl))) {
             continue;
           }
-          logger.log(`%c[SRemote:lifecycle] Replacing stale instance in Single Mode: ${oldId} -> ${customId}`, 'color: #f59e0b;');
-          instanceManager.removeInstance(oldId, 'replaced_by_new_instance');
+          // Only replace if the old instance was a detached top-media DOM node
+          if (oldInst?.isTopMedia && oldEl && !oldEl.isConnected) {
+            logger.log(`%c[SRemote:lifecycle] Replacing stale disconnected top-media in Single Mode: ${oldId} -> ${customId}`, 'color: #f59e0b;');
+            instanceManager.removeInstance(oldId, 'replaced_by_new_instance');
+          }
         }
       }
     }
@@ -75,9 +77,7 @@ export function setupTopMediaTracker(instanceManager, options = {}) {
     }
 
     let lastTimeupdate = 0;
-    const TIMEUPDATE_THROTTLE_MS = 250;
     let lastTimeupdateLog = 0;
-    const TIMEUPDATE_LOG_THROTTLE_MS = 2000;
 
     // Standard event listener binding without prototype hooking
     const unbind = events.bind(

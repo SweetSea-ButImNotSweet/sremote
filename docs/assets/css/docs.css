@@ -1,4 +1,10 @@
-/* Tối ưu sidebar và TOC navigation */
+/* ==========================================================================
+   SRemote Docs & API Reference — Ink & Emerald (Light-Only)
+   Extends core style.css with sticky TOC sidebar, search, GFM alerts,
+   matrix tables, and Mermaid diagram styling.
+   ========================================================================== */
+
+/* 1. Sticky Sidebar & TOC Container */
 .sidebar {
   position: sticky;
   top: 20px;
@@ -22,49 +28,149 @@
   padding: 12px;
 }
 
+@media (max-width: 900px) {
+  .sidebar {
+    position: static;
+    max-height: none;
+  }
+  .sidebar .panel {
+    max-height: 360px;
+  }
+}
+
+/* 2. TOC Navigation & Search Input */
+.toc-search-box {
+  margin-bottom: 12px;
+}
+
+.toc-search-input {
+  width: 100%;
+  padding: 7px 12px;
+  font-size: 13px;
+  font-family: var(--font-sans);
+  color: var(--text-main);
+  background-color: var(--bg-surface-alt);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  outline: none;
+  transition: var(--transition-fast);
+}
+
+.toc-search-input:focus {
+  border-color: var(--border-focus);
+  background-color: var(--bg-surface);
+  box-shadow: 0 0 0 2px var(--color-primary-soft);
+}
+
 .toc-nav {
   flex: 1;
-  max-height: none !important;
   overflow-y: auto;
-  margin-bottom: 8px;
-}
-
-.docs-header-btn-group {
+  margin-bottom: 4px;
   display: flex;
-  gap: 6px;
+  flex-direction: column;
+  gap: 12px;
 }
 
-.btn-copy-url {
-  font-size: 11.5px;
-  padding: 3px 8px;
-  cursor: pointer;
-  display: inline-flex;
+.toc-group {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.toc-group-title {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  letter-spacing: 0.5px;
+  padding: 4px 8px;
+  display: flex;
   align-items: center;
-  gap: 4px;
+  justify-content: space-between;
 }
 
 .toc-item-count {
-  font-size: 11px;
+  font-size: 10px;
+  background-color: var(--bg-surface-alt);
+  border: 1px solid var(--border-color);
+  border-radius: 10px;
+  padding: 1px 6px;
   color: var(--text-muted);
-  margin-left: auto;
+}
+
+.toc-api-callout {
+  margin-top: 12px;
+  padding: 12px;
+  background-color: var(--color-emerald-soft);
+  border: 1px solid var(--color-emerald-border);
+  border-radius: var(--radius-md);
+}
+
+.toc-api-callout-title {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--color-emerald-hover);
+  margin-bottom: 4px;
+}
+
+.toc-api-callout-desc {
+  font-size: 11.5px;
+  color: var(--text-secondary);
+  margin-bottom: 8px;
+}
+
+.toc-api-callout-btn {
+  display: block;
+  text-align: center;
+  width: 100%;
 }
 
 .search-no-results {
-  padding: 12px;
+  padding: 16px;
   text-align: center;
-  font-size: 12px;
+  font-size: 12.5px;
   color: var(--text-muted);
   font-style: italic;
 }
 
-/* GitHub Flavored Markdown Alerts */
+/* 3. Header Action Buttons */
+.docs-header-btn-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.btn-copy-url {
+  font-size: 12px;
+  padding: 4px 10px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-strong);
+  background: var(--bg-surface);
+  color: var(--text-main);
+  transition: var(--transition-fast);
+}
+
+.btn-copy-url:hover {
+  background: var(--bg-surface-alt);
+  border-color: var(--color-emerald);
+  color: var(--color-emerald);
+}
+
+/* 4. GitHub Flavored Markdown Alerts */
 .markdown-body .gfm-alert {
-  padding: 10px 14px;
-  margin: 14px 0;
+  padding: 12px 16px;
+  margin: 16px 0;
+  border: 1px solid var(--border-color);
   border-left: 4px solid;
-  border-radius: 3px;
-  font-size: 13px;
-  line-height: 1.5;
+  border-radius: var(--radius-sm);
+  font-size: 13.5px;
+  line-height: 1.6;
+  background-color: var(--bg-surface);
+  box-shadow: var(--elevation-1);
 }
 
 .markdown-body .gfm-alert p:last-child {
@@ -76,72 +182,28 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  margin-bottom: 4px;
+  margin-bottom: 6px;
   text-transform: uppercase;
-  font-size: 11px;
+  font-size: 11.5px;
   letter-spacing: 0.5px;
 }
 
-.markdown-body .gfm-alert-note {
-  border-color: #337ab7;
-  background-color: #edf5fa;
-  color: #1e395b;
-}
-.markdown-body .gfm-alert-note .gfm-alert-title { color: #337ab7; }
+.markdown-body .gfm-alert-note { border-left-color: var(--color-info); }
+.markdown-body .gfm-alert-note .gfm-alert-title { color: var(--color-info); }
 
-.markdown-body .gfm-alert-tip {
-  border-color: #5cb85c;
-  background-color: #f1f9f1;
-  color: #275627;
-}
-.markdown-body .gfm-alert-tip .gfm-alert-title { color: #5cb85c; }
+.markdown-body .gfm-alert-tip { border-left-color: var(--color-emerald); }
+.markdown-body .gfm-alert-tip .gfm-alert-title { color: var(--color-emerald); }
 
-.markdown-body .gfm-alert-important {
-  border-color: #8250df;
-  background-color: #f7f2fc;
-  color: #3c1e70;
-}
-.markdown-body .gfm-alert-important .gfm-alert-title { color: #8250df; }
+.markdown-body .gfm-alert-important { border-left-color: var(--color-important); }
+.markdown-body .gfm-alert-important .gfm-alert-title { color: var(--color-important); }
 
-.markdown-body .gfm-alert-warning {
-  border-color: #f0ad4e;
-  background-color: #fdf8e2;
-  color: #795500;
-}
-.markdown-body .gfm-alert-warning .gfm-alert-title { color: #8a6d3b; }
+.markdown-body .gfm-alert-warning { border-left-color: var(--color-warning); }
+.markdown-body .gfm-alert-warning .gfm-alert-title { color: var(--color-warning-dark); }
 
-.markdown-body .gfm-alert-caution {
-  border-color: #d9534f;
-  background-color: #fdf2f2;
-  color: #731b18;
-}
-.markdown-body .gfm-alert-caution .gfm-alert-title { color: #d9534f; }
+.markdown-body .gfm-alert-caution { border-left-color: var(--color-danger); }
+.markdown-body .gfm-alert-caution .gfm-alert-title { color: var(--color-danger); }
 
-/* Code block container tweaks (VSCode Dark Modern) */
-.markdown-body pre {
-  position: relative;
-  background-color: #1e1e1e !important;
-  padding: 14px 16px;
-  border: 1px solid #2d2d2d;
-  border-radius: 4px;
-}
-
-.markdown-body pre code {
-  color: #d4d4d4 !important;
-  background: transparent !important;
-  padding: 0 !important;
-  font-size: 12.5px;
-  font-family: 'Consolas', 'Courier New', Courier, monospace;
-}
-
-.markdown-body pre code.hljs {
-  background: transparent !important;
-  padding: 0 !important;
-  font-size: 12.5px;
-  color: #d4d4d4;
-}
-
-/* Smooth anchor targeting and offset */
+/* 5. Smooth Anchor Targeting & Highlight */
 .markdown-body h1,
 .markdown-body h2,
 .markdown-body h3,
@@ -151,23 +213,22 @@
   scroll-margin-top: 24px;
 }
 
-.markdown-body .highlight-target {
-  animation: targetFade 2s ease-out;
+.highlight-target {
+  animation: targetPulse 2s ease-out forwards;
 }
 
-@keyframes targetFade {
+@keyframes targetPulse {
   0% {
-    background-color: rgba(59, 130, 246, 0.25);
-    border-radius: 4px;
+    box-shadow: 0 0 0 3px var(--color-emerald-border), 0 0 12px var(--color-emerald-soft);
+    background-color: var(--color-emerald-soft);
   }
   100% {
+    box-shadow: none;
     background-color: transparent;
   }
 }
 
-/* ==========================================================================
-   Matrix Tables (Compatibility & Service Matrix)
-   ========================================================================== */
+/* 6. Matrix Tables (Compatibility & Service Matrix) */
 .matrix-table-wrapper {
   overflow-x: auto;
   margin: 16px 0 24px;
@@ -177,17 +238,21 @@
   width: 100%;
   border-collapse: collapse;
   font-size: 13.5px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-panel);
+  border-radius: var(--radius-sm);
 }
 
 .matrix-table thead tr {
-  background: rgba(255, 255, 255, 0.06);
-  border-bottom: 2px solid rgba(255, 255, 255, 0.12);
+  background: var(--bg-panel-header);
+  border-bottom: 1px solid var(--border-strong);
   text-align: center;
 }
 
-.matrix-table th, 
+.matrix-table th,
 .matrix-table td {
-  padding: 8px 10px;
+  padding: 9px 12px;
+  border-bottom: 1px solid var(--border-color);
 }
 
 .matrix-table th.left,
@@ -196,21 +261,21 @@
 }
 
 .matrix-table tr.platform-start {
-  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  border-top: 1px solid var(--border-strong);
 }
 
 .matrix-table tr.platform-end {
-  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  border-bottom: 1px solid var(--border-strong);
 }
 
 .matrix-table td.platform-title {
   vertical-align: top;
-  font-weight: bold;
-  background: rgba(255, 255, 255, 0.02);
+  font-weight: 700;
+  color: var(--text-heading);
+  background: var(--bg-surface-alt);
   text-align: left;
 }
 
-/* Status Icons & Styling via CSS Pseudo-elements */
 .matrix-table td.ok,
 .matrix-table td.warn,
 .matrix-table td.no,
@@ -223,3 +288,34 @@
 .matrix-table td.no::before   { content: "❌"; }
 .matrix-table td.na::before   { content: "➖"; }
 
+/* 7. Mermaid Diagrams (Light Surface Container) */
+.mermaid {
+  background-color: var(--bg-surface-alt);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  padding: 16px;
+  margin: 16px 0;
+  overflow-x: auto;
+  text-align: center;
+}
+
+.mermaid a {
+  cursor: pointer;
+  text-decoration: none;
+}
+
+.mermaid a:hover text,
+.mermaid a:hover span {
+  fill: var(--color-emerald) !important;
+  color: var(--color-emerald) !important;
+  font-weight: bold;
+}
+
+.mermaid a:hover rect,
+.mermaid a:hover circle,
+.mermaid a:hover polygon,
+.mermaid a:hover path {
+  stroke: var(--color-emerald) !important;
+  stroke-width: 2.5px !important;
+  transition: all 0.2s ease;
+}

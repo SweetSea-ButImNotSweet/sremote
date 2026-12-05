@@ -234,19 +234,12 @@ export interface SRemoteDebugNamespace {
   setVolume(vol: number, instanceId?: string | null): Promise<SRemoteCommandResult>;
   setMute(muted: boolean, instanceId?: string | null): Promise<SRemoteCommandResult>;
   setRate(rate: number, instanceId?: string | null): Promise<SRemoteCommandResult>;
-  toggleLoop(instanceId?: string | null): Promise<any>;
   setSource(sourceUrlOrBlob: string | Blob | File, instanceId?: string | null): Promise<any>;
-  injectTestTone(freq?: number, duration?: number, instanceId?: string | null): Promise<any>;
-  injectSilentTrack(duration?: number, instanceId?: string | null): Promise<any>;
-  injectWhiteNoise(duration?: number, instanceId?: string | null): Promise<any>;
-  injectSampleVideo(instanceId?: string | null): Promise<any>;
-  restoreOriginal(instanceId?: string | null): Promise<any>;
   logLevel(newLevel?: number): number;
-  simulateStall(instanceId?: string | null): Promise<any>;
 }
 
 /**
- * Native `window.sremote` API exposed by the userscript in the parent window.
+ * Native SRemote Driver API exposed internally by the userscript.
  */
 export interface SRemoteParentApi {
   // Quick Playback Controls
@@ -268,13 +261,18 @@ export interface SRemoteParentApi {
   next(instanceId?: string, key?: string): Promise<SRemoteCommandResult>;
   previous(instanceId?: string, key?: string): Promise<SRemoteCommandResult>;
   pip(enable?: boolean | string, instanceId?: string, key?: string): Promise<SRemoteCommandResult>;
+  fullscreen(enable?: boolean | string, instanceId?: string, key?: string): Promise<SRemoteCommandResult>;
+  requestFullscreen(instanceId?: string, key?: string): Promise<SRemoteCommandResult>;
+  exitFullscreen(instanceId?: string, key?: string): Promise<SRemoteCommandResult>;
+  isFullscreen(instanceId?: string, key?: string): boolean;
+  bufferedRanges(instanceId?: string, key?: string): Array<{ start: number; end: number }>;
+  seekableRanges(instanceId?: string, key?: string): Array<{ start: number; end: number }>;
   load(source: any, instanceId?: string, key?: string): Promise<SRemoteCommandResult>;
   status(instanceId?: string, key?: string): SRemoteMediaState | null;
   capabilities(instanceId?: string, key?: string): SRemoteCapabilities | null;
 
   // Subsystems
   instances: SRemoteInstancesNamespace;
-  adapters: SRemoteAdaptersNamespace;
   rpc: SRemoteRpcNamespace;
   css: SRemoteCssNamespace;
 
@@ -288,7 +286,8 @@ export interface SRemoteParentApi {
   hello(options?: SRemoteHelloOptions, target?: Window | null): void | boolean;
 
   // Identification flags
-  isDummy: boolean;
+  /** @deprecated Removed in v4.0. Always false if present. */
+  isDummy?: boolean;
   isSremoteNative: boolean;
 
   // Optional Debug namespace (if enabled)
@@ -299,5 +298,4 @@ export declare function createExportedApi(context: {
   instanceManager: any;
   dispatchCommand: (action: string, value?: any, targetInstanceId?: string | null, key?: string | null) => Promise<SRemoteCommandResult>;
   validateDomainAccess: (providedKey?: string | null) => boolean;
-  queryMediaInstancesViaGM: () => any[];
 }): SRemoteParentApi;

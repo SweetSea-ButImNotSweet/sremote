@@ -3,6 +3,7 @@ export const SREMOTE_EVENTS = {
   STATE_CHANGE: 'sremote:state-change',
   DISCONNECT: 'sremote:disconnect',
   PERMISSION_DECISION: 'sremote:permission_decision',
+  AUTOPLAY_BLOCKED: 'autoplay:blocked',
 };
 
 export const SREMOTE_ACTIONS = {
@@ -12,6 +13,7 @@ export const SREMOTE_ACTIONS = {
   STOP: 'stop',
   SEEK: 'seek',
   SEEK_TO: 'seekTo',
+  SEEK_TO_LIVE: 'seekToLive',
   CURRENT_TIME: 'currentTime',
   VOLUME: 'volume',
   MUTE: 'muted',
@@ -19,6 +21,9 @@ export const SREMOTE_ACTIONS = {
   PIP: 'pip',
   ENTER_PIP: 'enterpip',
   EXIT_PIP: 'exitpip',
+  FULLSCREEN: 'fullscreen',
+  REQUEST_FULLSCREEN: 'enterfullscreen',
+  EXIT_FULLSCREEN: 'exitfullscreen',
   QUALITY: 'quality',
   GET_QUALITIES: 'getQualities',
   SUBTITLE: 'subtitle',
@@ -31,4 +36,7 @@ export const SREMOTE_ACTIONS = {
   PREVIOUS_TRACK: 'previoustrack',
 };
 
-export const SREMOTE_STORAGE_KEYS = { HELLO_SEQ: 'sremote:hello_seq', PARENT_ORIGIN: 'sremote:parent_origin', HANDSHAKE_SECRET: 'sremote:handshake_secret' };
+/** @deprecated Legacy storage keys from v2/v3 (now obsolete with v4 in-memory handshake) */
+export const SREMOTE_STORAGE_KEYS = Object.freeze({});
+
+export const constants = { ACTIONS: SREMOTE_ACTIONS, EVENTS: SREMOTE_EVENTS, STORAGE_KEYS: SREMOTE_STORAGE_KEYS };

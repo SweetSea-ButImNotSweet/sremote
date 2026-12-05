@@ -7,6 +7,108 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [4.3.0] - 2026-12-05
+
+### 🎨 Tri-Dialect Event System & Live Stream Synchronization
+- **Canonical-Inside, Dialect-at-Edges Event Engine (`@sremote/shared`, `@sremote/sdk`, `@sremote/userscript`)**:
+  - Separated unambiguous internal `CANONICAL_EVENTS` (isolating `'buffer:progress'` from `'timeupdate'`) from public dialect labels (`'html5'`, `'sremote'`, `'vivid'`) in `packages/shared/src/events/dialect.js`.
+  - Added `EventNormalizer` (`packages/shared/src/events/normalizer.js`) with `sourceDialect` context and monotonic `eventId` provenance, normalizing adapter/DOM/lifecycle events at ingress (fixing YouTube `'buffering'` → `'waiting'` so `STATE_CHANGING_EVENTS` and dialect listeners trigger reliably).
+  - Created `createCanonicalEventBus()` (`packages/shared/src/events/event-bus.js`) with per-subscription dialect snapshots (safe runtime `setEventDialect()`), `AbortSignal` (`{ signal }`) cleanup, bounded `eventId` provenance deduplication, and re-entrant safe dispatch.
+  - Unified `InstanceManager`, `DomDriver`, `SRemoteClient`, and `@sremote/userscript` `lifecycle.js` onto `createCanonicalEventBus`.
+  - Added `createSRemote({ eventDialect })`, `getEventDialect()`, `setEventDialect()`, and `on(event, handler, { key, dialect, signal })`.
+- **Live Stream Detection & Live-Edge Catchup (`isLive()`, `seekToLive()`)**:
+  - Updated `captureMediaSnapshot()` and `normalizeMediaSnapshot()` to detect `duration === Infinity` and explicit `adapter.isLive()` flags, exposing `state.isLive` and preventing false `ended: true` states on live streams.
+  - Added `SREMOTE_ACTIONS.SEEK_TO_LIVE` (`'seekToLive'`) to `ACTION_MATRIX` (supporting native `seekable`/`buffered` edge fallback and adapter hooks) and `MEDIA_COMMANDS` in `@sremote/userscript`.
+  - Exposed `isLive()` and `seekToLive()` across `SRemoteClient`, `FluentInstance`, `FluentGroupInstance`, `@sremote/ready2use` (`remote-proxy.js`, `youtube.js`, `twitch.js`), and `@sremote/userscript`.
+
+### 🌐 Web Hub, Docs & Live Demo Rebuild
+- **Ink & Emerald Light-Only Design System**:
+  - Unified all web pages (`index.html`, `changelog.html`, `docs/`, `demo/sdkless-sandbox/`) onto shared `assets/css/tokens.css` with dark code blocks (`github-dark.min.css`), removing the legacy dark theme and Bootstrap 3/Flat 2.0 color remnants.
+  - Added copy-to-clipboard buttons for Markdown code blocks, reorganized the Code Samples Live Preview playback toolbar into two clean rows, and removed legacy/orphaned files and placeholder tables.
+
+## [4.0.0-alpha.1] - Unreleased
+
+### 🚀 Fluent Multi-Instance & Developer Ergonomics
+- **Callable Singleton & Polymorphic Selector Syntax (`sremote(...)`)**:
+  - `sremote` is now both a singleton client with static namespaces and a callable function.
+  - Accepts CSS selectors (`sremote('#hero-video')`), direct DOM elements (`sremote(iframeElement)`), instance IDs (`sremote('youtube_1')`), or no argument (`sremote()`) targeting active/default player.
+  - Scoped options support domain passkey isolation: `sremote('#player', { key: 'secret_key' })`.
+- **Promise-like Pipeline Queue (Fluent Chaining / Thenable)**:
+  - `FluentInstance` implements Thenable contract (`then`, `catch`, `finally`), allowing chainable calls with a single `await`:
+    ```javascript
+    await sremote('#hero-video').play().seek(10).volume(0.8);
+    ```
+- **Multi-Instance Broadcasting (`sremote.all`)**:
+  - Added `sremote.all(selector?)` returning `FluentGroupInstance` executing commands across matching or all active instances in parallel via `Promise.allSettled`.
+  - Supports `.tap(states => ...)`, group snapshot reading `.state`, and teardown via `.destroy()`.
+- **Dropped Legacy Trailing Arguments (`instanceId`, `key`)**:
+  - Eliminated trailing target and passkey parameters from root playback functions (`play()`, `pause()`, `seek(offset)`, `volume(val)`...). All playback methods are now pure and focused solely on their functional action.
+
+### ⚡ Events Subsystem Modularization & Architecture Overhaul (`@sremote/shared`)
+- **Modularized Monolithic `events.js`**:
+  - Decomposed 660+ lines monolith into dedicated single-responsibility submodules under `packages/shared/src/events/`:
+    - `constants.js`: Frozen event sets, throttling intervals, and activity thresholds.
+    - `snapshot.js`: Frame snapshot extraction (`captureMediaSnapshot`).
+    - `envelope.js`: Structured cross-origin event packaging (`buildEventEnvelope`).
+    - `validator.js`: DOM node assertions & capability evaluation (`assertValidMediaElement`, `evaluateCapabilities`).
+    - `origin-detector.js`: Programmatic origin classification (`detectProgrammaticOrigin`).
+    - `dom-binder.js`: Scoped DOM event binding & selective fallback orchestration (`attachDomMediaListeners`).
+    - `adapter-decorator.js`: Custom adapter event interception & re-entrancy protection (`decorateCustomAdapter`).
+    - `index.js`: Canonical exports, namespace objects (`capabilities`, `events`), and full backward-compatible aliases.
+  - Converted root `packages/shared/src/events.js` into a lightweight, non-breaking bridge.
+- **Automated Monorepo AST Codemod (`scripts/refactor-events-ast.js`)**:
+  - Built an AST codemod tool using TypeScript Compiler API to systematically standardize internal function names across consumers (`action-engine.js`, `dom-hunter.js`, `fsm.js`) with zero false positives.
+- **Infinite Event Loop & Echo Storm Elimination**:
+  - Added re-entrancy flags (`isEmitting`) in `decorateCustomAdapter` preventing mutual event echoes between wrapped adapters and `rawAdapter.on('*')`.
+  - Added safe Symbol recursion guards `Symbol.for('__sremote_global_log_level__')` eliminating recursive getter loops at `logLevel >= 3`.
+- **Centralized Native HTMLMediaElement Accessors (`native-media.js`)**:
+  - Eliminated duplicate prototype descriptor caching and repetitive try/catch boilerplate across `action-engine.js` and `events/snapshot.js`.
+  - Created `packages/shared/src/dom/native-media.js` providing `getNativeMediaProp`, `setNativeMediaProp`, and `callNativeMediaMethod` to reliably bypass third-party player prototype monkey-patching (e.g. Bilibili Dash/Nano) cleanly.
+
+### 🔄 Architecture & Public API Refactoring
+- **Userscript decoupled from `window.sremote`**: Userscript no longer claims or overwrites `window.sremote`. The global `window.sremote` is now 100% created and managed exclusively by `@sremote/sdk`.
+- **Standardized Driver Handshake Protocol**:
+  - Replaced ad-hoc global pollution with internal symbol discovery `Symbol.for('__sremote_native_driver__')`.
+  - Added reactive lifecycle CustomEvent `sremote:driver:ready`, allowing the SDK to connect instantaneously when userscript injects after page load without polling timers.
+  - Eliminated mock `adapters` registry and fake client proxies in Userscript.
+  - Removed defensive dummy proxy wrappers and overwrite traps in `@sremote/sdk/guard.js`.
+- **Purged Internal Legacy Aliases & Redundant Proxy Modules**:
+  - Removed legacy function export aliases across `@sremote/shared` submodules (deprecated camelCase/PascalCase duplicates in `events/`, `validator.js`, `envelope.js`, and `transaction-tracker.js`).
+  - Purged re-export proxies in `@sremote/ready2use` in favor of explicit tree-shakeable subpath exports (`@sremote/ready2use/youtube`, `@sremote/ready2use/vimeo`, etc.).
+  - Standardized call sites across `@sremote/userscript` and `@sremote/sdk` to target canonical shared APIs directly, trimming bundle overhead.
+- **Khai tử `sremote_debug` & Quy hoạch Debug Namespace**:
+  - Completely eliminated `window.sremote_debug` in child iframes.
+  - Consolidated debugging under `sremote.debug` on the SDK (`scan()`, `inspect()`, `getMediaElement()`, `getState()`, `dump()`, `setSource()`, `logLevel()`).
+- **Zero-Dependency Hierarchical FSM Engine (`@sremote/shared`)**:
+  - Implemented lightweight, deterministic FSM with two-level hierarchy: Root Transport (`DISCONNECTED` -> `CONNECTING` -> `CONNECTED` -> `TERMINATED`) and Nested Media (`NO_MEDIA` <-> `HAS_MEDIA` [`READY`, `PLAYING`, `PAUSED`, `ENDED`]).
+  - Added deterministic transitions, transition event listeners, and `canExecute(action)` state guards.
+- **Standalone Connection Manager (`@sremote/shared`)**:
+  - Decoupled physical handshake and connection detection logic into independent `ConnectionManager` class.
+- **Unified Driver Pipeline & Driver Interface (`@sremote/sdk`)**:
+  - Renamed legacy `strategies/` directory to `drivers/` (`AdapterDriver`, `BridgeDriver`, `DomDriver`, `MediaSessionDriver`).
+  - Standardized all drivers to a single unified execution contract: `driver.execute(actionName, payload, context)`.
+  - Added new `client.execute(actionName, payload, context)` method on SRemoteClient.
+- **Platform-Aware JIT Driver Caching & Micro Auto-Queue**:
+  - Implemented JIT (On-Demand per Action) dispatch table caching per target instance (`DriverCache`) for 0ms subsequent command dispatching.
+  - Added automatic cache invalidation upon DOM detach (`!element.isConnected`).
+  - Added micro Auto-Queue to safely buffer commands when FSM connection is still in progress.
+- **Zero-Polling MutationObserver & rVFC Media Liveness**:
+  - Eliminated battery-draining `setInterval` polling loops (`huntTimer`, `checkActiveMediaLiveness`, fake `timeupdateTimer`).
+  - Implemented scoped `MutationObserver` for instant, event-driven video discovery and replacement.
+  - Leveraged `requestVideoFrameCallback()` (rVFC) for rock-solid 60fps tracking without CPU overhead.
+- **Purged `universal-adapter`**:
+  - Completely eliminated `universal-adapter.js` factory (~300 LoC), trimming bundle footprint. Custom adapters now plug straight into `sremote.adapters.register(adapter)` without unnecessary wrapper overhead.
+
+### 🎨 Modernized Minimalist / Flat Modal UI & Permission Revamp
+- **Permission Dialog Overhaul (`@sremote/userscript`)**:
+  - Fixed "Always Allow" cross-origin logic bug by cleanly separating session vs. persistent permission scopes.
+  - Redesigned with a **Minimalist / Flat UI** (zero gradients, zero bevels, 1px crisp borders, automatic Dark/Light mode support).
+  - Adaptive Single/Multi-Item Layout: Displays a concise, high-visibility single-card view when only 1 iframe requests access (>90% of cases), dynamically switching to a clean flat table for multi-iframe scenarios.
+  - Streamlined Action Footer: Replaced the cluttered 4-button footer with standard 2-button actions (`[Allow]` / `[Deny]`) and a clean *"Remember my decision for this site"* checkbox.
+- **Install Userscript Modal Overhaul (`@sremote/sdk`)**:
+  - Re-engineered the installation guide into an intuitive 2-column horizontal stepper grid (Browser Extension Manager + 1-Click Script Installer).
+  - Added real-time Userscript detection badge with automatic 1.2s auto-close upon successful activation.
+
 ## [3.0.1] - 2026/08/17
 
 ### 📝 Documentation & Chores

@@ -3,8 +3,25 @@ import { capabilities, state } from '@sremote/shared';
 /**
  * Creates instances domain handlers for parent API.
  */
-export function createInstancesHandlers({ instanceManager, validateDomainAccess, queryMediaInstancesViaGM, logger }) {
+export function createInstancesHandlers({ instanceManager, transportManager = null, validateDomainAccess, logger }) {
   const { instances, assignedIframeIdMap, iframeToAssignedIdMap, isMultiModeActive, pauseOthersExcept } = instanceManager;
+
+  const removeInstance = (instanceId, key) => {
+    if (!validateDomainAccess(key)) {
+      logger.scope('auth').error('Blocked removeInstance()! Valid Passkey is required.');
+      return false;
+    }
+    if (!instanceId) return false;
+    if (transportManager && typeof transportManager.terminateInstance === 'function') {
+      transportManager.terminateInstance(instanceId, 'eager_destroy');
+      return true;
+    }
+    if (typeof instanceManager.removeInstance === 'function') {
+      instanceManager.removeInstance(instanceId, 'eager_destroy');
+      return true;
+    }
+    return false;
+  };
 
   const assignIframeId = (iframeOrSelector, customId) => {
     if (!customId || typeof customId !== 'string') return false;
@@ -80,6 +97,7 @@ export function createInstancesHandlers({ instanceManager, validateDomainAccess,
           speed: true,
           playbackRate: true,
           pip: inst.mediaType === 'video',
+          fullscreen: true,
           quality: false,
           subtitles: false,
           shuffle: false,
@@ -161,7 +179,7 @@ export function createInstancesHandlers({ instanceManager, validateDomainAccess,
       logger.scope('auth').error('Blocked query()! Valid Passkey is required.');
       return [];
     }
-    return queryMediaInstancesViaGM();
+    return listInstances(key);
   };
 
   const getQualities = instanceId => {
@@ -172,6 +190,33 @@ export function createInstancesHandlers({ instanceManager, validateDomainAccess,
   const getSubtitles = instanceId => {
     const inst = instanceId ? instances.get(instanceId) : null;
     return inst?.capabilities?.subtitles || [];
+  };
+
+  const isFullscreen = (instanceId, key) => {
+    if (!validateDomainAccess(key)) return false;
+    if (typeof document !== 'undefined' && (document.fullscreenElement || document.webkitFullscreenElement)) {
+      const fsEl = document.fullscreenElement || document.webkitFullscreenElement;
+      const iframeEl = instanceId ? getIframeElement(instanceId, key) : null;
+      if (iframeEl && (fsEl === iframeEl || fsEl.contains?.(iframeEl))) return true;
+      if (!instanceId) return true;
+    }
+    const st = getStatus(instanceId, key);
+    return Boolean(st?.fullscreen);
+  };
+
+  const bufferedRanges = (instanceId, key) => {
+    const st = getStatus(instanceId, key);
+    return Array.isArray(st?.bufferedRanges) ? st.bufferedRanges : [];
+  };
+
+  const seekableRanges = (instanceId, key) => {
+    const st = getStatus(instanceId, key);
+    return Array.isArray(st?.seekableRanges) ? st.seekableRanges : [];
+  };
+
+  const isLive = (instanceId, key) => {
+    const st = getStatus(instanceId, key);
+    return Boolean(st?.isLive);
   };
 
   return {
@@ -187,5 +232,10 @@ export function createInstancesHandlers({ instanceManager, validateDomainAccess,
     queryInstances,
     getQualities,
     getSubtitles,
+    isFullscreen,
+    bufferedRanges,
+    seekableRanges,
+    isLive,
+    removeInstance,
   };
 }

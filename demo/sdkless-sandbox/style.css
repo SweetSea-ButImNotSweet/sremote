@@ -1,0 +1,488 @@
+/* ==========================================================================
+   SRemote Demo - Developer Test Harness Stylesheet (Ink & Emerald)
+   ========================================================================== */
+
+/* CSS Reset & Basic Layout */
+*, *::before, *::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+:root {
+  --bg-header: var(--color-primary, #18181b);
+  --text-header: var(--text-inverse, #ffffff);
+  --bg-panel: var(--bg-surface, #ffffff);
+  --text-primary: var(--text-main, #18181b);
+  --btn-bg: var(--bg-surface, #ffffff);
+  --btn-border: var(--border-strong, #d4d4d8);
+  --btn-hover-bg: var(--bg-surface-alt, #f4f4f5);
+  --btn-primary-bg: var(--color-emerald, #059669);
+  --btn-primary-text: var(--text-inverse, #ffffff);
+  --btn-primary-hover: var(--color-emerald-hover, #047857);
+  --btn-disabled-bg: var(--bg-surface-alt, #f4f4f5);
+  --btn-disabled-text: var(--text-muted, #71717a);
+  --btn-disabled-border: var(--border-color, #e4e4e7);
+  --focus-ring: var(--border-focus, #18181b);
+  --badge-idle: var(--text-muted, #71717a);
+  --badge-ready: var(--color-emerald, #059669);
+  --badge-waiting: var(--color-warning, #d97706);
+  --badge-error: var(--color-danger, #dc2626);
+}
+
+body {
+  font-family: var(--font-sans, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif);
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--text-primary);
+  background-color: var(--bg-page);
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Accessibility helper */
+.visually-hidden {
+  position: absolute !important;
+  width: 1px !important;
+  height: 1px !important;
+  padding: 0 !important;
+  margin: -1px !important;
+  overflow: hidden !important;
+  clip: rect(0, 0, 0, 0) !important;
+  white-space: nowrap !important;
+  border: 0 !important;
+}
+
+/* Main Container */
+.main-container {
+  padding: 12px;
+  max-width: 1600px;
+  margin: 0 auto;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* ==========================================================================
+   Global Toolbar & Exclusive Mode Switch
+   ========================================================================== */
+.global-toolbar {
+  background-color: var(--bg-panel);
+  border: 1px solid var(--border-panel);
+  padding: 8px 12px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.toolbar-section {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.toolbar-label {
+  font-weight: 600;
+  font-size: 12px;
+  color: var(--text-primary);
+  white-space: nowrap;
+}
+
+.toolbar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.btn-sm {
+  font-size: 11px;
+  padding: 3px 8px;
+}
+
+.btn-action {
+  font-weight: 500;
+}
+
+.select-filter {
+  font-size: 12px;
+  padding: 3px 6px;
+}
+
+/* Exclusive Mode Segmented Button Group (Classic 2010 Tab / Segmented Control) */
+.exclusive-btn-group {
+  display: inline-flex;
+  border-radius: 3px;
+  overflow: hidden;
+}
+
+.btn-exclusive {
+  font-family: inherit;
+  font-size: 11px;
+  padding: 2px 7px;
+  border-radius: 0;
+  border-right: none;
+  background-color: #f6f8fa;
+  color: var(--text-primary);
+  min-width: 24px;
+}
+
+.btn-exclusive:first-child {
+  border-top-left-radius: 3px;
+  border-bottom-left-radius: 3px;
+}
+
+.btn-exclusive:last-child {
+  border-top-right-radius: 3px;
+  border-bottom-right-radius: 3px;
+  border-right: 1px solid var(--btn-border);
+}
+
+.btn-exclusive.active {
+  background-color: var(--btn-primary-bg);
+  color: #ffffff;
+  border-color: var(--btn-primary-hover);
+  font-weight: 700;
+}
+
+/* 6-Slots Grid */
+.slots-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+}
+
+@media (max-width: 1100px) {
+  .slots-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 650px) {
+  .slots-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Slot Panel */
+.slot-panel {
+  background-color: var(--bg-panel);
+  border: 1px solid var(--border-panel);
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.slot-panel.hidden {
+  display: none !important;
+}
+
+.slot-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--border-subtle);
+  padding-bottom: 4px;
+}
+
+.slot-title {
+  font-size: 13px;
+  font-weight: bold;
+  color: var(--text-primary);
+}
+
+.slot-badge {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 1px 6px;
+  border-radius: 2px;
+  text-transform: uppercase;
+  letter-spacing: 0.2px;
+}
+
+.badge-idle {
+  background-color: #eaedf0;
+  color: var(--badge-idle);
+  border: 1px solid #d0d7de;
+}
+
+.badge-ready {
+  background-color: #dafbe1;
+  color: var(--badge-ready);
+  border: 1px solid #4ac26b;
+}
+
+.badge-waiting {
+  background-color: #fff8c5;
+  color: var(--badge-waiting);
+  border: 1px solid #d4a72c;
+}
+
+.badge-error {
+  background-color: #ffebe9;
+  color: var(--badge-error);
+  border: 1px solid #ff8182;
+}
+
+/* URL input row */
+.slot-url-row {
+  display: flex;
+  gap: 6px;
+}
+
+.url-input {
+  flex: 1;
+  font-family: Consolas, Monaco, "Courier New", monospace;
+  font-size: 12px;
+  padding: 4px 6px;
+  border: 1px solid var(--btn-border);
+  background-color: #ffffff;
+  color: var(--text-primary);
+}
+
+.url-input:focus {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -1px;
+  border-color: var(--focus-ring);
+}
+
+/* Iframe Container */
+.iframe-container {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  background-color: #1a1a1a;
+  border: 1px solid #444;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.slot-iframe {
+  width: 100%;
+  height: 100%;
+  border: none;
+  display: block;
+}
+
+.iframe-placeholder {
+  color: #888888;
+  font-size: 12px;
+  text-align: center;
+  padding: 12px;
+  user-select: none;
+}
+
+/* Button & Controls styling (Flat 2.0 buttons) */
+.btn {
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 5px 10px;
+  border-radius: 4px;
+  border: 1px solid var(--btn-border);
+  background-color: var(--btn-bg);
+  color: var(--text-primary);
+  cursor: pointer;
+  white-space: nowrap;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+  transition: all 0.15s ease-in-out;
+}
+
+.btn:hover:not(:disabled) {
+  background-color: var(--btn-hover-bg);
+  transform: translateY(-1px);
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.12);
+}
+
+.btn:active:not(:disabled) {
+  transform: translateY(1px);
+  box-shadow: none;
+}
+
+.btn:disabled {
+  background-color: var(--btn-disabled-bg);
+  color: var(--btn-disabled-text);
+  border-color: var(--btn-disabled-border);
+  cursor: not-allowed;
+  box-shadow: none;
+}
+
+.btn:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+
+.btn-primary {
+  background-color: var(--btn-primary-bg);
+  color: var(--btn-primary-text);
+  border-color: var(--btn-primary-hover);
+  font-weight: 700;
+}
+
+.btn-primary:hover:not(:disabled) {
+  background-color: var(--btn-primary-hover);
+}
+
+/* Controls Container */
+.slot-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  background-color: #fafbfc;
+  border: 1px solid var(--border-subtle);
+  padding: 6px;
+}
+
+/* Controls Row (Refined with CSS Grid for robust wrapping) */
+.controls-row {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 4px;
+}
+
+@media (max-width: 480px) {
+  .controls-row {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+.btn-ctrl {
+  width: 100%;
+  text-align: center;
+  padding: 3px 2px;
+  font-size: 11.5px;
+}
+
+.btn-toggle {
+  font-weight: bold;
+}
+
+/* Seek Row */
+.seek-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background-color: #ffffff;
+  border: 1px solid var(--border-subtle);
+  padding: 4px 6px;
+  font-size: 11px;
+}
+
+.seek-slider {
+  flex: 1;
+}
+
+.time-val {
+  font-family: Consolas, Monaco, "Courier New", monospace;
+  font-size: 11px;
+  color: var(--text-primary);
+  min-width: 85px;
+  text-align: right;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+/* Sliders & Rate Controls (2-column balanced row) */
+.sliders-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.slider-group {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.vol-group {
+  flex: 1;
+}
+
+.rate-group {
+  flex-shrink: 0;
+}
+
+.slider-label {
+  font-weight: 600;
+  font-size: 11px;
+}
+
+.slider-input {
+  flex: 1;
+  min-width: 40px;
+  accent-color: var(--focus-ring);
+  cursor: pointer;
+}
+
+.slider-input:disabled {
+  cursor: not-allowed;
+}
+
+.slider-val {
+  min-width: 32px;
+  font-family: Consolas, Monaco, "Courier New", monospace;
+  font-variant-numeric: tabular-nums;
+  font-size: 11px;
+  text-align: right;
+}
+
+.select-input {
+  font-family: inherit;
+  font-size: 11px;
+  padding: 2px 4px;
+  border: 1px solid var(--btn-border);
+  background-color: #ffffff;
+  color: var(--text-primary);
+}
+
+.select-input:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -1px;
+}
+
+.select-input:disabled {
+  background-color: var(--btn-disabled-bg);
+  color: var(--btn-disabled-text);
+  cursor: not-allowed;
+}
+
+/* Status Panel */
+.status-panel {
+  background-color: #f6f8fa;
+  border: 1px solid var(--border-subtle);
+  padding: 4px 6px;
+  font-size: 11px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.status-row {
+  display: flex;
+  gap: 6px;
+}
+
+.status-label {
+  font-weight: 600;
+  color: var(--text-muted);
+  width: 55px;
+  flex-shrink: 0;
+}
+
+.status-text {
+  color: var(--text-primary);
+  font-family: monospace;
+  word-break: break-all;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

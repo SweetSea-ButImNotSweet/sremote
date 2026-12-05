@@ -1,6 +1,5 @@
 import { BaseProvider } from '../core/base-provider.js';
 import { applyElementAttributes } from '../core/dom-utils.js';
-import { toggle, seek, seekTo, Volume } from '../core/polyfill.js';
 import { loadVimeoSdk } from '../utils/sdk-loader.js';
 
 /**
@@ -40,7 +39,7 @@ export class VimeoProvider extends BaseProvider {
     // Create iframe directly to bypass oEmbed restrictions and speed up mounting
     const iframe = document.createElement('iframe');
     iframe.id = `sremote-vimeo-${instanceId}`;
-    iframe.src = `https://player.vimeo.com/video/${videoId}?autoplay=${autoplay}&muted=${muted}&loop=${loop}&api=1`;
+    iframe.src = `https://player.vimeo.com/video/${videoId}?autoplay=${autoplay}&muted=${muted}&loop=${loop}&api=1#sremote_id=${instanceId}`;
     iframe.allow = 'autoplay; fullscreen; picture-in-picture; encrypted-media';
     iframe.allowFullscreen = true;
     iframe.style.border = 'none';
@@ -84,6 +83,7 @@ export class VimeoProvider extends BaseProvider {
     }
 
     const adapter = {
+      interventions: { autoEmit: false },
       play() {
         player?.play?.().catch(() => {});
       },
@@ -142,7 +142,7 @@ export class VimeoProvider extends BaseProvider {
       paused() {
         return isPaused;
       },
-      setRepeat(mode) {
+      repeat(mode) {
         const loop = mode === 'one' || mode === 'all' || mode === true;
         player?.setLoop?.(loop).catch(() => {});
       },
@@ -240,11 +240,6 @@ export class VimeoProvider extends BaseProvider {
         adapter.emit?.('buffered', { state: { paused: isPaused, currentTime, duration, isBuffering: false } });
       });
     }
-
-    toggle(adapter);
-    seek(adapter);
-    seekTo(adapter);
-    new Volume(volume).apply(adapter);
 
     return adapter;
   }

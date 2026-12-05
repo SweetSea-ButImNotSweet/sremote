@@ -1,4 +1,7 @@
 import { createLogger, LOG_LEVELS } from './logger.js';
+import { TIMEUPDATE_LOG_THROTTLE_MS } from './events/constants.js';
+import { createCanonicalEventBus } from './events/event-bus.js';
+import { normalizeIngressEvent } from './events/normalizer.js';
 
 /**
  * Generates a unique instance identifier.
@@ -35,15 +38,48 @@ export function createInstanceManager(options = {}) {
   const instances = new Map(); // instanceId -> { port, location, origin, note, state, mediaType, lastSeen, status, iframeEl, authenticated }
   const assignedIframeIdMap = new Map(); // instanceId -> HTMLIFrameElement
   const iframeToAssignedIdMap = new WeakMap(); // HTMLIFrameElement -> instanceId
-  const globalEventListeners = new Map();
 
   let exclusiveMode = null; // null | 'auto' | instanceId
   let multiModeConfig = null; // null (auto-detect) | true (force multi) | false (force single)
   let currentActiveInstanceId = null;
   let isSessionLocked = false;
+  let sessionPasskey = null;
   let isSessionDenied = false;
   const sessionDeniedOrigins = new Set();
   let lastAcceptedData = null;
+  let lastStateData = null;
+
+  const eventBus =
+    options.eventBus ||
+    createCanonicalEventBus({
+      stripPrefix: ns ? String(ns).toLowerCase() : 'sremote:',
+      logger: { warn },
+      onSubscribe: ({ event, handler }) => {
+        // Sticky replay for accept / wildcard (canonical payload only, no handler closure stored)
+        if ((event === 'accept' || event === '*') && lastAcceptedData && instances.has(lastAcceptedData.instanceId)) {
+          try {
+            const replayPayload = event === '*' ? { ...lastAcceptedData, event: 'accept' } : lastAcceptedData;
+            setTimeout(() => {
+              try {
+                handler(replayPayload);
+              } catch {}
+            }, 0);
+          } catch {}
+        }
+
+        // Sticky replay for state
+        if (event === 'state' && lastStateData && instances.has(lastStateData.instanceId)) {
+          try {
+            const replayPayload = { ...lastStateData, event: 'state' };
+            setTimeout(() => {
+              try {
+                handler(replayPayload);
+              } catch {}
+            }, 0);
+          } catch {}
+        }
+      },
+    });
 
   function isMultiModeActive() {
     if (typeof multiModeConfig === 'boolean') return multiModeConfig;
@@ -115,12 +151,12 @@ export function createInstanceManager(options = {}) {
   }
 
   let lastTimeupdateLogTime = 0;
-  const TIMEUPDATE_LOG_THROTTLE_MS = 2000;
 
   function emitGlobalEvent(event, payload = {}) {
     const rawEv = String(event || '').toLowerCase();
-    const ev = rawEv.replace(/^sremote:/, '');
-    const fullEv = `sremote:${ev}`;
+    const stripNs = ns ? String(ns).toLowerCase() : 'sremote:';
+    const stripped = rawEv.startsWith(stripNs) ? rawEv.slice(stripNs.length) : rawEv;
+    const { canonicalEvent: ev, payload: normalizedPayload } = normalizeIngressEvent(stripped, payload, { sourceDialect: payload?.sourceDialect || 'html5' });
 
     const now = Date.now();
     const shouldLogEvent = ev !== 'timeupdate' || now - lastTimeupdateLogTime >= TIMEUPDATE_LOG_THROTTLE_MS;
@@ -129,96 +165,35 @@ export function createInstanceManager(options = {}) {
     }
 
     if (shouldLogEvent) {
-      if (payload?.mediaType === 'adapter' || payload?.source === 'adapter' || payload?.source === 'adapter-dom-fallback') {
-        const srcTag = payload.source || 'adapter';
-        const instTag = payload.instanceId ? ` [${payload.instanceId}]` : '';
-        eventLogger.debug(`Adapter emit${instTag} (${srcTag}) -> ${ev}`, payload);
+      if (normalizedPayload?.mediaType === 'adapter' || normalizedPayload?.source === 'adapter' || normalizedPayload?.source === 'adapter-dom-fallback') {
+        const srcTag = normalizedPayload.source || 'adapter';
+        const instTag = normalizedPayload.instanceId ? ` [${normalizedPayload.instanceId}]` : '';
+        eventLogger.debug(`Adapter emit${instTag} (${srcTag}) -> ${ev}`, normalizedPayload);
       } else {
-        eventLogger.debug(`Dispatched -> ${ev}`, payload);
+        eventLogger.debug(`Dispatched -> ${ev}`, normalizedPayload);
       }
     }
 
-    if ((ev === 'accept' || rawEv === 'accept') && payload?.instanceId) {
-      lastAcceptedData = payload;
-    } else if ((ev === 'disconnect' || rawEv === 'disconnect') && payload?.instanceId && lastAcceptedData?.instanceId === payload.instanceId) {
+    if ((ev === 'accept' || rawEv === 'accept') && normalizedPayload?.instanceId) {
+      lastAcceptedData = normalizedPayload;
+    } else if ((ev === 'disconnect' || rawEv === 'disconnect') && normalizedPayload?.instanceId && lastAcceptedData?.instanceId === normalizedPayload.instanceId) {
       lastAcceptedData = null;
+      lastStateData = null;
     }
 
-    const triggerHandlers = targetMap => {
-      if (!targetMap) return;
-      for (const fn of targetMap) {
-        try {
-          fn(payload);
-        } catch (e) {
-          warn('[sremote] Error in event listener:', e);
-        }
-      }
-    };
-
-    triggerHandlers(globalEventListeners.get(ev));
-    if (fullEv !== ev) {
-      triggerHandlers(globalEventListeners.get(fullEv));
+    if (normalizedPayload?.state) {
+      lastStateData = { ...normalizedPayload, event: ev };
     }
 
-    const wildcardListeners = globalEventListeners.get('*');
-    if (wildcardListeners) {
-      const starPayload = typeof payload === 'object' && payload !== null ? { ...payload, event: ev } : { event: ev, value: payload };
-      for (const fn of wildcardListeners) {
-        try {
-          fn(starPayload);
-        } catch (e) {
-          warn('[sremote] Error in wildcard listener:', e);
-        }
-      }
-    }
+    eventBus.emit(ev, normalizedPayload);
   }
 
-  function on(event, handler) {
-    if (typeof handler !== 'function') return () => {};
-    const rawEv = String(event || '').toLowerCase();
-    const ev = rawEv.replace(/^sremote:/, '');
-    const fullEv = `sremote:${ev}`;
-
-    const addListener = key => {
-      if (!globalEventListeners.has(key)) globalEventListeners.set(key, new Set());
-      globalEventListeners.get(key).add(handler);
-    };
-
-    addListener(ev);
-    if (fullEv !== ev) {
-      addListener(fullEv);
-    }
-
-    // Sticky replay for accept / wildcard
-    if ((ev === 'accept' || ev === '*') && lastAcceptedData && instances.has(lastAcceptedData.instanceId)) {
-      try {
-        const replayPayload = ev === '*' ? { ...lastAcceptedData, event: 'accept' } : lastAcceptedData;
-        setTimeout(() => {
-          try {
-            handler(replayPayload);
-          } catch {}
-        }, 0);
-      } catch {}
-    }
-
-    return () => off(event, handler);
+  function on(event, handler, keyOrOptions = null) {
+    return eventBus.on(event, handler, keyOrOptions);
   }
 
   function off(event, handler) {
-    const rawEv = String(event || '').toLowerCase();
-    const ev = rawEv.replace(/^sremote:/, '');
-    const fullEv = `sremote:${ev}`;
-
-    const removeListener = key => {
-      const set = globalEventListeners.get(key);
-      if (set) {
-        if (handler) set.delete(handler);
-        else globalEventListeners.delete(key);
-      }
-    };
-
-    removeListener(ev);
-    removeListener(fullEv);
+    return eventBus.off(event, handler);
   }
 
   function pauseOthersExcept(activeInstanceId) {
@@ -254,7 +229,10 @@ export function createInstanceManager(options = {}) {
     instances,
     assignedIframeIdMap,
     iframeToAssignedIdMap,
-    globalEventListeners,
+    get globalEventListeners() {
+      return eventBus.buckets;
+    },
+    eventBus,
     get exclusiveMode() {
       return exclusiveMode;
     },
@@ -276,8 +254,15 @@ export function createInstanceManager(options = {}) {
     get isSessionLocked() {
       return isSessionLocked;
     },
-    setSessionLocked: locked => {
-      isSessionLocked = locked;
+    verifySessionPasskey: candidateKey => {
+      if (!isSessionLocked) return true;
+      const cleanKey = candidateKey ? String(candidateKey).trim() : null;
+      if (!sessionPasskey) return Boolean(cleanKey && cleanKey.length > 0);
+      return Boolean(cleanKey && cleanKey === sessionPasskey);
+    },
+    setSessionLocked: (locked, passkey = null) => {
+      isSessionLocked = Boolean(locked);
+      sessionPasskey = passkey ? String(passkey).trim() : null;
     },
     get isSessionDenied() {
       return isSessionDenied;
@@ -299,6 +284,9 @@ export function createInstanceManager(options = {}) {
     get lastAcceptedData() {
       return lastAcceptedData;
     },
+    get lastStateData() {
+      return lastStateData;
+    },
     isMultiModeActive,
     getLatestActiveInstanceId,
     broadcastToPorts,
@@ -310,3 +298,5 @@ export function createInstanceManager(options = {}) {
     removeInstance,
   };
 }
+
+export const instance = { createManager: createInstanceManager, generateId: generateInstanceId };

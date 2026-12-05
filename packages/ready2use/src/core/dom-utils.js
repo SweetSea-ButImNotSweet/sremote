@@ -8,13 +8,13 @@
  * @returns {HTMLElement|null}
  */
 export function resolveElement(target) {
-  if (typeof document === 'undefined') return null;
   if (!target) return null;
+  if (target?.nodeType === 1 || (typeof target === 'object' && target !== null && typeof target.appendChild === 'function')) {
+    return target;
+  }
+  if (typeof document === 'undefined') return null;
   if (typeof target === 'string') {
     return document.querySelector(target);
-  }
-  if (target?.nodeType === 1) {
-    return target;
   }
   return null;
 }
@@ -62,6 +62,15 @@ export function applyElementAttributes(el, width = '100%', height = '100%', inst
   if (!el) return;
   if (instanceId) {
     el.setAttribute('data-sremote-id', instanceId);
+    if (el.tagName === 'IFRAME') {
+      try {
+        if (!el.name) {
+          el.name = `sremote_id=${instanceId}`;
+        } else if (!el.name.includes('sremote_id=')) {
+          el.name = `${el.name};sremote_id=${instanceId}`;
+        }
+      } catch {}
+    }
   }
   if (width !== undefined) {
     el.style.width = typeof width === 'number' ? `${width}px` : width;

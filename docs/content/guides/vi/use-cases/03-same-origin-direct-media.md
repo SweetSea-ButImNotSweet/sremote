@@ -31,13 +31,9 @@ npm install @sremote/sdk
 
 ### JavaScript:
 ```javascript
-import { createSRemoteClient } from '@sremote/sdk';
+import { sremote } from '@sremote/sdk';
 
-// Khởi tạo client SRemote
-const sremote = createSRemoteClient({
-  fallbackToDom: true // Tự động nhận diện media trên DOM nếu không có userscript
-});
-
+// SRemote tự động phát hiện và chuyển sang chế độ 'dom-direct' khi có media trên DOM
 await sremote.ready();
 console.log('Chế độ hoạt động:', sremote.mode); // Sẽ in ra: 'dom-direct'
 
@@ -51,6 +47,9 @@ sremote.on('timeupdate', ({ state }) => {
   console.log(`Tiến độ video nội bộ: ${state.currentTime}s / ${state.duration}s`);
 });
 ```
+
+> [!TIP]
+> Bạn cũng có thể khởi tạo instance tùy biến qua `createSRemote({ fallbackToDom: true })` nếu cần cấu hình passkey hoặc thời gian timeout riêng.
 
 ---
 
@@ -72,9 +71,12 @@ import { sremote } from '@sremote/sdk';
 sremote.instances.assign('#lecture-video', 'lecture');
 sremote.instances.assign('#pip-video', 'companion');
 
-// Điều khiển chính xác từng video theo ID:
-await sremote.play('lecture');
-await sremote.pause('companion');
+// Điều khiển chính xác từng video theo ID hoặc selector trực tiếp (SRemote 4.0):
+await sremote('lecture').play();
+await sremote('companion').pause();
+
+// Hoặc gọi trực tiếp qua CSS Selector:
+await sremote('#lecture-video').play();
 
 // Hoặc bật chế độ phát độc quyền (chỉ cho phép 1 video phát tại 1 thời điểm):
 sremote.instances.setExclusive('auto');

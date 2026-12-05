@@ -1,10 +1,20 @@
-import { ENABLE_DEBUG_API, logger } from '../config.js';
+import { ENABLE_DEBUG_API } from '../const.js';
+import { logger } from '../config.js';
 import { IframeStyleEngine } from './style-engine.js';
 import { getVideoState, getIframeCapabilities, handleBindMetadata } from './controller.js';
 import { findAllMedia } from './media-hunter.js';
 import { mockMediaSessionInstance } from './media-session.js';
 
-export function createRpcRegistry({ resolver, instanceId, emitToParent, sendMediaSessionState, notifyState, getOriginalMediaSrc, setOriginalMediaSrc }) {
+export function createRpcRegistry(options) {
+  const {
+    ctx,
+    resolver = ctx?.resolver || options.resolver,
+    instanceId = ctx?.instanceId || options.instanceId,
+    sendMediaSessionState = ctx?.sendMediaSessionState || options.sendMediaSessionState,
+    notifyState = ctx?.notifyState || options.notifyState,
+    getOriginalMediaSrc = ctx ? () => ctx.originalMediaSrc : options.getOriginalMediaSrc,
+    setOriginalMediaSrc = ctx ? src => (ctx.originalMediaSrc = src) : options.setOriginalMediaSrc,
+  } = options;
   const customRpcActions = new Map();
 
   customRpcActions.set('getCapabilities', async () => {
@@ -102,36 +112,11 @@ export function createRpcRegistry({ resolver, instanceId, emitToParent, sendMedi
       }
 
       if (params?.title && mockMediaSessionInstance) {
-        handleBindMetadata({
-          metadata: { title: params.title, artist: 'sremote.debug', album: 'Debug Track' },
-          instanceId,
-          emitToParent,
-          sendMediaSessionState,
-          activeMediaGetter: resolver.getActiveMedia,
-          mediaTypeGetter: resolver.getMediaType,
-          resolveActiveMedia: resolver.resolveActiveMedia,
-        });
+        handleBindMetadata({ metadata: { title: params.title, artist: 'sremote.debug', album: 'Debug Track' }, sendMediaSessionState });
       }
 
       notifyState();
       return { success: true, newSrc, activeMediaTag: media.tagName };
-    });
-
-    customRpcActions.set('debug_toggleLoop', async () => {
-      resolver.resolveActiveMedia();
-      const media = resolver.getActiveMedia() || findAllMedia()[0];
-      if (!media) return { success: false, error: 'NO_MEDIA_FOUND', message: 'No media element found to toggle loop' };
-      media.loop = !media.loop;
-      return { success: true, loop: media.loop };
-    });
-
-    customRpcActions.set('debug_simulateStall', async () => {
-      resolver.resolveActiveMedia();
-      const media = resolver.getActiveMedia() || findAllMedia()[0];
-      if (!media) return { success: false, error: 'NO_MEDIA_FOUND', message: 'No media element found to simulate stall' };
-      media.dispatchEvent(new Event('waiting'));
-      media.dispatchEvent(new Event('stalled'));
-      return { success: true, simulated: ['waiting', 'stalled'] };
     });
 
     customRpcActions.set('debug_restoreOriginal', async () => {

@@ -1,0 +1,78 @@
+/* ==========================================================================
+   SRemote Design Tokens — Ink & Emerald (Light-Only)
+   Single source of truth for colors, typography, spacing, radii, and elevation.
+   ========================================================================== */
+
+:root {
+  /* Surfaces & Backgrounds */
+  --bg-page: #fafafa;
+  --bg-surface: #ffffff;
+  --bg-surface-alt: #f4f4f5;
+  --bg-panel-header: #f4f4f5;
+  --bg-muted: #f4f4f5;
+  --bg-code: #18181b;
+  --bg-code-header: #27272a;
+  --bg-code-inline: #f4f4f5;
+
+  /* Crisp Neutral Borders */
+  --border-color: #e4e4e7;
+  --border-panel: #e4e4e7;
+  --border-strong: #d4d4d8;
+  --border-subtle: #f4f4f5;
+  --border-focus: #18181b;
+
+  /* Typography */
+  --text-heading: #09090b;
+  --text-main: #18181b;
+  --text-secondary: #3f3f46;
+  --text-muted: #71717a;
+  --text-inverse: #ffffff;
+  --text-link: #059669;
+  --text-link-hover: #047857;
+  --text-code-inline: #be123c;
+
+  /* Brand & Semantic Palette (Ink & Emerald) */
+  --color-primary: #18181b;
+  --color-primary-hover: #27272a;
+  --color-primary-soft: rgba(24, 24, 27, 0.06);
+
+  --color-emerald: #059669;
+  --color-emerald-hover: #047857;
+  --color-emerald-soft: rgba(5, 150, 105, 0.08);
+  --color-emerald-border: rgba(5, 150, 105, 0.25);
+
+  --color-success: #059669;
+  --color-success-dark: #047857;
+  --color-warning: #d97706;
+  --color-warning-dark: #b45309;
+  --color-warning-bg: #fffbeb;
+  --color-warning-text: #92400e;
+  --color-danger: #dc2626;
+  --color-danger-dark: #b91c1c;
+  --color-danger-bg: #fef2f2;
+  --color-danger-text: #991b1b;
+  --color-info: #0284c7;
+  --color-info-dark: #0369a1;
+  --color-important: #7c3aed;
+
+  /* Elevation */
+  --elevation-0: none;
+  --elevation-1: 0 1px 2px rgba(9, 9, 11, 0.05);
+  --elevation-2: 0 4px 10px -2px rgba(9, 9, 11, 0.08), 0 2px 4px -2px rgba(9, 9, 11, 0.04);
+  --elevation-3: 0 12px 24px -4px rgba(9, 9, 11, 0.12), 0 4px 8px -2px rgba(9, 9, 11, 0.05);
+
+  /* Radii */
+  --radius-xs: 3px;
+  --radius-sm: 5px;
+  --radius-md: 8px;
+  --radius-lg: 10px;
+
+  /* Typography Stacks */
+  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+
+  /* Motion & Layout */
+  --transition-fast: all 0.15s cubic-bezier(0.4, 0, 0.2, 1);
+  --container-max: 1240px;
+  --header-height: 54px;
+}

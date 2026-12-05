@@ -31,13 +31,9 @@ npm install @sremote/sdk
 
 ### JavaScript:
 ```javascript
-import { createSRemoteClient } from '@sremote/sdk';
+import { sremote } from '@sremote/sdk';
 
-// Initialize SRemote client
-const sremote = createSRemoteClient({
-  fallbackToDom: true // Automatically fallback to direct DOM media if no userscript is found
-});
-
+// SRemote automatically detects media in the DOM and switches to 'dom-direct' mode
 await sremote.ready();
 console.log('Operating mode:', sremote.mode); // Prints: 'dom-direct'
 
@@ -51,6 +47,9 @@ sremote.on('timeupdate', ({ state }) => {
   console.log(`Local video progress: ${state.currentTime}s / ${state.duration}s`);
 });
 ```
+
+> [!TIP]
+> You can also create a custom client instance via `createSRemote({ fallbackToDom: true })` if you need custom timeout or passkey options.
 
 ---
 
@@ -72,9 +71,12 @@ import { sremote } from '@sremote/sdk';
 sremote.instances.assign('#lecture-video', 'lecture');
 sremote.instances.assign('#pip-video', 'companion');
 
-// Target individual media instances by ID:
-await sremote.play('lecture');
-await sremote.pause('companion');
+// Target exact videos deterministically via assigned ID or selector (SRemote 4.0):
+await sremote('lecture').play();
+await sremote('companion').pause();
+
+// Or target directly by CSS selector:
+await sremote('#lecture-video').play();
 
 // Or enable exclusive playback mode (auto-pauses others when one starts playing):
 sremote.instances.setExclusive('auto');

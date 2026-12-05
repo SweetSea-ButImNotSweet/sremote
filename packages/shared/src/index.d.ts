@@ -9,6 +9,7 @@ export interface SRemoteCapabilities {
   speed: boolean;
   playbackRate?: boolean;
   pip: boolean;
+  fullscreen?: boolean;
   quality: boolean;
   subtitles: boolean;
   shuffle: boolean;
@@ -39,16 +40,31 @@ export interface SRemoteInstanceData {
   capabilities?: SRemoteCapabilities;
 }
 
+export interface TimeRangeSegmentDTO {
+  start: number;
+  end: number;
+}
+
 export interface SRemoteMediaState {
   paused: boolean;
   ended?: boolean;
+  isLive?: boolean;
   currentTime: number;
   duration: number | null;
   buffered?: number;
+  bufferedRanges?: TimeRangeSegmentDTO[];
+  seekableRanges?: TimeRangeSegmentDTO[];
   volume: number;
   muted: boolean;
   playbackRate: number;
   readyState?: number;
+  networkState?: number;
+  isBuffering?: boolean;
+  isStalled?: boolean;
+  autoplayBlocked?: boolean;
+  videoWidth?: number;
+  videoHeight?: number;
+  aspectRatio?: number | null;
   src?: string;
   loop?: boolean;
   repeat?: 'off' | 'one' | 'all' | boolean;
@@ -60,6 +76,31 @@ export interface SRemoteMediaState {
   [key: string]: any;
 }
 
+export interface LoadSourceDTO {
+  src: string;
+  type?: string;
+  id?: string;
+  title?: string;
+  poster?: string;
+  [key: string]: any;
+}
+
+export interface QualityDTO {
+  id: string;
+  label: string;
+  height?: number;
+  bitrate?: number;
+}
+
+export interface SubtitleDTO {
+  id: string;
+  label: string;
+  lang: string;
+  src?: string;
+}
+
+export type RepeatModeDTO = boolean | 'off' | 'one' | 'all';
+
 export interface SRemoteEventPayload {
   source: string;
   instanceId: string;
@@ -70,6 +111,8 @@ export interface SRemoteEventPayload {
   [key: string]: any;
 }
 
+export type SRemoteEventDialect = 'html5' | 'sremote' | 'vivid';
+
 export type SRemoteEventHandler = (data: any) => void;
 
 export declare const SREMOTE_EVENTS: {
@@ -77,6 +120,7 @@ export declare const SREMOTE_EVENTS: {
   readonly STATE_CHANGE: 'sremote:state-change';
   readonly DISCONNECT: 'sremote:disconnect';
   readonly PERMISSION_DECISION: 'sremote:permission_decision';
+  readonly AUTOPLAY_BLOCKED: 'autoplay:blocked';
 };
 
 export type SRemoteEventName = (typeof SREMOTE_EVENTS)[keyof typeof SREMOTE_EVENTS];
@@ -88,6 +132,7 @@ export declare const SREMOTE_ACTIONS: {
   readonly STOP: 'stop';
   readonly SEEK: 'seek';
   readonly SEEK_TO: 'seekTo';
+  readonly SEEK_TO_LIVE: 'seekToLive';
   readonly CURRENT_TIME: 'currentTime';
   readonly VOLUME: 'volume';
   readonly MUTE: 'muted';
@@ -95,6 +140,9 @@ export declare const SREMOTE_ACTIONS: {
   readonly PIP: 'pip';
   readonly ENTER_PIP: 'enterpip';
   readonly EXIT_PIP: 'exitpip';
+  readonly FULLSCREEN: 'fullscreen';
+  readonly REQUEST_FULLSCREEN: 'enterfullscreen';
+  readonly EXIT_FULLSCREEN: 'exitfullscreen';
   readonly QUALITY: 'quality';
   readonly GET_QUALITIES: 'getQualities';
   readonly SUBTITLE: 'subtitle';
@@ -109,11 +157,8 @@ export declare const SREMOTE_ACTIONS: {
 
 export type SRemoteActionName = (typeof SREMOTE_ACTIONS)[keyof typeof SREMOTE_ACTIONS];
 
-export declare const SREMOTE_STORAGE_KEYS: {
-  readonly HELLO_SEQ: 'sremote:hello_seq';
-  readonly PARENT_ORIGIN: 'sremote:parent_origin';
-  readonly HANDSHAKE_SECRET: 'sremote:handshake_secret';
-};
+/** @deprecated Legacy storage keys from v2/v3 (now obsolete with v4 in-memory handshake) */
+export declare const SREMOTE_STORAGE_KEYS: Record<string, string>;
 
 export declare const MEDIA_EVENTS: readonly string[];
 export declare const SAFE_FALLBACK_EVENTS: readonly string[];
@@ -159,12 +204,6 @@ export declare const events: {
   readonly SAFE_FALLBACK_EVENTS: readonly string[];
 };
 
-export declare const pipeline: {
-  getTracker(): ActionTransactionTracker;
-  createTracker(options?: { defaultTtlMs?: number }): ActionTransactionTracker;
-  Tracker: typeof ActionTransactionTracker;
-};
-
 export declare const instance: { createManager(options?: InstanceManagerOptions): InstanceManager; generateId(prefix?: string): string };
 
 export declare const logger: {
@@ -200,7 +239,8 @@ export interface InstanceManager {
   currentActiveInstanceId: string | null;
   setCurrentActiveInstanceId: (id: string | null) => void;
   isSessionLocked: boolean;
-  setSessionLocked: (locked: boolean) => void;
+  verifySessionPasskey: (candidateKey?: string | null) => boolean;
+  setSessionLocked: (locked: boolean, passkey?: string | null) => void;
   isSessionDenied: boolean;
   setSessionDenied: (denied: boolean) => void;
   readonly sessionDeniedOrigins: Set<string>;
@@ -208,6 +248,7 @@ export interface InstanceManager {
   denyOrigin: (origin: string) => void;
   clearDeniedOrigins: () => void;
   readonly lastAcceptedData: any;
+  readonly lastStateData: any;
   isMultiModeActive: () => boolean;
   getLatestActiveInstanceId: () => string | null;
   broadcastToPorts: (payload: any, excludeInstanceId?: string | null) => void;
@@ -231,14 +272,6 @@ export interface Logger {
   scope: (prefix: string) => { log: (...args: any[]) => void; debug: (...args: any[]) => void; warn: (...args: any[]) => void; error: (...args: any[]) => void };
 }
 
-export declare class ActionTransactionTracker {
-  constructor(options?: { defaultTtlMs?: number });
-  startTransaction(action: string, targetValue?: any, instanceId?: string, ttlMs?: number): string;
-  matchAndConsume(eventName: string, payload?: Record<string, any>): { isProgrammatic: boolean; token: string | null; shouldSuppressEcho: boolean };
-  isEcho(action: string, value: any, instanceId?: string): boolean;
-  clear(): void;
-}
-
 export declare const API_SPEC: any;
 export declare function buildSRemoteApi(context: {
   dispatchCommand?: (action: string, value?: any, targetInstanceId?: string | null, key?: string | null) => Promise<any>;
@@ -248,3 +281,139 @@ export declare function buildSRemoteApi(context: {
   debugApi?: any;
   customExtensions?: Record<string, any>;
 }): any;
+
+export declare const TransportState: {
+  readonly DISCONNECTED: 'DISCONNECTED';
+  readonly CONNECTING: 'CONNECTING';
+  readonly CONNECTED: 'CONNECTED';
+  readonly TERMINATED: 'TERMINATED';
+};
+
+export declare const MediaState: {
+  readonly NONE: 'NONE';
+  readonly NO_MEDIA: 'NO_MEDIA';
+  readonly READY: 'READY';
+  readonly PLAYING: 'PLAYING';
+  readonly PAUSED: 'PAUSED';
+  readonly ENDED: 'ENDED';
+};
+
+export declare class HierarchicalFSM {
+  constructor(initialOptions?: any);
+  readonly state: { transport: string; media: string; isReady: boolean; isConnected: boolean };
+  readonly transportState: string;
+  readonly mediaState: string;
+  canTransitionTransport(nextState: string): boolean;
+  canTransitionMedia(nextState: string): boolean;
+  transitionTransport(nextState: string, meta?: any): boolean;
+  transitionMedia(nextState: string, meta?: any): boolean;
+  canExecute(action: string): boolean;
+  onChange(listener: (state: any, event: any) => void): () => void;
+  destroy(): void;
+}
+
+export declare function createFSM(initialOptions?: any): HierarchicalFSM;
+
+export declare class ConnectionManager {
+  constructor(options?: any);
+  readonly state: any;
+  readonly isConnected: boolean;
+  readonly isReady: boolean;
+  connect(context?: any): Promise<boolean>;
+  notifyMediaChange(hasMedia: boolean, mediaState?: string): void;
+  disconnect(): void;
+  terminate(): void;
+}
+
+export declare const PACKET_TYPE: {
+  readonly RPC_REQUEST: 'RPC_REQUEST';
+  readonly RPC_RESPONSE: 'RPC_RESPONSE';
+  readonly COMMAND: 'COMMAND';
+  readonly COMMAND_ACK: 'COMMAND_ACK';
+  readonly EVENT: 'EVENT';
+  readonly HANDSHAKE: 'HANDSHAKE';
+  readonly HEARTBEAT: 'HEARTBEAT';
+};
+
+export interface SRemoteEnvelope<T = any> {
+  id: string;
+  type: string;
+  action: string;
+  payload: T;
+  meta: { timestamp: number; source: string; instanceId?: string | null; [key: string]: any };
+}
+
+export declare function createEnvelope<T = any>(options: { type: string; action: string; payload?: T; id?: string | null; meta?: any }): SRemoteEnvelope<T>;
+
+export declare function createRpcRequest(action: string, params?: any, meta?: any): SRemoteEnvelope;
+export declare function createRpcResponse(rpcId: string, result?: any, error?: any, meta?: any): SRemoteEnvelope;
+export declare function createCmd(action: string, value?: any, meta?: any, id?: string | null): SRemoteEnvelope;
+export declare function createCmdAck(cmdId: string, success?: boolean, result?: any, error?: any, meta?: any): SRemoteEnvelope;
+export declare const createCommand: typeof createCmd;
+export declare const createCommandAck: typeof createCmdAck;
+export declare const CANONICAL_EVENTS: Readonly<{
+  readonly PLAY: 'play';
+  readonly PLAYING: 'playing';
+  readonly PAUSE: 'pause';
+  readonly SEEKING: 'seeking';
+  readonly SEEKED: 'seeked';
+  readonly CAN_PLAY: 'canplay';
+  readonly CAN_PLAY_THROUGH: 'canplaythrough';
+  readonly WAITING: 'waiting';
+  readonly STALLED: 'stalled';
+  readonly TIME_UPDATE: 'timeupdate';
+  readonly ENDED: 'ended';
+  readonly ERROR: 'error';
+  readonly VOLUME_CHANGE: 'volumechange';
+  readonly RATE_CHANGE: 'ratechange';
+  readonly LOAD_START: 'loadstart';
+  readonly LOADED_METADATA: 'loadedmetadata';
+  readonly BUFFER_PROGRESS: 'buffer:progress';
+  readonly EMPTIED: 'emptied';
+}>;
+export declare const DEFAULT_EVENT_DIALECT: SRemoteEventDialect;
+export declare const EVENT_DIALECTS: readonly SRemoteEventDialect[];
+export declare function normalizeDialect(dialect?: string): SRemoteEventDialect;
+export declare function resolveCanonicalEvents(eventName: string, dialect?: SRemoteEventDialect): string[];
+export declare function resolvePrimaryCanonical(eventName: string, sourceDialect?: SRemoteEventDialect): string;
+export declare function toDialectEvent(canonicalEvent: string, dialect?: SRemoteEventDialect): string;
+export declare function nextEventId(): number;
+export declare function normalizeIngressEvent(
+  rawEvent: string,
+  payload?: any,
+  options?: { sourceDialect?: SRemoteEventDialect },
+): { canonicalEvent: string; payload: Record<string, any> };
+export declare function createCanonicalEventBus(options?: {
+  defaultDialect?: SRemoteEventDialect;
+  stripPrefix?: string | null;
+  logger?: any;
+  onSubscribe?: (meta: any) => void;
+  provenanceCacheSize?: number;
+}): {
+  on(event: string, handler: (data: any) => void, keyOrOptions?: string | { key?: string | null; dialect?: SRemoteEventDialect; signal?: AbortSignal } | null): () => void;
+  off(event: string, handler?: (data: any) => void): void;
+  emit(canonicalEvent: string, payload?: any): void;
+  getDialect(): SRemoteEventDialect;
+  setDialect(dialect: SRemoteEventDialect): SRemoteEventDialect;
+  destroy(): void;
+  readonly buckets: Map<string, Set<any>>;
+};
+
+export declare function createEventEnvelope(eventName: string, payload?: any, meta?: any): SRemoteEnvelope;
+export declare function parseEnvelope(raw: any, namespace?: string): SRemoteEnvelope | null;
+
+export declare function buildEventPayload(event: string, options?: any): SRemoteEventPayload;
+
+export declare function isValidMedia(media: any, options?: { minSize?: number; requireConnected?: boolean }): boolean;
+
+export declare function hasMediaSource(media: any): boolean;
+
+export declare function runInActionScope<T>(action: string, value: any, meta: { cmdId?: string | null; instanceId?: string }, fn: () => T): T;
+export declare function getActiveActionScope(): { action: string; value?: any; cmdId?: string | null; instanceId?: string; timestamp: number } | null;
+export declare function isProgrammatic(params: { eventName: string; instanceId?: string }): boolean;
+
+export declare function bindDomMedia(media: any, onEvent: (event: string, payload: any) => void, options?: any): () => void;
+
+export declare function wrapAdapter(rawAdapter: any, options?: { instanceId?: string; onEmit?: (event: string, payload: any) => void; source?: string }): any;
+
+export declare function createConnectionManager(options?: any): ConnectionManager;

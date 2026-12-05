@@ -1,13 +1,14 @@
-import { VERSION, NS, ENABLE_DEBUG_API, logger } from '../config.js';
+import { VERSION, NS, ENABLE_DEBUG_API } from '../const.js';
+import { logger } from '../config.js';
 import { Storage, GM } from '../core/storage.js';
-import { generateInstanceId, normalizeOrigin } from '../core/utils.js';
+import { normalizeOrigin } from '../core/utils.js';
 import { t } from '../core/i18n.js';
 import { registerMenuCommands } from './menu.js';
-import { pendingCommandQueue } from './queue.js';
+import { pendingCommandQueue, trackCmd } from './queue.js';
 import { createExportedApi } from './api.js';
-import { createParentTransportManager } from './transport.js';
+import { createParentTransport } from './transport.js';
 import { setupTopMediaTracker } from './top-media.js';
-import { actions, dom, instance, pipeline } from '@sremote/shared';
+import { actions, dom, instance, createCmd } from '@sremote/shared';
 
 export function initParentController() {
   const currentOrigin = location.origin;
@@ -43,9 +44,6 @@ export function initParentController() {
 
   logger.log(`%c[sremote v${VERSION}] Parent Controller Initialized`, 'background: #0f172a; color: #38bdf8; font-weight: bold; padding: 2px 6px;');
 
-  // Tab-isolated session identifier (in-memory per tab window, avoiding cross-tab contamination)
-  const tabSessionId = generateInstanceId('tab');
-
   // Sync log level from storage to logger if configured
   try {
     const storedLogLevel = Storage.preferences.getLogLevel();
@@ -60,45 +58,14 @@ export function initParentController() {
   const instanceManager = instance.createManager();
   const { instances, assignedIframeIdMap, iframeToAssignedIdMap, isMultiModeActive, getLatestActiveInstanceId, broadcastToPorts } = instanceManager;
 
-  let broadcastHelloRef = null;
   let hasInitiatedHello = false;
 
-  // Helper: Đợi n frame trình duyệt (dùng requestAnimationFrame kèm fallback setTimeout cho tab nền)
-  const waitFrames = (frames, callback) => {
-    let count = 0;
-    let cancelled = false;
-
-    const timer = setTimeout(() => {
-      if (!cancelled) {
-        cancelled = true;
-        callback();
-      }
-    }, frames * 18); // Fallback: ~90ms nếu tab ở background mà rAF bị tạm dừng
-
-    const step = () => {
-      if (cancelled) return;
-      count++;
-      if (count >= frames) {
-        cancelled = true;
-        clearTimeout(timer);
-        callback();
-      } else if (typeof requestAnimationFrame === 'function') {
-        requestAnimationFrame(step);
-      }
-    };
-
-    if (typeof requestAnimationFrame === 'function') {
-      requestAnimationFrame(step);
-    }
-  };
-
-  // Wakeup: Đánh thức iframe (toàn bộ hoặc đích danh targetWindow) khi trang cha đã chủ động gọi hello()
+  // Wakeup: Đánh thức iframe (toàn bộ hoặc đích danh targetWindow)
   const triggerPendingWakeup = (targetWindow = null) => {
-    if (!hasInitiatedHello) return;
+    hasInitiatedHello = true;
     try {
-      if (typeof broadcastHelloRef === 'function') {
-        broadcastHelloRef({}, targetWindow);
-      }
+      transportManager.flushPendingSyns();
+      transportManager.discover(targetWindow);
     } catch {}
   };
 
@@ -109,13 +76,19 @@ export function initParentController() {
     if (ENABLE_DEBUG_API && providedKey === '__DEBUG_BYPASS__') return true;
     const hostDomain = location.hostname || 'this_domain';
     const authConfig = Storage.auth.get(hostDomain);
-    const isLocked = instanceManager.isSessionLocked || authConfig.locked;
-    if (!isLocked) return true;
 
-    const expectedKey = authConfig.passkey;
-    const cleanKey = providedKey ? String(providedKey).trim() : null;
+    // 1. Persistent storage lock check
+    if (authConfig.locked && authConfig.passkey) {
+      const cleanKey = providedKey ? String(providedKey).trim() : null;
+      return Boolean(cleanKey && cleanKey === authConfig.passkey);
+    }
 
-    return Boolean(expectedKey && cleanKey && cleanKey === expectedKey);
+    // 2. Dynamic in-memory session lock check (via secure internal verification)
+    if (instanceManager.isSessionLocked) {
+      return instanceManager.verifySessionPasskey(providedKey);
+    }
+
+    return true;
   }
 
   // Register Menu Commands
@@ -137,7 +110,7 @@ export function initParentController() {
 
     logger.scope('action').log(`Top DOM executing -> ${action}`, { action, value });
     try {
-      return actions.execute(mediaEl, action, value, { instanceId: mediaEl.id || 'top-media', transactionTracker: pipeline.getTracker(), logger });
+      return actions.execute(mediaEl, action, value, { instanceId: mediaEl.id || 'top-media', isProgrammatic: true, logger });
     } catch (e) {
       logger.warn(`[sremote] Error executing top media action '${action}':`, e);
       return false;
@@ -157,22 +130,53 @@ export function initParentController() {
       });
     }
 
-    let targetId = targetInstanceId || getLatestActiveInstanceId();
+    let targetId = typeof targetInstanceId === 'string' ? targetInstanceId : null;
+    if (!targetId && targetInstanceId && typeof targetInstanceId === 'object') {
+      const mappedId = iframeToAssignedIdMap.get(targetInstanceId) || targetInstanceId.getAttribute?.('data-sremote-id') || targetInstanceId.id || null;
+      if (mappedId) targetId = mappedId;
+    }
+    if (!targetId) targetId = getLatestActiveInstanceId();
+
     let target = targetId ? instances.get(targetId) : null;
 
     // Smart fallback if target was not found by targetId:
     if (!target && targetInstanceId) {
-      // 1. Check if the targetInstanceId was associated with an iframe element
-      const mappedIframe = assignedIframeIdMap.get(targetInstanceId);
-      if (mappedIframe) {
-        const liveId = iframeToAssignedIdMap.get(mappedIframe);
+      // 1. If targetInstanceId is a DOM Element (iframe or media node)
+      if (typeof targetInstanceId === 'object' && targetInstanceId !== null) {
+        const liveId = iframeToAssignedIdMap.get(targetInstanceId) || targetInstanceId.getAttribute?.('data-sremote-id') || targetInstanceId.id;
         if (liveId && instances.has(liveId)) {
           targetId = liveId;
           target = instances.get(liveId);
-          logger.scope('action').log(`Smart-routed command '${action}' from stale id '${targetInstanceId}' -> live id '${liveId}'`);
+          logger.scope('action').log(`Smart-routed command '${action}' from element -> live id '${liveId}'`);
         }
       }
-      // 2. In single-mode or if exactly 1 instance is registered, route to the only active instance
+      // 2. Check if the targetInstanceId string was associated with an iframe element
+      if (!target && typeof targetInstanceId === 'string') {
+        const mappedIframe = assignedIframeIdMap.get(targetInstanceId);
+        if (mappedIframe) {
+          const liveId = iframeToAssignedIdMap.get(mappedIframe);
+          if (liveId && instances.has(liveId)) {
+            targetId = liveId;
+            target = instances.get(liveId);
+            logger.scope('action').log(`Smart-routed command '${action}' from stale id '${targetInstanceId}' -> live id '${liveId}'`);
+          }
+        }
+        // Check if string is a DOM selector (e.g. #player, iframe.video)
+        if (!target && typeof document !== 'undefined') {
+          try {
+            const foundEl = document.querySelector(targetInstanceId);
+            if (foundEl) {
+              const liveId = iframeToAssignedIdMap.get(foundEl) || foundEl.getAttribute?.('data-sremote-id') || foundEl.id;
+              if (liveId && instances.has(liveId)) {
+                targetId = liveId;
+                target = instances.get(liveId);
+                logger.scope('action').log(`Smart-routed command '${action}' from selector '${targetInstanceId}' -> live id '${liveId}'`);
+              }
+            }
+          } catch {}
+        }
+      }
+      // 3. In single-mode or if exactly 1 instance is registered, route to the only active instance
       if (!target && (!isMultiModeActive() || instances.size === 1)) {
         const onlyId = Array.from(instances.keys())[0];
         if (onlyId && instances.has(onlyId)) {
@@ -195,6 +199,47 @@ export function initParentController() {
       return executeTopMediaAction(target.mediaElement, action, value).then(ok => ({ success: ok, instanceId: targetId, source: 'top-dom', action }));
     }
 
+    // 1b. Hybrid Parent-First Fullscreen Orchestration for Cross-Origin Iframes
+    const normAction = String(action || '').toLowerCase();
+    if (normAction === 'enterfullscreen' || normAction === 'exitfullscreen' || normAction === 'fullscreen') {
+      const iframeEl = target?.iframeEl || (targetId ? assignedIframeIdMap.get(targetId) : null);
+      const shouldEnter =
+        normAction === 'enterfullscreen' ||
+        (normAction === 'fullscreen' && (typeof value === 'boolean' ? value : !(typeof document !== 'undefined' && document.fullscreenElement)));
+
+      if (shouldEnter && iframeEl) {
+        try {
+          if (!iframeEl.hasAttribute('allowfullscreen')) iframeEl.setAttribute('allowfullscreen', '');
+          const curAllow = iframeEl.getAttribute('allow') || '';
+          const tokens = curAllow
+            .split(';')
+            .map(s => s.trim())
+            .filter(Boolean);
+          if (!tokens.some(t => t === 'fullscreen' || t.startsWith('fullscreen '))) {
+            tokens.push('fullscreen');
+            iframeEl.setAttribute('allow', tokens.join('; '));
+          }
+          if (typeof iframeEl.requestFullscreen === 'function') {
+            await iframeEl.requestFullscreen();
+            if (target?.state) target.state = { ...target.state, fullscreen: true };
+            return { success: true, instanceId: targetId, source: 'parent-iframe-fullscreen', action };
+          }
+        } catch (err) {
+          logger.debug('[sremote:fullscreen] Parent iframe.requestFullscreen failed, forwarding to iframe port:', err);
+        }
+      } else if (!shouldEnter && typeof document !== 'undefined' && (document.fullscreenElement || document.webkitFullscreenElement)) {
+        try {
+          if (document.fullscreenElement && typeof document.exitFullscreen === 'function') {
+            await document.exitFullscreen();
+          } else if (document.webkitFullscreenElement && typeof document.webkitExitFullscreen === 'function') {
+            await document.webkitExitFullscreen();
+          }
+          if (target?.state) target.state = { ...target.state, fullscreen: false };
+          return { success: true, instanceId: targetId, source: 'parent-iframe-fullscreen', action };
+        } catch {}
+      }
+    }
+
     const multi = isMultiModeActive();
     if (multi && instances.size > 1 && !targetInstanceId) {
       emitWhereIsInstanceIdError(action);
@@ -202,7 +247,8 @@ export function initParentController() {
     }
 
     if (targetInstanceId === 'all') {
-      broadcastToPorts({ type: `${NS}${action}`, source: 'parent', value });
+      const allCmd = createCmd(action, value, { source: 'parent', instanceId: 'all' });
+      broadcastToPorts(allCmd);
       for (const item of instances.values()) {
         if (item.isTopMedia && item.mediaElement) {
           executeTopMediaAction(item.mediaElement, action, value);
@@ -214,23 +260,7 @@ export function initParentController() {
     const isAssignedPending = targetId && (assignedIframeIdMap.has(targetId) || target?.status === 'connecting');
 
     if (target?.port) {
-      try {
-        target.port.postMessage({ type: `${NS}${action}`, source: 'parent', value });
-        return Promise.resolve({ success: true, instanceId: targetId, action });
-      } catch (err) {
-        logger.warn(`[sremote] Error posting command '${action}' to port for '${targetId}':`, err);
-        const ifr = target.iframeEl || (targetId ? assignedIframeIdMap.get(targetId) : null);
-        if (ifr?.contentWindow && typeof ifr.contentWindow.postMessage === 'function') {
-          try {
-            ifr.contentWindow.postMessage({ type: `${NS}${action}`, source: 'parent', value }, '*');
-            logger.log(`%c[SRemote:command] Fallback command '${action}' sent via contentWindow.postMessage to '${targetId}'`, 'color: #10b981;');
-            return Promise.resolve({ success: true, instanceId: targetId, action, fallback: 'window' });
-          } catch (winErr) {
-            logger.warn(`[sremote] Fallback contentWindow.postMessage failed for '${targetId}':`, winErr);
-          }
-        }
-        return Promise.resolve({ success: false, error: 'PORT_DISCONNECTED', message: String(err), instanceId: targetId });
-      }
+      return trackCmd(action, value, targetId, target.port, target.iframeEl || assignedIframeIdMap.get(targetId));
     }
 
     if (targetInstanceId && !target && !isAssignedPending) {
@@ -245,84 +275,16 @@ export function initParentController() {
     });
   }
 
-  function queryMediaInstancesViaGM() {
-    const queryToken = `query_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
-    Storage.raw.set(`sremote:ipc:query_req`, queryToken);
-
-    const keys = Storage.raw.list();
-    const found = [];
-    for (const k of keys) {
-      if (k?.startsWith('sremote:ipc:report:')) {
-        const raw = Storage.raw.get(k);
-        try {
-          const data = typeof raw === 'string' ? JSON.parse(raw) : raw;
-          if (data?.hasMedia) {
-            found.push(data);
-          }
-        } catch {}
-        Storage.raw.remove(k);
-      }
-    }
-    return found;
-  }
-
-  // Initialize Clean Transport Manager (MessagePort, Handshake, Challenge, Heartbeat & Grace Period)
-  const transportManager = createParentTransportManager({
-    instanceManager,
-    tabSessionId,
-    isHelloInitiated: () => hasInitiatedHello,
-    onIframeReady: (sourceWindow, origin) => {
-      logger.log(`%c[SRemote:handshake] Received 'iframe_ready' from ${origin}. Responding with hello...`, 'color: #10b981;');
-      triggerPendingWakeup(sourceWindow);
-    },
-  });
-
-  // Auto-Heal: Theo dõi các thẻ <iframe> được chèn động (React remount, dynamic route, v.v.)
-  // Debounce chờ đúng 5 frame của máy tính để DOM và iframe bắt đầu nạp trước khi gửi hello
-  try {
-    if (typeof MutationObserver !== 'undefined' && typeof document !== 'undefined') {
-      let pendingDebounce = false;
-
-      const iframeObserver = new MutationObserver(mutations => {
-        let hasNewIframe = false;
-        for (const m of mutations) {
-          for (const node of m.addedNodes) {
-            if (node.nodeType === 1) {
-              if (node.tagName === 'IFRAME') {
-                hasNewIframe = true;
-              } else if (node.querySelector?.('iframe')) {
-                hasNewIframe = true;
-              }
-            }
-          }
-        }
-        if (hasNewIframe) {
-          if (pendingDebounce) return;
-          pendingDebounce = true;
-          logger.log(`%c[SRemote:autoheal] New iframe detected in DOM. Waiting 5 frames for mount...`, 'color: #06b6d4; font-weight: bold;');
-          waitFrames(5, () => {
-            pendingDebounce = false;
-            logger.log(`%c[SRemote:autoheal] 5 frames elapsed. Negotiating hello...`, 'color: #06b6d4;');
-            triggerPendingWakeup();
-          });
-        }
-      });
-      const targetMount = document.documentElement || document.body || document;
-      if (targetMount) {
-        iframeObserver.observe(targetMount, { childList: true, subtree: true });
-      }
-    }
-  } catch {}
+  // Initialize Clean Transport Manager (Handshake v4, MessagePort, Heartbeat & Grace Period)
+  const transportManager = createParentTransport({ instanceManager, isHelloInitiated: () => hasInitiatedHello });
 
   // Initialize and Export window.sremote
-  const api = createExportedApi({
+  createExportedApi({
     instanceManager,
     dispatchCommand,
     validateDomainAccess,
-    queryMediaInstancesViaGM,
     topMediaTracker,
     transportManager,
-    tabSessionId,
     onHelloInitiated: () => {
       hasInitiatedHello = true;
       try {
@@ -330,7 +292,4 @@ export function initParentController() {
       } catch {}
     },
   });
-  if (api && typeof api.hello === 'function') {
-    broadcastHelloRef = api.hello;
-  }
 }

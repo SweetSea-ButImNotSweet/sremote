@@ -1,4 +1,5 @@
-import { isValidMediaElement } from '../events.js';
+import { isValidMedia, hasMediaSource } from '../events/index.js';
+import { resolveMediaElement } from '../actions/action-engine.js';
 
 /**
  * Recursively queries media elements across DOM tree, open Shadow DOM, and accessible iframes.
@@ -14,26 +15,22 @@ export function queryMediaDeep(root = typeof document !== 'undefined' ? document
     if (!root || visitedRoots.has(root)) return list;
     visitedRoots.add(root);
 
+    // 1. Direct native C++ query for media elements (0.01ms)
     if (root.querySelectorAll) {
       const found = root.querySelectorAll('video, audio');
       for (let i = 0; i < found.length; i++) {
         const el = found[i];
-        if (isValidMediaElement(el, options)) {
+        if (isValidMedia(el, options)) {
           list.push(el);
         }
       }
-    }
 
-    const allElements = root.querySelectorAll ? root.querySelectorAll('*') : [];
-    for (let i = 0; i < allElements.length; i++) {
-      const el = allElements[i];
-      if (el.shadowRoot) {
-        list.push(...queryMediaDeep(el.shadowRoot, visitedRoots, options));
-      }
-      if (el.tagName === 'IFRAME' || el.tagName === 'FRAME') {
+      // 2. Query only iframes/frames for child documents - never query '*'
+      const iframes = root.querySelectorAll('iframe, frame');
+      for (let i = 0; i < iframes.length; i++) {
         try {
-          const childDoc = el.contentDocument || el.contentWindow?.document;
-          if (childDoc) {
+          const childDoc = iframes[i].contentDocument || iframes[i].contentWindow?.document;
+          if (childDoc && !visitedRoots.has(childDoc)) {
             list.push(...queryMediaDeep(childDoc, visitedRoots, options));
           }
         } catch {}
@@ -118,15 +115,32 @@ export function createMediaWatcher(onMediaAdded, options = {}) {
             if (node.nodeType === 1) {
               const tag = node.tagName?.toUpperCase?.();
               if (tag === 'VIDEO' || tag === 'AUDIO') {
-                if (isValidMediaElement(node, options)) {
+                if (isValidMedia(node, options)) {
                   handleMedia(node);
                 }
               }
 
-              // Also scan nested elements (and shadowRoot if present)
-              const nested = queryMediaDeep(node, new Set(), options);
-              for (const n of nested) {
-                handleMedia(n);
+              // Scan descendants of added node using direct selectors ONLY
+              if (node.querySelectorAll) {
+                const subMedia = node.querySelectorAll('video, audio');
+                for (let i = 0; i < subMedia.length; i++) {
+                  if (isValidMedia(subMedia[i], options)) {
+                    handleMedia(subMedia[i]);
+                  }
+                }
+
+                const subIframes = node.querySelectorAll('iframe, frame');
+                for (let i = 0; i < subIframes.length; i++) {
+                  try {
+                    const childDoc = subIframes[i].contentDocument || subIframes[i].contentWindow?.document;
+                    if (childDoc) {
+                      const iframeMedia = queryMediaDeep(childDoc, new Set(), options);
+                      for (const im of iframeMedia) {
+                        handleMedia(im);
+                      }
+                    }
+                  } catch {}
+                }
               }
             }
           }
@@ -158,3 +172,5 @@ export function createMediaWatcher(onMediaAdded, options = {}) {
     },
   };
 }
+
+export const dom = { resolve: resolveMediaElement, query: queryMediaDeep, findAll: findAllMedia, watch: createMediaWatcher, isValid: isValidMedia, hasSource: hasMediaSource };

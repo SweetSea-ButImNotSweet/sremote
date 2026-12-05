@@ -49,7 +49,7 @@ export default defineConfig(({ command }) => {
               userscript: {
                 name: 'SRemote Frame Controller',
                 namespace: 'sweetsea.sremote',
-                version: '2.0.0',
+                version: '4.3.0',
                 author: 'sweetsea',
                 license: 'LGPL-3.0',
                 description: 'Allow a parent page to control media inside an iframe with permission.',

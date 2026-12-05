@@ -7,10 +7,7 @@ const i18nDocs = {
   vi: {
     pageTitle: 'SRemote - Hướng dẫn sử dụng & Tra cứu API',
     homeBtn: 'Trang chủ',
-    cookbookBtn: '⚡ Hướng dẫn triển khai (Cookbook)',
-    demoBtn: '▶ Mở Demo Live',
     searchPlaceholder: '🔍 Tìm nhanh API hoặc tài liệu...',
-    langTitle: 'Ngôn ngữ:',
     copyLink: 'Sao chép Link',
     copied: '✓ Đã chép!',
     groupQuickstart: '🚀 Bắt đầu nhanh',
@@ -37,10 +34,7 @@ const i18nDocs = {
   en: {
     pageTitle: 'SRemote - Documentation & API Reference',
     homeBtn: 'Home',
-    cookbookBtn: '⚡ Integration Recipes',
-    demoBtn: '▶ Open Live Demo',
     searchPlaceholder: '🔍 Quick search API or docs...',
-    langTitle: 'Language:',
     copyLink: 'Copy Link',
     copied: '✓ Copied!',
     groupQuickstart: '🚀 Quickstart',
@@ -85,17 +79,17 @@ function slugify(text) {
 if (typeof mermaid !== 'undefined') {
   mermaid.initialize({
     startOnLoad: false,
-    theme: 'dark',
+    theme: 'base',
     securityLevel: 'loose',
     themeVariables: {
-      darkMode: true,
-      background: '#0f172a',
-      primaryColor: '#1e293b',
-      primaryTextColor: '#f8fafc',
-      primaryBorderColor: '#38bdf8',
-      lineColor: '#38bdf8',
-      secondaryColor: '#334155',
-      tertiaryColor: '#1e293b',
+      darkMode: false,
+      background: '#f4f4f5',
+      primaryColor: '#ffffff',
+      primaryTextColor: '#18181b',
+      primaryBorderColor: '#059669',
+      lineColor: '#52525b',
+      secondaryColor: '#f4f4f5',
+      tertiaryColor: '#ffffff',
     },
   });
 }
@@ -203,6 +197,10 @@ function scrollToHashElement(hash) {
 }
 
 function getDefaultDocPath(lang) {
+  const isApiPage = window.location.pathname.includes('api.html');
+  if (isApiPage) {
+    return lang === 'en' ? 'content/api/en/README.md' : 'content/api/vi/README.md';
+  }
   return lang === 'en' ? 'content/guides/en/quickstart/5-minute-quickstart.md' : 'content/guides/vi/quickstart/5-minute-quickstart.md';
 }
 
@@ -326,6 +324,33 @@ async function renderDoc(docPath, pushToHistory = true, targetHash = null) {
       });
     }
 
+    // Add Copy buttons to rendered code blocks
+    container.querySelectorAll('pre').forEach(preEl => {
+      if (preEl.parentElement?.classList.contains('code-block-shell')) return;
+      const shell = document.createElement('div');
+      shell.className = 'code-block-shell';
+      preEl.parentNode.insertBefore(shell, preEl);
+      shell.appendChild(preEl);
+
+      const copyBtn = document.createElement('button');
+      copyBtn.type = 'button';
+      copyBtn.className = 'code-copy-btn';
+      copyBtn.textContent = currentLang === 'vi' ? 'Sao chép' : 'Copy';
+      copyBtn.addEventListener('click', async () => {
+        const codeText = preEl.querySelector('code')?.textContent || preEl.textContent || '';
+        try {
+          await navigator.clipboard.writeText(codeText);
+          copyBtn.textContent = currentLang === 'vi' ? '✓ Đã chép' : '✓ Copied';
+          copyBtn.classList.add('copied');
+          setTimeout(() => {
+            copyBtn.textContent = currentLang === 'vi' ? 'Sao chép' : 'Copy';
+            copyBtn.classList.remove('copied');
+          }, 1800);
+        } catch {}
+      });
+      shell.appendChild(copyBtn);
+    });
+
     // Render Mermaid diagrams
     if (typeof mermaid !== 'undefined') {
       try {
@@ -348,10 +373,10 @@ async function renderDoc(docPath, pushToHistory = true, targetHash = null) {
   } catch (err) {
     console.error('Lỗi khi tải tài liệu:', err);
     container.innerHTML = `
-      <div style="border-left: 4px solid #d9534f; background: #fdf7f7; color: #a94442; padding: 16px; border-radius: 3px;">
-        <h4 style="margin-bottom: 6px; font-size: 15px;">${dict.errorTitle} (${displayPath})</h4>
-        <p style="margin-bottom: 8px;">${dict.errorDesc} ${err.message}.</p>
-        <p style="font-size: 12px; color: #777;">${dict.errorFallback} <a href="?path=${getDefaultDocPath(currentLang)}" style="color: #337ab7; font-weight: 600;">${dict.fallbackLinkText}</a>.</p>
+      <div class="callout callout-danger">
+        <h4>${dict.errorTitle} (${displayPath})</h4>
+        <p>${dict.errorDesc} ${err.message}.</p>
+        <p>${dict.errorFallback} <a href="?path=${getDefaultDocPath(currentLang)}">${dict.fallbackLinkText}</a>.</p>
       </div>
     `;
   }
@@ -410,6 +435,22 @@ function interceptContentLinks(container, currentDocPath) {
       a.addEventListener('click', e => {
         e.preventDefault();
         const hash = href;
+        if (history.pushState) {
+          history.pushState(null, null, hash);
+        } else {
+          location.hash = hash;
+        }
+        scrollToHashElement(hash);
+      });
+      return;
+    }
+
+    // Handle SVG xlink:href or href with hash inside Mermaid
+    const xlinkHref = a.getAttribute('xlink:href');
+    if (xlinkHref && xlinkHref.startsWith('#')) {
+      a.addEventListener('click', e => {
+        e.preventDefault();
+        const hash = xlinkHref;
         if (history.pushState) {
           history.pushState(null, null, hash);
         } else {
@@ -513,14 +554,8 @@ function setLanguage(lang, renderOnSwitch = true) {
   // Update UI Labels
   const homeBtn = document.getElementById('label-home-btn');
   if (homeBtn) homeBtn.textContent = dict.homeBtn;
-  const cookbookBtn = document.getElementById('label-cookbook-btn');
-  if (cookbookBtn) cookbookBtn.textContent = dict.cookbookBtn;
-  const demoBtn = document.getElementById('label-demo-btn');
-  if (demoBtn) demoBtn.textContent = dict.demoBtn;
   const searchInputEl = document.getElementById('toc-search-input');
   if (searchInputEl) searchInputEl.placeholder = dict.searchPlaceholder;
-  const langTitleEl = document.getElementById('label-lang-title');
-  if (langTitleEl) langTitleEl.textContent = dict.langTitle;
   const copyBtnText = document.getElementById('copy-btn-text');
   if (copyBtnText) copyBtnText.textContent = dict.copyLink;
   if (document.getElementById('toc-group-quickstart')) document.getElementById('toc-group-quickstart').textContent = dict.groupQuickstart;
