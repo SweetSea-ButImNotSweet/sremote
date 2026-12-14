@@ -1,4 +1,4 @@
-import { BaseProvider } from '../core/base-provider.js';
+import { BaseProvider, defineProvider } from '../core/base-provider.js';
 import { applyElementAttributes, waitForIframeLoad } from '../core/dom-utils.js';
 
 /**
@@ -62,10 +62,4 @@ export class BandcampProvider extends BaseProvider {
   }
 }
 
-export const bandcampProvider = new BandcampProvider();
-
-export const bandcamp = {
-  create: options => bandcampProvider.create(options),
-  mount: (container, options) => bandcampProvider.mount(container, options),
-  provider: bandcampProvider,
-};
+export const { provider: bandcampProvider, facade: bandcamp } = defineProvider(BandcampProvider);

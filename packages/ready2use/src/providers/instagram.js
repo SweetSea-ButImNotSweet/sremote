@@ -1,5 +1,5 @@
-import { BaseProvider } from '../core/base-provider.js';
-import { applyElementAttributes, createTempNode } from '../core/dom-utils.js';
+import { BaseProvider, defineProvider } from '../core/base-provider.js';
+import { applyElementAttributes, createTempNode, pollForElement } from '../core/dom-utils.js';
 import { loadInstagramSdk } from '../utils/sdk-loader.js';
 
 /**
@@ -66,54 +66,30 @@ export class InstagramProvider extends BaseProvider {
 
     tempNode.appendChild(blockquote);
 
-    return new Promise(resolve => {
-      let resolved = false;
-      let timer = null;
+    if (instgrm?.Embeds && typeof instgrm.Embeds.process === 'function') {
+      try {
+        instgrm.Embeds.process(tempNode);
+      } catch {}
+    }
 
-      const finishInit = () => {
-        if (resolved) return;
-        resolved = true;
-        if (timer) clearTimeout(timer);
+    const iframe = await pollForElement(tempNode, 'iframe', options.timeout || 4000);
+    const element = tempNode;
 
-        const iframe = tempNode.querySelector('iframe');
-        const element = tempNode;
+    if (element?.parentNode === hiddenWrapper) {
+      hiddenWrapper.removeChild(element);
+    }
+    cleanup();
 
-        if (element?.parentNode === hiddenWrapper) {
-          hiddenWrapper.removeChild(element);
-        }
+    applyElementAttributes(element, width, height, instanceId);
+
+    return {
+      player: { postUrl, element, iframe },
+      element,
+      iframe: iframe || (element?.tagName === 'IFRAME' ? element : null),
+      destroy: () => {
         cleanup();
-
-        applyElementAttributes(element, width, height, instanceId);
-
-        resolve({
-          player: { postUrl, element, iframe },
-          element,
-          iframe: iframe || (element?.tagName === 'IFRAME' ? element : null),
-          destroy: () => {
-            cleanup();
-          },
-        });
-      };
-
-      if (instgrm?.Embeds && typeof instgrm.Embeds.process === 'function') {
-        try {
-          instgrm.Embeds.process(tempNode);
-        } catch {}
-      }
-
-      // Check for rendered iframe periodically or timeout
-      const pollInterval = setInterval(() => {
-        if (tempNode.querySelector('iframe')) {
-          clearInterval(pollInterval);
-          finishInit();
-        }
-      }, 100);
-
-      timer = setTimeout(() => {
-        clearInterval(pollInterval);
-        finishInit();
-      }, options.timeout || 4000);
-    });
+      },
+    };
   }
 
   createAdapter(_playerInfo, _context) {
@@ -123,10 +99,4 @@ export class InstagramProvider extends BaseProvider {
   }
 }
 
-export const instagramProvider = new InstagramProvider();
-
-export const instagram = {
-  create: options => instagramProvider.create(options),
-  mount: (container, options) => instagramProvider.mount(container, options),
-  provider: instagramProvider,
-};
+export const { provider: instagramProvider, facade: instagram } = defineProvider(InstagramProvider);

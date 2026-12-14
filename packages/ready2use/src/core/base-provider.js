@@ -373,3 +373,22 @@ export class BaseProvider {
     return this._instantiate(options, targetContainer);
   }
 }
+
+/**
+ * Instantiates a provider and builds its public { create, mount, provider } facade.
+ * @template {BaseProvider} T
+ * @param {new (...args: any[]) => T} ProviderClass
+ * @param {...any} args
+ * @returns {{ provider: T, facade: { create: (options?: Object|string) => Promise<any>, mount: (container: string|HTMLElement, options?: Object|string) => Promise<any>, provider: T } }}
+ */
+export function defineProvider(ProviderClass, ...args) {
+  const provider = new ProviderClass(...args);
+  return {
+    provider,
+    facade: {
+      create: options => provider.create(options),
+      mount: (container, options) => provider.mount(container, options),
+      provider,
+    },
+  };
+}

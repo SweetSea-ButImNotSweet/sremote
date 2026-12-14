@@ -1,17 +1,25 @@
-import { BaseProvider } from '../core/base-provider.js';
-import { applyElementAttributes, createTempNode } from '../core/dom-utils.js';
+import { BaseProvider, defineProvider } from '../core/base-provider.js';
+import { applyElementAttributes, createTempNode, pollForElement } from '../core/dom-utils.js';
 import { loadThreadsSdk } from '../utils/sdk-loader.js';
 
 /**
  * Normalizes Threads URL (post).
  * @param {string} input
+ * @param {Object} [options]
  * @returns {string}
  */
-function normalizeThreadsUrl(input) {
+function normalizeThreadsUrl(input, options = {}) {
   if (!input) return 'https://www.threads.net/@zuck/post/CuUs5G5rB8P';
   const str = String(input).trim();
   if (str.startsWith('http://') || str.startsWith('https://')) {
     return str;
+  }
+  if (str.includes('/post/')) {
+    return `https://www.threads.net/${str.replace(/^\//, '')}`;
+  }
+  if (options.username) {
+    const user = String(options.username).replace(/^@/, '');
+    return `https://www.threads.net/@${user}/post/${str}`;
   }
   return `https://www.threads.net/post/${str}`;
 }
@@ -34,7 +42,7 @@ export class ThreadsProvider extends BaseProvider {
     await this.loadSdk();
     const width = options.width || '540px';
     const height = options.height || 'auto';
-    const postUrl = normalizeThreadsUrl(options.postUrl || options.url || options.id || options.videoId);
+    const postUrl = normalizeThreadsUrl(options.postUrl || options.url || options.id || options.videoId, options);
 
     const { hiddenWrapper, tempNode, cleanup } = createTempNode(instanceId, width, height);
 
@@ -61,48 +69,31 @@ export class ThreadsProvider extends BaseProvider {
 
     tempNode.appendChild(blockquote);
 
-    return new Promise(resolve => {
-      let resolved = false;
-      let timer = null;
+    if (typeof window !== 'undefined') {
+      try {
+        window.threads?.Embeds?.process?.(tempNode);
+        window.instgrm?.Embeds?.process?.(tempNode);
+      } catch {}
+    }
 
-      const finishInit = () => {
-        if (resolved) return;
-        resolved = true;
-        if (timer) clearTimeout(timer);
+    const iframe = await pollForElement(tempNode, 'iframe', options.timeout || 4000);
+    const element = tempNode;
 
-        const iframe = tempNode.querySelector('iframe');
-        const element = tempNode;
+    if (element?.parentNode === hiddenWrapper) {
+      hiddenWrapper.removeChild(element);
+    }
+    cleanup();
 
-        if (element?.parentNode === hiddenWrapper) {
-          hiddenWrapper.removeChild(element);
-        }
+    applyElementAttributes(element, width, height, instanceId);
+
+    return {
+      player: { postUrl, element, iframe },
+      element,
+      iframe: iframe || (element?.tagName === 'IFRAME' ? element : null),
+      destroy: () => {
         cleanup();
-
-        applyElementAttributes(element, width, height, instanceId);
-
-        resolve({
-          player: { postUrl, element, iframe },
-          element,
-          iframe: iframe || (element?.tagName === 'IFRAME' ? element : null),
-          destroy: () => {
-            cleanup();
-          },
-        });
-      };
-
-      // Check for rendered iframe or timeout
-      const pollInterval = setInterval(() => {
-        if (tempNode.querySelector('iframe')) {
-          clearInterval(pollInterval);
-          finishInit();
-        }
-      }, 100);
-
-      timer = setTimeout(() => {
-        clearInterval(pollInterval);
-        finishInit();
-      }, options.timeout || 4000);
-    });
+      },
+    };
   }
 
   createAdapter(_playerInfo, _context) {
@@ -112,6 +103,4 @@ export class ThreadsProvider extends BaseProvider {
   }
 }
 
-export const threadsProvider = new ThreadsProvider();
-
-export const threads = { create: options => threadsProvider.create(options), mount: (container, options) => threadsProvider.mount(container, options), provider: threadsProvider };
+export const { provider: threadsProvider, facade: threads } = defineProvider(ThreadsProvider);

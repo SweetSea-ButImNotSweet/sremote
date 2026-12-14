@@ -1,4 +1,4 @@
-import { BaseProvider } from '../core/base-provider.js';
+import { BaseProvider, defineProvider } from '../core/base-provider.js';
 import { applyElementAttributes, waitForIframeLoad } from '../core/dom-utils.js';
 
 /**
@@ -61,10 +61,4 @@ export class StreamableProvider extends BaseProvider {
   }
 }
 
-export const streamableProvider = new StreamableProvider();
-
-export const streamable = {
-  create: options => streamableProvider.create(options),
-  mount: (container, options) => streamableProvider.mount(container, options),
-  provider: streamableProvider,
-};
+export const { provider: streamableProvider, facade: streamable } = defineProvider(StreamableProvider);

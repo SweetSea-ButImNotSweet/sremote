@@ -69,10 +69,10 @@ export function createMediaSwapper(mountContext) {
         const source = targetOptions.videoId || targetOptions.trackUrl || targetOptions.url || targetOptions.id || targetOptions;
         currentResult.adapter.load(source);
 
-        if (targetOptions.startTime && typeof currentResult.adapter.seekTo === 'function') {
+        if (targetOptions.startTime && typeof currentResult.adapter.setCurrentTime === 'function') {
           setTimeout(() => {
             try {
-              currentResult.adapter.seekTo(targetOptions.startTime);
+              currentResult.adapter.setCurrentTime(targetOptions.startTime);
             } catch {}
           }, 150);
         }

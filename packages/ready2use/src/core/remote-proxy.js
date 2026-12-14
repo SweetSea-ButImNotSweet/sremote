@@ -174,7 +174,9 @@ export function createRemoteProxy(adapter, sremoteClient = null, instanceId = nu
           cur = Number((await safeAdapter.getCurrentTime()) || 0);
         }
         const target = Math.max(0, cur + Number(offset));
-        return this.seekTo(target);
+        if (typeof safeAdapter.seekTo === 'function') return safeAdapter.seekTo(target);
+        if (typeof safeAdapter.setCurrentTime === 'function') return safeAdapter.setCurrentTime(target);
+        return Promise.resolve();
       });
     }
 

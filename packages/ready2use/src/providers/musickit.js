@@ -1,4 +1,4 @@
-import { BaseProvider } from '../core/base-provider.js';
+import { BaseProvider, defineProvider } from '../core/base-provider.js';
 import { loadMusicKitSdk } from '../utils/sdk-loader.js';
 
 /**
@@ -100,25 +100,12 @@ export class AppleMusicKitProvider extends BaseProvider {
       async stop() {
         return mk?.stop?.();
       },
-      async seek(offset) {
-        if (mk) {
-          const cur = Number(mk.currentPlaybackTime) || 0;
-          const target = Math.max(0, cur + Number(offset));
-          adapter.emit?.('seeking', { state: { ...updateSnapshot(), currentTime: target } });
-          const res = await mk.seekToTime?.(target);
-          adapter.emit?.('seeked', { state: { ...updateSnapshot(), currentTime: target } });
-          return res;
-        }
-      },
-      async seekTo(seconds) {
+      async setCurrentTime(seconds) {
         const target = Number(seconds);
         adapter.emit?.('seeking', { state: { ...updateSnapshot(), currentTime: target } });
         const res = await mk?.seekToTime?.(target);
         adapter.emit?.('seeked', { state: { ...updateSnapshot(), currentTime: target } });
         return res;
-      },
-      setCurrentTime(seconds) {
-        return this.seekTo(seconds);
       },
       getCurrentTime() {
         return Number(mk?.currentPlaybackTime) || currentTime;
@@ -175,6 +162,8 @@ export class AppleMusicKitProvider extends BaseProvider {
           if (mk && typeof mk.removeEventListener === 'function') {
             mk.removeEventListener('playbackStateDidChange', onPlaybackStateDidChange);
             mk.removeEventListener('playbackTimeDidChange', onPlaybackTimeDidChange);
+            mk.removeEventListener('playbackDurationDidChange', onPlaybackDurationDidChange);
+            mk.removeEventListener('queueItemDidChange', onQueueItemDidChange);
           }
         } catch {}
       },
@@ -195,12 +184,20 @@ export class AppleMusicKitProvider extends BaseProvider {
       adapter.emit?.('timeupdate', { state });
     };
 
+    const onPlaybackDurationDidChange = () => {
+      adapter.emit?.('durationchange', { state: updateSnapshot() });
+    };
+
+    const onQueueItemDidChange = event => {
+      adapter.emit?.('trackchange', { item: event.item, state: updateSnapshot() });
+    };
+
     if (mk && typeof mk.addEventListener === 'function') {
       try {
         mk.addEventListener('playbackStateDidChange', onPlaybackStateDidChange);
         mk.addEventListener('playbackTimeDidChange', onPlaybackTimeDidChange);
-        mk.addEventListener('playbackDurationDidChange', () => adapter.emit?.('durationchange', { state: updateSnapshot() }));
-        mk.addEventListener('queueItemDidChange', event => adapter.emit?.('trackchange', { item: event.item, state: updateSnapshot() }));
+        mk.addEventListener('playbackDurationDidChange', onPlaybackDurationDidChange);
+        mk.addEventListener('queueItemDidChange', onQueueItemDidChange);
       } catch {}
     }
 
@@ -208,10 +205,4 @@ export class AppleMusicKitProvider extends BaseProvider {
   }
 }
 
-export const appleMusicKitProvider = new AppleMusicKitProvider();
-
-export const applemusickit = {
-  create: options => appleMusicKitProvider.create(options),
-  mount: (container, options) => appleMusicKitProvider.mount(container, options),
-  provider: appleMusicKitProvider,
-};
+export const { provider: appleMusicKitProvider, facade: applemusickit } = defineProvider(AppleMusicKitProvider);

@@ -1,4 +1,4 @@
-import { BaseProvider } from '../core/base-provider.js';
+import { BaseProvider, defineProvider } from '../core/base-provider.js';
 import { applyElementAttributes, createTempNode } from '../core/dom-utils.js';
 import { loadFacebookSdk } from '../utils/sdk-loader.js';
 
@@ -127,7 +127,6 @@ export class FacebookProvider extends BaseProvider {
     const updateSnapshot = () => {
       try {
         if (player) {
-          if (typeof player.isPlaying === 'function') isPlaying = Boolean(player.isPlaying());
           if (typeof player.getCurrentPosition === 'function') currentTime = Number(player.getCurrentPosition()) || 0;
           if (typeof player.getDuration === 'function') duration = Number(player.getDuration()) || 0;
           if (typeof player.getVolume === 'function') volume = Number(player.getVolume()) || 1;
@@ -166,20 +165,10 @@ export class FacebookProvider extends BaseProvider {
           player.seek(0);
         }
       },
-      seek(offset) {
-        if (player && typeof player.seek === 'function') {
-          const cur = typeof player.getCurrentPosition === 'function' ? player.getCurrentPosition() : currentTime;
-          const target = Math.max(0, (cur || 0) + Number(offset));
-          this.seekTo(target);
-        }
-      },
-      seekTo(seconds) {
+      setCurrentTime(seconds) {
         if (player && typeof player.seek === 'function') {
           player.seek(Number(seconds));
         }
-      },
-      setCurrentTime(seconds) {
-        this.seekTo(seconds);
       },
       getCurrentTime() {
         return typeof player?.getCurrentPosition === 'function' ? player.getCurrentPosition() : currentTime;
@@ -210,9 +199,6 @@ export class FacebookProvider extends BaseProvider {
         adapter.emit?.('volumechange', { state: { ...updateSnapshot(), muted: isMuted } });
       },
       paused() {
-        if (player && typeof player.isPlaying === 'function') {
-          return !player.isPlaying();
-        }
         return !isPlaying;
       },
       getState() {
@@ -220,55 +206,63 @@ export class FacebookProvider extends BaseProvider {
       },
       destroy() {
         stopTimeupdate();
+        for (const sub of subscriptions) {
+          try {
+            sub?.release?.();
+          } catch {}
+        }
+        subscriptions.length = 0;
       },
+    };
+
+    const subscriptions = [];
+    const subscribe = (event, handler) => {
+      if (player && typeof player.subscribe === 'function') {
+        try {
+          const token = player.subscribe(event, handler);
+          if (token) subscriptions.push(token);
+        } catch {}
+      }
     };
 
     // Bind Facebook Player Events
     if (player && typeof player.subscribe === 'function') {
-      try {
-        player.subscribe('startedPlaying', () => {
-          isPlaying = true;
-          startTimeupdate();
-          const state = updateSnapshot();
-          adapter.emit?.('play', { state });
-        });
+      subscribe('startedPlaying', () => {
+        isPlaying = true;
+        startTimeupdate();
+        const state = updateSnapshot();
+        adapter.emit?.('play', { state });
+      });
 
-        player.subscribe('paused', () => {
-          isPlaying = false;
-          stopTimeupdate();
-          const state = updateSnapshot();
-          adapter.emit?.('pause', { state });
-        });
+      subscribe('paused', () => {
+        isPlaying = false;
+        stopTimeupdate();
+        const state = updateSnapshot();
+        adapter.emit?.('pause', { state });
+      });
 
-        player.subscribe('finishedPlaying', () => {
-          isPlaying = false;
-          stopTimeupdate();
-          const state = { ...updateSnapshot(), paused: true, ended: true };
-          adapter.emit?.('ended', { state });
-        });
+      subscribe('finishedPlaying', () => {
+        isPlaying = false;
+        stopTimeupdate();
+        const state = { ...updateSnapshot(), paused: true, ended: true };
+        adapter.emit?.('ended', { state });
+      });
 
-        player.subscribe('bufferingStarted', () => {
-          adapter.emit?.('buffering', { state: updateSnapshot() });
-        });
+      subscribe('bufferingStarted', () => {
+        adapter.emit?.('buffering', { state: updateSnapshot() });
+      });
 
-        player.subscribe('bufferingEnded', () => {
-          adapter.emit?.('buffered', { state: updateSnapshot() });
-        });
+      subscribe('bufferingEnded', () => {
+        adapter.emit?.('buffered', { state: updateSnapshot() });
+      });
 
-        player.subscribe('error', error => {
-          adapter.emit?.('error', { error });
-        });
-      } catch {}
+      subscribe('error', error => {
+        adapter.emit?.('error', { error });
+      });
     }
 
     return adapter;
   }
 }
 
-export const facebookProvider = new FacebookProvider();
-
-export const facebook = {
-  create: options => facebookProvider.create(options),
-  mount: (container, options) => facebookProvider.mount(container, options),
-  provider: facebookProvider,
-};
+export const { provider: facebookProvider, facade: facebook } = defineProvider(FacebookProvider);

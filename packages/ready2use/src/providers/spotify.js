@@ -1,5 +1,5 @@
-import { BaseProvider } from '../core/base-provider.js';
-import { createTempNode, applyElementAttributes } from '../core/dom-utils.js';
+import { BaseProvider, defineProvider } from '../core/base-provider.js';
+import { createHiddenMountTarget, applyElementAttributes } from '../core/dom-utils.js';
 import { loadSpotifySdk } from '../utils/sdk-loader.js';
 
 /**
@@ -20,19 +20,7 @@ export class SpotifyProvider extends BaseProvider {
     const height = options.height || (options.compact ? '152' : '352');
     const uri = options.uri || options.url || 'spotify:track:4cOdK2wGLETKBW3PvgPWqT';
 
-    let targetNode = null;
-    let cleanupTemp = () => {};
-
-    if (options.container) {
-      targetNode = document.createElement('div');
-      targetNode.id = `sremote-spotify-${instanceId}`;
-      applyElementAttributes(targetNode, width, height, instanceId);
-      options.container.appendChild(targetNode);
-    } else {
-      const temp = createTempNode(instanceId, width, height);
-      targetNode = temp.tempNode;
-      cleanupTemp = temp.cleanup;
-    }
+    const { targetNode, cleanup: cleanupTemp } = createHiddenMountTarget(options, instanceId, 'spotify', width, height);
 
     return new Promise((resolve, reject) => {
       let isResolved = false;
@@ -121,20 +109,11 @@ export class SpotifyProvider extends BaseProvider {
           return EmbedController.seek(0);
         }
       },
-      seek(offset) {
-        const target = Math.max(0, position + Number(offset));
-        isSeeking = true;
-        adapter.emit?.('seeking', { state: { paused: isPaused, currentTime: target, duration } });
-        return EmbedController?.seek?.(target);
-      },
-      seekTo(seconds) {
+      setCurrentTime(seconds) {
         const target = Number(seconds);
         isSeeking = true;
         adapter.emit?.('seeking', { state: { paused: isPaused, currentTime: target, duration } });
         return EmbedController?.seek?.(target);
-      },
-      setCurrentTime(seconds) {
-        return this.seekTo(seconds);
       },
       getCurrentTime() {
         return position;
@@ -190,6 +169,4 @@ export class SpotifyProvider extends BaseProvider {
   }
 }
 
-export const spotifyProvider = new SpotifyProvider();
-
-export const spotify = { create: options => spotifyProvider.create(options), mount: (container, options) => spotifyProvider.mount(container, options), provider: spotifyProvider };
+export const { provider: spotifyProvider, facade: spotify } = defineProvider(SpotifyProvider);

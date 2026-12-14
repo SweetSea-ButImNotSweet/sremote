@@ -1,4 +1,4 @@
-import { BaseProvider } from '../core/base-provider.js';
+import { BaseProvider, defineProvider } from '../core/base-provider.js';
 import { applyElementAttributes, waitForIframeLoad } from '../core/dom-utils.js';
 
 /**
@@ -53,7 +53,7 @@ function buildBilibiliUrl(options = {}) {
   if (opts.page) params.set('page', opts.page);
   if (opts.t || opts.startTime) params.set('t', opts.t || opts.startTime);
 
-  const autoPlay = opts.autoplay ?? true;
+  const autoPlay = opts.autoplay ?? false;
   params.set('autoplay', autoPlay ? '1' : '0');
 
   if (opts.danmaku !== undefined) {
@@ -100,10 +100,4 @@ export class BilibiliProvider extends BaseProvider {
   }
 }
 
-export const bilibiliProvider = new BilibiliProvider();
-
-export const bilibili = {
-  create: options => bilibiliProvider.create(options),
-  mount: (container, options) => bilibiliProvider.mount(container, options),
-  provider: bilibiliProvider,
-};
+export const { provider: bilibiliProvider, facade: bilibili } = defineProvider(BilibiliProvider);

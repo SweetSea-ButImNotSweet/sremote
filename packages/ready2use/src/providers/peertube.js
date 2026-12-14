@@ -1,4 +1,4 @@
-import { BaseProvider } from '../core/base-provider.js';
+import { BaseProvider, defineProvider } from '../core/base-provider.js';
 import { applyElementAttributes, createTempNode } from '../core/dom-utils.js';
 import { loadPeerTubeSdk } from '../utils/sdk-loader.js';
 
@@ -117,25 +117,7 @@ export class PeerTubeProvider extends BaseProvider {
           player.seek?.(0).catch(() => {});
         }
       },
-      seek(offset) {
-        if (player) {
-          player
-            .getCurrentPosition?.()
-            .then(pos => {
-              const target = Math.max(0, (pos || 0) + Number(offset));
-              adapter.emit?.('seeking', { state: { paused: !isPlaying, currentTime: target, duration, volume, playbackRate } });
-              player
-                .seek?.(target)
-                .then(() => {
-                  currentTime = target;
-                  adapter.emit?.('seeked', { state: { paused: !isPlaying, currentTime: target, duration, volume, playbackRate } });
-                })
-                .catch(() => {});
-            })
-            .catch(() => {});
-        }
-      },
-      seekTo(seconds) {
+      setCurrentTime(seconds) {
         const target = Number(seconds);
         adapter.emit?.('seeking', { state: { paused: !isPlaying, currentTime: target, duration, volume, playbackRate } });
         player
@@ -145,9 +127,6 @@ export class PeerTubeProvider extends BaseProvider {
             adapter.emit?.('seeked', { state: { paused: !isPlaying, currentTime: target, duration, volume, playbackRate } });
           })
           .catch(() => {});
-      },
-      setCurrentTime(seconds) {
-        this.seekTo(seconds);
       },
       getCurrentTime() {
         return currentTime;
@@ -190,39 +169,44 @@ export class PeerTubeProvider extends BaseProvider {
       getState() {
         return { paused: !isPlaying, currentTime, duration, volume, playbackRate };
       },
+      destroy() {
+        if (player && typeof player.removeEventListener === 'function') {
+          try {
+            player.removeEventListener('playbackStatusChange', onStatusChange);
+            player.removeEventListener('playbackStatusUpdate', onStatusUpdate);
+          } catch {}
+        }
+      },
+    };
+
+    const onStatusChange = status => {
+      if (status === 'playing') {
+        isPlaying = true;
+        adapter.emit?.('play', { state: { paused: false, currentTime, duration } });
+      } else if (status === 'paused') {
+        isPlaying = false;
+        adapter.emit?.('pause', { state: { paused: true, currentTime, duration } });
+      } else if (status === 'ended') {
+        isPlaying = false;
+        adapter.emit?.('ended', { state: { paused: true, ended: true, currentTime: duration, duration } });
+      }
+    };
+
+    const onStatusUpdate = data => {
+      if (typeof data?.position === 'number') currentTime = data.position;
+      if (typeof data?.duration === 'number') duration = data.duration;
+      if (typeof data?.volume === 'number') volume = data.volume;
+      if (typeof data?.playbackRate === 'number') playbackRate = data.playbackRate;
+      adapter.emit?.('timeupdate', { state: { paused: !isPlaying, currentTime, duration } });
     };
 
     if (player && typeof player.addEventListener === 'function') {
-      player.addEventListener('playbackStatusChange', status => {
-        if (status === 'playing') {
-          isPlaying = true;
-          adapter.emit?.('play', { state: { paused: false, currentTime, duration } });
-        } else if (status === 'paused') {
-          isPlaying = false;
-          adapter.emit?.('pause', { state: { paused: true, currentTime, duration } });
-        } else if (status === 'ended') {
-          isPlaying = false;
-          adapter.emit?.('ended', { state: { paused: true, ended: true, currentTime: duration, duration } });
-        }
-      });
-
-      player.addEventListener('playbackStatusUpdate', data => {
-        if (typeof data?.position === 'number') currentTime = data.position;
-        if (typeof data?.duration === 'number') duration = data.duration;
-        if (typeof data?.volume === 'number') volume = data.volume;
-        if (typeof data?.playbackRate === 'number') playbackRate = data.playbackRate;
-        adapter.emit?.('timeupdate', { state: { paused: !isPlaying, currentTime, duration } });
-      });
+      player.addEventListener('playbackStatusChange', onStatusChange);
+      player.addEventListener('playbackStatusUpdate', onStatusUpdate);
     }
 
     return adapter;
   }
 }
 
-export const peerTubeProvider = new PeerTubeProvider();
-
-export const peertube = {
-  create: options => peerTubeProvider.create(options),
-  mount: (container, options) => peerTubeProvider.mount(container, options),
-  provider: peerTubeProvider,
-};
+export const { provider: peerTubeProvider, facade: peertube } = defineProvider(PeerTubeProvider);

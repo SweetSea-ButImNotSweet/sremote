@@ -1,4 +1,4 @@
-import { BaseProvider } from '../core/base-provider.js';
+import { BaseProvider, defineProvider } from '../core/base-provider.js';
 import { applyElementAttributes } from '../core/dom-utils.js';
 import { loadMixcloudSdk } from '../utils/sdk-loader.js';
 
@@ -86,18 +86,10 @@ export class MixcloudProvider extends BaseProvider {
           return widget.seek(0);
         }
       },
-      seek(offset) {
-        if (widget && typeof widget.seek === 'function') {
-          return widget.seek(Math.max(0, currentTime + Number(offset)));
-        }
-      },
-      seekTo(seconds) {
+      setCurrentTime(seconds) {
         if (widget && typeof widget.seek === 'function') {
           return widget.seek(Number(seconds));
         }
-      },
-      setCurrentTime(seconds) {
-        return this.seekTo(seconds);
       },
       getCurrentTime() {
         return currentTime;
@@ -116,26 +108,42 @@ export class MixcloudProvider extends BaseProvider {
       getState() {
         return { paused: !isPlaying, currentTime, duration };
       },
+      destroy() {
+        for (const [evObj, fn] of boundHandlers) {
+          try {
+            evObj?.off?.(fn);
+          } catch {}
+        }
+        boundHandlers.length = 0;
+      },
+    };
+
+    const boundHandlers = [];
+    const bindEvent = (evObj, fn) => {
+      if (evObj && typeof evObj.on === 'function') {
+        evObj.on(fn);
+        boundHandlers.push([evObj, fn]);
+      }
     };
 
     if (widget?.events) {
-      widget.events.play?.on?.(() => {
+      bindEvent(widget.events.play, () => {
         isPlaying = true;
         adapter.emit?.('play', { state: { paused: false, currentTime, duration } });
       });
 
-      widget.events.pause?.on?.(() => {
+      bindEvent(widget.events.pause, () => {
         isPlaying = false;
         adapter.emit?.('pause', { state: { paused: true, currentTime, duration } });
       });
 
-      widget.events.progress?.on?.((pos, dur) => {
+      bindEvent(widget.events.progress, (pos, dur) => {
         currentTime = pos || 0;
         if (dur) duration = dur;
         adapter.emit?.('timeupdate', { state: { paused: !isPlaying, currentTime, duration } });
       });
 
-      widget.events.ended?.on?.(() => {
+      bindEvent(widget.events.ended, () => {
         isPlaying = false;
         adapter.emit?.('ended', { state: { paused: true, ended: true, currentTime: duration, duration } });
       });
@@ -145,10 +153,4 @@ export class MixcloudProvider extends BaseProvider {
   }
 }
 
-export const mixcloudProvider = new MixcloudProvider();
-
-export const mixcloud = {
-  create: options => mixcloudProvider.create(options),
-  mount: (container, options) => mixcloudProvider.mount(container, options),
-  provider: mixcloudProvider,
-};
+export const { provider: mixcloudProvider, facade: mixcloud } = defineProvider(MixcloudProvider);

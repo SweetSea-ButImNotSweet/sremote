@@ -1,4 +1,4 @@
-import { BaseProvider } from '../core/base-provider.js';
+import { BaseProvider, defineProvider } from '../core/base-provider.js';
 import { createTempNode, applyElementAttributes } from '../core/dom-utils.js';
 import { loadTwitchSdk } from '../utils/sdk-loader.js';
 
@@ -154,46 +154,45 @@ export class TwitchProvider extends BaseProvider {
     };
 
     if (!isLive) {
-      adapter.seek = function (offset) {
-        if (player && typeof player.getCurrentTime === 'function' && typeof player.seek === 'function') {
-          const cur = player.getCurrentTime() || 0;
-          const target = Math.max(0, cur + Number(offset));
-          const state = { ...adapter.getState(), currentTime: target };
-          adapter.emit?.('seeking', { state });
-          player.seek(target);
-          adapter.emit?.('seeked', { state });
-        }
-      };
-      adapter.seekTo = function (seconds) {
+      adapter.setCurrentTime = function (seconds) {
         const target = Number(seconds);
         const state = { ...adapter.getState(), currentTime: target };
         adapter.emit?.('seeking', { state });
         player?.seek?.(target);
         adapter.emit?.('seeked', { state });
       };
-      adapter.setCurrentTime = function (seconds) {
-        this.seekTo(seconds);
-      };
     }
 
     if (Twitch && player && typeof player.addEventListener === 'function') {
-      player.addEventListener(Twitch.Player.PLAY, () => {
+      const onPlay = () => {
         adapter.emit?.('play', {
           state: { paused: false, currentTime: player.getCurrentTime ? player.getCurrentTime() : 0, duration: player.getDuration ? player.getDuration() : 0 },
         });
-      });
-
-      player.addEventListener(Twitch.Player.PAUSE, () => {
+      };
+      const onPause = () => {
         adapter.emit?.('pause', {
           state: { paused: true, currentTime: player.getCurrentTime ? player.getCurrentTime() : 0, duration: player.getDuration ? player.getDuration() : 0 },
         });
-      });
-
-      player.addEventListener(Twitch.Player.ENDED, () => {
+      };
+      const onEnded = () => {
         adapter.emit?.('ended', {
           state: { paused: true, ended: true, currentTime: player.getDuration ? player.getDuration() : 0, duration: player.getDuration ? player.getDuration() : 0 },
         });
-      });
+      };
+
+      player.addEventListener(Twitch.Player.PLAY, onPlay);
+      player.addEventListener(Twitch.Player.PAUSE, onPause);
+      player.addEventListener(Twitch.Player.ENDED, onEnded);
+
+      adapter.destroy = () => {
+        if (typeof player.removeEventListener === 'function') {
+          try {
+            player.removeEventListener(Twitch.Player.PLAY, onPlay);
+            player.removeEventListener(Twitch.Player.PAUSE, onPause);
+            player.removeEventListener(Twitch.Player.ENDED, onEnded);
+          } catch {}
+        }
+      };
     }
 
     adapter.capabilities = { ...this.getCapabilities(adapter), seek: !isLive };
@@ -202,6 +201,4 @@ export class TwitchProvider extends BaseProvider {
   }
 }
 
-export const twitchProvider = new TwitchProvider();
-
-export const twitch = { create: options => twitchProvider.create(options), mount: (container, options) => twitchProvider.mount(container, options), provider: twitchProvider };
+export const { provider: twitchProvider, facade: twitch } = defineProvider(TwitchProvider);

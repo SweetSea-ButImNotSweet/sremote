@@ -118,3 +118,120 @@ export function waitForIframeLoad(iframe, timeoutMs = 5000) {
     }
   });
 }
+
+/**
+ * Creates a mount target inside options.container or a hidden temporary wrapper.
+ * @param {Object} options
+ * @param {string} instanceId
+ * @param {string} prefix
+ * @param {number|string} [width='100%']
+ * @param {number|string} [height='100%']
+ * @returns {{ targetNode: HTMLDivElement, hiddenWrapper: HTMLDivElement|null, cleanup: () => void, detach: (el?: HTMLElement|null) => void }}
+ */
+export function createHiddenMountTarget(options, instanceId, prefix, width = '100%', height = '100%') {
+  if (options?.container) {
+    const targetNode = document.createElement('div');
+    targetNode.id = `sremote-${prefix}-${instanceId}`;
+    applyElementAttributes(targetNode, width, height, instanceId);
+    options.container.appendChild(targetNode);
+    return {
+      targetNode,
+      hiddenWrapper: null,
+      cleanup: () => {},
+      detach: () => {},
+    };
+  }
+
+  const { hiddenWrapper, tempNode, cleanup } = createTempNode(instanceId, width, height);
+  const detach = (el = tempNode) => {
+    try {
+      if (el?.parentNode === hiddenWrapper) {
+        hiddenWrapper.removeChild(el);
+      }
+    } catch {}
+    cleanup();
+  };
+
+  return { targetNode: tempNode, hiddenWrapper, cleanup, detach };
+}
+
+/**
+ * Waits for an iframe postMessage handshake, iframe load, or timeout.
+ * @param {{ iframe: HTMLIFrameElement, origin: string, predicate: (data: any) => boolean, timeoutMs?: number }} config
+ * @returns {Promise<void>}
+ */
+export function waitForIframeHandshake({ iframe, origin, predicate, timeoutMs = 4000 }) {
+  return new Promise(resolve => {
+    let resolved = false;
+    let timer = null;
+
+    const onDone = () => {
+      if (resolved) return;
+      resolved = true;
+      if (timer) clearTimeout(timer);
+      if (typeof window !== 'undefined') {
+        window.removeEventListener('message', onMsg);
+      }
+      resolve();
+    };
+
+    const onMsg = e => {
+      if (origin && e.origin !== origin) return;
+      let data = e.data;
+      if (typeof data === 'string') {
+        try {
+          data = JSON.parse(data);
+        } catch {
+          return;
+        }
+      }
+      if (predicate(data)) {
+        onDone();
+      }
+    };
+
+    if (typeof window !== 'undefined') {
+      window.addEventListener('message', onMsg);
+    }
+
+    waitForIframeLoad(iframe, Math.max(0, timeoutMs - 500)).then(onDone);
+    timer = setTimeout(onDone, timeoutMs);
+  });
+}
+
+/**
+ * Polls a container for a matching selector until found or timed out.
+ * @param {HTMLElement} container
+ * @param {string} selector
+ * @param {number} [timeoutMs=4000]
+ * @param {number} [intervalMs=100]
+ * @returns {Promise<HTMLElement|null>}
+ */
+export function pollForElement(container, selector, timeoutMs = 4000, intervalMs = 100) {
+  if (!container) return Promise.resolve(null);
+  const existing = container.querySelector(selector);
+  if (existing) return Promise.resolve(existing);
+
+  return new Promise(resolve => {
+    let done = false;
+    let pollInterval = null;
+    let timer = null;
+
+    const finish = el => {
+      if (done) return;
+      done = true;
+      if (pollInterval) clearInterval(pollInterval);
+      if (timer) clearTimeout(timer);
+      resolve(el || null);
+    };
+
+    pollInterval = setInterval(() => {
+      const found = container.querySelector(selector);
+      if (found) finish(found);
+    }, intervalMs);
+
+    timer = setTimeout(() => {
+      finish(container.querySelector(selector));
+    }, timeoutMs);
+  });
+}

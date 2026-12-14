@@ -1,4 +1,4 @@
-import { BaseProvider } from '../core/base-provider.js';
+import { BaseProvider, defineProvider } from '../core/base-provider.js';
 import { applyElementAttributes, waitForIframeLoad } from '../core/dom-utils.js';
 
 /**
@@ -62,6 +62,4 @@ export class KickProvider extends BaseProvider {
   }
 }
 
-export const kickProvider = new KickProvider();
-
-export const kick = { create: options => kickProvider.create(options), mount: (container, options) => kickProvider.mount(container, options), provider: kickProvider };
+export const { provider: kickProvider, facade: kick } = defineProvider(KickProvider);

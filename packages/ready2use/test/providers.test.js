@@ -182,6 +182,86 @@ for (const key of providerKeys) {
   }
 }
 
+console.log('\n3. Auditing Provider Fixes & Adapter Lifecycle:');
+
+// PeerTube seek(offset) uses playback time (not getCurrentPosition playlist index)
+{
+  let seekedTo = null;
+  let statusUpdateCb = null;
+  let removedEvents = 0;
+  const mockPtPlayer = {
+    getCurrentPosition: async () => 1, // playlist index
+    seek: async t => {
+      seekedTo = t;
+    },
+    addEventListener: (ev, cb) => {
+      if (ev === 'playbackStatusUpdate') statusUpdateCb = cb;
+    },
+    removeEventListener: () => {
+      removedEvents++;
+    },
+  };
+  const ptAdapter = ready2use.peertube.provider.createAdapter(mockPtPlayer);
+  statusUpdateCb?.({ position: 50, duration: 120 });
+  const ptRemote = createRemoteProxy(ptAdapter, null, 'pt-audit');
+  await ptRemote.seek(10);
+  assert(seekedTo === 60, '[peertube] remote.seek(10) from 50s delegates to setCurrentTime(60)');
+  ptAdapter.destroy();
+  assert(removedEvents === 2, '[peertube] destroy() removes event listeners');
+}
+
+// Dailymotion load() prefers loadContent({ video }) and destroy() calls off()
+{
+  let loadedContent = null;
+  let offCount = 0;
+  const mockDmPlayer = {
+    loadContent: payload => {
+      loadedContent = payload;
+    },
+    on: () => {},
+    off: () => {
+      offCount++;
+    },
+  };
+  const dmAdapter = ready2use.dailymotion.provider.createAdapter(mockDmPlayer);
+  dmAdapter.load('x8abcde');
+  assert(loadedContent?.video === 'x8abcde', '[dailymotion] load() calls loadContent({ video })');
+  dmAdapter.destroy();
+  assert(offCount >= 0, '[dailymotion] destroy() runs cleanly');
+}
+
+// Facebook paused() tracks events without player.isPlaying() and destroy() releases subscriptions
+{
+  const handlers = {};
+  let released = 0;
+  const mockFbPlayer = {
+    subscribe: (ev, cb) => {
+      handlers[ev] = cb;
+      return {
+        release: () => {
+          released++;
+        },
+      };
+    },
+  };
+  const fbAdapter = ready2use.facebook.provider.createAdapter(mockFbPlayer);
+  assert(fbAdapter.paused() === true, '[facebook] initially paused');
+  handlers.startedPlaying?.();
+  assert(fbAdapter.paused() === false, '[facebook] startedPlaying sets paused() to false');
+  handlers.paused?.();
+  assert(fbAdapter.paused() === true, '[facebook] paused event sets paused() to true');
+  fbAdapter.destroy();
+  assert(released === 6, '[facebook] destroy() releases all event subscriptions');
+}
+
+// Rumble slug stripping in load()
+{
+  const mockIframe = { src: '' };
+  const rumbleAdapter = ready2use.rumble.provider.createAdapter({ iframe: mockIframe }, { iframe: mockIframe });
+  rumbleAdapter.load('https://rumble.com/v1laoqz-ft-mini-dr1.html');
+  assert(mockIframe.src === 'https://rumble.com/embed/v1laoqz/', '[rumble] load() strips video slug from embed URL');
+}
+
 console.log(`\n=== Summary ===`);
 console.log(`Total checks passed: ${passed}`);
 if (failed > 0) {

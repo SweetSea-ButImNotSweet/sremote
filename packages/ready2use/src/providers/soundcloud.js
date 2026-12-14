@@ -1,4 +1,4 @@
-import { BaseProvider } from '../core/base-provider.js';
+import { BaseProvider, defineProvider } from '../core/base-provider.js';
 import { applyElementAttributes } from '../core/dom-utils.js';
 import { loadSoundCloudSdk } from '../utils/sdk-loader.js';
 
@@ -95,24 +95,12 @@ export class SoundCloudProvider extends BaseProvider {
           return widget.seekTo(0);
         }
       },
-      seek(offset) {
-        if (widget && typeof widget.getPosition === 'function' && typeof widget.seekTo === 'function') {
-          return widget.getPosition(pos => {
-            const targetSec = Math.max(0, (pos || 0) / 1000 + Number(offset));
-            adapter.emit?.('seeking', { state: { ...adapter.getState(), currentTime: targetSec } });
-            widget.seekTo(targetSec * 1000);
-          });
-        }
-      },
-      seekTo(seconds) {
+      setCurrentTime(seconds) {
         if (widget && typeof widget.seekTo === 'function') {
           const targetSec = Number(seconds);
           adapter.emit?.('seeking', { state: { ...adapter.getState(), currentTime: targetSec } });
           return widget.seekTo(targetSec * 1000);
         }
-      },
-      setCurrentTime(seconds) {
-        return this.seekTo(seconds);
       },
       getCurrentTime() {
         return currentTime;
@@ -196,10 +184,4 @@ export class SoundCloudProvider extends BaseProvider {
   }
 }
 
-export const soundcloudProvider = new SoundCloudProvider();
-
-export const soundcloud = {
-  create: options => soundcloudProvider.create(options),
-  mount: (container, options) => soundcloudProvider.mount(container, options),
-  provider: soundcloudProvider,
-};
+export const { provider: soundcloudProvider, facade: soundcloud } = defineProvider(SoundCloudProvider);

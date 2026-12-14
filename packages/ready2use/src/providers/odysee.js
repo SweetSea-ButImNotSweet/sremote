@@ -1,4 +1,4 @@
-import { BaseProvider } from '../core/base-provider.js';
+import { BaseProvider, defineProvider } from '../core/base-provider.js';
 import { applyElementAttributes, waitForIframeLoad } from '../core/dom-utils.js';
 
 /**
@@ -59,6 +59,4 @@ export class OdyseeProvider extends BaseProvider {
   }
 }
 
-export const odyseeProvider = new OdyseeProvider();
-
-export const odysee = { create: options => odyseeProvider.create(options), mount: (container, options) => odyseeProvider.mount(container, options), provider: odyseeProvider };
+export const { provider: odyseeProvider, facade: odysee } = defineProvider(OdyseeProvider);

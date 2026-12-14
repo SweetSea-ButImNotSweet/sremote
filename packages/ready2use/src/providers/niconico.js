@@ -1,5 +1,5 @@
-import { BaseProvider } from '../core/base-provider.js';
-import { applyElementAttributes, waitForIframeLoad } from '../core/dom-utils.js';
+import { BaseProvider, defineProvider } from '../core/base-provider.js';
+import { applyElementAttributes, waitForIframeHandshake } from '../core/dom-utils.js';
 
 /**
  * Provider for NicoNico Player (postMessage protocol)
@@ -24,41 +24,11 @@ export class NicoNicoProvider extends BaseProvider {
 
     applyElementAttributes(iframe, width, height, instanceId);
 
-    await new Promise(resolve => {
-      let resolved = false;
-      let timer = null;
-
-      const onDone = () => {
-        if (resolved) return;
-        resolved = true;
-        if (timer) clearTimeout(timer);
-        if (typeof window !== 'undefined') {
-          window.removeEventListener('message', onMsg);
-        }
-        resolve();
-      };
-
-      const onMsg = e => {
-        if (e.origin !== 'https://embed.nicovideo.jp') return;
-        let data = e.data;
-        if (typeof data === 'string') {
-          try {
-            data = JSON.parse(data);
-          } catch {
-            return;
-          }
-        }
-        if (data?.playerId === playerId && (data?.eventName === 'loadComplete' || data?.eventName === 'playerMetadataChange')) {
-          onDone();
-        }
-      };
-
-      if (typeof window !== 'undefined') {
-        window.addEventListener('message', onMsg);
-      }
-
-      waitForIframeLoad(iframe, options.timeout || 3500).then(onDone);
-      timer = setTimeout(onDone, options.timeout || 4000);
+    await waitForIframeHandshake({
+      iframe,
+      origin: 'https://embed.nicovideo.jp',
+      predicate: data => data?.playerId === playerId && (data?.eventName === 'loadComplete' || data?.eventName === 'playerMetadataChange'),
+      timeoutMs: options.timeout || 4000,
     });
 
     return { player: { iframe, playerId }, element: iframe, iframe, destroy: () => {} };
@@ -91,15 +61,8 @@ export class NicoNicoProvider extends BaseProvider {
         sendToNico('pause');
         sendToNico('seek', { time: 0 });
       },
-      seek(offset) {
-        const target = Math.max(0, currentTime + Number(offset));
-        this.seekTo(target);
-      },
-      seekTo(seconds) {
-        sendToNico('seek', { time: Number(seconds) * 1000 });
-      },
       setCurrentTime(seconds) {
-        this.seekTo(seconds);
+        sendToNico('seek', { time: Number(seconds) * 1000 });
       },
       getVolume() {
         return volume;
@@ -168,7 +131,7 @@ export class NicoNicoProvider extends BaseProvider {
           adapter.emit?.('pause', { state: { paused: true, currentTime, duration } });
         } else if (data?.playerStatus === 4) {
           if (repeatMode === 'one') {
-            adapter.seekTo(0);
+            adapter.setCurrentTime(0);
             adapter.play();
             return;
           }
@@ -187,10 +150,4 @@ export class NicoNicoProvider extends BaseProvider {
   }
 }
 
-export const niconicoProvider = new NicoNicoProvider();
-
-export const niconico = {
-  create: options => niconicoProvider.create(options),
-  mount: (container, options) => niconicoProvider.mount(container, options),
-  provider: niconicoProvider,
-};
+export const { provider: niconicoProvider, facade: niconico } = defineProvider(NicoNicoProvider);

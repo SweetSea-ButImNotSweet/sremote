@@ -1,4 +1,4 @@
-import { BaseProvider } from '../core/base-provider.js';
+import { BaseProvider, defineProvider } from '../core/base-provider.js';
 import { applyElementAttributes, createTempNode } from '../core/dom-utils.js';
 import { loadTwitterSdk } from '../utils/sdk-loader.js';
 
@@ -99,6 +99,4 @@ export class TwitterProvider extends BaseProvider {
   }
 }
 
-export const twitterProvider = new TwitterProvider();
-
-export const twitter = { create: options => twitterProvider.create(options), mount: (container, options) => twitterProvider.mount(container, options), provider: twitterProvider };
+export const { provider: twitterProvider, facade: twitter } = defineProvider(TwitterProvider);
