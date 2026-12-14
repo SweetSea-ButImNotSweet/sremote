@@ -53,21 +53,14 @@ await sremote('my-custom-player').seek(15);
 
 ---
 
-## 3. Cách 2: Kế thừa `BaseProvider` và sử dụng bộ trợ năng `Polyfills` (Khuyên dùng)
+## 3. Cách 2: Kế thừa `BaseProvider` (Khuyên dùng)
 
-`@sremote/ready2use` xuất khẩu đối tượng **`Polyfills`** giúp bạn không phải tự tay tính toán các hàm tua tương đối, toggle play hay quản lý âm lượng.
-
-### Bộ trợ năng `Polyfills` bao gồm:
-- **`Polyfills.setCurrentTime(adapter, nativeSeekFn)`**: Gắn hàm nhảy mốc thời gian tuyệt đối.
-- **`Polyfills.seekTo(adapter)`**: Tự động gán alias `seekTo` trỏ về `setCurrentTime`.
-- **`Polyfills.seek(adapter)`**: Tự động tính toán tua tương đối dựa trên `getCurrentTime()`.
-- **`Polyfills.toggle(adapter)`**: Tự động đảo trạng thái dựa trên `isPaused()`.
-- **Class `Polyfills.Volume`**: Quản lý mức âm lượng `[0..1]`, caching giá trị khi mute và khôi phục khi unmute.
+`@sremote/ready2use` xuất khẩu **`BaseProvider`** để tự động xử lý mount DOM, resolve `sremote` client, gắn event bus (`on` / `off` / `emit`) và đăng ký adapter.
 
 ### Ví dụ triển khai hoàn chỉnh một Custom Provider:
 
 ```javascript
-import { BaseProvider, Polyfills } from '@sremote/ready2use';
+import { BaseProvider } from '@sremote/ready2use';
 
 export class MyCustomPlayerProvider extends BaseProvider {
   constructor() {
@@ -100,24 +93,30 @@ export class MyCustomPlayerProvider extends BaseProvider {
     };
   }
 
-  // 3. Xây dựng Adapter chuẩn HTML5
+  // 3. Xây dựng Adapter chuẩn SRemote
   createAdapter(player, context) {
-    // Khởi tạo trình quản lý Volume chuẩn
-    const volume = new Polyfills.Volume({
-      onVolumeChange: (vol) => player.setSoundLevel(vol * 100),
-      onMuteChange: (muted) => player.setSilent(muted)
-    });
+    let lastVolume = 1;
 
     const adapter = {
       play: () => player.play(),
       pause: () => player.pause(),
+      toggle: () => (player.isPaused() ? player.play() : player.pause()),
       getCurrentTime: () => player.currentTime || 0,
+      setCurrentTime: (sec) => player.seek(sec),
+      seekTo: (sec) => player.seek(sec),
+      seek: (delta) => player.seek((player.currentTime || 0) + delta),
       getDuration: () => player.duration || 0,
       isPaused: () => player.isPaused(),
-      getVolume: () => volume.getVolume(),
-      setVolume: (v) => volume.setVolume(v),
-      getMuted: () => volume.getMuted(),
-      setMuted: (m) => volume.setMuted(m),
+      getVolume: () => (player.getSoundLevel?.() ?? 100) / 100,
+      setVolume: (v) => {
+        lastVolume = v;
+        player.setSoundLevel(v * 100);
+      },
+      getMuted: () => Boolean(player.isSilent?.()),
+      setMuted: (m) => {
+        player.setSilent(m);
+        if (!m) player.setSoundLevel(lastVolume * 100);
+      },
       load: (src) => player.changeSource(src),
       getState: () => ({
         paused: player.isPaused(),
@@ -125,12 +124,6 @@ export class MyCustomPlayerProvider extends BaseProvider {
         duration: player.duration || 0
       })
     };
-
-    // Áp dụng các polyfill chuẩn HTML5 chỉ bằng 1 dòng mỗi hàm:
-    Polyfills.setCurrentTime(adapter, (sec) => player.seek(sec));
-    Polyfills.seekTo(adapter);
-    Polyfills.seek(adapter);
-    Polyfills.toggle(adapter);
 
     // Lắng nghe sự kiện từ Native Player và bắn ngược lại về SRemote:
     player.on?.('timeupdate', () => {

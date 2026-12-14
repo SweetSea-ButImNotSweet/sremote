@@ -104,7 +104,7 @@ await client.ready();
 Để giúp bạn áp dụng SRemote đúng nhu cầu, tài liệu hướng dẫn được chia thành 4 use-case từ đơn giản đến chuyên sâu:
 
 1. **Use-case 1 (Khuyên dùng cho hầu hết ứng dụng)**: Dùng **`@sremote/ready2use`** để nhúng 22 nền tảng phổ biến (YouTube, Vimeo, Spotify...). Chạy ngay qua SDK bên thứ 3 mà không cần quan tâm đến Userscript.
-2. **Use-case 2**: Tự viết **Custom Adapter** cho một Player chuyên biệt bằng bộ trợ năng `Polyfills`.
+2. **Use-case 2**: Tự viết **Custom Adapter** cho một Player chuyên biệt bằng cách triển khai adapter interface hoặc kế thừa `BaseProvider`.
 3. **Use-case 3**: Sử dụng SRemote để quản lý các thẻ `<video>` / `<audio>` ngay trên trang chính (**Same-Origin Direct Media**).
 4. **Use-case 4**: Điều khiển các Iframe phức tạp khác domain bằng cách kết hợp **Userscript Engine**.
 

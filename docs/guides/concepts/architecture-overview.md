@@ -104,7 +104,7 @@ await client.ready();
 To guide your implementation based on exact application needs, the guides are organized into 4 practical use cases:
 
 1. **Use-case 1 (Recommended for most apps)**: Use **`@sremote/ready2use`** to embed 22 popular platforms (YouTube, Vimeo, Spotify...). Runs immediately via third-party official SDKs without requiring a Userscript.
-2. **Use-case 2**: Write a **Custom Adapter** for an in-house or specialized player using built-in `Polyfills`.
+2. **Use-case 2**: Write a **Custom Adapter** for an in-house or specialized player by implementing the adapter interface or subclassing `BaseProvider`.
 3. **Use-case 3**: Use SRemote to orchestrate native `<video>` / `<audio>` elements directly on your site (**Same-Origin Direct Media**).
 4. **Use-case 4**: Control complex, cross-origin iframes by combining with the **Userscript Engine**.
 

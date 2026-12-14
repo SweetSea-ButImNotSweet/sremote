@@ -53,21 +53,14 @@ await sremote('my-custom-player').seek(15);
 
 ---
 
-## 3. Approach 2: Subclassing `BaseProvider` & Leveraging `Polyfills` (Recommended)
+## 3. Approach 2: Subclassing `BaseProvider` (Recommended)
 
-`@sremote/ready2use` exports the **`Polyfills`** utility to relieve you from manually implementing relative seeking math, state toggling, or volume tracking.
-
-### The `Polyfills` Toolkit includes:
-- **`Polyfills.setCurrentTime(adapter, nativeSeekFn)`**: Binds absolute seeking.
-- **`Polyfills.seekTo(adapter)`**: Automatically creates the `seekTo` alias referencing `setCurrentTime`.
-- **`Polyfills.seek(adapter)`**: Computes relative seeking based on `getCurrentTime()`.
-- **`Polyfills.toggle(adapter)`**: Inverts play/pause state based on `isPaused()`.
-- **`Polyfills.Volume` Class**: Manages `[0..1]` normalized levels, caching pre-mute volume and restoring it upon unmuting.
+`@sremote/ready2use` exports **`BaseProvider`**, which handles container mounting, automatic `sremote` client resolution, event bus attachment (`on` / `off` / `emit`), and adapter registration.
 
 ### Complete Custom Provider Implementation:
 
 ```javascript
-import { BaseProvider, Polyfills } from '@sremote/ready2use';
+import { BaseProvider } from '@sremote/ready2use';
 
 export class MyCustomPlayerProvider extends BaseProvider {
   constructor() {
@@ -100,24 +93,30 @@ export class MyCustomPlayerProvider extends BaseProvider {
     };
   }
 
-  // 3. Construct the HTML5-compliant Adapter
+  // 3. Construct the SRemote-compliant Adapter
   createAdapter(player, context) {
-    // Instantiate normalized volume manager
-    const volume = new Polyfills.Volume({
-      onVolumeChange: (vol) => player.setSoundLevel(vol * 100),
-      onMuteChange: (muted) => player.setSilent(muted)
-    });
+    let lastVolume = 1;
 
     const adapter = {
       play: () => player.play(),
       pause: () => player.pause(),
+      toggle: () => (player.isPaused() ? player.play() : player.pause()),
       getCurrentTime: () => player.currentTime || 0,
+      setCurrentTime: (sec) => player.seek(sec),
+      seekTo: (sec) => player.seek(sec),
+      seek: (delta) => player.seek((player.currentTime || 0) + delta),
       getDuration: () => player.duration || 0,
       isPaused: () => player.isPaused(),
-      getVolume: () => volume.getVolume(),
-      setVolume: (v) => volume.setVolume(v),
-      getMuted: () => volume.getMuted(),
-      setMuted: (m) => volume.setMuted(m),
+      getVolume: () => (player.getSoundLevel?.() ?? 100) / 100,
+      setVolume: (v) => {
+        lastVolume = v;
+        player.setSoundLevel(v * 100);
+      },
+      getMuted: () => Boolean(player.isSilent?.()),
+      setMuted: (m) => {
+        player.setSilent(m);
+        if (!m) player.setSoundLevel(lastVolume * 100);
+      },
       load: (src) => player.changeSource(src),
       getState: () => ({
         paused: player.isPaused(),
@@ -125,12 +124,6 @@ export class MyCustomPlayerProvider extends BaseProvider {
         duration: player.duration || 0
       })
     };
-
-    // Apply standard HTML5 polyfills with one-liners:
-    Polyfills.setCurrentTime(adapter, (sec) => player.seek(sec));
-    Polyfills.seekTo(adapter);
-    Polyfills.seek(adapter);
-    Polyfills.toggle(adapter);
 
     // Relay native events back to SRemote:
     player.on?.('timeupdate', () => {
