@@ -557,10 +557,114 @@
     }
   }
 
-  // Orchestrator: Instantiate all 6 slots and connect global SRemote listener
+  // Pure template builder for a single slot panel
+  function buildSlotPanelHtml(slotNumber) {
+    const isFirstSlot = slotNumber === 1;
+    const defaultUrl = isFirstSlot ? '../../docs/demo-frames/sample-player.html' : '';
+    const placeholderKey = isFirstSlot ? 'slot.placeholder_slot1' : 'slot.placeholder_empty';
+    const placeholderText = isFirstSlot
+      ? 'Chưa tải iframe. Nhấn "Load" để nạp.'
+      : 'Chưa tải iframe. Nhập URL và nhấn "Load".';
+
+    return `
+      <section class="slot-panel" id="slot-panel-${slotNumber}" aria-labelledby="slot-heading-${slotNumber}">
+        <div class="slot-header">
+          <h2 class="slot-title" id="slot-heading-${slotNumber}" data-i18n="slot.title" data-i18n-params='{"number":${slotNumber}}'>Slot ${slotNumber}</h2>
+          <span class="slot-badge badge-idle" id="badge-${slotNumber}" data-i18n="badge.idle">Chưa nạp</span>
+        </div>
+
+        <form class="slot-url-row" id="form-${slotNumber}" onsubmit="return false;">
+          <label for="url-input-${slotNumber}" class="visually-hidden" data-i18n="slot.url_label" data-i18n-params='{"number":${slotNumber}}'>URL iframe Slot ${slotNumber}</label>
+          <input
+            type="url"
+            id="url-input-${slotNumber}"
+            class="url-input"
+            data-i18n-placeholder="slot.url_placeholder"
+            placeholder="Nhập URL iframe..."
+            value="${defaultUrl}"
+            autocomplete="off"
+            spellcheck="false"
+          >
+          <button type="button" class="btn btn-primary" id="load-btn-${slotNumber}" data-i18n="slot.btn_load">Load</button>
+        </form>
+
+        <div class="iframe-container" id="iframe-container-${slotNumber}">
+          <div class="iframe-placeholder" id="placeholder-${slotNumber}" data-i18n="${placeholderKey}">${placeholderText}</div>
+        </div>
+
+        <div class="slot-controls">
+          <div class="seek-row">
+            <label for="seek-range-${slotNumber}" class="slider-label" data-i18n="controls.seek_label">Tua:</label>
+            <input type="range" id="seek-range-${slotNumber}" class="slider-input seek-slider" min="0" max="0" step="0.1" value="0" disabled>
+            <span class="slider-val time-val" id="time-val-${slotNumber}">0:00 / 0:00</span>
+          </div>
+
+          <div class="controls-row" id="controls-${slotNumber}">
+            <button type="button" class="btn btn-ctrl btn-toggle" id="toggle-btn-${slotNumber}" data-i18n="controls.play" disabled>▶ Play</button>
+            <button type="button" class="btn btn-ctrl" id="seek-back-btn-${slotNumber}" data-i18n="controls.seek_back" disabled>-10s</button>
+            <button type="button" class="btn btn-ctrl" id="seek-fwd-btn-${slotNumber}" data-i18n="controls.seek_fwd" disabled>+10s</button>
+            <button type="button" class="btn btn-ctrl" id="mute-btn-${slotNumber}" data-i18n="controls.mute" disabled>Mute</button>
+            <button type="button" class="btn btn-ctrl" id="pip-btn-${slotNumber}" data-i18n="controls.pip" disabled>PiP</button>
+            <button type="button" class="btn btn-ctrl" id="fs-btn-${slotNumber}" data-i18n="controls.fullscreen" disabled>Fullscreen</button>
+          </div>
+
+          <div class="sliders-row">
+            <div class="slider-group vol-group">
+              <label for="vol-range-${slotNumber}" class="slider-label" data-i18n="controls.vol_label">Vol:</label>
+              <input type="range" id="vol-range-${slotNumber}" class="slider-input" min="0" max="1" step="0.01" value="1" disabled>
+              <span class="slider-val" id="vol-val-${slotNumber}">100%</span>
+            </div>
+
+            <div class="slider-group rate-group">
+              <label for="rate-select-${slotNumber}" class="slider-label" data-i18n="controls.rate_label">Tốc độ:</label>
+              <select id="rate-select-${slotNumber}" class="select-input" disabled>
+                <option value="0.5">0.5x</option>
+                <option value="0.75">0.75x</option>
+                <option value="1" selected>1.0x</option>
+                <option value="1.25">1.25x</option>
+                <option value="1.5">1.5x</option>
+                <option value="2">2.0x</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <div class="status-panel" id="status-panel-${slotNumber}" aria-live="polite">
+          <div class="status-row">
+            <span class="status-label" data-i18n="status.connection_label">Kết nối:</span>
+            <span class="status-text" id="conn-state-${slotNumber}">Chờ nạp iframe</span>
+          </div>
+          <div class="status-row">
+            <span class="status-label" data-i18n="status.media_label">Media:</span>
+            <span class="status-text" id="media-state-${slotNumber}">--</span>
+          </div>
+        </div>
+      </section>`;
+  }
+
+  function renderSlotPanels(totalSlots = TOTAL_SLOTS, container = typeof document !== 'undefined' ? document.getElementById('slots-grid') : null) {
+    const html = Array.from({ length: totalSlots }, (_, idx) => buildSlotPanelHtml(idx + 1)).join('\n');
+    if (container) {
+      container.innerHTML = html;
+    }
+    return html;
+  }
+
+  // Expose pure helpers for unit tests
+  globalThis.__SREMOTE_SANDBOX__ = {
+    TOTAL_SLOTS,
+    formatTime,
+    buildSlotPanelHtml,
+    renderSlotPanels,
+  };
+
+  // Orchestrator: Render slot panels before DOM element caching & listener binding
   const slots = [];
-  for (let i = 1; i <= TOTAL_SLOTS; i++) {
-    slots.push(new SlotController(i));
+  if (typeof document !== 'undefined') {
+    renderSlotPanels(TOTAL_SLOTS);
+    for (let i = 1; i <= TOTAL_SLOTS; i++) {
+      slots.push(new SlotController(i));
+    }
   }
 
   // Setup Global SRemote Event Dispatcher
@@ -770,7 +874,8 @@
   }
 
   // Initialize
-  document.addEventListener('DOMContentLoaded', () => {
+  if (typeof document !== 'undefined') {
+    document.addEventListener('DOMContentLoaded', () => {
     setupSRemoteListener();
     setupGlobalToolbar();
 
@@ -801,7 +906,8 @@
 
     broadcastInitialHello();
     window.addEventListener('sremote:ready', broadcastInitialHello, { once: true });
-    // Also retry after 300ms in case userscript injects slightly after DOMContentLoaded
-    setTimeout(broadcastInitialHello, 300);
-  });
+      // Also retry after 300ms in case userscript injects slightly after DOMContentLoaded
+      setTimeout(broadcastInitialHello, 300);
+    });
+  }
 })();

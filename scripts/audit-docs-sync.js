@@ -1,47 +1,80 @@
-import fs from 'fs';
-import path from 'path';
-import { fileURLToPath } from 'url';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-function getFiles(dir) {
-  let results = [];
-  const list = fs.readdirSync(dir);
-  list.forEach(file => {
-    const full = path.join(dir, file);
-    const stat = fs.statSync(full);
-    if (stat && stat.isDirectory()) {
-      results = results.concat(getFiles(full));
-    } else {
-      results.push(full);
+export function getFiles(dir, baseDir = dir) {
+  if (!fs.existsSync(dir)) {
+    return [];
+  }
+  const results = [];
+  const entries = fs.readdirSync(dir, { withFileTypes: true });
+  for (const entry of entries) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      results.push(...getFiles(full, baseDir));
+    } else if (entry.isFile()) {
+      results.push(path.relative(baseDir, full).replace(/\\/g, '/'));
     }
-  });
-  return results;
+  }
+  return results.sort();
 }
 
-const viBase = path.join(__dirname, '../docs/content/guides/vi');
-const enBase = path.join(__dirname, '../docs/content/guides/en');
+export function compareDocDirs(enDir, viDir) {
+  const enExists = fs.existsSync(enDir);
+  const viExists = fs.existsSync(viDir);
+  const enFiles = getFiles(enDir);
+  const viFiles = getFiles(viDir);
+  const missingInEn = viFiles.filter(f => !enFiles.includes(f));
+  const missingInVi = enFiles.filter(f => !viFiles.includes(f));
+  const inSync = enExists && viExists && missingInEn.length === 0 && missingInVi.length === 0;
 
-const viFiles = getFiles(viBase)
-  .map(f => path.relative(viBase, f).replace(/\\/g, '/'))
-  .sort();
-const enFiles = getFiles(enBase)
-  .map(f => path.relative(enBase, f).replace(/\\/g, '/'))
-  .sort();
+  return { enExists, viExists, enFiles, viFiles, missingInEn, missingInVi, inSync };
+}
 
-console.log('VI Guide files (' + viFiles.length + '):');
-console.log(viFiles.join('\n'));
+export function auditDocsSync(rootDir = path.resolve(__dirname, '..')) {
+  const guides = compareDocDirs(
+    path.join(rootDir, 'docs', 'guides'),
+    path.join(rootDir, 'docs', 'vi', 'guides'),
+  );
+  const api = compareDocDirs(
+    path.join(rootDir, 'docs', 'api'),
+    path.join(rootDir, 'docs', 'vi', 'api'),
+  );
 
-console.log('\nEN Guide files (' + enFiles.length + '):');
-console.log(enFiles.join('\n'));
+  return {
+    guides,
+    api,
+    allInSync: guides.inSync && api.inSync,
+  };
+}
 
-const missingInEn = viFiles.filter(f => !enFiles.includes(f));
-const missingInVi = enFiles.filter(f => !viFiles.includes(f));
+function printSectionReport(label, result) {
+  console.log(`\n=== ${label} ===`);
+  if (!result.enExists || !result.viExists) {
+    console.log(
+      `Migration pending or missing directory (EN exists: ${result.enExists}, VI exists: ${result.viExists}).`,
+    );
+  }
+  console.log(`EN files (${result.enFiles.length}):`);
+  if (result.enFiles.length > 0) console.log(result.enFiles.join('\n'));
 
-console.log('\nMissing in EN:', missingInEn.length === 0 ? 'None (100% matched!)' : missingInEn);
-console.log('Missing in VI:', missingInVi.length === 0 ? 'None (100% matched!)' : missingInVi);
+  console.log(`\nVI files (${result.viFiles.length}):`);
+  if (result.viFiles.length > 0) console.log(result.viFiles.join('\n'));
 
-if (missingInEn.length === 0 && missingInVi.length === 0) {
-  console.log('\n>>> All guide documentation files are in 1:1 sync between VI and EN! <<<');
+  console.log('\nMissing in EN:', result.missingInEn.length === 0 ? 'None (100% matched!)' : result.missingInEn);
+  console.log('Missing in VI:', result.missingInVi.length === 0 ? 'None (100% matched!)' : result.missingInVi);
+}
+
+const isMain = process.argv[1] && path.resolve(process.argv[1]) === __filename;
+if (isMain) {
+  const report = auditDocsSync();
+  printSectionReport('Guides (docs/guides <-> docs/vi/guides)', report.guides);
+  printSectionReport('API (docs/api <-> docs/vi/api)', report.api);
+
+  if (report.allInSync) {
+    console.log('\n>>> All guide & API documentation files are in 1:1 sync between EN and VI! <<<');
+  }
 }

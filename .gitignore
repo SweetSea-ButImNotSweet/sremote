@@ -7,3 +7,5 @@ tarballs/
 .gemini
 .agents
 repomix-output*
+docs/.vitepress/dist
+docs/.vitepress/cache

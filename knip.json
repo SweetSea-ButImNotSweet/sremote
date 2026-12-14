@@ -3,16 +3,12 @@
   "workspaces": {
     ".": {
       "entry": [
-        "assets/js/header.js",
         "demo/sdkless-sandbox/script.js",
         "demo/sdkless-sandbox/i18n.js",
-        "docs/assets/js/docs-viewer.js",
-        "docs/assets/js/recipes-data.js",
-        "docs/assets/js/recipes-runtime.js",
-        "docs/assets/js/recipes-ui.js"
+        "docs/.vitepress/config.mjs",
+        "docs/.vitepress/theme/index.js"
       ],
-      "project": ["assets/**/*.{js,cjs,mjs}", "demo/**/*.{js,cjs,mjs}", "docs/**/*.{js,cjs,mjs}"],
-      "ignore": ["docs/recipes/**"]
+      "project": ["demo/**/*.{js,cjs,mjs}", "docs/.vitepress/**/*.{js,cjs,mjs}"]
     },
     "packages/userscript": { "entry": ["src/main.js"], "project": ["src/**/*.{js,cjs,mjs}"] },
     "packages/shared": { "project": ["src/**/*.{js,cjs,mjs}"] },
