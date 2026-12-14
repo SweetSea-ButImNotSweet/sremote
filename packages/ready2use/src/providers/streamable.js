@@ -7,7 +7,9 @@ import { applyElementAttributes, waitForIframeLoad } from '../core/dom-utils.js'
  * @returns {string}
  */
 function buildStreamableEmbedUrl(input) {
-  if (!input) return 'https://streamable.com/e/moo';
+  if (!input) {
+    throw new Error('[sremote:streamable] Missing required source option (shortcode, code, url, or videoId).');
+  }
   const str = String(input).trim();
   if (str.startsWith('http')) {
     if (str.includes('/e/')) return str;
@@ -29,7 +31,7 @@ export class StreamableProvider extends BaseProvider {
   async initPlayer(options, instanceId) {
     const width = options.width || '100%';
     const height = options.height || '100%';
-    const shortcode = options.shortcode || options.code || options.url || options.videoId || 'moo';
+    const shortcode = options.shortcode || options.code || options.url || options.videoId;
 
     const iframe = document.createElement('iframe');
     iframe.id = `sremote-streamable-${instanceId}`;

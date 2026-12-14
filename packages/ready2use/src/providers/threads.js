@@ -9,7 +9,9 @@ import { loadThreadsSdk } from '../utils/sdk-loader.js';
  * @returns {string}
  */
 function normalizeThreadsUrl(input, options = {}) {
-  if (!input) return 'https://www.threads.net/@zuck/post/CuUs5G5rB8P';
+  if (!input) {
+    throw new Error('[sremote:threads] Missing required source option (postUrl, url, id, or videoId).');
+  }
   const str = String(input).trim();
   if (str.startsWith('http://') || str.startsWith('https://')) {
     return str;

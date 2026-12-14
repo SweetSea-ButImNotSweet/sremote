@@ -24,10 +24,14 @@ export class TwitchProvider extends BaseProvider {
     const currentHost = typeof window !== 'undefined' ? window.location.hostname || 'localhost' : 'localhost';
     const parentList = Array.isArray(options.parent) ? options.parent : [options.parent || currentHost];
 
+    if (!options.channel && !options.video && !options.videoId && !options.collection) {
+      throw new Error('[sremote:twitch] Missing required source option (channel, video, videoId, or collection).');
+    }
+
     const playerOptions = {
       width: '100%',
       height: '100%',
-      channel: options.channel || (!options.video && !options.videoId && !options.collection ? 'the8bitdrummer' : undefined),
+      channel: options.channel,
       video: options.video || options.videoId,
       collection: options.collection,
       parent: parentList,

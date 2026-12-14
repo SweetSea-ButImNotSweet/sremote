@@ -18,7 +18,10 @@ export class DailymotionProvider extends BaseProvider {
     const dailymotion = await this.loadSdk();
     const width = options.width || '100%';
     const height = options.height || '100%';
-    const video = options.video || options.videoId || 'x7tgad0';
+    const video = options.video || options.videoId;
+    if (!video) {
+      throw new Error('[sremote:dailymotion] Missing required source option (video or videoId).');
+    }
 
     const { targetNode, cleanup: cleanupTemp } = createHiddenMountTarget(options, instanceId, 'dailymotion', width, height);
 

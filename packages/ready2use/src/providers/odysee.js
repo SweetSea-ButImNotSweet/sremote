@@ -7,7 +7,9 @@ import { applyElementAttributes, waitForIframeLoad } from '../core/dom-utils.js'
  * @returns {string}
  */
 function buildOdyseeEmbedUrl(input) {
-  if (!input) return 'https://odysee.com/$/embed/@lbry:3f/lbry-in-a-nutshell:1';
+  if (!input) {
+    throw new Error('[sremote:odysee] Missing required source option (video, url, or claim).');
+  }
   const str = String(input).trim();
   if (str.startsWith('http')) {
     if (str.includes('/$/embed/')) return str;
@@ -27,7 +29,7 @@ export class OdyseeProvider extends BaseProvider {
   async initPlayer(options, instanceId) {
     const width = options.width || '100%';
     const height = options.height || '100%';
-    const video = options.video || options.url || options.claim || '@lbry:3f/lbry-in-a-nutshell:1';
+    const video = options.video || options.url || options.claim;
 
     const iframe = document.createElement('iframe');
     iframe.id = `sremote-odysee-${instanceId}`;

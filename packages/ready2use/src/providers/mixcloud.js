@@ -18,7 +18,10 @@ export class MixcloudProvider extends BaseProvider {
     const Mixcloud = await this.loadSdk();
     const width = options.width || '100%';
     const height = options.height || (options.mini ? '60' : '120');
-    const feed = options.feed || options.url || '/spartacus/party-time/';
+    const feed = options.feed || options.url;
+    if (!feed) {
+      throw new Error('[sremote:mixcloud] Missing required source option (feed or url).');
+    }
     const autoPlay = options.autoplay ?? options.auto_play ?? false;
     const mini = options.mini ?? true;
     const hideCover = options.hideCover ?? true;

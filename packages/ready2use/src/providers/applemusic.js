@@ -14,7 +14,7 @@ function buildAppleMusicEmbedUrl(input, options = {}) {
     if (options.albumId && options.songId) return `https://embed.music.apple.com/${storefront}/album/${options.albumId}?i=${options.songId}`;
     if (options.albumId) return `https://embed.music.apple.com/${storefront}/album/${options.albumId}`;
     if (options.songId) return `https://embed.music.apple.com/${storefront}/song/${options.songId}`;
-    return 'https://embed.music.apple.com/us/album/never-gonna-give-you-up/1559523357?i=1559523359';
+    throw new Error('[sremote:applemusic] Missing required source option (url, src, albumId, playlistId, or songId).');
   }
   const str = String(input).trim();
   if (str.startsWith('https://embed.music.apple.com/')) {

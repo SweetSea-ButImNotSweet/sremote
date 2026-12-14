@@ -18,7 +18,10 @@ export class SpotifyProvider extends BaseProvider {
     const IFrameAPI = await this.loadSdk();
     const width = options.width || '100%';
     const height = options.height || (options.compact ? '152' : '352');
-    const uri = options.uri || options.url || 'spotify:track:4cOdK2wGLETKBW3PvgPWqT';
+    const uri = options.uri || options.url;
+    if (!uri) {
+      throw new Error('[sremote:spotify] Missing required source option (uri or url).');
+    }
 
     const { targetNode, cleanup: cleanupTemp } = createHiddenMountTarget(options, instanceId, 'spotify', width, height);
 

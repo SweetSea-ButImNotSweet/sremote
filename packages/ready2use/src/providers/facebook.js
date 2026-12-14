@@ -8,7 +8,9 @@ import { loadFacebookSdk } from '../utils/sdk-loader.js';
  * @returns {string}
  */
 function normalizeFacebookUrl(input) {
-  if (!input) return 'https://www.facebook.com/facebook/videos/10153231379946729/';
+  if (!input) {
+    throw new Error('[sremote:facebook] Missing required source option (videoUrl, url, id, or videoId).');
+  }
   const str = String(input).trim();
   return str;
 }

@@ -8,7 +8,9 @@ import { loadTwitterSdk } from '../utils/sdk-loader.js';
  * @returns {string}
  */
 function extractTweetId(input) {
-  if (!input) return '20';
+  if (!input) {
+    throw new Error('[sremote:twitter] Missing required source option (tweetId, id, url, or videoId).');
+  }
   const str = String(input).trim();
   const match = str.match(/status(?:es)?\/(\d+)/i) || str.match(/^(\d+)$/);
   return match ? match[1] : str;
@@ -30,7 +32,7 @@ export class TwitterProvider extends BaseProvider {
     const twttr = await this.loadSdk();
     const width = options.width || '100%';
     const height = options.height || 'auto';
-    const tweetId = extractTweetId(options.tweetId || options.id || options.url || options.videoId || '20');
+    const tweetId = extractTweetId(options.tweetId || options.id || options.url || options.videoId);
 
     const { hiddenWrapper, tempNode, cleanup } = createTempNode(instanceId, width, height);
 

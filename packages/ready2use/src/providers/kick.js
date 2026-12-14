@@ -7,7 +7,9 @@ import { applyElementAttributes, waitForIframeLoad } from '../core/dom-utils.js'
  * @returns {string}
  */
 function buildKickEmbedUrl(input) {
-  if (!input) return 'https://player.kick.com/xqc';
+  if (!input) {
+    throw new Error('[sremote:kick] Missing required source option (channel, user, username, or url).');
+  }
   const str = String(input).trim();
   if (str.startsWith('http')) {
     if (str.includes('player.kick.com/')) return str;
@@ -30,7 +32,7 @@ export class KickProvider extends BaseProvider {
   async initPlayer(options, instanceId) {
     const width = options.width || '100%';
     const height = options.height || '100%';
-    const channel = options.channel || options.user || options.username || options.url || 'xqc';
+    const channel = options.channel || options.user || options.username || options.url;
 
     const iframe = document.createElement('iframe');
     iframe.id = `sremote-kick-${instanceId}`;

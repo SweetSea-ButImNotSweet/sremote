@@ -46,7 +46,7 @@ function buildBilibiliUrl(options = {}) {
   } else if (aid) {
     params.set('aid', String(aid).replace(/^av/i, ''));
   } else {
-    params.set('bvid', 'BV1xx411c7mD');
+    params.set('bvid', 'BV1nTkRzLE5w');
   }
 
   if (opts.cid) params.set('cid', opts.cid);

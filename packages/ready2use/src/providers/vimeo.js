@@ -18,9 +18,12 @@ export class VimeoProvider extends BaseProvider {
     const Vimeo = await this.loadSdk();
     const width = options.width || '100%';
     const height = options.height || '100%';
-    const rawId = options.videoId || options.id || options.url || '76979871';
+    const rawId = options.videoId || options.id || options.url;
+    if (!rawId) {
+      throw new Error('[sremote:vimeo] Missing required source option (videoId, id, or url).');
+    }
 
-    let videoId = '76979871';
+    let videoId = null;
     if (typeof rawId === 'number') {
       videoId = String(rawId);
     } else if (typeof rawId === 'string') {
@@ -28,8 +31,11 @@ export class VimeoProvider extends BaseProvider {
       if (match) {
         videoId = match[1];
       } else {
-        videoId = rawId.replace(/^https?:\/\/[^/]+\//, '').replace(/[/?#].*$/, '') || '76979871';
+        videoId = rawId.replace(/^https?:\/\/[^/]+\//, '').replace(/[/?#].*$/, '');
       }
+    }
+    if (!videoId) {
+      throw new Error('[sremote:vimeo] Invalid Vimeo video identifier.');
     }
 
     const autoplay = options.autoplay ? 1 : 0;

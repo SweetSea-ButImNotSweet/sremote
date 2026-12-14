@@ -74,7 +74,7 @@ export class YouTubeProvider extends BaseProvider {
     const YT = await this.loadSdk();
     const width = options.width || '100%';
     const height = options.height || '100%';
-    const videoId = extractYouTubeId(options.videoId || options.url || options.id);
+    const videoId = extractYouTubeId(options.videoId || options.url || options.id) || 'M7lc1UVf-VE';
 
     const { targetNode, cleanup: cleanupTemp } = createHiddenMountTarget(options, instanceId, 'youtube', width, height);
 

@@ -18,7 +18,10 @@ export class SoundCloudProvider extends BaseProvider {
     const SC = await this.loadSdk();
     const width = options.width || '100%';
     const height = options.height || (options.visual ? '300' : '166');
-    const trackUrl = options.trackUrl || options.url || 'https://api.soundcloud.com/tracks/293';
+    const trackUrl = options.trackUrl || options.url;
+    if (!trackUrl) {
+      throw new Error('[sremote:soundcloud] Missing required source option (trackUrl or url).');
+    }
     const autoPlay = options.autoplay ?? options.auto_play ?? false;
     const visual = options.visual ?? false;
 

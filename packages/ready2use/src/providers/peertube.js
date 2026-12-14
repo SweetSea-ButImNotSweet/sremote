@@ -8,7 +8,9 @@ import { loadPeerTubeSdk } from '../utils/sdk-loader.js';
  * @returns {string}
  */
 function normalizePeerTubeEmbedUrl(url) {
-  if (!url) return 'https://peertube.tv/videos/embed/78e0e6aa-d575-4752-9ef8-e047c870233d?api=1';
+  if (!url) {
+    throw new Error('[sremote:peertube] Missing required source option (videoUrl, url, or videoId).');
+  }
   let embedUrl = url;
   if (embedUrl.includes('/videos/watch/')) {
     embedUrl = embedUrl.replace('/videos/watch/', '/videos/embed/');
@@ -37,7 +39,7 @@ export class PeerTubeProvider extends BaseProvider {
     const PeerTubePlayer = await this.loadSdk();
     const width = options.width || '100%';
     const height = options.height || '100%';
-    const videoUrl = options.videoUrl || options.url || options.videoId || 'https://peertube.tv/videos/watch/78e0e6aa-d575-4752-9ef8-e047c870233d';
+    const videoUrl = options.videoUrl || options.url || options.videoId;
 
     const { hiddenWrapper, tempNode, cleanup } = createTempNode(instanceId, width, height);
 

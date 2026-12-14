@@ -8,7 +8,9 @@ import { loadInstagramSdk } from '../utils/sdk-loader.js';
  * @returns {string}
  */
 function normalizeInstagramUrl(input) {
-  if (!input) return 'https://www.instagram.com/p/CUb-r01P9zx/';
+  if (!input) {
+    throw new Error('[sremote:instagram] Missing required source option (postUrl, url, id, or videoId).');
+  }
   const str = String(input).trim();
   if (str.startsWith('http://') || str.startsWith('https://')) {
     return str;

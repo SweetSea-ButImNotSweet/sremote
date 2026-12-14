@@ -7,7 +7,9 @@ import { applyElementAttributes, waitForIframeLoad } from '../core/dom-utils.js'
  * @returns {string}
  */
 function buildRumbleEmbedUrl(input) {
-  if (!input) return 'https://rumble.com/embed/v397yeg/';
+  if (!input) {
+    throw new Error('[sremote:rumble] Missing required source option (video, videoId, or url).');
+  }
   const str = String(input).trim();
   if (str.startsWith('http')) {
     if (str.includes('/embed/')) return str;
@@ -31,7 +33,7 @@ export class RumbleProvider extends BaseProvider {
   async initPlayer(options, instanceId) {
     const width = options.width || '100%';
     const height = options.height || '400px';
-    const video = options.video || options.videoId || options.url || 'v397yeg';
+    const video = options.video || options.videoId || options.url;
 
     const iframe = document.createElement('iframe');
     iframe.id = `sremote-rumble-${instanceId}`;

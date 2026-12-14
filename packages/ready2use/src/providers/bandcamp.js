@@ -21,7 +21,7 @@ function buildBandcampEmbedUrl(options = {}) {
   if (trackId) {
     return `https://bandcamp.com/EmbeddedPlayer/track=${trackId}/size=${size}/bgcol=${bgcol}/linkcol=${linkcol}/artwork=${artwork}/transparent=true/`;
   }
-  return `https://bandcamp.com/EmbeddedPlayer/album=2747195448/size=${size}/bgcol=${bgcol}/linkcol=${linkcol}/artwork=${artwork}/transparent=true/`;
+  throw new Error('[sremote:bandcamp] Missing required source option (albumId/album or trackId/track).');
 }
 
 /**
