@@ -3,30 +3,43 @@ layout: home
 
 hero:
   name: "SRemote"
-  text: "Unified Media Remote for Embedded Iframes"
-  tagline: Control HTML5 media and 22+ third-party embed players through one consistent API — with or without a userscript.
+  text: "Iframe Media Controller"
+  tagline: Control HTML5 media and embedded third-party players from a parent page via postMessage or player SDKs.
   actions:
     - theme: brand
-      text: 5-Minute Quickstart
+      text: Quickstart
       link: /guides/quickstart/5-minute-quickstart
-    - theme: alt
-      text: Interactive Playground
-      link: /playground
     - theme: alt
       text: API Reference
       link: /api/
+    - theme: alt
+      text: Playground
+      link: /playground
 
 features:
-  - icon: 🎯
-    title: 22+ Platform Presets
-    details: Mount and control YouTube, Vimeo, Spotify, SoundCloud, Twitch, Bilibili, TikTok, and more via @sremote/ready2use.
-  - icon: 🔌
-    title: Dual-Engine Architecture
-    details: Use official player SDKs via @sremote/sdk or bypass cross-origin iframe limits with the SRemote Userscript bridge.
-  - icon: 🎛️
-    title: Multi-Instance & Exclusive Mode
-    details: Manage multiple concurrent players on a single page with automatic exclusivity, annotations, and unified events.
-  - icon: 📘
-    title: TypeScript & Pure ESM
-    details: Tree-shakeable ESM bundles with full TypeScript definitions, capability matrices, and standardized media state snapshots.
+  - title: "@sremote/sdk"
+    details: Parent-side client for iframe handshake, playback commands, events, RPC, CSS injection, and custom adapters.
+    link: /packages/sdk
+  - title: "@sremote/ready2use"
+    details: Mount helpers and prebuilt adapters for 22 embedded players (YouTube, Vimeo, Spotify, SoundCloud, Twitch, HTML5, etc.).
+    link: /packages/ready2use
+  - title: "SRemote Userscript"
+    details: Runs inside cross-origin iframes (Tampermonkey / Violentmonkey) to bridge HTML5 media when no player API is available.
+    link: /packages/userscript
+  - title: "Multi-Instance Control"
+    details: Assign instance IDs, query connected iframes, and enforce exclusive playback across multiple players on one page.
+    link: /guides/advanced/multi-instance-management
 ---
+
+## Quick Example
+
+```js
+import { sremote } from '@sremote/sdk';
+
+sremote.on('accept', ({ instanceId }) => {
+  console.log('Connected:', instanceId);
+});
+
+await sremote.hello(document.querySelector('iframe'));
+await sremote.play();
+```
