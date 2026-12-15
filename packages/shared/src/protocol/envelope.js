@@ -1,5 +1,5 @@
 /**
- * Micro-Kernel Protocol Envelope Contract & Utilities
+ * Micro-Kernel Protocol Envelope Contract & Utilities (SRemote v5)
  *
  * Provides an immutable envelope contract decoupling the physical transport
  * layer (MessagePort / postMessage) from application business logic:
@@ -7,6 +7,8 @@
  */
 
 import { isHandshakePacket } from './handshake-contract.js';
+import { toActionResult } from './result.js';
+import { resolveActionId } from '../actions/registry.js';
 
 export const PACKET_TYPE = Object.freeze({
   RPC_REQUEST: 'RPC_REQUEST',
@@ -16,29 +18,53 @@ export const PACKET_TYPE = Object.freeze({
   EVENT: 'EVENT',
   HANDSHAKE: 'HANDSHAKE',
   HEARTBEAT: 'HEARTBEAT',
+  CONTROL: 'CONTROL',
 });
 
 let packetCounter = 0;
+
+function nextPacketId() {
+  packetCounter = (packetCounter + 1) & 0x7fffffff;
+  return `pkt_${Date.now().toString(36)}_${packetCounter.toString(36)}`;
+}
+
+function normalizePayloadByType(type, payload) {
+  if (type === PACKET_TYPE.COMMAND) {
+    if (payload && typeof payload === 'object' && 'value' in payload) {
+      return payload;
+    }
+    return { value: payload !== undefined ? payload : null };
+  }
+
+  if (type === PACKET_TYPE.COMMAND_ACK || type === PACKET_TYPE.RPC_RESPONSE) {
+    return toActionResult(payload);
+  }
+
+  return payload !== undefined ? payload : null;
+}
 
 /**
  * Generates an immutable, standardized protocol envelope.
  *
  * @param {Object} options
  * @param {string} options.type - PACKET_TYPE member
- * @param {string} options.action - Action name or event name (e.g. 'play', 'seek', 'timeupdate')
+ * @param {string} options.action - Action or event name
  * @param {*} [options.payload=null] - Serialized data payload
- * @param {string} [options.id] - Optional unique packet ID (generated if omitted)
+ * @param {string|null} [options.id=null] - Optional unique packet ID (auto-generated if omitted)
  * @param {Object} [options.meta={}] - Metadata (source, timestamp, instanceId, etc.)
- * @returns {Object} Immutable envelope packet
+ * @param {boolean} [options.freeze=true] - Freeze returned envelope and metadata
+ * @returns {Object} Standardized protocol envelope
  */
-export function createEnvelope({ type, action, payload = null, id = null, meta = {}, freeze = true }) {
-  packetCounter = (packetCounter + 1) & 0x7fffffff;
-  const packetId = id || `pkt_${Date.now().toString(36)}_${packetCounter.toString(36)}`;
+function createEnvelope({ type, action, payload = null, id = null, meta = {}, freeze = true }) {
+  const normalizedType = String(type || PACKET_TYPE.EVENT).toUpperCase();
+  const safeType = PACKET_TYPE[normalizedType] ? normalizedType : PACKET_TYPE.EVENT;
+  const rawAction = String(action || '').trim();
+  const normalizedAction = safeType === PACKET_TYPE.COMMAND ? resolveActionId(rawAction) || rawAction : rawAction;
 
   const envelope = {
-    id: packetId,
-    type: String(type || PACKET_TYPE.EVENT).toUpperCase(),
-    action: String(action || '').toLowerCase(),
+    id: id || nextPacketId(),
+    type: safeType,
+    action: normalizedAction,
     payload,
     meta: { timestamp: Date.now(), source: meta.source || 'unknown', instanceId: meta.instanceId || null, ...meta },
   };
@@ -46,106 +72,67 @@ export function createEnvelope({ type, action, payload = null, id = null, meta =
   return freeze ? Object.freeze({ ...envelope, meta: Object.freeze(envelope.meta) }) : envelope;
 }
 
-/**
- * Creates an RPC request envelope.
- * @param {string} action
- * @param {*} [params=null]
- * @param {Object} [meta={}]
- * @returns {Object}
- */
-export function createRpcRequest(action, params = null, meta = {}) {
-  return createEnvelope({ type: PACKET_TYPE.RPC_REQUEST, action, payload: params, meta });
-}
-
-/**
- * Creates an RPC response envelope.
- * @param {string} rpcId
- * @param {*} [result=null]
- * @param {*} [error=null]
- * @param {Object} [meta={}]
- * @returns {Object}
- */
-export function createRpcResponse(rpcId, result = null, error = null, meta = {}) {
-  return createEnvelope({
-    type: PACKET_TYPE.RPC_RESPONSE,
-    action: 'rpc_response',
-    id: rpcId,
-    payload: { success: !error, result, error: error ? (typeof error === 'object' ? error.message || error.error || String(error) : String(error)) : null },
-    meta,
-  });
-}
-
-/**
- * Creates a command request envelope.
- * @param {string} action
- * @param {*} [value=null]
- * @param {Object} [meta={}]
- * @param {string|null} [id=null]
- * @returns {Object}
- */
-export function createCmd(action, value = null, meta = {}, id = null) {
+function createCmd(action, value = undefined, meta = {}, id = null) {
   return createEnvelope({ type: PACKET_TYPE.COMMAND, action, payload: { value }, meta, id });
 }
-export const createCommand = createCmd;
 
-/**
- * Creates a command ACK envelope.
- * @param {string} cmdId
- * @param {boolean} [success=true]
- * @param {*} [result=null]
- * @param {*} [error=null]
- * @param {Object} [meta={}]
- * @returns {Object}
- */
-export function createCmdAck(cmdId, success = true, result = null, error = null, meta = {}) {
+function createAck(cmdId, result, meta = {}) {
   return createEnvelope({
     type: PACKET_TYPE.COMMAND_ACK,
     action: 'command_ack',
     id: cmdId,
-    payload: { success: Boolean(success && !error), result, error: error ? (typeof error === 'object' ? error.message || error.error || String(error) : String(error)) : null },
+    payload: toActionResult(result),
     meta,
   });
 }
-export const createCommandAck = createCmdAck;
 
-/**
- * Creates a media or lifecycle event envelope.
- * @param {string} eventName
- * @param {*} [payload=null]
- * @param {Object} [meta={}]
- * @returns {Object}
- */
-export function createEventEnvelope(eventName, payload = null, meta = {}) {
-  return createEnvelope({ type: PACKET_TYPE.EVENT, action: eventName, payload, meta });
+function createRpcReq(action, params = null, meta = {}, id = null) {
+  return createEnvelope({ type: PACKET_TYPE.RPC_REQUEST, action, payload: params, meta, id });
+}
+
+function createRpcRes(rpcId, result, meta = {}) {
+  return createEnvelope({
+    type: PACKET_TYPE.RPC_RESPONSE,
+    action: 'rpc_response',
+    id: rpcId,
+    payload: toActionResult(result),
+    meta,
+  });
+}
+
+function createControl(action, payload = null, meta = {}) {
+  return createEnvelope({ type: PACKET_TYPE.CONTROL, action, payload, meta });
+}
+
+function createEvent(eventName, payload = null, meta = {}) {
+  return createEnvelope({ type: PACKET_TYPE.EVENT, action: String(eventName || '').toLowerCase(), payload, meta });
 }
 
 /**
- * Validates and decodes any incoming packet into a unified envelope.
- * Supports dual-mode backwards compatibility: transparently parses both
- * native envelopes and legacy \{ type: 'sremote:*', ... }\ packets.
+ * Validates and decodes an incoming SRemote envelope or v4 Handshake packet.
  *
  * @param {*} raw
- * @param {string} [namespace='sremote:']
  * @returns {Object|null} Standardized envelope or null if not an SRemote packet
  */
-export function parseEnvelope(raw, namespace = 'sremote:') {
+function parseEnvelope(raw) {
   if (!raw || typeof raw !== 'object') return null;
 
   // 1. Native Micro-Kernel Envelope
   if (typeof raw.type === 'string' && typeof raw.action === 'string' && raw.meta && typeof raw.meta === 'object') {
     const rawType = raw.type.toUpperCase();
     if (PACKET_TYPE[rawType]) {
+      const action = rawType === PACKET_TYPE.COMMAND ? resolveActionId(raw.action) || raw.action : raw.action.toLowerCase();
       return {
-        id: raw.id || `pkt_${Date.now().toString(36)}`,
+        id: raw.id || nextPacketId(),
         type: rawType,
-        action: raw.action.toLowerCase(),
-        payload: raw.payload !== undefined ? raw.payload : null,
+        action,
+        payload: normalizePayloadByType(rawType, raw.payload),
         meta: raw.meta,
       };
     }
   }
 
-  // 1.5. Handshake Protocol Envelope
+  // 2. Handshake Protocol Packet
   if (isHandshakePacket(raw)) {
     return {
       id: raw.sessionId || `pkt_hs_${Date.now().toString(36)}`,
@@ -156,35 +143,19 @@ export function parseEnvelope(raw, namespace = 'sremote:') {
     };
   }
 
-  // 2. Legacy Envelope / Flat Packet ({ type: 'sremote:*' })
-  const typeStr = String(raw.type || '');
-  if (!typeStr.startsWith(namespace)) {
-    return null;
-  }
-
-  const rawAction = typeStr.slice(namespace.length).toLowerCase();
-  const instanceId = raw.instanceId || raw.assignedInstanceId || null;
-  const source = raw.source || 'unknown';
-
-  // Discern packet type from legacy action
-  let inferredType = PACKET_TYPE.EVENT;
-  if (rawAction === 'rpc_request') {
-    inferredType = PACKET_TYPE.RPC_REQUEST;
-  } else if (rawAction === 'rpc_response') {
-    inferredType = PACKET_TYPE.RPC_RESPONSE;
-  } else if (rawAction === 'command_ack' || rawAction === 'cmd_ack') {
-    inferredType = PACKET_TYPE.COMMAND_ACK;
-  } else if (rawAction === 'syn' || rawAction === 'syn_ack' || rawAction === 'ack' || rawAction === 'hello' || rawAction === 'accept') {
-    inferredType = PACKET_TYPE.HANDSHAKE;
-  } else if (rawAction === 'ping' || rawAction === 'pong') {
-    inferredType = PACKET_TYPE.HEARTBEAT;
-  }
-
-  return {
-    id: raw.rpcId || raw.id || `pkt_legacy_${Date.now().toString(36)}`,
-    type: inferredType,
-    action: rawAction === 'rpc_request' ? String(raw.action || '').toLowerCase() : rawAction,
-    payload: raw.payload !== undefined ? raw.payload : raw.params !== undefined ? raw.params : raw.result !== undefined ? raw.result : raw,
-    meta: { timestamp: Date.now(), source, instanceId, rawLegacy: raw },
-  };
+  return null;
 }
+
+/**
+ * Unified protocol packet namespace.
+ */
+export const packet = {
+  create: createEnvelope,
+  parse: parseEnvelope,
+  cmd: createCmd,
+  ack: createAck,
+  rpcReq: createRpcReq,
+  rpcRes: createRpcRes,
+  control: createControl,
+  event: createEvent,
+};

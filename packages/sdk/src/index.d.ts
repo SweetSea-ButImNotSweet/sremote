@@ -12,6 +12,9 @@ import type {
   SubtitleDTO,
   TimeRangeSegmentDTO,
   SRemoteEventDialect,
+  SRemoteActionResult,
+  SRemoteError,
+  SRemoteErrorCode,
 } from '@sremote/shared';
 
 export type {
@@ -28,9 +31,12 @@ export type {
   SubtitleDTO,
   TimeRangeSegmentDTO,
   SRemoteEventDialect,
+  SRemoteActionResult,
+  SRemoteError,
+  SRemoteErrorCode,
 };
 
-export { SREMOTE_EVENTS, SREMOTE_ACTIONS, SREMOTE_STORAGE_KEYS, MEDIA_EVENTS } from '@sremote/shared';
+export { SREMOTE_EVENTS, SREMOTE_ACTIONS, MEDIA_EVENTS, ERROR_CODE } from '@sremote/shared';
 
 /**
  * Configuration options for initializing the SRemote client SDK.
@@ -343,25 +349,25 @@ export declare abstract class BaseDriver {
   constructor(options?: Record<string, any>);
   getPasskey(key?: string | null): string | null;
 
-  play(target?: string | HTMLElement, key?: string): Promise<any>;
-  pause(target?: string | HTMLElement, key?: string): Promise<any>;
-  toggle(target?: string | HTMLElement, key?: string): Promise<any>;
-  stop(target?: string | HTMLElement, key?: string): Promise<any>;
-  seek(offset: number, target?: string | HTMLElement, key?: string): Promise<any>;
-  seekTo(time: number, target?: string | HTMLElement, key?: string): Promise<any>;
-  volume(vol: number, target?: string | HTMLElement, key?: string): Promise<any>;
-  mute(muted?: boolean, target?: string | HTMLElement, key?: string): Promise<any>;
-  speed(rate: number, target?: string | HTMLElement, key?: string): Promise<any>;
-  pip(enable?: boolean, target?: string | HTMLElement, key?: string): Promise<any>;
-  load(source: any, target?: string | HTMLElement, key?: string): Promise<any>;
-  quality(level: string | number, target?: string | HTMLElement, key?: string): Promise<any>;
-  getQualities(target?: string | HTMLElement, key?: string): Promise<string[]>;
-  subtitle(track: string | null, target?: string | HTMLElement, key?: string): Promise<any>;
-  getSubtitles(target?: string | HTMLElement, key?: string): Promise<any[]>;
-  shuffle(enable?: boolean, target?: string | HTMLElement, key?: string): Promise<any>;
-  repeat(mode?: 'off' | 'all' | 'one' | boolean, target?: string | HTMLElement, key?: string): Promise<any>;
-  next(target?: string | HTMLElement, key?: string): Promise<any>;
-  previous(target?: string | HTMLElement, key?: string): Promise<any>;
+  play(target?: string | HTMLElement, key?: string): Promise<SRemoteActionResult<boolean>>;
+  pause(target?: string | HTMLElement, key?: string): Promise<SRemoteActionResult<boolean>>;
+  toggle(target?: string | HTMLElement, key?: string): Promise<SRemoteActionResult<boolean>>;
+  stop(target?: string | HTMLElement, key?: string): Promise<SRemoteActionResult<boolean>>;
+  seek(offset: number, target?: string | HTMLElement, key?: string): Promise<SRemoteActionResult<boolean>>;
+  seekTo(time: number, target?: string | HTMLElement, key?: string): Promise<SRemoteActionResult<boolean>>;
+  volume(vol: number, target?: string | HTMLElement, key?: string): Promise<SRemoteActionResult<boolean>>;
+  mute(muted?: boolean, target?: string | HTMLElement, key?: string): Promise<SRemoteActionResult<boolean>>;
+  speed(rate: number, target?: string | HTMLElement, key?: string): Promise<SRemoteActionResult<boolean>>;
+  pip(enable?: boolean, target?: string | HTMLElement, key?: string): Promise<SRemoteActionResult<boolean>>;
+  load(source: any, target?: string | HTMLElement, key?: string): Promise<SRemoteActionResult<boolean>>;
+  quality(level: string | number, target?: string | HTMLElement, key?: string): Promise<SRemoteActionResult<boolean>>;
+  getQualities(target?: string | HTMLElement, key?: string): Promise<SRemoteActionResult<QualityDTO[] | string[]>>;
+  subtitle(track: string | null, target?: string | HTMLElement, key?: string): Promise<SRemoteActionResult<boolean>>;
+  getSubtitles(target?: string | HTMLElement, key?: string): Promise<SRemoteActionResult<SubtitleDTO[]>>;
+  shuffle(enable?: boolean, target?: string | HTMLElement, key?: string): Promise<SRemoteActionResult<boolean>>;
+  repeat(mode?: 'off' | 'all' | 'one' | boolean, target?: string | HTMLElement, key?: string): Promise<SRemoteActionResult<boolean>>;
+  next(target?: string | HTMLElement, key?: string): Promise<SRemoteActionResult<boolean>>;
+  previous(target?: string | HTMLElement, key?: string): Promise<SRemoteActionResult<boolean>>;
 
   useAdapter(adapter: SRemoteCustomAdapter, instanceId?: string, key?: string): string | null;
   removeAdapter(instanceId: string, key?: string): boolean;
@@ -372,9 +378,9 @@ export declare abstract class BaseDriver {
 }
 
 /**
- * Driver interfacing with the cross-domain userscript environment.
+ * Driver interfacing with the cross-domain host environment (userscript / electron / tauri).
  */
-export declare class UserscriptDriver extends BaseDriver {
+export declare class BridgeDriver extends BaseDriver {
   constructor(options?: SRemoteClientOptions);
   isAvailable(): boolean;
   getApi(required?: boolean): any;
@@ -390,6 +396,7 @@ export declare class UserscriptDriver extends BaseDriver {
   isMultiMode(key?: string): boolean;
   setExclusive(mode: 'auto' | string | null, key?: string): void;
   query(key?: string): any[];
+  [key: string]: any;
 }
 
 /**
@@ -407,12 +414,14 @@ export declare class DomDriver extends BaseDriver {
   trackMediaElement(mediaEl: HTMLMediaElement): void;
   startAdapterStatePolling(instanceId: string, adapter: SRemoteCustomAdapter): void;
   stopAdapterStatePolling(instanceId: string): void;
+  resolveMediaElement(target: any): HTMLMediaElement | null;
   list(): SRemoteInstanceInfo[];
   setMultiMode(mode: boolean | null): void;
   isMultiMode(): boolean;
   setExclusive(mode: 'auto' | boolean | string | null): void;
   getCapabilities(targetOrId?: string | HTMLElement): SRemoteCapabilities | null;
   emit(event: string, payload?: any): void;
+  [key: string]: any;
 }
 
 /**
@@ -466,7 +475,11 @@ export class SRemoteClient {
   /**
    * Unified Driver Execution Pipeline
    */
-  execute(actionName: string, payload?: any, context?: { targetId?: string | HTMLElement | null; passkey?: string | null; [key: string]: any }): Promise<any>;
+  execute<T = any>(
+    actionName: string,
+    payload?: any,
+    context?: { targetId?: string | HTMLElement | null; passkey?: string | null; [key: string]: any },
+  ): Promise<SRemoteActionResult<T>>;
 
   /**
    * Scopes a specific iframe, media element or instance for fluent chaining.
@@ -479,35 +492,36 @@ export class SRemoteClient {
   all(selector?: string | Array<string | HTMLElement> | null, options?: { key?: string | null }): SRemoteFluentGroupInstance;
 
   // --- Quick Playback Controls (Root / Default Instance) ---
-  play(): Promise<any>;
-  pause(): Promise<any>;
-  toggle(): Promise<any>;
-  stop(): Promise<any>;
-  seek(offset: number): Promise<any>;
-  seekTo(time: number): Promise<any>;
-  volume(vol: number): Promise<any>;
-  mute(muted?: boolean): Promise<any>;
-  speed(rate: number): Promise<any>;
-  pip(enable?: boolean): Promise<any>;
-  fullscreen(enable?: boolean, targetOrId?: string | HTMLElement | null): Promise<any>;
-  requestFullscreen(targetOrId?: string | HTMLElement | null): Promise<any>;
-  exitFullscreen(targetOrId?: string | HTMLElement | null): Promise<any>;
+  play(): Promise<SRemoteActionResult<boolean>>;
+  pause(): Promise<SRemoteActionResult<boolean>>;
+  toggle(): Promise<SRemoteActionResult<boolean>>;
+  stop(): Promise<SRemoteActionResult<boolean>>;
+  seek(offset: number): Promise<SRemoteActionResult<boolean>>;
+  seekTo(time: number): Promise<SRemoteActionResult<boolean>>;
+  volume(vol: number): Promise<SRemoteActionResult<boolean>>;
+  mute(muted?: boolean): Promise<SRemoteActionResult<boolean>>;
+  speed(rate: number): Promise<SRemoteActionResult<boolean>>;
+  pip(enable?: boolean): Promise<SRemoteActionResult<boolean>>;
+  fullscreen(enable?: boolean, targetOrId?: string | HTMLElement | null): Promise<SRemoteActionResult<boolean>>;
+  requestFullscreen(targetOrId?: string | HTMLElement | null): Promise<SRemoteActionResult<boolean>>;
+  exitFullscreen(targetOrId?: string | HTMLElement | null): Promise<SRemoteActionResult<boolean>>;
   isFullscreen(targetOrId?: string | HTMLElement | null): boolean;
   bufferedRanges(targetOrId?: string | HTMLElement | null): TimeRangeSegmentDTO[];
   seekableRanges(targetOrId?: string | HTMLElement | null): TimeRangeSegmentDTO[];
   isLive(targetOrId?: string | HTMLElement | null): boolean;
-  seekToLive(targetOrId?: string | HTMLElement | null, key?: string | null): Promise<any>;
+  seekToLive(targetOrId?: string | HTMLElement | null, key?: string | null): Promise<SRemoteActionResult<boolean>>;
   getEventDialect(): SRemoteEventDialect;
   setEventDialect(dialect: SRemoteEventDialect): SRemoteEventDialect;
-  quality(level: string | number): Promise<any>;
-  getQualities(): Promise<string[]>;
-  subtitle(track: string | null): Promise<any>;
-  getSubtitles(): Promise<any[]>;
-  shuffle(enable?: boolean): Promise<any>;
-  repeat(mode?: RepeatModeDTO): Promise<any>;
-  next(): Promise<any>;
-  previous(): Promise<any>;
-  load(source: string | LoadSourceDTO): Promise<any>;
+  quality(level: string | number): Promise<SRemoteActionResult<boolean>>;
+  getQualities(): Promise<SRemoteActionResult<QualityDTO[] | string[]>>;
+  subtitle(track: string | null): Promise<SRemoteActionResult<boolean>>;
+  getSubtitles(): Promise<SRemoteActionResult<SubtitleDTO[]>>;
+  shuffle(enable?: boolean): Promise<SRemoteActionResult<boolean>>;
+  repeat(mode?: RepeatModeDTO): Promise<SRemoteActionResult<boolean>>;
+  next(): Promise<SRemoteActionResult<boolean>>;
+  previous(): Promise<SRemoteActionResult<boolean>>;
+  load(source: string | LoadSourceDTO): Promise<SRemoteActionResult<boolean>>;
+  swap(source: string | LoadSourceDTO): Promise<SRemoteActionResult<boolean>>;
   status(instanceId?: string, key?: string | null): SRemoteMediaState | null;
   capabilities(targetOrId?: string | HTMLElement, key?: string | null): SRemoteCapabilities | null;
 
@@ -667,19 +681,6 @@ export declare class MediaSessionDriver {
   constructor(options?: any);
   isAvailable(): boolean;
   isEligible(): boolean;
-  [key: string]: any;
-}
-
-export declare class DomDriver {
-  constructor(options?: any);
-  list(): SRemoteInstanceInfo[];
-  resolveMediaElement(target: any): HTMLMediaElement | null;
-  [key: string]: any;
-}
-
-export declare class BridgeDriver {
-  constructor(options?: any);
-  isAvailable(): boolean;
   [key: string]: any;
 }
 

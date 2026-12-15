@@ -1,4 +1,4 @@
-import type { SRemoteCapabilities, SRemoteMediaState, SRemoteEventPayload, SRemoteEventHandler, SRemoteActionName, SRemoteEventName } from '@sremote/shared';
+import type { SRemoteCapabilities, SRemoteMediaState, SRemoteEventPayload, SRemoteEventHandler, SRemoteActionName, SRemoteEventName, SRemoteActionResult } from '@sremote/shared';
 
 export type { SRemoteCapabilities, SRemoteMediaState, SRemoteEventPayload, SRemoteEventHandler, SRemoteActionName, SRemoteEventName };
 
@@ -69,15 +69,7 @@ export interface SRemoteHelloOptions {
 /**
  * Result returned by dispatchCommand / RPC calls.
  */
-export interface SRemoteCommandResult {
-  success: boolean;
-  action?: string;
-  instanceId?: string | null;
-  error?: string;
-  message?: string;
-  source?: string;
-  [key: string]: any;
-}
+export type SRemoteCommandResult<T = any> = SRemoteActionResult<T>;
 
 /**
  * Instance Management Subsystem (`sremote.instances`).

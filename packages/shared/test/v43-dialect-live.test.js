@@ -147,11 +147,11 @@ async function runTests() {
 
   // 7. Live-Edge Catchup (seekToLive) via ACTION_MATRIX
   console.log('\nTest 7: seekToLive via ACTION_MATRIX (native & adapter)');
-  const nativeRes = await actions.execute(liveMediaEl, 'seekToLive');
-  assert(nativeRes === true && liveMediaEl.currentTime === 138.5, 'Native seekToLive jumps to end of seekable ranges (138.5)');
+  const nativeRes = await actions.run(liveMediaEl, 'seekToLive');
+  assert(nativeRes.ok === true && liveMediaEl.currentTime === 138.5, 'Native seekToLive jumps to end of seekable ranges (138.5)');
 
   const bufferedOnlyEl = { currentTime: 10, duration: Infinity, seekable: createMockTimeRanges([]), buffered: createMockTimeRanges([[0, 88.25]]) };
-  await actions.execute(bufferedOnlyEl, 'seekToLive');
+  await actions.run(bufferedOnlyEl, 'seekToLive');
   assert(bufferedOnlyEl.currentTime === 88.25, 'Native seekToLive falls back to buffered end when seekable is empty');
 
   let adapterSeekedLive = false;
@@ -163,8 +163,8 @@ async function runTests() {
     },
     getState: () => ({ paused: false, currentTime: 40, duration: Infinity, isLive: true }),
   };
-  const adapterRes = await actions.execute(liveAdapter, 'seekToLive');
-  assert(adapterRes === true && adapterSeekedLive === true, 'Adapter seekToLive() is invoked via ACTION_MATRIX');
+  const adapterRes = await actions.run(liveAdapter, 'seekToLive');
+  assert(adapterRes.ok === true && adapterSeekedLive === true, 'Adapter seekToLive() is invoked via ACTION_MATRIX');
 
   // 8. FluentInstance.isLive() & FluentInstance.seekToLive()
   console.log('\nTest 8: FluentInstance.isLive() & FluentInstance.seekToLive()');

@@ -1,4 +1,56 @@
 import { isNativeSRemoteInstance } from '../guard.js';
+import { actions, ERROR_CODE, ok, fail } from '@sremote/shared';
+
+const BRIDGE_ACTION_ROUTES = Object.freeze({
+  play: { method: 'play', hasPayload: false, required: true },
+  pause: { method: 'pause', hasPayload: false, required: true },
+  toggle: { method: 'toggle', hasPayload: false, required: true },
+  stop: { method: 'stop', hasPayload: false, required: true },
+  seek: { method: 'seek', hasPayload: true, required: true },
+  seekTo: { method: 'seekTo', hasPayload: true, required: true },
+  seekToLive: { method: 'seekToLive', hasPayload: false, required: false, defaultVal: false },
+  volume: { method: 'volume', hasPayload: true, required: true },
+  mute: { method: 'mute', hasPayload: true, required: true },
+  speed: { method: 'speed', hasPayload: true, required: true },
+  pip: { method: 'pip', hasPayload: true, required: true },
+  enterPip: { method: 'pip', hasPayload: true, fixedPayload: true, required: true },
+  exitPip: { method: 'pip', hasPayload: true, fixedPayload: false, required: true },
+  fullscreen: { method: 'fullscreen', hasPayload: true, required: false, defaultVal: false },
+  enterFullscreen: { method: 'requestFullscreen', hasPayload: false, required: false, defaultVal: false },
+  exitFullscreen: { method: 'exitFullscreen', hasPayload: false, required: false, defaultVal: false },
+  load: { method: 'load', hasPayload: true, required: true },
+  quality: { method: 'quality', hasPayload: true, required: false, defaultVal: undefined },
+  getQualities: { method: 'getQualities', hasPayload: false, required: false, defaultVal: [] },
+  subtitle: { method: 'subtitle', hasPayload: true, required: false, defaultVal: undefined },
+  getSubtitles: { method: 'getSubtitles', hasPayload: false, required: false, defaultVal: [] },
+  shuffle: { method: 'shuffle', hasPayload: true, required: false, defaultVal: undefined },
+  repeat: { method: 'repeat', hasPayload: true, required: false, defaultVal: undefined },
+  next: { method: 'next', hasPayload: false, required: false, defaultVal: undefined },
+  previous: { method: 'previous', hasPayload: false, required: false, defaultVal: undefined },
+  swap: { method: 'swap', hasPayload: true, required: false, defaultVal: undefined },
+});
+
+function normalizeBridgeResponse(raw, action, instanceId) {
+  if (raw && typeof raw === 'object' && typeof raw.ok === 'boolean' && 'error' in raw) {
+    return { action, ...(instanceId ? { instanceId } : {}), ...raw };
+  }
+  if (raw && typeof raw === 'object' && ('success' in raw || 'error' in raw)) {
+    const isOk = raw.success !== false && !raw.error;
+    const extra = {
+      action: raw.action || action,
+      ...(raw.instanceId !== undefined ? { instanceId: raw.instanceId } : instanceId ? { instanceId } : {}),
+      ...(raw.state !== undefined ? { state: raw.state } : {}),
+    };
+    if (isOk) {
+      return ok(raw.data !== undefined ? raw.data : raw.result !== undefined ? raw.result : true, extra);
+    }
+    return fail(raw.error || ERROR_CODE.COMMAND_FAILED, raw.message || String(raw.error || 'Bridge command failed'), extra);
+  }
+  if (raw === false) {
+    return fail(ERROR_CODE.UNSUPPORTED_ACTION, `Host bridge did not handle '${action}'`, { action, ...(instanceId ? { instanceId } : {}) });
+  }
+  return ok(raw === undefined ? true : raw, { action, ...(instanceId ? { instanceId } : {}) });
+}
 
 /**
  * BridgeDriver (Extensible Host Bridge)
@@ -99,66 +151,32 @@ export class BridgeDriver {
 
   /**
    * Unified Driver Execution Contract
-   * @param {string} actionName - Action name
+   * @param {string} actionName - Canonical or alias action name
    * @param {*} payload - Action parameter/payload
    * @param {Object} context - Execution context { targetId, passkey, source, timestamp }
-   * @returns {Promise<any>}
+   * @returns {Promise<import('@sremote/shared').SRemoteActionResult>}
    */
   async execute(actionName, payload, context = {}) {
     const instanceId = context?.targetId ?? null;
     const passkey = this.getPasskey(context?.passkey);
+    const canonical = actions.resolve(actionName) || String(actionName || '');
+    const route = BRIDGE_ACTION_ROUTES[canonical];
 
-    const norm = String(actionName || '');
-    switch (norm) {
-      case 'play':
-      case 'pause':
-      case 'toggle':
-      case 'stop':
-        return this._callRequired(norm, instanceId, passkey);
-      case 'seek':
-        return this._callRequired('seek', payload, instanceId, passkey);
-      case 'seekTo':
-        return this._callRequired('seekTo', payload, instanceId, passkey);
-      case 'volume':
-        return this._callRequired('volume', payload, instanceId, passkey);
-      case 'mute':
-        return this._callRequired('mute', payload, instanceId, passkey);
-      case 'speed':
-      case 'playbackRate':
-        return this._callRequired('rate', payload, instanceId, passkey);
-      case 'pip':
-        return this._callRequired('pip', payload, instanceId, passkey);
-      case 'fullscreen':
-        return this._callOptional('fullscreen', false, payload, instanceId, passkey);
-      case 'enterfullscreen':
-      case 'requestFullscreen':
-        return this._callOptional('requestFullscreen', false, instanceId, passkey);
-      case 'exitfullscreen':
-      case 'exitFullscreen':
-        return this._callOptional('exitFullscreen', false, instanceId, passkey);
-      case 'load':
-        return this._callRequired('load', payload, instanceId, passkey);
-      case 'quality':
-        return this._callOptional('quality', undefined, payload, instanceId, passkey);
-      case 'getQualities':
-        return this._callOptional('getQualities', [], instanceId, passkey);
-      case 'subtitle':
-        return this._callOptional('subtitle', undefined, payload, instanceId, passkey);
-      case 'getSubtitles':
-        return this._callOptional('getSubtitles', [], instanceId, passkey);
-      case 'shuffle':
-        return this._callOptional('shuffle', undefined, payload, instanceId, passkey);
-      case 'repeat':
-        return this._callOptional('repeat', undefined, payload, instanceId, passkey);
-      case 'next':
-        return this._callOptional('next', undefined, instanceId, passkey);
-      case 'previous':
-        return this._callOptional('previous', undefined, instanceId, passkey);
-      case 'bindMetadata':
-        return this._callOptional('bindMetadata', undefined, payload, instanceId, passkey);
-      default:
-        return this._callOptional(actionName, undefined, payload, instanceId, passkey);
+    let rawResult;
+    if (!route) {
+      rawResult = await this._callOptional(canonical, undefined, payload, instanceId, passkey);
+    } else if (route.hasPayload) {
+      const arg = 'fixedPayload' in route ? route.fixedPayload : payload;
+      rawResult = route.required
+        ? await this._callRequired(route.method, arg, instanceId, passkey)
+        : await this._callOptional(route.method, route.defaultVal, arg, instanceId, passkey);
+    } else {
+      rawResult = route.required
+        ? await this._callRequired(route.method, instanceId, passkey)
+        : await this._callOptional(route.method, route.defaultVal, instanceId, passkey);
     }
+
+    return normalizeBridgeResponse(rawResult, canonical, instanceId);
   }
 
   on(event, callback, key) {

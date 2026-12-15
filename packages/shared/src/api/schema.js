@@ -1,6 +1,6 @@
 /**
  * Standard SRemote API Specification & Schema.
- * Defines all root playback methods, sub-namespaces, action contracts, and argument rules.
+ * Defines all root playback methods, sub-namespaces, canonical action contracts, and argument rules.
  */
 
 export const API_SPEC = Object.freeze({
@@ -10,11 +10,11 @@ export const API_SPEC = Object.freeze({
     toggle: { action: 'toggle', type: 'command', args: ['targetOrId', 'key'] },
     stop: { action: 'stop', type: 'command', args: ['targetOrId', 'key'] },
     seek: { action: 'seek', type: 'command_value', args: ['offset', 'targetOrId', 'key'] },
-    seekTo: { action: 'currentTime', type: 'command_value', args: ['time', 'targetOrId', 'key'] },
+    seekTo: { action: 'seekTo', type: 'command_value', args: ['time', 'targetOrId', 'key'] },
     seekToLive: { action: 'seekToLive', type: 'command', args: ['targetOrId', 'key'] },
     isLive: { type: 'handler', handler: 'isLive', args: ['targetOrId', 'key'] },
     volume: { action: 'volume', type: 'command_value', args: ['vol', 'targetOrId', 'key'] },
-    mute: { action: 'muted', type: 'command_value', args: ['muted', 'targetOrId', 'key'] },
+    mute: { action: 'mute', type: 'command_value', args: ['muted', 'targetOrId', 'key'] },
     speed: { action: 'speed', type: 'command_value', args: ['rate', 'targetOrId', 'key'] },
     quality: { action: 'quality', type: 'command_value', args: ['level', 'targetOrId', 'key'] },
     getQualities: { type: 'handler', handler: 'getQualities', args: ['targetOrId', 'key'] },
@@ -26,12 +26,13 @@ export const API_SPEC = Object.freeze({
     previous: { action: 'previous', type: 'command', args: ['targetOrId', 'key'] },
     pip: { type: 'pip', args: ['enable', 'targetOrId', 'key'] },
     fullscreen: { type: 'fullscreen', args: ['enable', 'targetOrId', 'key'] },
-    requestFullscreen: { action: 'enterfullscreen', type: 'command', args: ['targetOrId', 'key'] },
-    exitFullscreen: { action: 'exitfullscreen', type: 'command', args: ['targetOrId', 'key'] },
+    requestFullscreen: { action: 'enterFullscreen', type: 'command', args: ['targetOrId', 'key'] },
+    exitFullscreen: { action: 'exitFullscreen', type: 'command', args: ['targetOrId', 'key'] },
     isFullscreen: { type: 'handler', handler: 'isFullscreen', args: ['targetOrId', 'key'] },
     bufferedRanges: { type: 'handler', handler: 'bufferedRanges', args: ['targetOrId', 'key'] },
     seekableRanges: { type: 'handler', handler: 'seekableRanges', args: ['targetOrId', 'key'] },
     load: { action: 'load', type: 'command_value', args: ['source', 'targetOrId', 'key'] },
+    swap: { action: 'swap', type: 'command_value', args: ['source', 'targetOrId', 'key'] },
     status: { type: 'handler', handler: 'getStatus', args: ['targetOrId', 'key'] },
     capabilities: { type: 'handler', handler: 'getCapabilities', args: ['targetOrId', 'key'] },
   },

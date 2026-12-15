@@ -8,6 +8,10 @@ import { FluentGroupInstance } from './fluent/group.js';
 import { showInstallModal } from './ui/install-modal.js';
 import {
   logger,
+  actions,
+  ERROR_CODE,
+  ok,
+  fail,
   ConnectionManager,
   HierarchicalFSM,
   setGlobalLogLevel,
@@ -381,6 +385,19 @@ export class SRemoteClient {
    * @returns {Promise<any>}
    */
   async execute(actionName, payload, context = {}) {
+    const canonical = actions.resolve(actionName);
+    if (!canonical && actionName !== 'bindMetadata') {
+      return fail(ERROR_CODE.UNKNOWN_ACTION, `Unknown action '${actionName}'`, { action: String(actionName || '') });
+    }
+
+    const actionKey = canonical || actionName;
+    if (canonical) {
+      const check = actions.validate(canonical, payload);
+      if (!check.ok) {
+        return fail(check.code, check.message, { action: canonical });
+      }
+    }
+
     const targetOrId = context?.targetId ?? null;
 
     // Caller Diagnostics: Full Interactive Call-Stack Tree in DevTools
@@ -392,14 +409,14 @@ export class SRemoteClient {
 
         if (typeof console.groupCollapsed === 'function') {
           console.groupCollapsed(
-            `%c[SRemote:SDK:cmd] %c${actionName}%c on %c[${targetOrId ?? 'auto'}]%c 🔍 (Expand for full Call-Stack Tree)`,
+            `%c[SRemote:SDK:cmd] %c${actionKey}%c on %c[${targetOrId ?? 'auto'}]%c 🔍 (Expand for full Call-Stack Tree)`,
             titleStyle,
             actStyle,
             titleStyle,
             targetStyle,
             'color: #64748b; font-style: italic;',
           );
-          console.log('Action:', actionName);
+          console.log('Action:', actionKey);
           console.log('Target:', targetOrId ?? 'auto');
           console.log('Payload:', payload);
           console.log('Context:', context);
@@ -409,21 +426,21 @@ export class SRemoteClient {
           }
           console.groupEnd();
         } else if (typeof console.trace === 'function') {
-          console.trace(`[SRemote:SDK:cmd] ${actionName} on [${targetOrId ?? 'auto'}]`, { payload, context });
+          console.trace(`[SRemote:SDK:cmd] ${actionKey} on [${targetOrId ?? 'auto'}]`, { payload, context });
         }
       }
     } catch {}
 
     // 1. Check FSM: if transport is not yet connected, auto-queue the command
     if (!this.connectionManager.isConnected) {
-      this.logger.debug(`[Auto-Queue] Enqueuing '${actionName}' while connecting...`);
+      this.logger.debug(`[Auto-Queue] Enqueuing '${actionKey}' while connecting...`);
       return new Promise((resolve, reject) => {
         const queueTimeout = this.options.queueTimeout || Math.max(10000, (this.options.timeout || 2000) * 2);
         const timeoutTimer = setTimeout(() => {
           const idx = this._commandQueue.findIndex(q => q.timer === timeoutTimer);
           if (idx !== -1) {
             this._commandQueue.splice(idx, 1);
-            reject(new Error(`[SRemote:SDK] Command '${actionName}' timed out waiting for connection.`));
+            reject(new Error(`[SRemote:SDK] Command '${actionKey}' timed out waiting for connection.`));
           }
         }, queueTimeout);
 
@@ -431,7 +448,7 @@ export class SRemoteClient {
           timer: timeoutTimer,
           run: () => {
             clearTimeout(timeoutTimer);
-            this.execute(actionName, payload, context).then(resolve, reject);
+            this.execute(actionKey, payload, context).then(resolve, reject);
           },
           reject,
         });
@@ -442,14 +459,14 @@ export class SRemoteClient {
     }
 
     // 2. Fast-Path: JIT Driver Cache Lookup (0ms)
-    let driver = this.driverCache.getDriverForAction(targetOrId, actionName);
+    let driver = this.driverCache.getDriverForAction(targetOrId, actionKey);
 
     if (!driver) {
       // 3. Cache Miss: Resolve through priority pipeline
       const resolved = this.getDriverForTarget(targetOrId);
       if (!resolved?.driver) {
-        this.logger.error(`No active driver available to execute ${actionName}()`);
-        throw new Error(`[SRemote:SDK] No active driver available to execute ${actionName}()`);
+        this.logger.error(`No active driver available to execute ${actionKey}()`);
+        throw new Error(`[SRemote:SDK] No active driver available to execute ${actionKey}()`);
       }
 
       driver = resolved.driver;
@@ -462,13 +479,13 @@ export class SRemoteClient {
       else if (resolved.name === 'DomDriver') platform = 'html5-dom';
 
       // Save to JIT Cache
-      this.driverCache.setDriverForAction(targetOrId, actionName, driver, { platform, element: typeof targetOrId === 'object' ? targetOrId : null });
+      this.driverCache.setDriverForAction(targetOrId, actionKey, driver, { platform, element: typeof targetOrId === 'object' ? targetOrId : null });
     }
 
     const targetLabel = targetOrId ? ` (target: ${typeof targetOrId === 'string' ? targetOrId : 'custom'})` : '';
-    this.logger.scope('action').log(`(SDK) Dispatching -> ${actionName}${targetLabel}`, { payload, context });
+    this.logger.scope('action').log(`(SDK) Dispatching -> ${actionKey}${targetLabel}`, { payload, context });
 
-    const execResult = await driver.execute(actionName, payload, {
+    const execResult = await driver.execute(actionKey, payload, {
       targetId: targetOrId,
       passkey: context?.passkey || this.options.passkey,
       source: 'sdk-client',
@@ -476,11 +493,13 @@ export class SRemoteClient {
       ...context,
     });
 
-    // Fallback: If AdapterDriver executed but action wasn't supported (returned false/null)
-    // and external BridgeDriver is available, fallback to bridge
-    if (execResult === false && driver === this.adapterDriver && this.bridgeDriver?.isAvailable()) {
-      this.logger.scope('action').log(`(SDK) Adapter did not handle '${actionName}', falling back to BridgeDriver...`);
-      return this.bridgeDriver.execute(actionName, payload, {
+    // Fallback: If AdapterDriver could not handle the action and external BridgeDriver is available
+    const shouldFallback =
+      execResult?.ok === false &&
+      (execResult.error?.code === ERROR_CODE.UNSUPPORTED_ACTION || execResult.error?.code === ERROR_CODE.NO_MEDIA_FOUND);
+    if (shouldFallback && driver === this.adapterDriver && this.bridgeDriver?.isAvailable()) {
+      this.logger.scope('action').log(`(SDK) Adapter did not handle '${actionKey}', falling back to BridgeDriver...`);
+      return this.bridgeDriver.execute(actionKey, payload, {
         targetId: targetOrId,
         passkey: context?.passkey || this.options.passkey,
         source: 'sdk-fallback',
@@ -490,6 +509,17 @@ export class SRemoteClient {
     }
 
     return execResult;
+  }
+
+  /**
+   * Unified interaction entrypoint routing all root playback and query methods.
+   * @private
+   */
+  _interact(action, value = undefined, targetOrId = null, key = null) {
+    return this.execute(action, value, {
+      targetId: targetOrId,
+      ...(key !== null && key !== undefined ? { passkey: key } : {}),
+    });
   }
 
   /**
@@ -525,43 +555,43 @@ export class SRemoteClient {
 
   // --- Pure Root Playback Controls (Targets default/active instance) ---
   async play() {
-    return this.execute('play');
+    return this._interact('play');
   }
 
   async pause() {
-    return this.execute('pause');
+    return this._interact('pause');
   }
 
   async toggle() {
-    return this.execute('toggle');
+    return this._interact('toggle');
   }
 
   async stop() {
-    return this.execute('stop');
+    return this._interact('stop');
   }
 
   async seek(offset) {
-    return this.execute('seek', offset);
+    return this._interact('seek', offset);
   }
 
   async seekTo(time) {
-    return this.execute('seekTo', time);
+    return this._interact('seekTo', time);
   }
 
   async volume(vol) {
-    return this.execute('volume', vol);
+    return this._interact('volume', vol);
   }
 
   async mute(muted = true) {
-    return this.execute('mute', muted);
+    return this._interact('mute', muted);
   }
 
   async speed(rate) {
-    return this.execute('speed', rate);
+    return this._interact('speed', rate);
   }
 
   async pip(enable = true) {
-    return this.execute('pip', enable);
+    return this._interact('pip', enable);
   }
 
   /**
@@ -627,22 +657,22 @@ export class SRemoteClient {
       if (hostEl.tagName === 'IFRAME' || typeof hostEl.requestFullscreen === 'function' || typeof hostEl.webkitRequestFullscreen === 'function') {
         try {
           if (typeof document !== 'undefined' && document.fullscreenElement === hostEl) {
-            return true;
+            return ok(true, { action: 'enterFullscreen', source: 'parent-dom' });
           }
           if (typeof hostEl.requestFullscreen === 'function') {
             await hostEl.requestFullscreen();
-            return true;
+            return ok(true, { action: 'enterFullscreen', source: 'parent-dom' });
           }
           if (typeof hostEl.webkitRequestFullscreen === 'function') {
             await hostEl.webkitRequestFullscreen();
-            return true;
+            return ok(true, { action: 'enterFullscreen', source: 'parent-dom' });
           }
         } catch (err) {
           this.logger?.debug?.('Parent requestFullscreen failed, falling back to driver:', err);
         }
       }
     }
-    return this.execute('enterfullscreen', true, { targetId: targetOrId });
+    return this._interact('enterFullscreen', true, targetOrId);
   }
 
   async exitFullscreen(targetOrId = null) {
@@ -659,10 +689,12 @@ export class SRemoteClient {
       } catch {}
     }
     try {
-      const driverRes = await this.execute('exitfullscreen', false, { targetId: targetOrId });
-      return exitedParent || driverRes;
+      const driverRes = await this._interact('exitFullscreen', false, targetOrId);
+      return exitedParent ? ok(true, { action: 'exitFullscreen', source: 'parent-dom' }) : driverRes;
     } catch {
-      return exitedParent;
+      return exitedParent
+        ? ok(true, { action: 'exitFullscreen', source: 'parent-dom' })
+        : fail(ERROR_CODE.COMMAND_FAILED, 'Failed to exit fullscreen', { action: 'exitFullscreen' });
     }
   }
 
@@ -694,7 +726,7 @@ export class SRemoteClient {
   }
 
   async seekToLive(targetOrId = null, key = null) {
-    return this.execute('seekToLive', undefined, { targetId: targetOrId, passkey: key });
+    return this._interact('seekToLive', undefined, targetOrId, key);
   }
 
   getEventDialect() {
@@ -711,39 +743,43 @@ export class SRemoteClient {
   }
 
   async load(source) {
-    return this.execute('load', source);
+    return this._interact('load', source);
   }
 
   async quality(level) {
-    return this.execute('quality', level);
+    return this._interact('quality', level);
   }
 
   async getQualities() {
-    return this.execute('getQualities');
+    return this._interact('getQualities');
   }
 
   async subtitle(track) {
-    return this.execute('subtitle', track);
+    return this._interact('subtitle', track);
   }
 
   async getSubtitles() {
-    return this.execute('getSubtitles');
+    return this._interact('getSubtitles');
   }
 
   async shuffle(enable = true) {
-    return this.execute('shuffle', enable);
+    return this._interact('shuffle', enable);
   }
 
   async repeat(mode = true) {
-    return this.execute('repeat', mode);
+    return this._interact('repeat', mode);
   }
 
   async next() {
-    return this.execute('next');
+    return this._interact('next');
   }
 
   async previous() {
-    return this.execute('previous');
+    return this._interact('previous');
+  }
+
+  async swap(source) {
+    return this._interact('swap', source);
   }
 
   status(instanceId, key) {

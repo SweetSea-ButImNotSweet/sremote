@@ -1,4 +1,4 @@
-import { dom, state, capabilities, actions, events, instance, createCanonicalEventBus, normalizeIngressEvent } from '@sremote/shared';
+import { dom, state, capabilities, actions, events, instance, createCanonicalEventBus, normalizeIngressEvent, ERROR_CODE, fail } from '@sremote/shared';
 
 export class DomDriver {
   constructor(options = {}) {
@@ -126,33 +126,27 @@ export class DomDriver {
 
   /**
    * Unified Driver Execution Contract
-   * @param {string} actionName - Action name
+   * @param {string} actionName - Canonical or alias action name
    * @param {*} payload - Action parameter/payload
    * @param {Object} context - Execution context { targetId, passkey, source, timestamp }
-   * @returns {Promise<any>}
+   * @returns {Promise<import('@sremote/shared').SRemoteActionResult>}
    */
   async execute(actionName, payload, context = {}) {
     const target = context?.targetId ?? null;
     const resolved = this.resolveTarget(target);
-    if (!resolved) return false;
+    const canonical = actions.resolve(actionName) || actionName;
+    if (!resolved) {
+      return fail(ERROR_CODE.NO_MEDIA_FOUND, `No DOM media element found for target '${target || 'default'}'`, { action: canonical });
+    }
     const instId = resolved.instance?.id || 'dom-media';
     const tagName = resolved.instance?.tagName ? resolved.instance.tagName.toLowerCase() : 'element';
 
     if (this.logger?.scope) {
-      this.logger.scope('action').log(`(DomDriver) Executing '${actionName}' via In-Page DOM <${tagName}> [${instId}]`, { payload, instanceId: instId });
+      this.logger.scope('action').log(`(DomDriver) Executing '${canonical}' via In-Page DOM <${tagName}> [${instId}]`, { payload, instanceId: instId });
     }
 
-    let mappedAction = actionName;
-    if (actionName === 'seekTo') mappedAction = 'currenttime';
-    if (actionName === 'speed' || actionName === 'playbackRate') mappedAction = 'rate';
-    if (actionName === 'mute') mappedAction = 'muted';
-    if (actionName === 'pip') mappedAction = payload ? 'pip' : 'exitpip';
-    if (actionName === 'fullscreen') mappedAction = payload === false ? 'exitfullscreen' : 'enterfullscreen';
-    if (actionName === 'requestFullscreen') mappedAction = 'enterfullscreen';
-    if (actionName === 'exitFullscreen') mappedAction = 'exitfullscreen';
-
     const cmdId = context?.cmdId || null;
-    return actions.execute(resolved.instance, mappedAction, payload, { cmdId, isProgrammatic: true, instanceId: instId, logger: this.logger });
+    return actions.run(resolved.instance, canonical, payload, { cmdId, isProgrammatic: true, instanceId: instId, logger: this.logger });
   }
 
   async status(target) {

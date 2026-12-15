@@ -28,13 +28,13 @@ export function buildSRemoteApi(context) {
       api[methodName] = (enable, targetOrId, key) => {
         const _instanceId = typeof enable === 'string' ? enable : targetOrId;
         const _enabled = typeof enable === 'boolean' ? enable : undefined;
-        return dispatchCommand(_enabled === true ? 'enterpip' : _enabled === false ? 'exitpip' : 'pip', undefined, _instanceId, key);
+        return dispatchCommand(_enabled === true ? 'enterPip' : _enabled === false ? 'exitPip' : 'pip', undefined, _instanceId, key);
       };
     } else if (spec.type === 'fullscreen') {
       api[methodName] = (enable, targetOrId, key) => {
         const _instanceId = typeof enable === 'string' ? enable : targetOrId;
         const _enabled = typeof enable === 'boolean' ? enable : undefined;
-        return dispatchCommand(_enabled === true ? 'enterfullscreen' : _enabled === false ? 'exitfullscreen' : 'fullscreen', _enabled, _instanceId, key);
+        return dispatchCommand(_enabled === true ? 'enterFullscreen' : _enabled === false ? 'exitFullscreen' : 'fullscreen', _enabled, _instanceId, key);
       };
     } else if (spec.type === 'handler' && handlers[spec.handler]) {
       api[methodName] = handlers[spec.handler];

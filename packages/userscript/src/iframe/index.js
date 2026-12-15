@@ -1,7 +1,7 @@
 import { logger, descriptors } from '../config.js';
-import { VERSION, NS, ENABLE_DEBUG_API } from '../const.js';
+import { VERSION, ENABLE_DEBUG_API } from '../const.js';
 import { Storage } from '../core/storage.js';
-import { generateInstanceId, isProgrammatic, getActiveActionScope } from '@sremote/shared';
+import { generateInstanceId, isProgrammatic, getActiveActionScope, packet } from '@sremote/shared';
 import { checkPermission, safeSetProp, normalizeOrigin } from '../core/utils.js';
 import { showConnectedIndicator, hideConnectedIndicator } from '../ui/indicator-badge.js';
 import { IframeStyleEngine } from './style-engine.js';
@@ -100,12 +100,16 @@ export function initIframeAgent() {
       return;
     }
 
-    const msg = { type: `${NS}${eventOrAction}`, event: eventOrAction, source: 'iframe', instanceId, location: location.href, origin: location.origin, ...payload };
-    logger.debug(`%c[SRemote:signal] Iframe emit -> ${eventOrAction} (source: iframe)`, 'color: #10b981;', msg);
+    const envelope = packet.event(
+      eventOrAction,
+      { location: location.href, origin: location.origin, ...payload },
+      { source: 'iframe', instanceId },
+    );
+    logger.debug(`%c[SRemote:signal] Iframe emit -> ${eventOrAction} (source: iframe)`, 'color: #10b981;', envelope);
 
     if (mediaPort) {
       try {
-        mediaPort.postMessage(msg);
+        mediaPort.postMessage(envelope);
       } catch {}
     }
   }

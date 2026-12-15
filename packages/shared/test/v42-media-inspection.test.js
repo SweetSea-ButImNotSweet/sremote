@@ -1,4 +1,4 @@
-import { actions, events, captureMediaSnapshot, serializeTimeRanges, evaluateCapabilities, hasActionSupport, wrapAdapter } from '../src/index.js';
+import { actions, events, captureMediaSnapshot, serializeTimeRanges, evaluateCapabilities, wrapAdapter } from '../src/index.js';
 import { SRemoteClient } from '../../sdk/dist/index.mjs';
 
 let passed = 0;
@@ -134,9 +134,9 @@ async function runTestSuite() {
     blockedEventFired = true;
   });
 
-  const playOutcome = await actions.execute(blockedEl, 'play');
+  const playOutcome = await actions.run(blockedEl, 'play');
   const blockedSnap = captureMediaSnapshot(blockedEl);
-  assert(playOutcome?.success === false && playOutcome.error === 'NOT_ALLOWED_ERROR', 'play() returns structured NOT_ALLOWED_ERROR on NotAllowedError');
+  assert(playOutcome?.ok === false && playOutcome.error?.code === 'NOT_ALLOWED_ERROR', 'play() returns structured NOT_ALLOWED_ERROR on NotAllowedError');
   assert(playOutcome.autoplayBlocked === true && blockedSnap.autoplayBlocked === true, 'state.autoplayBlocked is set to true');
   assert(blockedEventFired === true, 'autoplay:blocked event is dispatched on the media element');
 
@@ -152,8 +152,8 @@ async function runTestSuite() {
       if (ev === 'autoplay:blocked') adapterBlockedFired = true;
     },
   });
-  const adPlayRes = await actions.execute(blockedAdapter, 'play');
-  assert(adPlayRes?.error === 'NOT_ALLOWED_ERROR' && adapterBlockedFired === true, 'Adapter NotAllowedError emits autoplay:blocked and returns NOT_ALLOWED_ERROR');
+  const adPlayRes = await actions.run(blockedAdapter, 'play');
+  assert(adPlayRes?.ok === false && adPlayRes?.error?.code === 'NOT_ALLOWED_ERROR' && adapterBlockedFired === true, 'Adapter NotAllowedError emits autoplay:blocked and returns NOT_ALLOWED_ERROR');
 
   // 5. Cross-Origin Fullscreen Orchestration (Hybrid Parent-First)
   console.log('\nTest 5: Cross-Origin Fullscreen Orchestration');
@@ -245,7 +245,7 @@ async function runTestSuite() {
     assert(adInst.bufferedRanges().length === 1 && adInst.bufferedRanges()[0].end === 40, 'FluentInstance.bufferedRanges() returns adapter bufferedRanges');
     assert(adInst.seekableRanges().length === 1 && adInst.seekableRanges()[0].end === 100, 'FluentInstance.seekableRanges() returns adapter seekableRanges');
     assert(adInst.state.aspectRatio === 1.7778, 'FluentInstance.state includes computed aspectRatio for adapter');
-    assert(hasActionSupport(client.adapters.get('fs-adapter'), 'requestFullscreen') === true, 'hasActionSupport recognizes requestFullscreen on adapter');
+    assert(actions.can(client.adapters.get('fs-adapter'), 'requestFullscreen') === true, 'actions.can recognizes requestFullscreen on adapter');
     assert(evaluateCapabilities(client.adapters.get('fs-adapter')).fullscreen === true, 'evaluateCapabilities reports fullscreen=true');
   } finally {
     globalThis.document = prevDoc;

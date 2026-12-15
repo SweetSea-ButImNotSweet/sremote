@@ -1,4 +1,4 @@
-import { state, capabilities, actions, instance } from '@sremote/shared';
+import { state, capabilities, actions, instance, ERROR_CODE, fail } from '@sremote/shared';
 
 export class AdapterDriver {
   constructor(options = {}) {
@@ -162,30 +162,26 @@ export class AdapterDriver {
 
   /**
    * Unified Driver Execution Contract
-   * @param {string} actionName - Action name (e.g. 'play', 'pause', 'seek', 'volume')
+   * @param {string} actionName - Canonical or alias action name
    * @param {*} payload - Parameter or payload for the action
    * @param {Object} context - Execution context { targetId, passkey, source, timestamp }
-   * @returns {Promise<any>}
+   * @returns {Promise<import('@sremote/shared').SRemoteActionResult>}
    */
   async execute(actionName, payload, context = {}) {
     const target = context?.targetId ?? null;
     const resolved = this.resolveTarget(target);
-    if (!resolved) return false;
+    const canonical = actions.resolve(actionName) || actionName;
+    if (!resolved) {
+      return fail(ERROR_CODE.INSTANCE_NOT_FOUND, `Adapter target '${target || 'default'}' not found`, { action: canonical });
+    }
     const instId = resolved.instanceId || 'adapter';
     const adapterName = resolved.instance?.name || instId;
 
     if (this.logger?.scope) {
-      this.logger.scope('action').log(`(AdapterDriver) Executing '${actionName}' via Adapter [${adapterName}]`, { payload, instanceId: instId });
+      this.logger.scope('action').log(`(AdapterDriver) Executing '${canonical}' via Adapter [${adapterName}]`, { payload, instanceId: instId });
     }
 
-    // Standardize internal action naming for actions.execute
-    let mappedAction = actionName;
-    if (actionName === 'seekTo') mappedAction = 'seekto';
-    if (actionName === 'mute') mappedAction = 'muted';
-    if (actionName === 'requestFullscreen') mappedAction = 'enterfullscreen';
-    if (actionName === 'exitFullscreen') mappedAction = 'exitfullscreen';
-
     const cmdId = context?.cmdId || null;
-    return actions.execute(resolved.instance, mappedAction, payload, { cmdId, isProgrammatic: true, instanceId: instId, logger: this.logger });
+    return actions.run(resolved.instance, canonical, payload, { cmdId, isProgrammatic: true, instanceId: instId, logger: this.logger });
   }
 }

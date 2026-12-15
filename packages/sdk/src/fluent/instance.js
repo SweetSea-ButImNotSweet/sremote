@@ -110,9 +110,11 @@ export class FluentInstance {
   async _exec(action, payload) {
     const target = this.resolveTarget();
     const res = await this.client.execute(action, payload, { targetId: target, passkey: this.options.key || this.client.options.passkey });
-    if (!this._lenient && res && typeof res === 'object' && res.success === false) {
-      const err = new Error(res.message || `[SRemote:Fluent] Command '${action}' failed with code '${res.error || 'COMMAND_FAILED'}'`);
-      err.code = res.error || 'COMMAND_FAILED';
+    if (!this._lenient && res && typeof res === 'object' && res.ok === false) {
+      const code = res.error?.code || 'COMMAND_FAILED';
+      const msg = res.error?.message || `[SRemote:Fluent] Command '${action}' failed with code '${code}'`;
+      const err = new Error(msg);
+      err.code = code;
       err.response = res;
       throw err;
     }

@@ -64,12 +64,12 @@ async function runTests() {
     },
     play(id) {
       if (id === 'not_found') {
-        return Promise.resolve({ success: false, error: 'INSTANCE_NOT_FOUND', message: 'Instance not found' });
+        return Promise.resolve({ ok: false, data: null, error: { code: 'INSTANCE_NOT_FOUND', message: 'Instance not found' } });
       }
-      return Promise.resolve({ success: true, instanceId: id, action: 'play' });
+      return Promise.resolve({ ok: true, data: true, error: null, instanceId: id, action: 'play' });
     },
     pause(id) {
-      return Promise.resolve({ success: true, instanceId: id, action: 'pause' });
+      return Promise.resolve({ ok: true, data: true, error: null, instanceId: id, action: 'pause' });
     },
     on(_event, _handler) {
       return () => {};
@@ -99,7 +99,7 @@ async function runTests() {
     errorThrown = true;
     assert(err.code === 'INSTANCE_NOT_FOUND', `Strict chain caught expected error code: ${err.code}`);
   }
-  assert(errorThrown === true, 'Strict mode throws Error on response.success === false');
+  assert(errorThrown === true, 'Strict mode throws Error on response.ok === false');
 
   // Lenient mode should swallow the error without throwing
   let lenientSuccess = false;

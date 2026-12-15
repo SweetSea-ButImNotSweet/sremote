@@ -3,9 +3,7 @@ import { logger } from '../config.js';
 import { createPermissionDialog } from '../ui/permission-dialog.js';
 import { flushPendingCommands, pendingRpcRequests, pendingCmds } from './queue.js';
 import {
-  createEnvelope,
-  createCmd,
-  parseEnvelope,
+  packet,
   PACKET_TYPE,
   createFSM,
   TransportState,
@@ -186,7 +184,7 @@ export function createParentTransport({ instanceManager, isHelloInitiated = () =
       if (!rawData || typeof rawData !== 'object') return;
 
       // Micro-Kernel Protocol Envelope Parser (Supports Handshake v4 + Native Envelopes)
-      const envelope = parseEnvelope(rawData, NS);
+      const envelope = packet.parse(rawData);
       if (!envelope) return;
 
       const action = envelope.action;
@@ -207,12 +205,7 @@ export function createParentTransport({ instanceManager, isHelloInitiated = () =
         if (req) {
           clearTimeout(req.timer);
           pendingRpcRequests.delete(rpcId);
-          const resPayload = data.result !== undefined ? data.result : data;
-          if (resPayload?.success === false && resPayload?.error) {
-            req.resolve?.({ success: false, error: resPayload.error, message: resPayload.message || 'RPC execution failed', instanceId });
-          } else {
-            req.resolve(typeof resPayload === 'object' && resPayload !== null ? { instanceId, ...resPayload } : { success: true, instanceId, data: resPayload });
-          }
+          req.resolve?.({ ...data, instanceId });
         }
         return;
       }
@@ -224,14 +217,8 @@ export function createParentTransport({ instanceManager, isHelloInitiated = () =
         if (req) {
           clearTimeout(req.timer);
           pendingCmds.delete(cmdId);
-          const resPayload = data.result !== undefined ? data.result : data;
-          if (resPayload?.state) item.state = resPayload.state;
-          const isOk = data.success !== false && resPayload?.success !== false && !data.error;
-          if (!isOk) {
-            req.resolve?.({ success: false, error: data.error || 'COMMAND_FAILED', message: data.message || 'Command execution failed', instanceId, action: req.action });
-          } else {
-            req.resolve?.({ success: true, instanceId, action: req.action, data: resPayload, state: item.state });
-          }
+          if (data.state) item.state = data.state;
+          req.resolve?.({ ...data, instanceId, action: req.action, state: data.state ?? item.state });
         }
         return;
       }
@@ -308,7 +295,7 @@ export function createParentTransport({ instanceManager, isHelloInitiated = () =
         if (exclusiveMode === 'auto' || exclusiveMode === true) {
           pauseOthersExcept(instanceId);
         } else if (exclusiveMode && exclusiveMode !== instanceId) {
-          port.postMessage(createCmd('pause', null, { source: 'parent', instanceId }));
+          port.postMessage(packet.cmd('pause', undefined, { source: 'parent', instanceId }));
           return;
         }
       } else if (lowerAction === 'pause') {
@@ -346,7 +333,7 @@ export function createParentTransport({ instanceManager, isHelloInitiated = () =
     if (!item) return;
     item.transportState = TRANSPORT_STATE.TERMINATED;
     try {
-      item.port?.postMessage(createEnvelope({ type: PACKET_TYPE.CONTROL, action: 'disconnect', payload: { reason, instanceId }, meta: { source: 'parent', instanceId } }));
+      item.port?.postMessage(packet.control('disconnect', { reason, instanceId }, { source: 'parent', instanceId }));
     } catch {}
     try {
       item.port?.close();
@@ -460,7 +447,7 @@ export function createParentTransport({ instanceManager, isHelloInitiated = () =
 
         try {
           event.source.postMessage(synAckPacket, iframeOrigin && iframeOrigin !== 'null' ? iframeOrigin : '*', [channel.port2]);
-          channel.port1.postMessage(createEnvelope({ type: PACKET_TYPE.HEARTBEAT, action: 'ping', payload: { handshakeVerify: true }, meta: { source: 'parent', instanceId } }));
+          channel.port1.postMessage(packet.create({ type: PACKET_TYPE.HEARTBEAT, action: 'ping', payload: { handshakeVerify: true }, meta: { source: 'parent', instanceId } }));
         } catch (err) {
           synLog.warn('Failed to transfer MessagePort in SYN_ACK:', err);
         }
@@ -650,7 +637,7 @@ export function createParentTransport({ instanceManager, isHelloInitiated = () =
         terminateInstance(id, 'timeout');
       } else if (elapsed > PING_THRESHOLD) {
         try {
-          item.port?.postMessage({ type: `${NS}ping`, source: 'parent' });
+          item.port?.postMessage(packet.create({ type: PACKET_TYPE.HEARTBEAT, action: 'ping', meta: { source: 'parent', instanceId: id } }));
         } catch {
           terminateInstance(id, 'port_error');
         }

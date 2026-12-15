@@ -107,6 +107,9 @@ export interface SRemoteEventPayload {
   mediaType: string;
   event: string;
   isProgrammatic?: boolean;
+  eventId?: number;
+  canonicalEvent?: string;
+  sourceDialect?: SRemoteEventDialect;
   state?: SRemoteMediaState | null;
   [key: string]: any;
 }
@@ -133,16 +136,16 @@ export declare const SREMOTE_ACTIONS: {
   readonly SEEK: 'seek';
   readonly SEEK_TO: 'seekTo';
   readonly SEEK_TO_LIVE: 'seekToLive';
-  readonly CURRENT_TIME: 'currentTime';
   readonly VOLUME: 'volume';
-  readonly MUTE: 'muted';
+  readonly MUTE: 'mute';
   readonly SPEED: 'speed';
+  readonly ENTER_PIP: 'enterPip';
+  readonly EXIT_PIP: 'exitPip';
   readonly PIP: 'pip';
-  readonly ENTER_PIP: 'enterpip';
-  readonly EXIT_PIP: 'exitpip';
+  readonly ENTER_FULLSCREEN: 'enterFullscreen';
+  readonly EXIT_FULLSCREEN: 'exitFullscreen';
   readonly FULLSCREEN: 'fullscreen';
-  readonly REQUEST_FULLSCREEN: 'enterfullscreen';
-  readonly EXIT_FULLSCREEN: 'exitfullscreen';
+  readonly LOAD: 'load';
   readonly QUALITY: 'quality';
   readonly GET_QUALITIES: 'getQualities';
   readonly SUBTITLE: 'subtitle';
@@ -151,14 +154,67 @@ export declare const SREMOTE_ACTIONS: {
   readonly REPEAT: 'repeat';
   readonly NEXT: 'next';
   readonly PREVIOUS: 'previous';
-  readonly NEXT_TRACK: 'nexttrack';
-  readonly PREVIOUS_TRACK: 'previoustrack';
+  readonly SWAP: 'swap';
 };
 
 export type SRemoteActionName = (typeof SREMOTE_ACTIONS)[keyof typeof SREMOTE_ACTIONS];
 
-/** @deprecated Legacy storage keys from v2/v3 (now obsolete with v4 in-memory handshake) */
-export declare const SREMOTE_STORAGE_KEYS: Record<string, string>;
+export declare const ERROR_CODE: {
+  readonly INVALID_ARGUMENT: 'INVALID_ARGUMENT';
+  readonly UNKNOWN_ACTION: 'UNKNOWN_ACTION';
+  readonly UNSUPPORTED_ACTION: 'UNSUPPORTED_ACTION';
+  readonly NO_MEDIA_FOUND: 'NO_MEDIA_FOUND';
+  readonly NOT_ALLOWED_ERROR: 'NOT_ALLOWED_ERROR';
+  readonly METHOD_NOT_FOUND: 'METHOD_NOT_FOUND';
+  readonly RPC_ERROR: 'RPC_ERROR';
+  readonly TIMEOUT: 'TIMEOUT';
+  readonly DISCONNECTED: 'DISCONNECTED';
+  readonly AUTH_FAILED: 'AUTH_FAILED';
+  readonly INSTANCE_NOT_FOUND: 'INSTANCE_NOT_FOUND';
+  readonly WHERE_IS_INSTANCE_ID: 'WHERE_IS_INSTANCE_ID';
+  readonly COMMAND_FAILED: 'COMMAND_FAILED';
+};
+
+export type SRemoteErrorCode = (typeof ERROR_CODE)[keyof typeof ERROR_CODE] | (string & {});
+
+export interface SRemoteError {
+  code: SRemoteErrorCode;
+  message: string;
+}
+
+export interface SRemoteActionResult<T = any> {
+  ok: boolean;
+  data: T | null;
+  error: SRemoteError | null;
+  action?: string;
+  instanceId?: string | null;
+  state?: SRemoteMediaState | null;
+  source?: string;
+  autoplayBlocked?: boolean;
+  requiresUserGesture?: boolean;
+  [key: string]: any;
+}
+
+export declare function ok<T = any>(data?: T | null, extra?: Record<string, any>): SRemoteActionResult<T>;
+export declare function fail(code: SRemoteErrorCode, message: string, extra?: Record<string, any>): SRemoteActionResult<null>;
+
+export type SRemoteActionKind = 'command' | 'query' | 'toggle';
+export type SRemoteActionCategory = 'playback' | 'timeline' | 'audio' | 'viewport' | 'source' | 'tracks' | 'playlist';
+
+export interface SRemoteActionDescriptor {
+  readonly id: SRemoteActionName;
+  readonly aliases: readonly string[];
+  readonly html5Aliases: readonly string[];
+  readonly kind: SRemoteActionKind;
+  readonly category: SRemoteActionCategory;
+  readonly adapterMethods: readonly string[];
+  readonly polyfillRequires: readonly (readonly string[])[];
+  readonly emits: readonly string[];
+  validate(value: any): { ok: true; value: any } | { ok: false; code: SRemoteErrorCode; message: string };
+}
+
+export declare const ACTION_REGISTRY: Readonly<Record<SRemoteActionName, SRemoteActionDescriptor>>;
+export declare const ACTION_MATRIX: Readonly<Record<string, any>>;
 
 export declare const MEDIA_EVENTS: readonly string[];
 export declare const SAFE_FALLBACK_EVENTS: readonly string[];
@@ -182,10 +238,14 @@ export declare const state: { get(media: any): SRemoteMediaState | null; createP
 export declare const capabilities: { get(target: any): SRemoteCapabilities };
 
 export declare const actions: {
-  execute(target: any, action: string, value?: any, options?: Record<string, any>): Promise<any>;
-  safePlay(el: HTMLMediaElement): Promise<any>;
+  run<T = any>(target: any, action: string, value?: any, options?: Record<string, any>): Promise<SRemoteActionResult<T>>;
+  can(target: any, action: string): boolean;
+  resolve(action: string): SRemoteActionName | null;
+  validate(action: string, value?: any): { ok: boolean; id?: SRemoteActionName; value?: any; code?: SRemoteErrorCode; message?: string };
+  safePlay(el: HTMLMediaElement, options?: Record<string, any>): Promise<any>;
   safePause(el: HTMLMediaElement): void;
   wrapAdapter(rawAdapter: any, options?: { instanceId?: string; onEmit?: (event: string, payload: any) => void; source?: string }): any;
+  isAdapter(target: any): boolean;
 };
 
 export declare const events: {
@@ -218,7 +278,7 @@ export declare const logger: {
   error(...args: any[]): void;
 };
 
-export declare const constants: { readonly ACTIONS: typeof SREMOTE_ACTIONS; readonly EVENTS: typeof SREMOTE_EVENTS; readonly STORAGE_KEYS: typeof SREMOTE_STORAGE_KEYS };
+export declare const constants: { readonly ACTIONS: typeof SREMOTE_ACTIONS; readonly EVENTS: typeof SREMOTE_EVENTS };
 
 export interface InstanceManagerOptions {
   ns?: string;
@@ -333,24 +393,46 @@ export declare const PACKET_TYPE: {
   readonly EVENT: 'EVENT';
   readonly HANDSHAKE: 'HANDSHAKE';
   readonly HEARTBEAT: 'HEARTBEAT';
+  readonly CONTROL: 'CONTROL';
 };
 
-export interface SRemoteEnvelope<T = any> {
-  id: string;
-  type: string;
-  action: string;
-  payload: T;
-  meta: { timestamp: number; source: string; instanceId?: string | null; [key: string]: any };
+export type SRemotePacketType = (typeof PACKET_TYPE)[keyof typeof PACKET_TYPE];
+
+export interface SRemoteEnvelopeMeta {
+  timestamp: number;
+  source: string;
+  instanceId?: string | null;
+  [key: string]: any;
 }
 
-export declare function createEnvelope<T = any>(options: { type: string; action: string; payload?: T; id?: string | null; meta?: any }): SRemoteEnvelope<T>;
+export interface SRemoteEnvelope<T = any, TType extends string = SRemotePacketType> {
+  id: string;
+  type: TType;
+  action: string;
+  payload: T;
+  meta: SRemoteEnvelopeMeta;
+}
 
-export declare function createRpcRequest(action: string, params?: any, meta?: any): SRemoteEnvelope;
-export declare function createRpcResponse(rpcId: string, result?: any, error?: any, meta?: any): SRemoteEnvelope;
-export declare function createCmd(action: string, value?: any, meta?: any, id?: string | null): SRemoteEnvelope;
-export declare function createCmdAck(cmdId: string, success?: boolean, result?: any, error?: any, meta?: any): SRemoteEnvelope;
-export declare const createCommand: typeof createCmd;
-export declare const createCommandAck: typeof createCmdAck;
+export type SRemoteTypedEnvelope =
+  | SRemoteEnvelope<{ value: any }, 'COMMAND'>
+  | SRemoteEnvelope<SRemoteActionResult, 'COMMAND_ACK'>
+  | SRemoteEnvelope<any, 'RPC_REQUEST'>
+  | SRemoteEnvelope<SRemoteActionResult, 'RPC_RESPONSE'>
+  | SRemoteEnvelope<SRemoteEventPayload | Record<string, any> | null, 'EVENT'>
+  | SRemoteEnvelope<Record<string, any> | null, 'CONTROL'>
+  | SRemoteEnvelope<Record<string, any> | null, 'HEARTBEAT'>
+  | SRemoteEnvelope<Record<string, any> | null, 'HANDSHAKE'>;
+
+export declare const packet: {
+  create<T = any>(options: { type: string; action: string; payload?: T; id?: string | null; meta?: any; freeze?: boolean }): SRemoteEnvelope<T>;
+  parse(raw: any): SRemoteTypedEnvelope | null;
+  cmd(action: string, value?: any, meta?: any, id?: string | null): SRemoteEnvelope<{ value: any }, 'COMMAND'>;
+  ack(cmdId: string, result: SRemoteActionResult | any, meta?: any): SRemoteEnvelope<SRemoteActionResult, 'COMMAND_ACK'>;
+  rpcReq(action: string, params?: any, meta?: any, id?: string | null): SRemoteEnvelope<any, 'RPC_REQUEST'>;
+  rpcRes(rpcId: string, result: SRemoteActionResult | any, meta?: any): SRemoteEnvelope<SRemoteActionResult, 'RPC_RESPONSE'>;
+  control(action: string, payload?: any, meta?: any): SRemoteEnvelope<any, 'CONTROL'>;
+  event(eventName: string, payload?: any, meta?: any): SRemoteEnvelope<any, 'EVENT'>;
+};
 export declare const CANONICAL_EVENTS: Readonly<{
   readonly PLAY: 'play';
   readonly PLAYING: 'playing';
@@ -398,9 +480,6 @@ export declare function createCanonicalEventBus(options?: {
   destroy(): void;
   readonly buckets: Map<string, Set<any>>;
 };
-
-export declare function createEventEnvelope(eventName: string, payload?: any, meta?: any): SRemoteEnvelope;
-export declare function parseEnvelope(raw: any, namespace?: string): SRemoteEnvelope | null;
 
 export declare function buildEventPayload(event: string, options?: any): SRemoteEventPayload;
 

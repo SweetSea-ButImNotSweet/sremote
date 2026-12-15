@@ -2,29 +2,7 @@ import { NS } from '../const.js';
 import { logger } from '../config.js';
 import { getVideoState, getIframeCapabilities } from './controller.js';
 import { IFRAME_TRANSPORT_STATE } from './transport.js';
-import { parseEnvelope, createEnvelope, createCmdAck, PACKET_TYPE, isHandshakePacket, HANDSHAKE_STEPS } from '@sremote/shared';
-
-export const MEDIA_COMMANDS = new Set([
-  'play',
-  'pause',
-  'toggle',
-  'stop',
-  'seek',
-  'seekto',
-  'seektolive',
-  'currenttime',
-  'volume',
-  'muted',
-  'speed',
-  'rate',
-  'pip',
-  'enterpip',
-  'exitpip',
-  'fullscreen',
-  'enterfullscreen',
-  'exitfullscreen',
-  'requestfullscreen',
-]);
+import { actions, packet, PACKET_TYPE, ERROR_CODE, ok, fail, isHandshakePacket, HANDSHAKE_STEPS } from '@sremote/shared';
 
 /**
  * Creates the unified message dispatcher for both MessagePort and Window fallback channels.
@@ -39,20 +17,29 @@ export function createIframeDispatcher(options) {
     emitToParent = ctx?.emitToParent || options.emitToParent,
     handshake = options.handshake,
   } = options;
-  async function handleIncomingControl(action, value) {
-    const handled = await executeControl(action, value);
-    if (!handled) {
-      logger.warn(`[sremote] Command '${action}' failed: No media element or MediaSession handler found in frame.`);
-      emitToParent('noMedia', { action, reason: 'NO_MEDIA_FOUND', message: `No media element or MediaSession handler found for command '${action}'` });
+
+  async function handleIncomingControl(action, value, cmdId = null) {
+    const res = await executeControl(action, value, false, { cmdId });
+    if (!res?.ok) {
+      if (res?.error?.code === ERROR_CODE.NO_MEDIA_FOUND) {
+        logger.warn(`[sremote] Command '${action}' failed: No media element or MediaSession handler found in frame.`);
+        emitToParent('noMedia', { action, reason: ERROR_CODE.NO_MEDIA_FOUND, message: res.error.message });
+      } else if (res?.autoplayBlocked) {
+        emitToParent('autoplay:blocked', {
+          error: res.error?.code || ERROR_CODE.NOT_ALLOWED_ERROR,
+          message: res.error?.message || 'Autoplay blocked by browser policy',
+          state: getVideoState(null, resolver.getActiveMedia(), resolver.resolveActiveMedia),
+        });
+      }
     }
-    return handled;
+    return res;
   }
 
   async function dispatchPortMessage(event, port) {
     const rawData = event.data;
     if (!rawData || typeof rawData !== 'object') return;
 
-    const envelope = parseEnvelope(rawData, NS);
+    const envelope = packet.parse(rawData);
     if (!envelope) return;
 
     const action = envelope.action;
@@ -82,15 +69,19 @@ export function createIframeDispatcher(options) {
         const state = getVideoState(null, resolver.getActiveMedia(), resolver.resolveActiveMedia);
         const capabilities = getIframeCapabilities(null, resolver.getActiveMedia(), resolver.resolveActiveMedia);
         try {
-          port.postMessage({
-            type: `${NS}pong`,
-            source: 'iframe',
-            instanceId,
-            mediaType: resolver.getMediaType(),
-            hasMedia: Boolean(resolver.getActiveMedia()),
-            capabilities,
-            state,
-          });
+          port.postMessage(
+            packet.create({
+              type: PACKET_TYPE.HEARTBEAT,
+              action: 'pong',
+              payload: {
+                mediaType: resolver.getMediaType(),
+                hasMedia: Boolean(resolver.getActiveMedia()),
+                capabilities,
+                state,
+              },
+              meta: { source: 'iframe', instanceId },
+            }),
+          );
         } catch {}
         return;
       }
@@ -113,86 +104,41 @@ export function createIframeDispatcher(options) {
           const targetAction = data.action || action;
           const targetParams = data.params !== undefined ? data.params : envelope.payload;
 
-          if (MEDIA_COMMANDS.has(String(targetAction).toLowerCase())) {
+          if (actions.resolve(targetAction)) {
             const val = targetParams?.value !== undefined ? targetParams.value : targetParams;
-            let handled = false;
-            let errStr = null;
-            try {
-              handled = await handleIncomingControl(targetAction, val);
-            } catch (err) {
-              errStr = String(err?.message || err);
-            }
+            const res = await handleIncomingControl(targetAction, val, rpcId);
             resolver.resolveActiveMedia();
             const curState = getVideoState(null, resolver.getActiveMedia(), resolver.resolveActiveMedia);
-            port.postMessage(
-              createEnvelope({
-                type: PACKET_TYPE.RPC_RESPONSE,
-                action: 'rpc_response',
-                id: rpcId,
-                payload: { success: handled && !errStr, result: { handled, state: curState }, error: !handled ? errStr || 'NO_MEDIA_FOUND' : null },
-                meta: { source: 'iframe', instanceId },
-              }),
-            );
+            port.postMessage(packet.rpcRes(rpcId, { ...res, state: curState }, { source: 'iframe', instanceId }));
             return;
           }
 
           try {
             const res = await rpcRegistry.executeRpc(targetAction, targetParams);
-            port.postMessage(
-              createEnvelope({
-                type: PACKET_TYPE.RPC_RESPONSE,
-                action: 'rpc_response',
-                id: rpcId,
-                payload: { success: true, instanceId, data: res },
-                meta: { source: 'iframe', instanceId },
-              }),
-            );
+            port.postMessage(packet.rpcRes(rpcId, ok(res, { action: targetAction, instanceId }), { source: 'iframe', instanceId }));
           } catch (err) {
             const isNotFound = String(err).includes('not found');
             port.postMessage(
-              createEnvelope({
-                type: PACKET_TYPE.RPC_RESPONSE,
-                action: 'rpc_response',
-                id: rpcId,
-                payload: { success: false, error: isNotFound ? 'METHOD_NOT_FOUND' : 'RPC_ERROR', message: String(err), instanceId },
-                meta: { source: 'iframe', instanceId },
-              }),
+              packet.rpcRes(
+                rpcId,
+                fail(isNotFound ? ERROR_CODE.METHOD_NOT_FOUND : ERROR_CODE.RPC_ERROR, String(err?.message || err), { action: targetAction, instanceId }),
+                { source: 'iframe', instanceId },
+              ),
             );
           }
           return;
         }
 
-        // Handle standard media playback controls (or explicit COMMAND packet)
-        if (envelopeType === PACKET_TYPE.COMMAND || MEDIA_COMMANDS.has(lowerAction)) {
+        // Handle media commands (explicit COMMAND envelope or known canonical/alias action)
+        if (envelopeType === PACKET_TYPE.COMMAND || actions.resolve(action)) {
           const val = data.value !== undefined ? data.value : envelope.payload?.value;
-          let handled = false;
-          let errStr = null;
-          let errCode = null;
-          try {
-            const res = await handleIncomingControl(action, val);
-            if (res && typeof res === 'object' && res.autoplayBlocked) {
-              handled = false;
-              errCode = res.error || 'NOT_ALLOWED_ERROR';
-              errStr = res.message || 'Autoplay blocked by browser policy';
-              emitToParent('autoplay:blocked', { error: errCode, message: errStr, state: getVideoState(null, resolver.getActiveMedia(), resolver.resolveActiveMedia) });
-            } else {
-              handled = Boolean(res);
-            }
-          } catch (err) {
-            errStr = String(err?.message || err);
-          }
+          const res = await handleIncomingControl(action, val, envelope.id);
 
-          // Acknowledge command if envelope has tracking ID
           if (envelope.id && port) {
             resolver.resolveActiveMedia();
             const curState = getVideoState(null, resolver.getActiveMedia(), resolver.resolveActiveMedia);
             try {
-              port.postMessage(
-                createCmdAck(envelope.id, handled && !errStr, { handled, state: curState }, !handled ? errCode || errStr || 'NO_MEDIA_FOUND' : null, {
-                  source: 'iframe',
-                  instanceId,
-                }),
-              );
+              port.postMessage(packet.ack(envelope.id, { ...res, state: curState }, { source: 'iframe', instanceId }));
             } catch {}
           }
         }
@@ -210,8 +156,6 @@ export function createIframeDispatcher(options) {
         return;
       }
       if (data.step === HANDSHAKE_STEPS.DISCOVER || data.step === 'DISCOVER') {
-        // Idempotent Discovery: Only respond if this iframe is disconnected.
-        // If already connected or connecting, do not interrupt the active handshake flight.
         if (handshake.transportState === IFRAME_TRANSPORT_STATE.DISCONNECTED) {
           handshake.sendSyn(false);
         }
@@ -227,12 +171,12 @@ export function createIframeDispatcher(options) {
       return;
     }
 
-    // Forward non-SRemote messages to parent if requested
+    // Forward non-SRemote messages to parent over the MessagePort control channel
     const isSRemote = data && typeof data === 'object' && typeof data.type === 'string' && data.type.startsWith(NS);
     if (!isSRemote) {
       if (mediaPort && event.source !== window.top) {
         try {
-          mediaPort.postMessage({ type: `${NS}bridge_message`, source: 'iframe', data, origin: event.origin });
+          mediaPort.postMessage(packet.control('bridge_message', { data, origin: event.origin }, { source: 'iframe', instanceId: instanceIdGetter() }));
         } catch {}
       }
       return;
@@ -259,7 +203,7 @@ export function createIframeDispatcher(options) {
         return;
 
       default:
-        if (MEDIA_COMMANDS.has(lowerAction)) {
+        if (actions.resolve(action)) {
           await handleIncomingControl(action, data.value);
         }
     }

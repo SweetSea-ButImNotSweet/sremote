@@ -6,6 +6,7 @@
 
 import { getNativeMediaProp, setNativeMediaProp, callNative } from '../dom/native-media.js';
 import { setMediaDiagnostics } from '../events/snapshot.js';
+import { ERROR_CODE, fail } from '../protocol/result.js';
 
 export const adapterPreviousVolumeMap = new WeakMap();
 
@@ -76,7 +77,7 @@ export async function safePlayMedia(el, options = {}) {
           try {
             options?.onAutoplayBlocked?.(err);
           } catch {}
-          return { handled: false, error: 'NOT_ALLOWED_ERROR', autoplayBlocked: true, message: err?.message || 'Autoplay blocked by browser policy' };
+          return fail(ERROR_CODE.NOT_ALLOWED_ERROR, err?.message || 'Autoplay blocked by browser policy', { autoplayBlocked: true });
         }
       }
     } else {
@@ -111,48 +112,7 @@ export function safePauseMedia(el) {
 }
 
 /**
- * Normalizes an action string into its canonical matrix key.
- * @param {string} action
- * @returns {string}
- */
-export function normalizeActionKey(action) {
-  const norm = String(action || '')
-    .toLowerCase()
-    .trim();
-  switch (norm) {
-    case 'currenttime':
-    case 'seekto':
-      return 'seekto';
-    case 'seektolive':
-    case 'seek_to_live':
-      return 'seektolive';
-    case 'muted':
-    case 'mute':
-      return 'mute';
-    case 'rate':
-    case 'playbackrate':
-    case 'speed':
-      return 'speed';
-    case 'pip':
-      return 'pip';
-    case 'enterpip':
-      return 'enterpip';
-    case 'exitpip':
-      return 'exitpip';
-    case 'requestfullscreen':
-    case 'enterfullscreen':
-      return 'enterfullscreen';
-    case 'exitfullscreen':
-      return 'exitfullscreen';
-    case 'fullscreen':
-      return 'fullscreen';
-    default:
-      return norm;
-  }
-}
-
-/**
- * Central Fallback Matrix defining handlers and capabilities for all actions.
+ * Central Fallback Matrix defining handlers and capabilities for all canonical actions.
  */
 export const ACTION_MATRIX = {
   // ----------------------------------------------------
@@ -170,8 +130,8 @@ export const ACTION_MATRIX = {
     polyfill: null,
     executeNative: async (mediaElement, _payload, options) => {
       const res = await safePlayMedia(mediaElement, options);
-      if (res && typeof res === 'object' && res.autoplayBlocked) {
-        return res;
+      if (res && typeof res === 'object' && res.ok === false) {
+        return { handled: false, error: res.error?.code || ERROR_CODE.NOT_ALLOWED_ERROR, message: res.error?.message, autoplayBlocked: Boolean(res.autoplayBlocked) };
       }
       return { handled: true, result: true };
     },
@@ -307,7 +267,7 @@ export const ACTION_MATRIX = {
     eventsToEmit: () => [{ event: 'seeking' }, { event: 'seeked' }],
   },
 
-  seekto: {
+  seekTo: {
     executeAdapter: async (targetAdapter, actionPayload) => {
       const targetTime = Number(actionPayload);
       if (typeof targetAdapter.seekTo === 'function') {
@@ -343,7 +303,7 @@ export const ACTION_MATRIX = {
     eventsToEmit: () => [{ event: 'seeking' }, { event: 'seeked' }],
   },
 
-  seektolive: {
+  seekToLive: {
     executeAdapter: async targetAdapter => {
       if (typeof targetAdapter.seekToLive === 'function') {
         const res = await targetAdapter.seekToLive();
@@ -547,7 +507,7 @@ export const ACTION_MATRIX = {
   // ----------------------------------------------------
   // 5. Picture-in-Picture (PiP)
   // ----------------------------------------------------
-  enterpip: {
+  enterPip: {
     executeAdapter: async targetAdapter => {
       try {
         if (typeof targetAdapter.requestPip === 'function') {
@@ -600,7 +560,7 @@ export const ACTION_MATRIX = {
     eventsToEmit: () => [{ event: 'enterpictureinpicture' }],
   },
 
-  exitpip: {
+  exitPip: {
     executeAdapter: async targetAdapter => {
       if (typeof targetAdapter.requestPip === 'function') {
         const res = await targetAdapter.requestPip(false);
@@ -628,14 +588,14 @@ export const ACTION_MATRIX = {
       const state = typeof targetAdapter.getState === 'function' ? targetAdapter.getState() : null;
       const isInPip = Boolean(state?.pictureInPicture || (typeof document !== 'undefined' && document.pictureInPictureElement));
       const shouldEnter = typeof actionPayload === 'boolean' ? actionPayload : !isInPip;
-      const subAction = shouldEnter ? ACTION_MATRIX.enterpip : ACTION_MATRIX.exitpip;
+      const subAction = shouldEnter ? ACTION_MATRIX.enterPip : ACTION_MATRIX.exitPip;
       return subAction.executeAdapter(targetAdapter, actionPayload);
     },
     polyfill: null,
     executeNative: async (mediaElement, actionPayload) => {
       const isInPip = typeof document !== 'undefined' && Boolean(document.pictureInPictureElement);
       const shouldEnter = typeof actionPayload === 'boolean' ? actionPayload : !isInPip;
-      const subAction = shouldEnter ? ACTION_MATRIX.enterpip : ACTION_MATRIX.exitpip;
+      const subAction = shouldEnter ? ACTION_MATRIX.enterPip : ACTION_MATRIX.exitPip;
       return subAction.executeNative(mediaElement, actionPayload);
     },
     mediaSessionAction: null,
@@ -649,7 +609,7 @@ export const ACTION_MATRIX = {
   // ----------------------------------------------------
   // 5b. Fullscreen Orchestration
   // ----------------------------------------------------
-  enterfullscreen: {
+  enterFullscreen: {
     executeAdapter: async targetAdapter => {
       if (typeof targetAdapter.requestFullscreen === 'function') {
         const res = await targetAdapter.requestFullscreen();
@@ -684,7 +644,7 @@ export const ACTION_MATRIX = {
     eventsToEmit: () => [{ event: 'fullscreenchange', payload: { fullscreen: true } }],
   },
 
-  exitfullscreen: {
+  exitFullscreen: {
     executeAdapter: async targetAdapter => {
       if (typeof targetAdapter.exitFullscreen === 'function') {
         const res = await targetAdapter.exitFullscreen();
@@ -721,13 +681,13 @@ export const ACTION_MATRIX = {
   fullscreen: {
     executeAdapter: async (targetAdapter, actionPayload) => {
       const shouldEnter = typeof actionPayload === 'boolean' ? actionPayload : !(typeof document !== 'undefined' && Boolean(document.fullscreenElement));
-      const subAction = shouldEnter ? ACTION_MATRIX.enterfullscreen : ACTION_MATRIX.exitfullscreen;
+      const subAction = shouldEnter ? ACTION_MATRIX.enterFullscreen : ACTION_MATRIX.exitFullscreen;
       return subAction.executeAdapter(targetAdapter, actionPayload);
     },
     polyfill: null,
     executeNative: async (mediaElement, actionPayload) => {
       const shouldEnter = typeof actionPayload === 'boolean' ? actionPayload : !(typeof document !== 'undefined' && Boolean(document.fullscreenElement));
-      const subAction = shouldEnter ? ACTION_MATRIX.enterfullscreen : ACTION_MATRIX.exitfullscreen;
+      const subAction = shouldEnter ? ACTION_MATRIX.enterFullscreen : ACTION_MATRIX.exitFullscreen;
       return subAction.executeNative(mediaElement, actionPayload);
     },
     mediaSessionAction: null,
@@ -775,7 +735,7 @@ export const ACTION_MATRIX = {
     eventsToEmit: null,
   },
 
-  getqualities: {
+  getQualities: {
     executeAdapter: async targetAdapter => {
       if (typeof targetAdapter.getQualities === 'function') {
         const res = await targetAdapter.getQualities();
@@ -822,7 +782,7 @@ export const ACTION_MATRIX = {
     eventsToEmit: null,
   },
 
-  getsubtitles: {
+  getSubtitles: {
     executeAdapter: async targetAdapter => {
       if (typeof targetAdapter.getSubtitles === 'function') {
         const res = await targetAdapter.getSubtitles();
