@@ -1,4 +1,4 @@
-# Quản lý đa Instance & Chế độ độc quyền (Multi-Instance)
+# Quản lý đa Instance & Tagging
 
 Trong các ứng dụng web phức tạp (như nền tảng học online nhiều màn hình, trang tin tức tổng hợp, hoặc sàn thương mại điện tử với nhiều video sản phẩm), trên một trang web có thể xuất hiện nhiều trình phát media đồng thời.
 
@@ -21,26 +21,33 @@ console.log('Các player đang online:', activeInstances);
 
 ---
 
-## 2. Chế độ phát độc quyền (`exclusive`)
+## 2. Gắn Tag & Điều khiển theo nhóm (1-N)
 
-Một vấn đề phổ biến trong thiết kế trải nghiệm người dùng (UX) là: **Khi người dùng bấm Play ở video A, các video B, C khác đang phát phải tự động Pause** để tránh tình trạng âm thanh bị chồng chéo hỗn loạn.
-
-SRemote giải quyết vấn đề này tự động chỉ với 1 dòng lệnh:
+Thay vì phải nhớ ID tự sinh, bạn có thể gắn tag cho bất kỳ selector, element hoặc nhóm player nào:
 
 ```javascript
-// Bật chế độ tự động độc quyền:
-sremote.instances.exclusive('auto');
+// Gắn tag 'feed' cho nhiều video cùng lúc:
+sremote.instances.tag('.feed-video', 'feed');
 
-// Hoặc tắt chế độ độc quyền:
-sremote.instances.exclusive(null);
+// Pause toàn bộ video mang tag 'feed' chỉ với 1 lệnh:
+await sremote('feed').pause();
 ```
 
-- **`'auto'`**: Bất cứ khi nào một instance phát tín hiệu `play`, SRemote sẽ tự động gửi lệnh `pause()` tới tất cả các instance còn lại trên trang.
-- **`null`**: Cho phép nhiều video/audio phát đồng thời (mặc định).
+Nếu cần phát độc quyền (tự pause các player khác khi có 1 player phát), bạn có thể viết gọn trong vài dòng với `sremote.on('play', ...)`:
+
+```javascript
+sremote.on('play', ({ instanceId }) => {
+  for (const inst of sremote.instances.list()) {
+    if (inst.instanceId !== instanceId) {
+      sremote.pause(inst.instanceId);
+    }
+  }
+});
+```
 
 ---
 
-## 3. Gán nhãn ngữ nghĩa với `instances.assign()`
+## 3. Gắn Tag khai báo qua `data-sremote-tag`
 
 Mặc định, các instance sẽ được cấp mã định danh ngẫu nhiên (ví dụ `sv_youtube_1a2b3c`). Để code dễ đọc và bảo trì, bạn có thể gán nhãn cố định cho phần tử DOM:
 

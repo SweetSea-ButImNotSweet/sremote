@@ -118,8 +118,6 @@ export class AdapterDriver {
 
     if (map.size === 0) return null;
 
-    const isSingle = this.instanceManager ? !this.instanceManager.isMultiModeActive() : true;
-
     if (preferredId && map.has(preferredId)) {
       const ad = map.get(preferredId);
       const el = ad?.mediaElement || ad?.element;
@@ -129,11 +127,11 @@ export class AdapterDriver {
     }
 
     const entries = Array.from(map.entries());
-    if (isSingle && entries.length > 0) {
-      const [latestId, latestAd] = entries[entries.length - 1];
-      const el = latestAd?.mediaElement || latestAd?.element;
+    if (entries.length === 1) {
+      const [onlyId, onlyAd] = entries[0];
+      const el = onlyAd?.mediaElement || onlyAd?.element;
       if (typeof el?.isConnected === 'undefined' || el.isConnected) {
-        return { instance: latestAd, instanceId: latestId };
+        return { instance: onlyAd, instanceId: onlyId };
       }
     }
 

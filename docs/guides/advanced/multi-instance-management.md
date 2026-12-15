@@ -1,4 +1,4 @@
-# Multi-Instance Management & Exclusive Playback
+# Multi-Instance Management & Tagging
 
 In complex web applications (such as multi-screen e-learning platforms, media aggregator dashboards, or e-commerce feeds with product videos), multiple media players frequently coexist on a single page.
 
@@ -21,26 +21,33 @@ console.log('Connected players:', activeInstances);
 
 ---
 
-## 2. Exclusive Playback Mode (`exclusive`)
+## 2. Tagging & Group Control (1-to-N)
 
-A critical UX requirement in multi-player applications is: **When the user clicks Play on Video A, any other active videos (B, C) should automatically pause** to prevent acoustic collision.
-
-SRemote handles this automatically with a single line of code:
+Instead of memorizing generated IDs, assign human-readable tags to any selector, element, or group of players:
 
 ```javascript
-// Enable automated exclusive playback:
-sremote.instances.exclusive('auto');
+// Tag multiple elements under one group name:
+sremote.instances.tag('.feed-video', 'feed');
 
-// Or disable exclusive playback:
-sremote.instances.exclusive(null);
+// Pause all players tagged 'feed' at once:
+await sremote('feed').pause();
 ```
 
-- **`'auto'`**: Whenever any instance starts playing, SRemote automatically dispatches `pause()` commands to every other active instance on the page.
-- **`null`**: Allows simultaneous playback across multiple players (default behavior).
+If you need exclusive playback (pausing other players when one starts), you can implement it in a few lines with `sremote.on('play', ...)`:
+
+```javascript
+sremote.on('play', ({ instanceId }) => {
+  for (const inst of sremote.instances.list()) {
+    if (inst.instanceId !== instanceId) {
+      sremote.pause(inst.instanceId);
+    }
+  }
+});
+```
 
 ---
 
-## 3. Semantic Identifiers with `instances.assign()`
+## 3. Declarative Tagging via `data-sremote-tag`
 
 By default, players receive generated instance IDs (e.g. `sv_youtube_1a2b3c`). For cleaner application architecture and tests, assign permanent semantic identifiers directly to DOM selectors:
 

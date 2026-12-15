@@ -38,7 +38,7 @@ export function trackCmd(action, value, targetId, port, iframeEl = null, timeout
   });
 }
 
-export function flushPendingCommands(forInstanceId, port, isMultiModeActive) {
+export function flushPendingCommands(forInstanceId, port, resolveTargets = null) {
   if (!port || pendingCommandQueue.length === 0) return;
   const now = Date.now();
   const MAX_AGE = 10000; // 10s TTL expiration for queued commands
@@ -50,7 +50,11 @@ export function flushPendingCommands(forInstanceId, port, isMultiModeActive) {
       cmd.resolve?.(fail(ERROR_CODE.TIMEOUT, 'Command timed out waiting for iframe handshake', { instanceId: cmd.targetInstanceId, action: cmd.action }));
       continue;
     }
-    if (!cmd.targetInstanceId || cmd.targetInstanceId === forInstanceId || !isMultiModeActive()) {
+    const matchesTarget =
+      !cmd.targetInstanceId ||
+      cmd.targetInstanceId === forInstanceId ||
+      (typeof resolveTargets === 'function' && resolveTargets(cmd.targetInstanceId).includes(forInstanceId));
+    if (matchesTarget) {
       const act = String(cmd.action || '').toLowerCase();
       // Mutually exclusive playback commands: latest decision wins, previous resolves
       if (act === 'play' || act === 'pause' || act === 'toggle' || act === 'stop') {

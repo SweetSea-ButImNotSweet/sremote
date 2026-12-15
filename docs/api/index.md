@@ -66,13 +66,13 @@ Target the active instance or a specifically designated `instanceId`:
 
 | API Method | Signature | Description |
 | :--- | :--- | :--- |
-| **Pre-assign ID** | `instances.assign(iframeOrSelector, customId)` | Assigns instance ID to an iframe before handshake |
-| **Get Iframe Node** | `instances.getIframe(instanceId, key?)` | Retrieves the `HTMLIFrameElement` in the parent DOM |
-| **Get State Info** | `instances.get(instanceId, key?)` | Returns full instance media status details |
-| **Get Capabilities**| `instances.capabilities(instanceId?, key?)` | Retrieves supported feature matrix of an instance/adapter |
+| **Tag Target (1-N)** | `instances.tag(target, tagName, key?)` | Assigns a 1-to-N tag to a selector, element, or instance |
+| **Untag Target** | `instances.untag(tagName, target?, key?)` | Removes a tag from a target or clears the tag |
+| **Get By Tag** | `instances.getByTag(tagName, key?)` | Lists all connected instances matching a tag |
+| **Get Iframe Node** | `instances.getIframe(target?, key?)` | Retrieves the `HTMLIFrameElement` in the parent DOM |
+| **Get State Info** | `instances.get(target?, key?)` | Returns full instance media status details |
+| **Get Capabilities**| `instances.capabilities(target?, key?)` | Retrieves supported feature matrix of an instance/adapter |
 | **List Instances** | `instances.list(key?)` | Enumerates all connected media instances & adapters |
-| **Multi-Media Mode** | `instances.multiMode(mode?, key?)` | Gets or configures Multi-mode (`true`), Single-mode (`false`), or Auto (`null`) |
-| **Exclusive Mode** | `instances.exclusive(mode?, key?)` | Gets or sets playback exclusivity (`'auto'`, `instanceId`, or `null`) |
 | **Active GM Query** | `instances.query(key?)` | Proactively discovers background frames via GM storage |
 | **Annotate Instance**| `instances.note(dict, key?)` | Assigns semantic labels/notes to instances |
 | **Remove Instance** | `instances.remove(instanceId, key?)` | Removes and cleans up an instance from SRemote |

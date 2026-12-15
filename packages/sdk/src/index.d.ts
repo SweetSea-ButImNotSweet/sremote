@@ -181,7 +181,6 @@ export interface SRemoteCustomAdapter {
  * Options for `sremote.hello()` discovery broadcast.
  */
 export interface SRemoteHelloOptions {
-  multiMode?: boolean | null;
   treatAlmostEndAsEnd?: boolean;
   trackParent?: boolean;
   target?: Window;
@@ -215,39 +214,39 @@ export interface SRemoteInstallModalHandle {
  */
 export interface SRemoteInstancesNamespace {
   /**
-   * Pre-assign a custom instance ID to an `<iframe>` element before or during handshake.
+   * Assign a 1-to-N tag to a target (CSS selector, DOM element, or existing tag/instance).
    */
-  assign(iframeOrSelector: string | HTMLIFrameElement, customId: string): boolean;
+  tag(target: string | HTMLElement, tagName: string, key?: string): boolean;
 
   /**
-   * Get the DOM `<iframe>` element corresponding to an instance ID.
+   * Remove a tag from a target, or remove the tag completely if target is omitted.
    */
-  getIframe(instanceId?: string, key?: string): HTMLIFrameElement | null;
+  untag(tagName: string, target?: string | HTMLElement | null, key?: string): boolean;
 
   /**
-   * Get the current snapshot state of an instance.
+   * Get all connected instances matching a given tag.
    */
-  get(instanceId?: string, key?: string): SRemoteMediaState | null;
+  getByTag(tagName: string, key?: string): SRemoteInstanceInfo[];
 
   /**
-   * Get the evaluated capabilities of an instance.
+   * Get the DOM `<iframe>` element corresponding to a target.
    */
-  capabilities(instanceId?: string, key?: string): SRemoteCapabilities | null;
+  getIframe(target?: string | HTMLElement, key?: string): HTMLIFrameElement | null;
+
+  /**
+   * Get the current snapshot state of a target.
+   */
+  get(target?: string | HTMLElement, key?: string): SRemoteMediaState | null;
+
+  /**
+   * Get the evaluated capabilities of a target.
+   */
+  capabilities(target?: string | HTMLElement, key?: string): SRemoteCapabilities | null;
 
   /**
    * Get a list of all currently connected media instances and adapters.
    */
   list(key?: string): SRemoteInstanceInfo[];
-
-  /**
-   * Get or configure multi-media mode (`true` for forced multi, `false` for single, `null` for auto).
-   */
-  multiMode(mode?: boolean | null, key?: string): boolean;
-
-  /**
-   * Get or set exclusive playback mode (`'auto'` to pause others automatically, `instanceId`, or `null`).
-   */
-  exclusive(mode?: 'auto' | string | null, key?: string): string | null;
 
   /**
    * Actively poll GM Storage for hidden or background iframe media instances.
@@ -380,14 +379,14 @@ export declare class BridgeDriver extends BaseDriver {
   getApi(required?: boolean): any;
   call<T = any>(action: string, params?: any, instanceId?: string, key?: string): Promise<SRemoteActionResult<T>>;
   postWindowMessage(message: any, targetOrigin?: string, instanceId?: string | null, from?: string, key?: string | null): boolean;
-  getIframe(instanceId?: string, key?: string): HTMLIFrameElement | null;
+  getIframe(target?: string | HTMLElement, key?: string): HTMLIFrameElement | null;
   list(key?: string): SRemoteInstanceInfo[];
-  status(instanceId?: string, key?: string): SRemoteMediaState | null;
-  capabilities(instanceId?: string, key?: string): SRemoteCapabilities | null;
-  assignId(iframeOrSelector: string | HTMLIFrameElement, customId: string): boolean;
-  bindMetadata(meta: any, instanceId?: string, key?: string): void;
-  multiMode(mode?: boolean | null, key?: string): boolean;
-  exclusive(mode?: 'auto' | string | null, key?: string): string | null;
+  status(target?: string | HTMLElement, key?: string): SRemoteMediaState | null;
+  capabilities(target?: string | HTMLElement, key?: string): SRemoteCapabilities | null;
+  tag(target: string | HTMLElement, tagName: string, key?: string): boolean;
+  untag(tagName: string, target?: string | HTMLElement | null, key?: string): boolean;
+  getByTag(tagName: string, key?: string): SRemoteInstanceInfo[];
+  bindMetadata(meta: any, target?: string | HTMLElement, key?: string): void;
   query(key?: string): SRemoteInstanceInfo[];
   [key: string]: any;
 }
@@ -406,9 +405,10 @@ export declare class DomDriver extends BaseDriver {
   startAdapterStatePolling(instanceId: string, adapter: SRemoteCustomAdapter): void;
   stopAdapterStatePolling(instanceId: string): void;
   resolveMediaElement(target: any): HTMLMediaElement | null;
+  tag(target: any, tagName: string): boolean;
+  untag(tagName: string, target?: any): boolean;
+  getByTag(tagName: string): SRemoteInstanceInfo[];
   list(): SRemoteInstanceInfo[];
-  multiMode(mode?: boolean | null): boolean;
-  exclusive(mode?: 'auto' | boolean | string | null): string | null;
   emit(event: string, payload?: any): void;
   [key: string]: any;
 }
@@ -558,6 +558,8 @@ export interface SRemoteFluentInstance extends PromiseLike<SRemoteFluentInstance
   isLive(): boolean;
   capabilities(): SRemoteCapabilities | null;
   bindMetadata(meta: any): void;
+  tag(tagName: string): this;
+  untag(tagName: string): this;
   on(event: string, handler: (data: any) => void, options?: SRemoteSubscribeOptions): () => void;
   off(event: string, handler?: (data: any) => void): void;
 

@@ -33,14 +33,6 @@ export class DomDriver {
     return key || this.options.passkey || null;
   }
 
-  get multiMode() {
-    return this.instanceManager.isMultiModeActive();
-  }
-
-  get exclusiveMode() {
-    return this.instanceManager.exclusiveMode;
-  }
-
   get lastActiveInstanceId() {
     return this.instanceManager.currentActiveInstanceId;
   }
@@ -69,6 +61,7 @@ export class DomDriver {
 
     this.trackedMediaElements.add(mediaEl);
     const instId = mediaEl.id || mediaEl.getAttribute('data-sremote-id') || 'dom-media';
+    this.instanceManager.tagManager?.syncElement(instId, mediaEl);
     if (this.logger?.debug) {
       this.logger.debug(`DOM auto-tracking attached to media element:`, mediaEl, `(id: ${instId})`);
     }
@@ -82,18 +75,17 @@ export class DomDriver {
     );
   }
 
-  multiMode(mode) {
-    if (mode !== undefined) {
-      this.instanceManager.setMultiModeConfig(mode);
-    }
-    return this.instanceManager.isMultiModeActive();
+  tag(target, tagName) {
+    return Boolean(this.instanceManager.tagManager?.tag(target, tagName));
   }
 
-  exclusive(mode) {
-    if (mode !== undefined) {
-      this.instanceManager.setExclusiveMode(mode);
-    }
-    return this.instanceManager.exclusiveMode ?? null;
+  untag(tagName, target = null) {
+    return Boolean(this.instanceManager.tagManager?.untag(tagName, target));
+  }
+
+  getByTag(tagName) {
+    const ids = this.instanceManager.tagManager?.getByTag(tagName) || [];
+    return this.list().filter(item => ids.includes(item.instanceId));
   }
 
   list() {
@@ -105,6 +97,7 @@ export class DomDriver {
         const mediaState = state.get(el);
         list.push({
           instanceId: id,
+          tags: this.instanceManager.tagManager?.getTags(id) || [],
           mediaType: el.tagName ? el.tagName.toLowerCase() : 'video',
           capabilities: capabilities.get(el),
           status: 'ready',

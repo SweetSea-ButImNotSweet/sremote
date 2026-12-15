@@ -19,8 +19,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Consolidated `envelope.js` onto `PACKET_TYPE` (with new `PACKET_TYPE.CONTROL`) and the `packet` namespace (`{ create, parse, cmd, ack, rpcReq, rpcRes, control, event }`), removing legacy `sremote:*` flat MessagePort packets and duplicate aliases.
   - Added unified `_interact()` pipeline in `SRemoteClient`, removed local action-mapping switches in `AdapterDriver` / `DomDriver`, and fixed `BridgeDriver` routing (`speed` instead of nonexistent `rate`).
 - **Public API Simplification & `.debug` Removal**:
-  - Consolidated synchronous `get/set/is` pairs into single polymorphic methods: `eventDialect(dialect?)`, `instances.multiMode(mode?, key?)`, and `instances.exclusive(mode?, key?)`, and removed duplicate `instances.getCapabilities()`.
+  - Consolidated `get/set` dialect methods into `eventDialect(dialect?)` and removed duplicate `instances.getCapabilities()`.
   - Removed the `sremote.debug` namespace, `ENABLE_DEBUG_API` / `__DEBUG_BYPASS__`, and `parent-debug.js` / `iframe-debug.js` across `@sremote/userscript`, `@sremote/sdk`, `@sremote/shared`, and API docs (retaining `sremote.logLevel`).
+- **Unified Multi-Instance Management & 1-to-N `TagManager`**:
+  - Removed `instances.multiMode()`, `instances.exclusive()`, `instances.assign()`, and `hello({ multiMode })` across `@sremote/shared`, `@sremote/userscript`, `@sremote/sdk`, and docs; SRemote now manages `0..N` instances uniformly without mode switches.
+  - Added standalone `createTagManager()` (`packages/shared/src/tag-manager.js`) supporting 1-to-N tagging via `instances.tag(target, tagName, key?)`, `instances.untag(tagName, target?, key?)`, `instances.getByTag(tagName, key?)`, `FluentInstance.tag()` / `.untag()`, and declarative `data-sremote-tag` attributes.
+  - Commands and `sremote(target)` now resolve 1-to-N targets directly from tags, CSS selectors, DOM elements, or `'all'` without requiring users to manage generated `instanceId` strings.
+  - Removed the obsolete Blob URL MessagePort cloning note from `bindMetadata` documentation.
 
 ### 🛠️ Providers & Documentation
 - **Ready2Use Provider Alignment (`@sremote/ready2use`)**:

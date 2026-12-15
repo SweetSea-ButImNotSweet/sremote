@@ -215,20 +215,20 @@ export class BridgeDriver {
     return this._callRequired('rpc.postMessage', msg, origin, instanceId, from, this.getPasskey(key));
   }
 
-  getIframe(instanceId, key) {
-    return this._callOptional('instances.getIframe', null, instanceId, this.getPasskey(key));
+  getIframe(target, key) {
+    return this._callOptional('instances.getIframe', null, target, this.getPasskey(key));
   }
 
-  assignId(iframeOrSelector, customId) {
-    return this._callOptional('instances.assign', false, iframeOrSelector, customId);
+  tag(target, tagName, key) {
+    return this._callOptional('instances.tag', false, target, tagName, this.getPasskey(key));
   }
 
-  multiMode(mode, key) {
-    return this._callOptional('instances.multiMode', false, mode, this.getPasskey(key));
+  untag(tagName, target = null, key = null) {
+    return this._callOptional('instances.untag', false, tagName, target, this.getPasskey(key));
   }
 
-  exclusive(mode, key) {
-    return this._callOptional('instances.exclusive', null, mode, this.getPasskey(key));
+  getByTag(tagName, key) {
+    return this._callOptional('instances.getByTag', [], tagName, this.getPasskey(key));
   }
 
   query(key) {

@@ -8,4 +8,4 @@ Sends a pause command to the media inside the iframe or to a custom adapter.
 | `key` | `string` | `null` | Passkey authentication if domain lock is enabled. |
 
 ## Notes
-- Similar to `play`, when `multiMode` is enabled and 2 or more media instances are active, you must specify a target `instanceId` or pass `'all'`.
+- Similar to `play`, when 2 or more media instances are active, you must specify a target (tag, CSS selector, DOM element) or pass `'all'`.

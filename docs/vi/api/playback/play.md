@@ -8,7 +8,7 @@ Gửi lệnh phát (play) tới media trong iframe hoặc custom adapter.
 | `key` | `string` | `null` | Passkey xác thực nếu domain bị khoá. |
 
 ## Lưu ý
-- Trong chế độ đa media (`multiMode`), nếu có nhiều media cùng hoạt động mà không chỉ định `instanceId`, lệnh sẽ bị cảnh báo lỗi `whereIsInstanceID`.
+- Khi có nhiều media cùng hoạt động mà không chỉ định `target` (tag, CSS selector, phần tử DOM hoặc `'all'`), lệnh sẽ bị cảnh báo lỗi `whereIsInstanceID`.
 - Có thể truyền `instanceId = 'all'` để phát đồng thời toàn bộ các media đã kết nối.
 - **Trường hợp `MISSING_MEDIA_SOURCE`**: Nếu website/iframe tạo thẻ `<video>` hoặc `<audio>` rỗng nhưng chưa nạp `src` (hoặc `MediaSource`) và `readyState = 0` (thường gặp khi trang web đợi người dùng click nút Play của họ trước), lệnh `play()` sẽ log cảnh báo và trả về `{ error: 'MISSING_MEDIA_SOURCE' }` để báo hiệu media chưa có dữ liệu phát.
 

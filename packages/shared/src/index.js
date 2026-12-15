@@ -4,6 +4,7 @@ export * from './state/fsm.js';
 export { ACTION_REGISTRY, ACTION_MATRIX, actions } from './actions/action-engine.js';
 export * from './events/index.js';
 export * from './instance-manager.js';
+export * from './tag-manager.js';
 export * from './logger.js';
 export * from './constants.js';
 export * from './connection/index.js';

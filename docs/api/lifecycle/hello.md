@@ -4,7 +4,7 @@ Sends the initial handshake signal to all child iframes in the page or to a spec
 ## Parameters
 | Parameter | Type | Default | Description |
 | :--- | :--- | :--- | :--- |
-| `options` | `Object` | `{}` | Connection configuration options:<br>- `treatAlmostEndAsEnd` (`boolean`): If `true`, emits standard `ended` event instead of `almostend` when media is ~0.8s from finish.<br>- `css` (`string`): Custom CSS string to inject immediately at `document-start` into the iframe.<br>- `multiMode` (`boolean \| null`): Enables or disables multi-media mode.<br>- `target` (`Window`): Specific target iframe window to send the handshake to.<br>- `key` (`string`): Passkey authentication if domain lock is enabled. |
+| `options` | `Object` | `{}` | Connection configuration options:<br>- `treatAlmostEndAsEnd` (`boolean`): If `true`, emits standard `ended` event instead of `almostend` when media is ~0.8s from finish.<br>- `css` (`string`): Custom CSS string to inject immediately at `document-start` into the iframe.<br>- `target` (`Window`): Specific target iframe window to send the handshake to.<br>- `key` (`string`): Passkey authentication if domain lock is enabled. |
 | `target` | `Window` | `null` | The `contentWindow` of the target iframe to send the handshake directly to (if not passed via `options.target`). |
 
 ## Notes

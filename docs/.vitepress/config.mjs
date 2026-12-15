@@ -81,7 +81,6 @@ function buildApiSidebar(prefix, isVi) {
       items: [
         { text: isVi ? 'Danh sách API' : 'API Index', link: `${prefix}/api/` },
         { text: 'Ready2Use API', link: `${prefix}/api/ready2use` },
-        { text: 'Debug', link: `${prefix}/api/debug` },
       ],
     },
     {
@@ -126,14 +125,11 @@ function buildApiSidebar(prefix, isVi) {
       text: isVi ? 'Quản lý Instance' : 'Instances',
       collapsed: true,
       items: [
-        { text: 'assign', link: `${prefix}/api/instances/assign` },
+        { text: 'tag / untag / getByTag', link: `${prefix}/api/instances/tag` },
         { text: 'getIframe', link: `${prefix}/api/instances/getIframe` },
         { text: 'get', link: `${prefix}/api/instances/get` },
         { text: 'capabilities', link: `${prefix}/api/instances/capabilities` },
         { text: 'list', link: `${prefix}/api/instances/list` },
-        { text: 'setMultiMode', link: `${prefix}/api/instances/setMultiMode` },
-        { text: 'isMultiMode', link: `${prefix}/api/instances/isMultiMode` },
-        { text: 'setExclusive', link: `${prefix}/api/instances/setExclusive` },
         { text: 'query', link: `${prefix}/api/instances/query` },
         { text: 'note', link: `${prefix}/api/instances/note` },
         { text: 'remove', link: `${prefix}/api/instances/remove` },

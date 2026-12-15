@@ -2,6 +2,7 @@ import { createLogger, LOG_LEVELS } from './logger.js';
 import { TIMEUPDATE_LOG_THROTTLE_MS } from './events/constants.js';
 import { createCanonicalEventBus } from './events/event-bus.js';
 import { normalizeIngressEvent } from './events/normalizer.js';
+import { createTagManager } from './tag-manager.js';
 
 /**
  * Generates a unique instance identifier.
@@ -23,7 +24,7 @@ export function generateInstanceId(prefix = 'sv') {
  * @returns {Object} InstanceManager
  */
 export function createInstanceManager(options = {}) {
-  const { ns = 'sremote:', logger = {}, onSignal = null, getIframeCount = null } = options;
+  const { ns = 'sremote:', logger = {}, onSignal = null } = options;
 
   const log = typeof logger.log === 'function' ? logger.log : () => {};
   const debug = typeof logger.debug === 'function' ? logger.debug : () => {};
@@ -35,12 +36,11 @@ export function createInstanceManager(options = {}) {
     defaultLevel: typeof logger.level === 'number' ? logger.level : LOG_LEVELS.ERROR,
   });
 
-  const instances = new Map(); // instanceId -> { port, location, origin, note, state, mediaType, lastSeen, status, iframeEl, authenticated }
+  const instances = new Map(); // instanceId -> { port, location, origin, note, state, mediaType, lastSeen, status, iframeEl, mediaElement, authenticated }
   const assignedIframeIdMap = new Map(); // instanceId -> HTMLIFrameElement
   const iframeToAssignedIdMap = new WeakMap(); // HTMLIFrameElement -> instanceId
+  const tagManager = options.tagManager || createTagManager({ instances, iframeToAssignedIdMap });
 
-  let exclusiveMode = null; // null | 'auto' | instanceId
-  let multiModeConfig = null; // null (auto-detect) | true (force multi) | false (force single)
   let currentActiveInstanceId = null;
   let isSessionLocked = false;
   let sessionPasskey = null;
@@ -81,21 +81,9 @@ export function createInstanceManager(options = {}) {
       },
     });
 
-  function isMultiModeActive() {
-    if (typeof multiModeConfig === 'boolean') return multiModeConfig;
-    try {
-      const iframesCount = typeof getIframeCount === 'function' ? getIframeCount() : typeof document !== 'undefined' ? document.querySelectorAll('iframe').length : 0;
-
-      if (iframesCount <= 1 && instances.size <= 1) return false;
-    } catch {}
-    return instances.size > 1;
-  }
-
   function getLatestActiveInstanceId() {
-    const isSingle = !isMultiModeActive();
-
-    if (isSingle && instances.size > 0) {
-      currentActiveInstanceId = Array.from(instances.keys())[instances.size - 1];
+    if (instances.size === 1) {
+      currentActiveInstanceId = Array.from(instances.keys())[0];
       return currentActiveInstanceId;
     }
 
@@ -125,7 +113,13 @@ export function createInstanceManager(options = {}) {
   }
 
   function notifyMediaCountChange() {
-    const activeInstances = Array.from(instances.entries()).map(([id, item]) => ({ instanceId: id, location: item.location, note: item.note, mediaType: item.mediaType }));
+    const activeInstances = Array.from(instances.entries()).map(([id, item]) => ({
+      instanceId: id,
+      location: item.location,
+      note: item.note,
+      tags: tagManager.getTags(id),
+      mediaType: item.mediaType,
+    }));
     const count = activeInstances.length;
 
     let payload = null;
@@ -196,20 +190,6 @@ export function createInstanceManager(options = {}) {
     return eventBus.off(event, handler);
   }
 
-  function pauseOthersExcept(activeInstanceId) {
-    for (const [id, item] of instances.entries()) {
-      if (id !== activeInstanceId) {
-        try {
-          if (item.isTopMedia && item.mediaElement) {
-            item.mediaElement.pause?.();
-          } else {
-            item.port?.postMessage({ type: `${ns}pause` });
-          }
-        } catch {}
-      }
-    }
-  }
-
   function removeInstance(instanceId, reason = 'disconnected') {
     const item = instances.get(instanceId);
     if (!item) return;
@@ -218,6 +198,7 @@ export function createInstanceManager(options = {}) {
       item.port?.close();
     } catch {}
     instances.delete(instanceId);
+    tagManager.cleanupInstance(instanceId);
     if (currentActiveInstanceId === instanceId) {
       currentActiveInstanceId = null;
     }
@@ -233,18 +214,6 @@ export function createInstanceManager(options = {}) {
       return eventBus.buckets;
     },
     eventBus,
-    get exclusiveMode() {
-      return exclusiveMode;
-    },
-    setExclusiveMode: mode => {
-      exclusiveMode = mode;
-    },
-    get multiModeConfig() {
-      return multiModeConfig;
-    },
-    setMultiModeConfig: mode => {
-      multiModeConfig = mode;
-    },
     get currentActiveInstanceId() {
       return currentActiveInstanceId;
     },
@@ -287,14 +256,13 @@ export function createInstanceManager(options = {}) {
     get lastStateData() {
       return lastStateData;
     },
-    isMultiModeActive,
+    tagManager,
     getLatestActiveInstanceId,
     broadcastToPorts,
     notifyMediaCountChange,
     emitGlobalEvent,
     on,
     off,
-    pauseOthersExcept,
     removeInstance,
   };
 }

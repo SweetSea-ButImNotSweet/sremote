@@ -27,7 +27,7 @@ features:
     details: Runs inside cross-origin iframes (Tampermonkey / Violentmonkey) to bridge HTML5 media when no player API is available.
     link: /packages/userscript
   - title: "Multi-Instance Control"
-    details: Assign instance IDs, query connected iframes, and enforce exclusive playback across multiple players on one page.
+    details: Tag players 1-to-N, target by CSS selector or DOM element, and coordinate multiple media instances on one page.
     link: /guides/advanced/multi-instance-management
 ---
 

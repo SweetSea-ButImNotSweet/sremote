@@ -94,38 +94,29 @@ export class SRemoteClient {
       },
       get: (instanceId, key) => this.status(instanceId, key),
       capabilities: (instanceId, key) => this.capabilities(instanceId, key),
-      getIframe: (instanceId, key) => {
+      getIframe: (target, key) => {
         if (this.bridgeDriver.isAvailable()) {
-          return this.bridgeDriver.getIframe(instanceId, key || this.options.passkey);
+          return this.bridgeDriver.getIframe(target, key || this.options.passkey);
         }
         return null;
       },
-      assign: (iframeOrSelector, customId) => this.bridgeDriver.assignId(iframeOrSelector, customId),
-      multiMode: (mode, key) => {
-        if (mode !== undefined) {
-          this.domDriver.multiMode(mode);
-          if (this.bridgeDriver.isAvailable()) {
-            return this.bridgeDriver.multiMode(mode, key || this.options.passkey);
-          }
-          return this.domDriver.multiMode();
-        }
+      tag: (target, tagName, key) => {
         if (this.bridgeDriver.isAvailable()) {
-          return this.bridgeDriver.multiMode(undefined, key || this.options.passkey);
+          return this.bridgeDriver.tag(target, tagName, key || this.options.passkey);
         }
-        return this.domDriver.multiMode();
+        return this.domDriver.tag(target, tagName);
       },
-      exclusive: (mode, key) => {
-        if (mode !== undefined) {
-          this.domDriver.exclusive(mode);
-          if (this.bridgeDriver.isAvailable()) {
-            return this.bridgeDriver.exclusive(mode, key || this.options.passkey);
-          }
-          return this.domDriver.exclusive();
-        }
+      untag: (tagName, target = null, key = null) => {
         if (this.bridgeDriver.isAvailable()) {
-          return this.bridgeDriver.exclusive(undefined, key || this.options.passkey);
+          return this.bridgeDriver.untag(tagName, target, key || this.options.passkey);
         }
-        return this.domDriver.exclusive();
+        return this.domDriver.untag(tagName, target);
+      },
+      getByTag: (tagName, key) => {
+        if (this.bridgeDriver.isAvailable()) {
+          return this.bridgeDriver.getByTag(tagName, key || this.options.passkey);
+        }
+        return this.domDriver.getByTag(tagName);
       },
       query: key => {
         if (this.bridgeDriver.isAvailable()) {
@@ -314,10 +305,7 @@ export class SRemoteClient {
           return { driver: this.adapterDriver, name: 'AdapterDriver' };
         }
         if (!targetOrId && this.adapterDriver.isAvailable()) {
-          const isSingle = this.domDriver ? !this.domDriver.multiMode() : true;
-          if (isSingle) {
-            return { driver: this.adapterDriver, name: 'AdapterDriver' };
-          }
+          return { driver: this.adapterDriver, name: 'AdapterDriver' };
         }
       }
 

@@ -68,7 +68,6 @@ export interface SRemoteCustomAdapter {
  * Options for `sremote.hello()` discovery broadcast.
  */
 export interface SRemoteHelloOptions {
-  multiMode?: boolean | null;
   treatAlmostEndAsEnd?: boolean;
   target?: Window;
   key?: string;
@@ -86,39 +85,39 @@ export type SRemoteCommandResult<T = any> = SRemoteActionResult<T>;
  */
 export interface SRemoteInstancesNamespace {
   /**
-   * Pre-assign a custom instance ID to an `<iframe>` element before or during handshake.
+   * Assign a 1-to-N tag to a target (CSS selector, DOM element, or existing tag/instance).
    */
-  assign(iframeOrSelector: string | HTMLIFrameElement, customId: string): boolean;
+  tag(target: string | HTMLElement, tagName: string, key?: string): boolean;
 
   /**
-   * Get the DOM `<iframe>` element corresponding to an instance ID.
+   * Remove a tag from a target, or remove the tag completely if target is omitted.
    */
-  getIframe(instanceId?: string, key?: string): HTMLIFrameElement | null;
+  untag(tagName: string, target?: string | HTMLElement | null, key?: string): boolean;
 
   /**
-   * Get the current snapshot state of an instance.
+   * Get all connected instances matching a given tag.
    */
-  get(instanceId?: string, key?: string): SRemoteMediaState | null;
+  getByTag(tagName: string, key?: string): SRemoteInstanceInfo[];
 
   /**
-   * Get the evaluated capabilities of an instance.
+   * Get the DOM `<iframe>` element corresponding to a target (tag, selector, or element).
    */
-  capabilities(instanceId?: string, key?: string): SRemoteCapabilities | null;
+  getIframe(target?: string | HTMLElement, key?: string): HTMLIFrameElement | null;
+
+  /**
+   * Get the current snapshot state of a target.
+   */
+  get(target?: string | HTMLElement, key?: string): SRemoteMediaState | null;
+
+  /**
+   * Get the evaluated capabilities of a target.
+   */
+  capabilities(target?: string | HTMLElement, key?: string): SRemoteCapabilities | null;
 
   /**
    * Get a list of all currently connected media instances and adapters.
    */
   list(key?: string): SRemoteInstanceInfo[];
-
-  /**
-   * Get or configure multi-media mode (`true` for forced multi, `false` for single, `null` for auto).
-   */
-  multiMode(mode?: boolean | null, key?: string): boolean;
-
-  /**
-   * Get or set exclusive playback mode (`'auto'` to pause others automatically, `instanceId`, or `null`).
-   */
-  exclusive(mode?: 'auto' | string | null, key?: string): string | null;
 
   /**
    * Actively poll GM Storage for hidden or background iframe media instances.

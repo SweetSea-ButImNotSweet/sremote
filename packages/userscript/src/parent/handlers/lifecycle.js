@@ -26,9 +26,6 @@ export function createLifecycleHandlers({ instanceManager, validateDomainAccess,
     let treatAlmostEndAsEnd = null;
 
     if (options && typeof options === 'object') {
-      if (typeof options.multiMode === 'boolean' || options.multiMode === null) {
-        instanceManager.setMultiModeConfig(options.multiMode);
-      }
       if (typeof options.treatAlmostEndAsEnd === 'boolean') {
         treatAlmostEndAsEnd = options.treatAlmostEndAsEnd;
       }

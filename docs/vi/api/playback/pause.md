@@ -8,4 +8,4 @@ Gửi lệnh tạm dừng (pause) tới media trong iframe hoặc custom adapter
 | `key` | `string` | `null` | Passkey xác thực nếu domain bị khoá. |
 
 ## Lưu ý
-- Tương tự như `play`, nếu bật `multiMode` và có từ 2 media trở lên, bạn cần chỉ định rõ `instanceId` hoặc truyền `'all'`.
+- Tương tự như `play`, nếu có từ 2 media trở lên, bạn cần chỉ định rõ `target` (tag, CSS selector, phần tử DOM) hoặc truyền `'all'`.

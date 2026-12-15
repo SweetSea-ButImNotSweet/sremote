@@ -11,7 +11,7 @@ Trong kịch bản này, SRemote hoạt động ở chế độ **`'dom-direct'`
 Nếu trang web của bạn đã có thẻ `<video src="...">`, tại sao lại nên dùng SRemote thay vì gọi trực tiếp `videoElement.play()`?
 
 1. **API đồng bộ và an toàn**: Tự động bọc lỗi Promise (tránh lỗi Uncaught Promise Rejection khi dính chính sách Autoplay).
-2. **Quản lý đa phương tiện (Multi-instance)**: Tự động điều phối nhiều video cùng lúc. Ví dụ: khi video A bấm phát thì video B tự động dừng (chế độ phát độc quyền `exclusive`).
+2. **Quản lý đa phương tiện (Multi-instance)**: Điều phối nhiều video cùng lúc bằng tag (1-N), CSS selector hoặc phần tử DOM.
 3. **Thống nhất logic ứng dụng**: Dù ứng dụng của bạn vừa có video tự host (MP4/HLS) vừa có video nhúng YouTube, code giao diện của bạn chỉ cần gọi một hàm `sremote.play()` duy nhất.
 
 ---
@@ -78,8 +78,9 @@ await sremote('companion').pause();
 // Hoặc gọi trực tiếp qua CSS Selector:
 await sremote('#lecture-video').play();
 
-// Hoặc bật chế độ phát độc quyền (chỉ cho phép 1 video phát tại 1 thời điểm):
-sremote.instances.exclusive('auto');
+// Hoặc gắn tag 1-N cho nhiều video cùng lúc:
+sremote.instances.tag('.course-clip', 'clips');
+await sremote('clips').pause();
 ```
 
 ---

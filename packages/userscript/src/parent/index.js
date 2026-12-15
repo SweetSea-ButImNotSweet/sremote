@@ -56,7 +56,7 @@ export function initParentController() {
   } catch {}
 
   const instanceManager = instance.createManager();
-  const { instances, assignedIframeIdMap, iframeToAssignedIdMap, isMultiModeActive, getLatestActiveInstanceId, broadcastToPorts } = instanceManager;
+  const { instances, assignedIframeIdMap, tagManager, broadcastToPorts } = instanceManager;
 
   let hasInitiatedHello = false;
 
@@ -120,90 +120,7 @@ export function initParentController() {
     }
   }
 
-  async function dispatchCommand(action, value, targetInstanceId = null, key = null) {
-    const canonical = actions.resolve(action) || String(action || '');
-    if (!validateDomainAccess(key)) {
-      const errMsg = `[SRemote:auth] Blocked command '${canonical}'! Valid Passkey is required.`;
-      logger.error(`%c${errMsg}`, 'color: #ef4444; font-weight: bold;');
-      return Promise.resolve(
-        fail(ERROR_CODE.AUTH_FAILED, `Access denied. Valid Passkey is required for command '${canonical}'`, {
-          action: canonical,
-          instanceId: targetInstanceId,
-        }),
-      );
-    }
-
-    if (canonical && actions.resolve(action)) {
-      const check = actions.validate(canonical, value);
-      if (!check.ok) {
-        return Promise.resolve(fail(check.code, check.message, { action: canonical, instanceId: targetInstanceId }));
-      }
-    }
-
-    let targetId = typeof targetInstanceId === 'string' ? targetInstanceId : null;
-    if (!targetId && targetInstanceId && typeof targetInstanceId === 'object') {
-      const mappedId = iframeToAssignedIdMap.get(targetInstanceId) || targetInstanceId.getAttribute?.('data-sremote-id') || targetInstanceId.id || null;
-      if (mappedId) targetId = mappedId;
-    }
-    if (!targetId) targetId = getLatestActiveInstanceId();
-
-    let target = targetId ? instances.get(targetId) : null;
-
-    // Smart fallback if target was not found by targetId:
-    if (!target && targetInstanceId) {
-      // 1. If targetInstanceId is a DOM Element (iframe or media node)
-      if (typeof targetInstanceId === 'object' && targetInstanceId !== null) {
-        const liveId = iframeToAssignedIdMap.get(targetInstanceId) || targetInstanceId.getAttribute?.('data-sremote-id') || targetInstanceId.id;
-        if (liveId && instances.has(liveId)) {
-          targetId = liveId;
-          target = instances.get(liveId);
-          logger.scope('action').log(`Smart-routed command '${action}' from element -> live id '${liveId}'`);
-        }
-      }
-      // 2. Check if the targetInstanceId string was associated with an iframe element
-      if (!target && typeof targetInstanceId === 'string') {
-        const mappedIframe = assignedIframeIdMap.get(targetInstanceId);
-        if (mappedIframe) {
-          const liveId = iframeToAssignedIdMap.get(mappedIframe);
-          if (liveId && instances.has(liveId)) {
-            targetId = liveId;
-            target = instances.get(liveId);
-            logger.scope('action').log(`Smart-routed command '${action}' from stale id '${targetInstanceId}' -> live id '${liveId}'`);
-          }
-        }
-        // Check if string is a DOM selector (e.g. #player, iframe.video)
-        if (!target && typeof document !== 'undefined') {
-          try {
-            const foundEl = document.querySelector(targetInstanceId);
-            if (foundEl) {
-              const liveId = iframeToAssignedIdMap.get(foundEl) || foundEl.getAttribute?.('data-sremote-id') || foundEl.id;
-              if (liveId && instances.has(liveId)) {
-                targetId = liveId;
-                target = instances.get(liveId);
-                logger.scope('action').log(`Smart-routed command '${action}' from selector '${targetInstanceId}' -> live id '${liveId}'`);
-              }
-            }
-          } catch {}
-        }
-      }
-      // 3. In single-mode or if exactly 1 instance is registered, route to the only active instance
-      if (!target && (!isMultiModeActive() || instances.size === 1)) {
-        const onlyId = Array.from(instances.keys())[0];
-        if (onlyId && instances.has(onlyId)) {
-          targetId = onlyId;
-          target = instances.get(onlyId);
-          logger.scope('action').log(`Single-mode smart-routed command '${action}' from '${targetInstanceId}' -> active '${onlyId}'`);
-        }
-      }
-    }
-
-    if (!target && !targetInstanceId && !isMultiModeActive() && instances.size === 1) {
-      targetId = Array.from(instances.keys())[0];
-      target = instances.get(targetId);
-    }
-
-    logger.scope('action').log(`(Userscript) Dispatching -> ${action}`, { action, value, targetInstanceId: targetId || targetInstanceId || 'auto' });
-
+  async function executeSingleTarget(canonical, value, targetId, target) {
     // 1. FIRST PRIORITY: Direct execution on Top DOM Media Elements
     if (target?.isTopMedia && target.mediaElement) {
       const res = await executeTopMediaAction(target.mediaElement, canonical, value);
@@ -250,13 +167,38 @@ export function initParentController() {
       }
     }
 
-    const multi = isMultiModeActive();
-    if (multi && instances.size > 1 && !targetInstanceId) {
-      emitWhereIsInstanceIdError(canonical);
-      return Promise.resolve(fail(ERROR_CODE.WHERE_IS_INSTANCE_ID, `Multiple medias detected; instanceId is required for command '${canonical}'`, { action: canonical }));
+    if (target?.port) {
+      return trackCmd(canonical, value, targetId, target.port, target.iframeEl || assignedIframeIdMap.get(targetId));
     }
 
-    if (targetInstanceId === 'all') {
+    logger.log(`%c[SRemote:queue] Instance '${targetId || 'pending'}' is connecting or pending port. Queueing '${canonical}'...`, 'color: #f59e0b;');
+    triggerPendingWakeup();
+    return new Promise(resolve => {
+      pendingCommandQueue.push({ action: canonical, value, targetInstanceId: targetId, timestamp: Date.now(), resolve });
+    });
+  }
+
+  async function dispatchCommand(action, value, targetInput = null, key = null) {
+    const canonical = actions.resolve(action) || String(action || '');
+    if (!validateDomainAccess(key)) {
+      const errMsg = `[SRemote:auth] Blocked command '${canonical}'! Valid Passkey is required.`;
+      logger.error(`%c${errMsg}`, 'color: #ef4444; font-weight: bold;');
+      return Promise.resolve(
+        fail(ERROR_CODE.AUTH_FAILED, `Access denied. Valid Passkey is required for command '${canonical}'`, {
+          action: canonical,
+          instanceId: targetInput,
+        }),
+      );
+    }
+
+    if (canonical && actions.resolve(action)) {
+      const check = actions.validate(canonical, value);
+      if (!check.ok) {
+        return Promise.resolve(fail(check.code, check.message, { action: canonical, instanceId: targetInput }));
+      }
+    }
+
+    if (targetInput === 'all') {
       const allCmd = packet.cmd(canonical, value, { source: 'parent', instanceId: 'all' });
       broadcastToPorts(allCmd);
       for (const item of instances.values()) {
@@ -267,22 +209,54 @@ export function initParentController() {
       return Promise.resolve(ok(true, { instanceId: 'all', action: canonical }));
     }
 
-    const isAssignedPending = targetId && (assignedIframeIdMap.has(targetId) || target?.status === 'connecting');
-
-    if (target?.port) {
-      return trackCmd(canonical, value, targetId, target.port, target.iframeEl || assignedIframeIdMap.get(targetId));
+    // No target specified
+    if (!targetInput) {
+      if (instances.size === 0) {
+        logger.log(`%c[SRemote:queue] No active instances yet. Queueing '${canonical}'...`, 'color: #f59e0b;');
+        triggerPendingWakeup();
+        return new Promise(resolve => {
+          pendingCommandQueue.push({ action: canonical, value, targetInstanceId: null, timestamp: Date.now(), resolve });
+        });
+      }
+      if (instances.size === 1) {
+        const onlyId = Array.from(instances.keys())[0];
+        return executeSingleTarget(canonical, value, onlyId, instances.get(onlyId));
+      }
+      emitWhereIsInstanceIdError(canonical);
+      return Promise.resolve(
+        fail(ERROR_CODE.WHERE_IS_INSTANCE_ID, `Multiple medias detected; target (tag, selector, element, or 'all') is required for command '${canonical}'`, {
+          action: canonical,
+        }),
+      );
     }
 
-    if (targetInstanceId && !target && !isAssignedPending) {
-      logger.warn(`[sremote] Target instance '${targetInstanceId}' does not exist.`);
-      return Promise.resolve(fail(ERROR_CODE.INSTANCE_NOT_FOUND, `Instance '${targetInstanceId}' not found`, { instanceId: targetInstanceId, action: canonical }));
+    // Resolve 1-N targets via TagManager (instanceId, tag, CSS selector, or DOM element)
+    const resolvedIds = tagManager ? tagManager.resolve(targetInput) : [];
+
+    if (resolvedIds.length === 1) {
+      const targetId = resolvedIds[0];
+      return executeSingleTarget(canonical, value, targetId, instances.get(targetId));
     }
 
-    logger.log(`%c[SRemote:queue] Instance '${targetId || 'pending'}' is connecting or pending port. Queueing '${canonical}'...`, 'color: #f59e0b;');
-    triggerPendingWakeup();
-    return new Promise(resolve => {
-      pendingCommandQueue.push({ action: canonical, value, targetInstanceId: targetId, timestamp: Date.now(), resolve });
-    });
+    if (resolvedIds.length > 1) {
+      logger.scope('action').log(`(Userscript) Fan-out '${canonical}' to ${resolvedIds.length} targets`, { targetInput, resolvedIds });
+      const results = await Promise.all(resolvedIds.map(id => executeSingleTarget(canonical, value, id, instances.get(id))));
+      const firstError = results.find(r => r && r.ok === false);
+      if (firstError && results.every(r => r && r.ok === false)) return firstError;
+      return ok(true, { count: resolvedIds.length, targets: resolvedIds, action: canonical, results });
+    }
+
+    // Target not found yet: if no instances are connected yet, queue with raw targetInput so flush can match later
+    if (instances.size === 0) {
+      logger.log(`%c[SRemote:queue] Target pending handshake. Queueing '${canonical}'...`, 'color: #f59e0b;');
+      triggerPendingWakeup();
+      return new Promise(resolve => {
+        pendingCommandQueue.push({ action: canonical, value, targetInstanceId: targetInput, timestamp: Date.now(), resolve });
+      });
+    }
+
+    logger.warn(`[sremote] Target '${String(targetInput)}' did not match any active media instance.`);
+    return Promise.resolve(fail(ERROR_CODE.INSTANCE_NOT_FOUND, `Target '${String(targetInput)}' not found`, { instanceId: targetInput, action: canonical }));
   }
 
   // Initialize Clean Transport Manager (Handshake v4, MessagePort, Heartbeat & Grace Period)

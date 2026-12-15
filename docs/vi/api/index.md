@@ -66,13 +66,13 @@ Các hàm điều khiển phát nhanh tác động lên instance đang active (h
 
 | Hàm API | Cú pháp | Mô tả |
 | :--- | :--- | :--- |
-| **Gán trước ID** | `instances.assign(iframeOrSelector, customId)` | Gán trước instanceId cho thẻ iframe trước khi bắt tay |
-| **Lấy phần tử Iframe** | `instances.getIframe(instanceId, key?)` | Lấy thẻ `HTMLIFrameElement` tương ứng trên Parent DOM |
-| **Lấy thông tin / State** | `instances.get(instanceId, key?)` | Lấy thông tin trạng thái media của instance |
-| **Lấy Capabilities**| `instances.capabilities(instanceId?, key?)` | Lấy ma trận tính năng hỗ trợ của instance hoặc adapter |
+| **Gắn Tag (1-N)** | `instances.tag(target, tagName, key?)` | Gắn nhãn 1-N cho CSS selector, phần tử DOM hoặc instance |
+| **Gỡ Tag** | `instances.untag(tagName, target?, key?)` | Gỡ tag khỏi target hoặc xoá hoàn toàn tag |
+| **Tra cứu theo Tag** | `instances.getByTag(tagName, key?)` | Lấy danh sách instance đang mang tag |
+| **Lấy phần tử Iframe** | `instances.getIframe(target?, key?)` | Lấy thẻ `HTMLIFrameElement` tương ứng trên Parent DOM |
+| **Lấy thông tin / State** | `instances.get(target?, key?)` | Lấy thông tin trạng thái media của instance |
+| **Lấy Capabilities**| `instances.capabilities(target?, key?)` | Lấy ma trận tính năng hỗ trợ của instance hoặc adapter |
 | **Danh sách Instance** | `instances.list(key?)` | Liệt kê tất cả các instance & adapter đang kết nối |
-| **Chế độ đa media** | `instances.multiMode(mode?, key?)` | Đọc hoặc cấu hình Multi-mode (`true`), Single-mode (`false`) hoặc Auto (`null`) |
-| **Chế độ độc quyền** | `instances.exclusive(mode?, key?)` | Đọc hoặc thiết lập phát độc quyền (`'auto'` / `instanceId` / `null`) |
 | **Quét chủ động GM** | `instances.query(key?)` | Kích hoạt quét tìm các frame đang phát ngầm qua GM Storage |
 | **Ghi chú Instance** | `instances.note(dict, key?)` | Đặt nhãn/ghi chú gợi nhớ cho các instance |
 | **Xóa Instance** | `instances.remove(instanceId, key?)` | Xóa và giải phóng instance khỏi hệ thống SRemote |

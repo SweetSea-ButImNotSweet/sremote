@@ -292,10 +292,6 @@ export interface InstanceManager {
   assignedIframeIdMap: Map<string, any>;
   iframeToAssignedIdMap: WeakMap<any, string>;
   globalEventListeners: Map<string, Set<Function>>;
-  exclusiveMode: string | null;
-  setExclusiveMode: (mode: string | null) => void;
-  multiModeConfig: boolean | null;
-  setMultiModeConfig: (mode: boolean | null) => void;
   currentActiveInstanceId: string | null;
   setCurrentActiveInstanceId: (id: string | null) => void;
   isSessionLocked: boolean;
@@ -309,16 +305,28 @@ export interface InstanceManager {
   clearDeniedOrigins: () => void;
   readonly lastAcceptedData: any;
   readonly lastStateData: any;
-  isMultiModeActive: () => boolean;
   getLatestActiveInstanceId: () => string | null;
+  tagManager: TagManager;
   broadcastToPorts: (payload: any, excludeInstanceId?: string | null) => void;
   notifyMediaCountChange: () => void;
   emitGlobalEvent: (event: string, payload?: any) => void;
   on: (event: string, handler: (payload: any) => void) => () => void;
   off: (event: string, handler?: (payload: any) => void) => void;
-  pauseOthersExcept: (activeInstanceId: string) => void;
   removeInstance: (instanceId: string, reason?: string) => void;
 }
+
+export interface TagManager {
+  tag: (target: any, tagName: string) => boolean;
+  untag: (tagName: string, target?: any) => boolean;
+  getByTag: (tagName: string) => string[];
+  getTags: (instanceId: string) => string[];
+  resolve: (target: any) => string[];
+  syncElement: (instanceId: string, el: any) => void;
+  cleanupInstance: (instanceId: string) => void;
+  listTags: () => Record<string, string[]>;
+}
+
+export declare function createTagManager(options?: { instances?: Map<string, any>; iframeToAssignedIdMap?: WeakMap<any, string> }): TagManager;
 
 export declare const LOG_LEVELS: { readonly INHERIT: -1; readonly SILENT: 0; readonly ERROR: 1; readonly INFO: 2; readonly DEBUG: 3 };
 

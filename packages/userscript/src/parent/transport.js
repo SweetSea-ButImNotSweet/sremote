@@ -28,7 +28,7 @@ export const TRANSPORT_STATE = Object.freeze({ DISCONNECTED: 'DISCONNECTED', CON
  * 4. Ping/Pong Heartbeat Sweeper & Unified DOM Scanner
  */
 export function createParentTransport({ instanceManager, isHelloInitiated = () => false, onMediaMessage = () => {}, onMediaStateChange = () => {}, onBridgeMessage = () => {} }) {
-  const { instances, assignedIframeIdMap, iframeToAssignedIdMap, isMultiModeActive, removeInstance, notifyMediaCountChange, emitGlobalEvent, pauseOthersExcept } = instanceManager;
+  const { instances, assignedIframeIdMap, iframeToAssignedIdMap, tagManager, removeInstance, notifyMediaCountChange, emitGlobalEvent } = instanceManager;
 
   const portToInstanceMap = new WeakMap(); // MessagePort -> instanceId (O(1) direct port lookup)
   const sourceWindowToInstanceMap = new WeakMap(); // Window -> instanceId
@@ -133,19 +133,6 @@ export function createParentTransport({ instanceManager, isHelloInitiated = () =
       }
     }
 
-    // Single Mode: only strictly evict older instances if explicitly forced by multiModeConfig === false
-    if (instanceManager.multiModeConfig === false && instances.size > 0) {
-      for (const [oldId, oldInst] of Array.from(instances.entries())) {
-        if (oldId !== instanceId) {
-          logger.scope('transport').log(`Forced single mode: replacing older instance ${oldId} -> ${instanceId}`);
-          try {
-            oldInst?.port?.close();
-          } catch {}
-          removeInstance(oldId, 'replaced_by_new_instance');
-        }
-      }
-    }
-
     instanceManager.setCurrentActiveInstanceId(instanceId);
 
     // O(1) Direct Port Mapping
@@ -174,9 +161,12 @@ export function createParentTransport({ instanceManager, isHelloInitiated = () =
       hasMedia: false,
     };
     instances.set(instanceId, item);
+    if (item.iframeEl) {
+      tagManager?.syncElement(instanceId, item.iframeEl);
+    }
 
     if (item.status === 'ready') {
-      flushPendingCommands(instanceId, port, isMultiModeActive);
+      flushPendingCommands(instanceId, port, tagManager?.resolve);
     }
 
     port.onmessage = e => {
@@ -229,7 +219,7 @@ export function createParentTransport({ instanceManager, isHelloInitiated = () =
           item.transportState = TRANSPORT_STATE.CONNECTED;
           item.status = 'ready';
           fsm.transitionTransport(TransportState.CONNECTED);
-          flushPendingCommands(instanceId, port, isMultiModeActive);
+          flushPendingCommands(instanceId, port, tagManager?.resolve);
         }
         if (data.state) item.state = data.state;
         if (data.mediaType) item.mediaType = data.mediaType;
@@ -271,7 +261,7 @@ export function createParentTransport({ instanceManager, isHelloInitiated = () =
         if (data.state) item.state = data.state;
         if (data.mediaType) item.mediaType = data.mediaType;
         if (data.capabilities) item.capabilities = data.capabilities;
-        flushPendingCommands(instanceId, port, isMultiModeActive);
+        flushPendingCommands(instanceId, port, tagManager?.resolve);
         notifyMediaCountChange();
         emitGlobalEvent('accept', { ...data, instanceId, event: 'accept' });
         return;
@@ -291,13 +281,6 @@ export function createParentTransport({ instanceManager, isHelloInitiated = () =
       if (lowerAction === 'play' || lowerAction === 'playing') {
         fsm.transitionMedia(MediaState.PLAYING);
         instanceManager.setCurrentActiveInstanceId(instanceId);
-        const exclusiveMode = instanceManager.exclusiveMode;
-        if (exclusiveMode === 'auto' || exclusiveMode === true) {
-          pauseOthersExcept(instanceId);
-        } else if (exclusiveMode && exclusiveMode !== instanceId) {
-          port.postMessage(packet.cmd('pause', undefined, { source: 'parent', instanceId }));
-          return;
-        }
       } else if (lowerAction === 'pause') {
         fsm.transitionMedia(MediaState.PAUSED);
       } else if (lowerAction === 'ended') {

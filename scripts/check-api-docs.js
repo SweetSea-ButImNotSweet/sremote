@@ -98,7 +98,6 @@ export function runApiDocsAudit(rootDir = defaultRootDir) {
     'passkey',
     'treatAlmostEndAsEnd',
     'trackParent',
-    'multiMode',
     'target',
     'key',
     'css',

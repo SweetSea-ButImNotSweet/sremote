@@ -295,7 +295,27 @@ export class FluentInstance {
 
   bindMetadata(meta) {
     const target = this.resolveTarget();
-    return this.client.bindMetadata(meta, typeof target === 'string' ? target : null, this.options.key);
+    return this.client.bindMetadata(meta, target, this.options.key);
+  }
+
+  /**
+   * Assign a 1-to-N tag to this target.
+   * @param {string} tagName
+   * @returns {this}
+   */
+  tag(tagName) {
+    this.client.instances.tag(this.target ?? this.resolveTarget(), tagName, this.options.key);
+    return this;
+  }
+
+  /**
+   * Remove a tag from this target.
+   * @param {string} tagName
+   * @returns {this}
+   */
+  untag(tagName) {
+    this.client.instances.untag(tagName, this.target ?? this.resolveTarget(), this.options.key);
+    return this;
   }
 
   _matchesTarget(payload) {
@@ -309,6 +329,13 @@ export class FluentInstance {
     if (typeof this.target === 'string') {
       if (this.target === instId) {
         this._resolvedInstanceId = instId;
+        return true;
+      }
+      if (Array.isArray(payload?.tags) && payload.tags.includes(this.target)) {
+        return true;
+      }
+      const tagged = this.client.instances?.getByTag?.(this.target);
+      if (Array.isArray(tagged) && tagged.some(item => item.instanceId === instId)) {
         return true;
       }
       // Late-bind: check if target is a CSS selector pointing to the DOM element with this instanceId

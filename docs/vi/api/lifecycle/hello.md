@@ -4,7 +4,7 @@ Gửi tín hiệu bắt tay (handshake) đầu tiên tới tất cả các ifram
 ## Tham số
 | Tên tham số | Kiểu dữ liệu | Mặc định | Mô tả |
 | :--- | :--- | :--- | :--- |
-| `options` | `Object` | `{}` | Tuỳ chọn cấu hình kết nối. Có các trường:<br>- `css` (`string`): Chuỗi CSS tuỳ chỉnh muốn nạp ngay từ đầu (`document-start`) vào iframe.<br>- `multiMode` (`boolean \| null`): Bật/tắt chế độ đa media.<br>- `target` (`Window`): Cửa sổ iframe nhận tín hiệu.<br>- `key` (`string`): Passkey xác thực nếu domain bị khoá. |
+| `options` | `Object` | `{}` | Tuỳ chọn cấu hình kết nối. Có các trường:<br>- `css` (`string`): Chuỗi CSS tuỳ chỉnh muốn nạp ngay từ đầu (`document-start`) vào iframe.<br>- `target` (`Window`): Cửa sổ iframe nhận tín hiệu.<br>- `key` (`string`): Passkey xác thực nếu domain bị khoá. |
 | `target` | `Window` | `null` | Cửa sổ `contentWindow` của iframe muốn gửi bắt tay trực tiếp (nếu không truyền qua `options.target`). |
 
 ## Lưu ý

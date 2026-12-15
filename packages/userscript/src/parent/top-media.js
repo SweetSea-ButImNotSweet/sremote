@@ -14,7 +14,7 @@ export function setupTopMediaTracker(instanceManager, options = {}) {
     return { destroy: () => {}, topMediaElementsMap: new Map() };
   }
 
-  const { instances, emitGlobalEvent, notifyMediaCountChange, pauseOthersExcept } = instanceManager;
+  const { instances, emitGlobalEvent, notifyMediaCountChange } = instanceManager;
   const trackedElements = new WeakSet();
   const unbindFns = new Map(); // instanceId -> unbindFunction
   const topMediaElementsMap = new Map(); // instanceId -> HTMLMediaElement
@@ -54,16 +54,16 @@ export function setupTopMediaTracker(instanceManager, options = {}) {
       mediaElement: mediaEl,
     };
 
-    if (!instanceManager.isMultiModeActive() && instances.size > 0) {
+    if (instances.size > 0) {
       for (const [oldId, oldInst] of Array.from(instances.entries())) {
         if (oldId !== customId) {
           const oldEl = oldInst?.mediaElement || oldInst?.iframeEl;
           if (mediaEl && oldEl && (oldEl === mediaEl || oldEl.contains?.(mediaEl) || mediaEl.contains?.(oldEl))) {
             continue;
           }
-          // Only replace if the old instance was a detached top-media DOM node
+          // Replace stale disconnected top-media DOM node
           if (oldInst?.isTopMedia && oldEl && !oldEl.isConnected) {
-            logger.log(`%c[SRemote:lifecycle] Replacing stale disconnected top-media in Single Mode: ${oldId} -> ${customId}`, 'color: #f59e0b;');
+            logger.log(`%c[SRemote:lifecycle] Replacing stale disconnected top-media: ${oldId} -> ${customId}`, 'color: #f59e0b;');
             instanceManager.removeInstance(oldId, 'replaced_by_new_instance');
           }
         }
@@ -72,7 +72,8 @@ export function setupTopMediaTracker(instanceManager, options = {}) {
 
     instances.set(customId, instanceInfo);
     topMediaElementsMap.set(customId, mediaEl);
-    if (!instanceManager.isMultiModeActive() || !instanceManager.currentActiveInstanceId) {
+    instanceManager.tagManager?.syncElement(customId, mediaEl);
+    if (!instanceManager.currentActiveInstanceId) {
       instanceManager.setCurrentActiveInstanceId(customId);
     }
 
@@ -107,9 +108,6 @@ export function setupTopMediaTracker(instanceManager, options = {}) {
         if (evtName === 'play' || evtName === 'playing') {
           if (dom.hasSource(mediaEl)) {
             instanceManager.setCurrentActiveInstanceId(customId);
-            if (instanceManager.exclusiveMode === 'auto') {
-              pauseOthersExcept(customId);
-            }
           }
         }
 

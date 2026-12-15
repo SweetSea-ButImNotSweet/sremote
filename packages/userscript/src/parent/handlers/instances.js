@@ -4,7 +4,15 @@ import { capabilities, state } from '@sremote/shared';
  * Creates instances domain handlers for parent API.
  */
 export function createInstancesHandlers({ instanceManager, transportManager = null, validateDomainAccess, logger }) {
-  const { instances, assignedIframeIdMap, iframeToAssignedIdMap, isMultiModeActive, pauseOthersExcept } = instanceManager;
+  const { instances, assignedIframeIdMap, tagManager } = instanceManager;
+
+  const resolveFirstId = target => {
+    if (!target) {
+      return instanceManager.currentActiveInstanceId || (instances.size === 1 ? Array.from(instances.keys())[0] : null);
+    }
+    const matched = tagManager?.resolve(target) || [];
+    return matched[0] || (typeof target === 'string' && instances.has(target) ? target : null);
+  };
 
   const removeInstance = (instanceId, key) => {
     if (!validateDomainAccess(key)) {
@@ -23,43 +31,65 @@ export function createInstancesHandlers({ instanceManager, transportManager = nu
     return false;
   };
 
-  const assignIframeId = (iframeOrSelector, customId) => {
-    if (!customId || typeof customId !== 'string') return false;
-    let el = null;
-    if (typeof iframeOrSelector === 'string') {
-      el = document.querySelector(iframeOrSelector);
-    } else if (iframeOrSelector?.nodeType === 1 && iframeOrSelector?.tagName === 'IFRAME') {
-      el = iframeOrSelector;
+  const tagInstance = (target, tagName, key) => {
+    if (!validateDomainAccess(key)) {
+      logger.scope('auth').error('Blocked tag()! Valid Passkey is required.');
+      return false;
     }
-    if (!el) return false;
-    const cleanId = customId.trim();
-    el.setAttribute('data-sremote-id', cleanId);
-    assignedIframeIdMap.set(cleanId, el);
-    iframeToAssignedIdMap.set(el, cleanId);
-    logger.scope('assignId').log(`Pre-assigned instance ID '${cleanId}' to iframe element`, el);
-    return true;
+    return Boolean(tagManager?.tag(target, tagName));
   };
 
-  const getIframeElement = (instanceId, key) => {
+  const untagInstance = (tagName, target = null, key = null) => {
+    if (!validateDomainAccess(key)) {
+      logger.scope('auth').error('Blocked untag()! Valid Passkey is required.');
+      return false;
+    }
+    return Boolean(tagManager?.untag(tagName, target));
+  };
+
+  const getByTag = (tagName, key) => {
+    if (!validateDomainAccess(key)) {
+      logger.scope('auth').error('Blocked getByTag()! Valid Passkey is required.');
+      return [];
+    }
+    const ids = tagManager?.getByTag(tagName) || [];
+    return ids
+      .map(id => {
+        const info = instances.get(id);
+        if (!info) return null;
+        return {
+          instanceId: id,
+          location: info.location,
+          origin: info.origin,
+          note: info.note || '',
+          tags: tagManager?.getTags(id) || [],
+          mediaType: info.mediaType,
+          capabilities: info.capabilities || null,
+          state: info.state,
+          status: info.status || 'ready',
+        };
+      })
+      .filter(Boolean);
+  };
+
+  const getIframeElement = (target, key) => {
     if (!validateDomainAccess(key)) {
       logger.scope('auth').error('Blocked getIframe()! Valid Passkey is required.');
       return null;
     }
+    const instanceId = resolveFirstId(target);
     if (!instanceId) return null;
     const inst = instances.get(instanceId);
     if (inst?.iframeEl?.isConnected) return inst.iframeEl;
     return assignedIframeIdMap.get(instanceId) || null;
   };
 
-  const getStatus = (instanceId, key) => {
+  const getStatus = (target, key) => {
     if (!validateDomainAccess(key)) {
       logger.scope('auth').error('Blocked status()! Valid Passkey is required.');
       return null;
     }
-    let targetId = instanceId;
-    if (!targetId) {
-      targetId = instanceManager.currentActiveInstanceId || (instances.size === 1 ? Array.from(instances.keys())[0] : null);
-    }
+    const targetId = resolveFirstId(target);
 
     if (targetId && instances.has(targetId)) {
       const inst = instances.get(targetId);
@@ -71,15 +101,12 @@ export function createInstancesHandlers({ instanceManager, transportManager = nu
     return null;
   };
 
-  const getCapabilities = (instanceId, key) => {
+  const getCapabilities = (target, key) => {
     if (!validateDomainAccess(key)) {
       logger.scope('auth').error('Blocked capabilities()! Valid Passkey is required.');
       return null;
     }
-    let targetId = instanceId;
-    if (!targetId) {
-      targetId = instanceManager.currentActiveInstanceId || (instances.size === 1 ? Array.from(instances.keys())[0] : null);
-    }
+    const targetId = resolveFirstId(target);
     if (targetId && instances.has(targetId)) {
       const inst = instances.get(targetId);
       if (inst.isTopMedia && inst.mediaElement) {
@@ -124,37 +151,13 @@ export function createInstancesHandlers({ instanceManager, transportManager = nu
       location: info.location,
       origin: info.origin,
       note: info.note || '',
+      tags: tagManager?.getTags(id) || [],
       mediaType: info.mediaType,
       capabilities: info.capabilities || null,
       state: info.state,
       status: info.status || 'ready',
     }));
     return result;
-  };
-
-  const multiMode = (mode, key) => {
-    if (!validateDomainAccess(key)) {
-      logger.scope('auth').error('Blocked multiMode()! Valid Passkey is required.');
-      return false;
-    }
-    if (mode !== undefined && (typeof mode === 'boolean' || mode === null)) {
-      instanceManager.setMultiModeConfig(mode);
-    }
-    return isMultiModeActive();
-  };
-
-  const exclusive = (mode, key) => {
-    if (!validateDomainAccess(key)) {
-      logger.scope('auth').error('Blocked exclusive()! Valid Passkey is required.');
-      return null;
-    }
-    if (mode !== undefined) {
-      instanceManager.setExclusiveMode(mode);
-      if (mode && mode !== 'auto' && instances.has(mode)) {
-        pauseOthersExcept(mode);
-      }
-    }
-    return instanceManager.exclusiveMode ?? null;
   };
 
   const annotateInstances = (notesDict, key) => {
@@ -216,13 +219,13 @@ export function createInstancesHandlers({ instanceManager, transportManager = nu
   };
 
   return {
-    assignIframeId,
+    tagInstance,
+    untagInstance,
+    getByTag,
     getIframeElement,
     getStatus,
     getCapabilities,
     listInstances,
-    multiMode,
-    exclusive,
     annotateInstances,
     queryInstances,
     getQualities,
