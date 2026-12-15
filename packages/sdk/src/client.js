@@ -919,7 +919,7 @@ export function createSRemote(options) {
 }
 
 // Default singleton client instance
-export const clientSingleton = new SRemoteClient();
+const clientSingleton = new SRemoteClient();
 
 /**
  * Callable SRemote entrypoint and singleton client.

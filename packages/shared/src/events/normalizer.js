@@ -6,7 +6,7 @@ let eventSequence = 0;
  * Generates a monotonically increasing event provenance ID.
  * @returns {number}
  */
-export function nextEventId() {
+function nextEventId() {
   eventSequence += 1;
   return eventSequence;
 }

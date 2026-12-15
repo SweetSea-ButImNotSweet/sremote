@@ -42,6 +42,6 @@
   "homepage": "https://github.com/SweetSea-ButImNotSweet/sremote#readme",
   "bugs": { "url": "https://github.com/SweetSea-ButImNotSweet/sremote/issues" },
   "license": "LGPL-3.0",
-  "peerDependencies": { "@sremote/sdk": ">=3.0.0" },
-  "devDependencies": { "@sremote/sdk": "^3.0.0", "@sremote/shared": "*" }
+  "peerDependencies": { "@sremote/sdk": "^5.0.0" },
+  "devDependencies": { "@sremote/sdk": "^5.0.0", "@sremote/shared": "*" }
 }

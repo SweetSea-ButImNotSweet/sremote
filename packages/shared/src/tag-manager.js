@@ -69,7 +69,7 @@ export function createTagManager(options = {}) {
   }
 
   function addPendingTag(el, cleanTag) {
-    if (!el || el.nodeType !== 1) return false;
+    if (el?.nodeType !== 1) return false;
     let set = pendingElements.get(el);
     if (!set) {
       set = new Set();

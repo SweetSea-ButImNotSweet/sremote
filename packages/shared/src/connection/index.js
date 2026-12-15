@@ -157,7 +157,3 @@ export class ConnectionManager {
     this.fsm.transitionTransport(TransportState.TERMINATED);
   }
 }
-
-export function createConnectionManager(options) {
-  return new ConnectionManager(options);
-}

@@ -10,7 +10,7 @@ const mediaProto = typeof HTMLMediaElement !== 'undefined' ? HTMLMediaElement.pr
 /**
  * Standard media element prototype property descriptors cache
  */
-export const nativeMediaDescriptors = {
+const nativeMediaDescriptors = {
   play: typeof mediaProto?.play === 'function' ? mediaProto.play : null,
   pause: typeof mediaProto?.pause === 'function' ? mediaProto.pause : null,
   currentTime: mediaProto && typeof Object.getOwnPropertyDescriptor === 'function' ? Object.getOwnPropertyDescriptor(mediaProto, 'currentTime') : null,

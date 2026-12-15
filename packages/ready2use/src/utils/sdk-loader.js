@@ -3,7 +3,7 @@
  */
 const loadedScripts = new Map();
 
-export function loadScript(src) {
+function loadScript(src) {
   if (typeof window === 'undefined') return Promise.reject(new Error('Window is not available'));
   if (loadedScripts.has(src)) return loadedScripts.get(src);
 

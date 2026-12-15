@@ -1,4 +1,4 @@
-export const I18N = {
+const I18N = {
   vi: {
     dialogTitle: 'SRemote: Quyền điều khiển media',
     dialogText: 'Trang này yêu cầu quyền điều khiển video/âm thanh trong iframe thông qua SRemote.',

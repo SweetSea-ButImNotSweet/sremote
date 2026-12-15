@@ -21,7 +21,7 @@ export function setMediaDiagnostics(media, patch) {
  * @param {HTMLMediaElement|Object} media
  * @returns {{ isBuffering: boolean, isStalled: boolean, autoplayBlocked: boolean }}
  */
-export function getMediaDiagnostics(media) {
+function getMediaDiagnostics(media) {
   const defaults = { isBuffering: false, isStalled: false, autoplayBlocked: false };
   if (!media || typeof media !== 'object') return defaults;
   try {

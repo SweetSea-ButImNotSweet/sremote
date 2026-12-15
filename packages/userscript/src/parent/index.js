@@ -241,8 +241,8 @@ export function initParentController() {
     if (resolvedIds.length > 1) {
       logger.scope('action').log(`(Userscript) Fan-out '${canonical}' to ${resolvedIds.length} targets`, { targetInput, resolvedIds });
       const results = await Promise.all(resolvedIds.map(id => executeSingleTarget(canonical, value, id, instances.get(id))));
-      const firstError = results.find(r => r && r.ok === false);
-      if (firstError && results.every(r => r && r.ok === false)) return firstError;
+      const firstError = results.find(r => r?.ok === false);
+      if (firstError && results.every(r => r?.ok === false)) return firstError;
       return ok(true, { count: resolvedIds.length, targets: resolvedIds, action: canonical, results });
     }
 

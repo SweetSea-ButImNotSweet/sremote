@@ -50,7 +50,7 @@ export function getIframeCapabilities(targetMedia, activeMedia, resolveActiveMed
 /**
  * Binds metadata to MediaSession and internal mocks.
  */
-export function handleBindMetadata({ metadata, sendMediaSessionState } = {}) {
+function handleBindMetadata({ metadata, sendMediaSessionState } = {}) {
   if (!metadata || typeof metadata !== 'object') return;
   const artwork = Array.isArray(metadata.artwork) ? metadata.artwork.filter(a => a?.src) : [];
   const metaObj = { title: metadata.title || '', artist: metadata.artist || '', album: metadata.album || '', artwork };

@@ -2,7 +2,8 @@
 export * from './client.js';
 export { default } from './client.js';
 export { showInstallModal } from './ui/install-modal.js';
+export { SREMOTE_EVENTS, SREMOTE_ACTIONS, MEDIA_EVENTS, ERROR_CODE } from '@sremote/shared';
 
-// Subpath Re-exports (also available via '@sremote/sdk/fluent' and '@sremote/sdk/drivers')
+// Internal barrel re-exports bundled into dist/index.mjs
 export * from './fluent/index.js';
 export * from './drivers/index.js';

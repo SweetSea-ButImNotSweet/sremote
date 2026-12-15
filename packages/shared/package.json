@@ -10,8 +10,6 @@
     "./public": { "types": "./src/index.d.ts", "default": "./src/public.js" },
     "./internal": { "types": "./src/index.d.ts", "default": "./src/internal.js" },
     "./css/*": "./src/css/*",
-    "./src/css/*": "./src/css/*",
-    "./src/*": "./src/*",
-    "./*": "./*"
+    "./src/css/*": "./src/css/*"
   }
 }

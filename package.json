@@ -25,6 +25,7 @@
     "lint:fix": "eslint --fix .",
     "format": "biome format --write .",
     "check:docs": "node scripts/check-api-docs.js",
+    "check:dead": "node scripts/check-dead-code.mjs",
     "knip": "knip",
     "docs:dev": "vitepress dev docs",
     "docs:build": "vitepress build docs",

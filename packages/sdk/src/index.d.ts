@@ -662,5 +662,3 @@ export declare class MediaSessionDriver {
   isEligible(): boolean;
   [key: string]: any;
 }
-
-export { BridgeDriver as UserscriptDriver };

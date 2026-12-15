@@ -1,6 +1,6 @@
 import { logger, pageWindow } from '../config.js';
 
-export class MockMediaMetadata {
+class MockMediaMetadata {
   constructor(init = {}) {
     this.title = init.title || '';
     this.artist = init.artist || '';
@@ -15,7 +15,7 @@ if (typeof MediaMetadata === 'undefined') {
   } catch {}
 }
 
-export class MockMediaSession {
+class MockMediaSession {
   constructor() {
     this.metadata = null;
     this.playbackState = 'none';

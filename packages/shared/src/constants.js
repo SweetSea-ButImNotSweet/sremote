@@ -16,5 +16,3 @@ export const SREMOTE_EVENTS = Object.freeze({
  * Canonical SRemote action identifiers derived from ACTION_REGISTRY.
  */
 export const SREMOTE_ACTIONS = Object.freeze(Object.fromEntries(Object.keys(ACTION_REGISTRY).map(id => [toUpperSnake(id), id])));
-
-export const constants = { ACTIONS: SREMOTE_ACTIONS, EVENTS: SREMOTE_EVENTS };

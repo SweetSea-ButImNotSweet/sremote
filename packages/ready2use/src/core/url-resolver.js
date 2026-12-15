@@ -20,7 +20,7 @@ function parseTimeParam(val) {
  * Platform matchers table.
  * Each entry specifies a matcher regex and an options parser function.
  */
-export const URL_RESOLVER_RULES = [
+const URL_RESOLVER_RULES = [
   // 1. YouTube
   {
     provider: 'youtube',

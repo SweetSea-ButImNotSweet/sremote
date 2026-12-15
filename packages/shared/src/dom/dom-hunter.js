@@ -9,7 +9,7 @@ import { resolveMediaElement } from '../actions/action-engine.js';
  * @param {Object} [options] - Validation options
  * @returns {HTMLMediaElement[]}
  */
-export function queryMediaDeep(root = typeof document !== 'undefined' ? document : null, visitedRoots = new Set(), options = {}) {
+function queryMediaDeep(root = typeof document !== 'undefined' ? document : null, visitedRoots = new Set(), options = {}) {
   const list = [];
   try {
     if (!root || visitedRoots.has(root)) return list;
@@ -84,7 +84,7 @@ export function findAllMedia(options = {}) {
  * @param {Document} [options.doc] - Document root
  * @returns {{ disconnect: () => void, scanNow: () => HTMLMediaElement[] }}
  */
-export function createMediaWatcher(onMediaAdded, options = {}) {
+function createMediaWatcher(onMediaAdded, options = {}) {
   if (typeof document === 'undefined') {
     return { disconnect: () => {}, scanNow: () => [] };
   }
@@ -173,4 +173,4 @@ export function createMediaWatcher(onMediaAdded, options = {}) {
   };
 }
 
-export const dom = { resolve: resolveMediaElement, query: queryMediaDeep, findAll: findAllMedia, watch: createMediaWatcher, isValid: isValidMedia, hasSource: hasMediaSource };
+export const dom = { resolve: resolveMediaElement, findAll: findAllMedia, watch: createMediaWatcher, isValid: isValidMedia, hasSource: hasMediaSource };

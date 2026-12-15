@@ -13,7 +13,7 @@ const sessionAllowedParents = new Set();
 const allowedOriginPairsInSession = new Set();
 const deniedOriginPairsInSession = new Set();
 
-export function getOriginPairKey(parentOrigin, iframeOrigin) {
+function getOriginPairKey(parentOrigin, iframeOrigin) {
   const normParent = normalizeOrigin(parentOrigin) || '*';
   const normIframe = normalizeOrigin(iframeOrigin) || '*';
   return `${normParent}::${normIframe}`;

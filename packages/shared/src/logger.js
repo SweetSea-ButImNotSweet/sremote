@@ -70,7 +70,7 @@ export function getGlobalLogLevel() {
  * @param {number} [defaultLevel=LOG_LEVELS.ERROR] - Fallback level
  * @returns {number}
  */
-export function resolveLogLevel(localLevel = undefined, defaultLevel = LOG_LEVELS.ERROR) {
+function resolveLogLevel(localLevel = undefined, defaultLevel = LOG_LEVELS.ERROR) {
   const globalLevel = getGlobalLogLevel();
   if (globalLevel !== null && globalLevel !== LOG_LEVELS.INHERIT) {
     return globalLevel;
@@ -217,10 +217,10 @@ export function createLogger(options = {}) {
 
 // Global default logger
 export const defaultLogger = createLogger({ prefix: 'core', defaultLevel: LOG_LEVELS.ERROR });
-export const console_log = (...args) => defaultLogger.log(...args);
-export const console_debug = (...args) => defaultLogger.debug(...args);
-export const console_warn = (...args) => defaultLogger.warn(...args);
-export const console_error = (...args) => defaultLogger.error(...args);
+const console_log = (...args) => defaultLogger.log(...args);
+const console_debug = (...args) => defaultLogger.debug(...args);
+const console_warn = (...args) => defaultLogger.warn(...args);
+const console_error = (...args) => defaultLogger.error(...args);
 
 export const logger = {
   create: createLogger,

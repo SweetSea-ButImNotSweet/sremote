@@ -7,7 +7,7 @@
 import { wrapAdapter, runInActionScope, setMediaDiagnostics } from '../events/index.js';
 import { ERROR_CODE, ok, fail } from '../protocol/result.js';
 import { ACTION_REGISTRY, resolveActionId, getActionDef } from './registry.js';
-import { ACTION_MATRIX, safePlayMedia, safePauseMedia } from './action-matrix.js';
+import { ACTION_MATRIX } from './action-matrix.js';
 
 export { ACTION_REGISTRY, ACTION_MATRIX };
 
@@ -320,8 +320,5 @@ export const actions = {
   can: canRun,
   resolve: resolveActionId,
   validate: validateAction,
-  safePlay: safePlayMedia,
-  safePause: safePauseMedia,
   wrapAdapter,
-  isAdapter: isAdapterTarget,
 };

@@ -8,8 +8,8 @@
  *   Iframe -> Parent: ACK (sent directly over the private MessagePort)
  */
 
-export const HANDSHAKE_PROTOCOL = 'sremote';
-export const HANDSHAKE_VERSION = 4;
+const HANDSHAKE_PROTOCOL = 'sremote';
+const HANDSHAKE_VERSION = 4;
 
 export const HANDSHAKE_STEPS = Object.freeze({ SYN: 'SYN', SYN_ACK: 'SYN_ACK', ACK: 'ACK', DISCOVER: 'DISCOVER', RESET: 'RESET' });
 

@@ -7,7 +7,7 @@
  */
 
 export const DEFAULT_EVENT_DIALECT = 'html5';
-export const EVENT_DIALECTS = Object.freeze(['html5', 'sremote', 'vivid']);
+const EVENT_DIALECTS = Object.freeze(['html5', 'sremote', 'vivid']);
 
 export const CANONICAL_EVENTS = Object.freeze({
   PLAY: 'play',

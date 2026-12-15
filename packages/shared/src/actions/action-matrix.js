@@ -8,7 +8,7 @@ import { getNativeMediaProp, setNativeMediaProp, callNative } from '../dom/nativ
 import { setMediaDiagnostics } from '../events/snapshot.js';
 import { ERROR_CODE, fail } from '../protocol/result.js';
 
-export const adapterPreviousVolumeMap = new WeakMap();
+const adapterPreviousVolumeMap = new WeakMap();
 
 /**
  * Safely plays a media element, recovering from ended state, unstarted videos,
@@ -16,7 +16,7 @@ export const adapterPreviousVolumeMap = new WeakMap();
  * @param {HTMLMediaElement} el
  * @returns {Promise<any>}
  */
-export async function safePlayMedia(el, options = {}) {
+async function safePlayMedia(el, options = {}) {
   if (!el) return;
   try {
     const isEnded = Boolean(el.ended);
@@ -95,7 +95,7 @@ export async function safePlayMedia(el, options = {}) {
  * Safely pauses a media element, recovering from prototype overrides.
  * @param {HTMLMediaElement} el
  */
-export function safePauseMedia(el) {
+function safePauseMedia(el) {
   if (!el) return;
   try {
     if (typeof el.pause === 'function') {

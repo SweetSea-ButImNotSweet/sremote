@@ -241,6 +241,3 @@ export class BridgeDriver {
     return this._callOptional('instances.remove', false, instanceId, this.getPasskey(key));
   }
 }
-
-// Backward-compatible alias
-export { BridgeDriver as UserscriptDriver };
