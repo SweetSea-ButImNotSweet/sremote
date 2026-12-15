@@ -1,3 +1,4 @@
+import { installApiCommands } from '@sremote/shared';
 import { FluentInstance } from './instance.js';
 
 /**
@@ -157,89 +158,13 @@ export class FluentGroupInstance {
     return this._chain.finally(onFinally);
   }
 
-  // --- Broadcast Playback Controls ---
-  play() {
-    return this._enqueue('play');
-  }
-
-  pause() {
-    return this._enqueue('pause');
-  }
-
-  toggle() {
-    return this._enqueue('toggle');
-  }
-
-  stop() {
-    return this._enqueue('stop');
-  }
-
-  seek(offset) {
-    return this._enqueue('seek', offset);
-  }
-
-  seekTo(time) {
-    return this._enqueue('seekTo', time);
-  }
-
-  volume(val) {
-    return this._enqueue('volume', val);
-  }
-
-  mute(val = true) {
-    return this._enqueue('mute', val);
-  }
-
-  speed(rate) {
-    return this._enqueue('speed', rate);
-  }
-
-  pip(enable = true) {
-    return this._enqueue('pip', enable);
-  }
-
+  // --- Broadcast Playback Controls (Generated from API_SPEC below, except fullscreen/exitFullscreen) ---
   fullscreen(enable = true) {
     return this._enqueue('fullscreen', enable);
   }
 
   exitFullscreen() {
     return this._enqueue('exitFullscreen');
-  }
-
-  seekToLive() {
-    return this._enqueue('seekToLive');
-  }
-
-  load(source) {
-    return this._enqueue('load', source);
-  }
-
-  quality(level) {
-    return this._enqueue('quality', level);
-  }
-
-  subtitle(track) {
-    return this._enqueue('subtitle', track);
-  }
-
-  shuffle(enable = true) {
-    return this._enqueue('shuffle', enable);
-  }
-
-  repeat(mode = true) {
-    return this._enqueue('repeat', mode);
-  }
-
-  next() {
-    return this._enqueue('next');
-  }
-
-  previous() {
-    return this._enqueue('previous');
-  }
-
-  swap(urlOrOptions) {
-    return this._enqueue('swap', urlOrOptions);
   }
 
   /**
@@ -283,3 +208,11 @@ export class FluentGroupInstance {
     });
   }
 }
+
+installApiCommands(
+  FluentGroupInstance.prototype,
+  function (action, value) {
+    return this._enqueue(action, value);
+  },
+  { exclude: ['fullscreen', 'requestFullscreen', 'exitFullscreen'] },
+);

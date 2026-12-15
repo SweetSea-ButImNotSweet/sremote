@@ -1,3 +1,4 @@
+import { ok } from '@sremote/shared';
 import { IframeStyleEngine } from './style-engine.js';
 import { getVideoState, getIframeCapabilities } from './controller.js';
 
@@ -26,14 +27,14 @@ export function createRpcRegistry(options) {
   customRpcActions.set('setIframeCSS', async params => {
     const css = params?.css || '';
     IframeStyleEngine.setDynamicCSS(css);
-    return { success: true, css: IframeStyleEngine.getDynamicCSS() };
+    return ok({ css: IframeStyleEngine.getDynamicCSS() });
   });
 
-  customRpcActions.set('getIframeCSS', async () => ({ success: true, css: IframeStyleEngine.getDynamicCSS() }));
+  customRpcActions.set('getIframeCSS', async () => ok({ css: IframeStyleEngine.getDynamicCSS() }));
 
   customRpcActions.set('removeIframeCSS', async () => {
     IframeStyleEngine.removeDynamicCSS();
-    return { success: true };
+    return ok(true);
   });
 
   return {

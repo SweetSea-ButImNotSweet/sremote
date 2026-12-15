@@ -35,15 +35,15 @@ test('PACKET_TYPE includes CONTROL and all packet builders round-trip cleanly', 
   assert.deepEqual(parsedCtrl?.payload, { reason: 'cleanup' });
 });
 
-test('packet.parse normalizes legacy ACK payload shapes and rejects bare non-envelope objects', () => {
-  const legacyAckEnvelope = {
+test('packet.parse enforces strict ActionResult on ACK payloads and rejects bare non-envelope objects', () => {
+  const strictAckEnvelope = {
     id: 'cmd_9',
     type: PACKET_TYPE.COMMAND_ACK,
     action: 'command_ack',
-    payload: { success: false, error: 'NO_MEDIA_FOUND', message: 'Missing element' },
+    payload: fail(ERROR_CODE.NO_MEDIA_FOUND, 'Missing element'),
     meta: { source: 'iframe', timestamp: Date.now() },
   };
-  const parsed = packet.parse(legacyAckEnvelope);
+  const parsed = packet.parse(strictAckEnvelope);
   assert.equal(parsed?.payload.ok, false);
   assert.equal(parsed?.payload.error?.code, 'NO_MEDIA_FOUND');
   assert.equal(parsed?.payload.error?.message, 'Missing element');

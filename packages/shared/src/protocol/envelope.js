@@ -7,7 +7,7 @@
  */
 
 import { isHandshakePacket } from './handshake-contract.js';
-import { toActionResult } from './result.js';
+import { ensureActionResult } from './result.js';
 import { resolveActionId } from '../actions/registry.js';
 
 export const PACKET_TYPE = Object.freeze({
@@ -37,7 +37,7 @@ function normalizePayloadByType(type, payload) {
   }
 
   if (type === PACKET_TYPE.COMMAND_ACK || type === PACKET_TYPE.RPC_RESPONSE) {
-    return toActionResult(payload);
+    return ensureActionResult(payload);
   }
 
   return payload !== undefined ? payload : null;
@@ -81,7 +81,7 @@ function createAck(cmdId, result, meta = {}) {
     type: PACKET_TYPE.COMMAND_ACK,
     action: 'command_ack',
     id: cmdId,
-    payload: toActionResult(result),
+    payload: ensureActionResult(result),
     meta,
   });
 }
@@ -95,7 +95,7 @@ function createRpcRes(rpcId, result, meta = {}) {
     type: PACKET_TYPE.RPC_RESPONSE,
     action: 'rpc_response',
     id: rpcId,
-    payload: toActionResult(result),
+    payload: ensureActionResult(result),
     meta,
   });
 }

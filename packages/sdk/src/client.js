@@ -19,6 +19,7 @@ import {
   normalizeDialect,
   createCanonicalEventBus,
   normalizeIngressEvent,
+  installApiCommands,
 } from '@sremote/shared';
 
 export class SRemoteClient {
@@ -282,7 +283,11 @@ export class SRemoteClient {
       try {
         item.run();
       } catch (err) {
-        item.reject(err);
+        if (typeof item.failResolve === 'function') {
+          item.failResolve(err);
+        } else {
+          item.reject(err);
+        }
       }
     }
   }
@@ -414,11 +419,12 @@ export class SRemoteClient {
       this.logger.debug(`[Auto-Queue] Enqueuing '${actionKey}' while connecting...`);
       return new Promise((resolve, reject) => {
         const queueTimeout = this.options.queueTimeout || Math.max(10000, (this.options.timeout || 2000) * 2);
+        const failResolve = (code, err) => resolve(fail(code, String(err?.message || err), { action: actionKey }));
         const timeoutTimer = setTimeout(() => {
           const idx = this._commandQueue.findIndex(q => q.timer === timeoutTimer);
           if (idx !== -1) {
             this._commandQueue.splice(idx, 1);
-            reject(new Error(`[SRemote:SDK] Command '${actionKey}' timed out waiting for connection.`));
+            resolve(fail(ERROR_CODE.TIMEOUT, `Command '${actionKey}' timed out waiting for connection.`, { action: actionKey }));
           }
         }, queueTimeout);
 
@@ -426,13 +432,14 @@ export class SRemoteClient {
           timer: timeoutTimer,
           run: () => {
             clearTimeout(timeoutTimer);
-            this.execute(actionKey, payload, context).then(resolve, reject);
+            this.execute(actionKey, payload, context).then(resolve, err => failResolve(ERROR_CODE.COMMAND_FAILED, err));
           },
+          failResolve: err => failResolve(ERROR_CODE.DISCONNECTED, err),
           reject,
         });
 
         // Trigger connection if not already in flight
-        this.ready().catch(reject);
+        this.ready().catch(err => failResolve(ERROR_CODE.DISCONNECTED, err));
       });
     }
 
@@ -444,7 +451,7 @@ export class SRemoteClient {
       const resolved = this.getDriverForTarget(targetOrId);
       if (!resolved?.driver) {
         this.logger.error(`No active driver available to execute ${actionKey}()`);
-        throw new Error(`[SRemote:SDK] No active driver available to execute ${actionKey}()`);
+        return fail(ERROR_CODE.NO_MEDIA_FOUND, `No active driver available to execute ${actionKey}()`, { action: actionKey });
       }
 
       driver = resolved.driver;
@@ -531,46 +538,7 @@ export class SRemoteClient {
     return new FluentGroupInstance(this, selector, options);
   }
 
-  // --- Pure Root Playback Controls (Targets default/active instance) ---
-  async play() {
-    return this._interact('play');
-  }
-
-  async pause() {
-    return this._interact('pause');
-  }
-
-  async toggle() {
-    return this._interact('toggle');
-  }
-
-  async stop() {
-    return this._interact('stop');
-  }
-
-  async seek(offset) {
-    return this._interact('seek', offset);
-  }
-
-  async seekTo(time) {
-    return this._interact('seekTo', time);
-  }
-
-  async volume(vol) {
-    return this._interact('volume', vol);
-  }
-
-  async mute(muted = true) {
-    return this._interact('mute', muted);
-  }
-
-  async speed(rate) {
-    return this._interact('speed', rate);
-  }
-
-  async pip(enable = true) {
-    return this._interact('pip', enable);
-  }
+  // --- Pure Root Playback Controls (Generated from API_SPEC in static block below) ---
 
   /**
    * Resolves a host DOM element (iframe or media container) on the parent page for fullscreen orchestration.
@@ -719,44 +687,12 @@ export class SRemoteClient {
     return next;
   }
 
-  async load(source) {
-    return this._interact('load', source);
-  }
-
-  async quality(level) {
-    return this._interact('quality', level);
-  }
-
   async getQualities() {
     return this._interact('getQualities');
   }
 
-  async subtitle(track) {
-    return this._interact('subtitle', track);
-  }
-
   async getSubtitles() {
     return this._interact('getSubtitles');
-  }
-
-  async shuffle(enable = true) {
-    return this._interact('shuffle', enable);
-  }
-
-  async repeat(mode = true) {
-    return this._interact('repeat', mode);
-  }
-
-  async next() {
-    return this._interact('next');
-  }
-
-  async previous() {
-    return this._interact('previous');
-  }
-
-  async swap(source) {
-    return this._interact('swap', source);
   }
 
   status(instanceId, key) {
@@ -969,6 +905,14 @@ export class SRemoteClient {
     return showInstallModal(options);
   }
 }
+
+installApiCommands(
+  SRemoteClient.prototype,
+  function (action, value) {
+    return this._interact(action, value);
+  },
+  { exclude: ['fullscreen', 'requestFullscreen', 'exitFullscreen', 'seekToLive'] },
+);
 
 export function createSRemote(options) {
   return new SRemoteClient(options);

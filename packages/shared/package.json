@@ -5,5 +5,13 @@
   "private": true,
   "main": "./src/index.js",
   "types": "./src/index.d.ts",
-  "exports": { ".": { "types": "./src/index.d.ts", "default": "./src/index.js" }, "./css/*": "./src/css/*", "./src/css/*": "./src/css/*", "./src/*": "./src/*", "./*": "./*" }
+  "exports": {
+    ".": { "types": "./src/index.d.ts", "default": "./src/index.js" },
+    "./public": { "types": "./src/index.d.ts", "default": "./src/public.js" },
+    "./internal": { "types": "./src/index.d.ts", "default": "./src/internal.js" },
+    "./css/*": "./src/css/*",
+    "./src/css/*": "./src/css/*",
+    "./src/*": "./src/*",
+    "./*": "./*"
+  }
 }

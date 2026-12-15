@@ -1,9 +1,8 @@
+// Public SDK Entrypoint
 export * from './client.js';
 export { default } from './client.js';
 export { showInstallModal } from './ui/install-modal.js';
-export * from './fluent/instance.js';
-export * from './fluent/group.js';
-export * from './drivers/adapter.js';
-export * from './drivers/mediasession.js';
-export * from './drivers/dom.js';
-export * from './drivers/bridge.js';
+
+// Subpath Re-exports (also available via '@sremote/sdk/fluent' and '@sremote/sdk/drivers')
+export * from './fluent/index.js';
+export * from './drivers/index.js';

@@ -1,3 +1,5 @@
+import { installApiCommands } from '@sremote/shared';
+
 /**
  * FluentInstance
  *
@@ -176,51 +178,7 @@ export class FluentInstance {
     return this._chain.finally(onFinally);
   }
 
-  // --- Pure Playback Methods (0 or 1 functional arguments only) ---
-  play() {
-    return this._enqueue('play');
-  }
-
-  pause() {
-    return this._enqueue('pause');
-  }
-
-  toggle() {
-    return this._enqueue('toggle');
-  }
-
-  stop() {
-    return this._enqueue('stop');
-  }
-
-  seek(offset) {
-    return this._enqueue('seek', offset);
-  }
-
-  seekTo(time) {
-    return this._enqueue('seekTo', time);
-  }
-
-  seekToLive() {
-    return this._enqueue('seekToLive');
-  }
-
-  volume(val) {
-    return this._enqueue('volume', val);
-  }
-
-  mute(val = true) {
-    return this._enqueue('mute', val);
-  }
-
-  speed(rate) {
-    return this._enqueue('speed', rate);
-  }
-
-  pip(enable = true) {
-    return this._enqueue('pip', enable);
-  }
-
+  // --- Pure Playback Methods (Generated from API_SPEC below, except custom fullscreen orchestration) ---
   fullscreen(enable = true) {
     return this._enqueue(() => this.client.fullscreen(enable, this.resolveTarget() ?? this.target));
   }
@@ -231,38 +189,6 @@ export class FluentInstance {
 
   exitFullscreen() {
     return this._enqueue(() => this.client.exitFullscreen(this.resolveTarget() ?? this.target));
-  }
-
-  load(source) {
-    return this._enqueue('load', source);
-  }
-
-  quality(level) {
-    return this._enqueue('quality', level);
-  }
-
-  subtitle(track) {
-    return this._enqueue('subtitle', track);
-  }
-
-  shuffle(enable = true) {
-    return this._enqueue('shuffle', enable);
-  }
-
-  repeat(mode = true) {
-    return this._enqueue('repeat', mode);
-  }
-
-  next() {
-    return this._enqueue('next');
-  }
-
-  previous() {
-    return this._enqueue('previous');
-  }
-
-  swap(urlOrOptions) {
-    return this._enqueue('swap', urlOrOptions);
   }
 
   // --- Scoped Inspection & Events ---
@@ -419,3 +345,11 @@ export class FluentInstance {
     }
   }
 }
+
+installApiCommands(
+  FluentInstance.prototype,
+  function (action, value) {
+    return this._enqueue(action, value);
+  },
+  { exclude: ['fullscreen', 'requestFullscreen', 'exitFullscreen'] },
+);

@@ -9,15 +9,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [5.0.0] - 2026-12-15
 
+### ⚠️ Migration Notice (v4.x → v5.0.0)
+v5.0.0 **drops all v4.x backward-compatibility shims**. Code migrated from v4.x without updating will break at runtime if it relies on:
+- **`res.success` / `res.result` or `try/catch` on `SRemoteClient` commands**: All actions and RPCs strictly return `ActionResult<T>` (`{ ok, data, error }`), and `SRemoteClient.execute()` settles with `fail(...)` instead of throwing (only `FluentInstance` strict mode throws on `res.ok === false`).
+- **Legacy wire packets**: Flat `sremote:*` `MessagePort` packets and `{ success, result }` ACK payloads are rejected/not coerced.
+- **Removed APIs**: `sremote.debug`, `instances.multiMode()`, `instances.exclusive()`, `instances.assign()`, `instances.getCapabilities()`, `getEventDialect()` / `setEventDialect()` (use `eventDialect(dialect?)`), and `SREMOTE_STORAGE_KEYS`.
+
 ### 💥 Breaking Changes & Unified Interaction Architecture
 - **Canonical Action Registry & Strict Validation (`@sremote/shared`)**:
   - Added `ACTION_REGISTRY` (`packages/shared/src/actions/registry.js`) as the Single Source of Truth for canonical SRemote action IDs, `aliases`, `html5Aliases`, data-driven `adapterMethods` / `polyfillRequires`, and strict `validate()` rules returning `INVALID_ARGUMENT` on invalid inputs.
   - Derived `SREMOTE_ACTIONS` directly from `ACTION_REGISTRY`, removed obsolete `SREMOTE_STORAGE_KEYS`, and aligned `API_SPEC` / `buildSRemoteApi` onto canonical action IDs.
   - Consolidated `action-engine.js` exports onto the `actions` namespace (`{ run, can, resolve, validate, safePlay, safePause, wrapAdapter, isAdapter }`).
 - **Strict `ActionResult<T>` & Unified Protocol Envelope (`@sremote/shared`, `@sremote/userscript`, `@sremote/sdk`)**:
-  - Introduced `ERROR_CODE`, `ok()`, and `fail()` (`packages/shared/src/protocol/result.js`), standardizing action and wire responses to `{ ok, data, error: { code, message } | null, ... }`.
+  - Introduced `ERROR_CODE`, `ok()`, `fail()`, `isActionResult()`, and internal `ensureActionResult()` (`packages/shared/src/protocol/result.js`), strictly enforcing `{ ok, data, error: { code, message } | null, ... }` across all drivers, `SRemoteClient.execute()`, and `@sremote/userscript` RPC handlers (removing legacy `{ success, result }` coercion, `toActionResult()`, and raw `throw`/`reject` command failures).
   - Consolidated `envelope.js` onto `PACKET_TYPE` (with new `PACKET_TYPE.CONTROL`) and the `packet` namespace (`{ create, parse, cmd, ack, rpcReq, rpcRes, control, event }`), removing legacy `sremote:*` flat MessagePort packets and duplicate aliases.
-  - Added unified `_interact()` pipeline in `SRemoteClient`, removed local action-mapping switches in `AdapterDriver` / `DomDriver`, and fixed `BridgeDriver` routing (`speed` instead of nonexistent `rate`).
+  - Added unified `_interact()` pipeline in `SRemoteClient`, removed local action-mapping switches in `AdapterDriver` / `DomDriver`, and fixed `BridgeDriver` routing (`speed` instead of nonexistent `rate`) with `ensureActionResult()` normalization.
+- **Public vs. Internal Entrypoints & `API_SPEC` Codegen (`@sremote/shared`, `@sremote/sdk`)**:
+  - Separated `@sremote/shared/public` and `@sremote/shared/internal` subpath exports, and added `@sremote/sdk/drivers` and `@sremote/sdk/fluent` subpath exports.
+  - Added `installApiCommands()` (`packages/shared/src/api/builder.js`) so `SRemoteClient`, `FluentInstance`, and `FluentGroupInstance` derive root playback methods from `API_SPEC.rootMethods` as a single source of truth.
 - **Public API Simplification & `.debug` Removal**:
   - Consolidated `get/set` dialect methods into `eventDialect(dialect?)` and removed duplicate `instances.getCapabilities()`.
   - Removed the `sremote.debug` namespace, `ENABLE_DEBUG_API` / `__DEBUG_BYPASS__`, and `parent-debug.js` / `iframe-debug.js` across `@sremote/userscript`, `@sremote/sdk`, `@sremote/shared`, and API docs (retaining `sremote.logLevel`).

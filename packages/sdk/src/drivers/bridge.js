@@ -1,5 +1,5 @@
 import { isNativeSRemoteInstance } from '../guard.js';
-import { actions, ERROR_CODE, ok, fail } from '@sremote/shared';
+import { actions, ERROR_CODE, fail, ensureActionResult } from '@sremote/shared';
 
 const BRIDGE_ACTION_ROUTES = Object.freeze({
   play: { method: 'play', hasPayload: false, required: true },
@@ -30,27 +30,7 @@ const BRIDGE_ACTION_ROUTES = Object.freeze({
   swap: { method: 'swap', hasPayload: true, required: false, defaultVal: undefined },
 });
 
-function normalizeBridgeResponse(raw, action, instanceId) {
-  if (raw && typeof raw === 'object' && typeof raw.ok === 'boolean' && 'error' in raw) {
-    return { action, ...(instanceId ? { instanceId } : {}), ...raw };
-  }
-  if (raw && typeof raw === 'object' && ('success' in raw || 'error' in raw)) {
-    const isOk = raw.success !== false && !raw.error;
-    const extra = {
-      action: raw.action || action,
-      ...(raw.instanceId !== undefined ? { instanceId: raw.instanceId } : instanceId ? { instanceId } : {}),
-      ...(raw.state !== undefined ? { state: raw.state } : {}),
-    };
-    if (isOk) {
-      return ok(raw.data !== undefined ? raw.data : raw.result !== undefined ? raw.result : true, extra);
-    }
-    return fail(raw.error || ERROR_CODE.COMMAND_FAILED, raw.message || String(raw.error || 'Bridge command failed'), extra);
-  }
-  if (raw === false) {
-    return fail(ERROR_CODE.UNSUPPORTED_ACTION, `Host bridge did not handle '${action}'`, { action, ...(instanceId ? { instanceId } : {}) });
-  }
-  return ok(raw === undefined ? true : raw, { action, ...(instanceId ? { instanceId } : {}) });
-}
+// Boundary enforcement is delegated to @sremote/shared ensureActionResult()
 
 /**
  * BridgeDriver (Extensible Host Bridge)
@@ -162,21 +142,35 @@ export class BridgeDriver {
     const canonical = actions.resolve(actionName) || String(actionName || '');
     const route = BRIDGE_ACTION_ROUTES[canonical];
 
-    let rawResult;
-    if (!route) {
-      rawResult = await this._callOptional(canonical, undefined, payload, instanceId, passkey);
-    } else if (route.hasPayload) {
-      const arg = 'fixedPayload' in route ? route.fixedPayload : payload;
-      rawResult = route.required
-        ? await this._callRequired(route.method, arg, instanceId, passkey)
-        : await this._callOptional(route.method, route.defaultVal, arg, instanceId, passkey);
-    } else {
-      rawResult = route.required
-        ? await this._callRequired(route.method, instanceId, passkey)
-        : await this._callOptional(route.method, route.defaultVal, instanceId, passkey);
-    }
+    try {
+      let rawResult;
+      if (!route) {
+        rawResult = await this._callOptional(canonical, undefined, payload, instanceId, passkey);
+      } else if (route.hasPayload) {
+        const arg = 'fixedPayload' in route ? route.fixedPayload : payload;
+        rawResult = route.required
+          ? await this._callRequired(route.method, arg, instanceId, passkey)
+          : await this._callOptional(route.method, route.defaultVal, arg, instanceId, passkey);
+      } else {
+        rawResult = route.required
+          ? await this._callRequired(route.method, instanceId, passkey)
+          : await this._callOptional(route.method, route.defaultVal, instanceId, passkey);
+      }
 
-    return normalizeBridgeResponse(rawResult, canonical, instanceId);
+      return ensureActionResult(
+        rawResult,
+        { action: canonical, ...(instanceId ? { instanceId } : {}) },
+        {
+          undefinedValue: true,
+          falseCode: ERROR_CODE.UNSUPPORTED_ACTION,
+          falseMessage: `Host bridge did not handle '${canonical}'`,
+        },
+      );
+    } catch (err) {
+      const msg = String(err?.message || err);
+      const code = msg.includes('not supported') ? ERROR_CODE.UNSUPPORTED_ACTION : ERROR_CODE.COMMAND_FAILED;
+      return fail(code, msg, { action: canonical, ...(instanceId ? { instanceId } : {}) });
+    }
   }
 
   on(event, callback, key) {

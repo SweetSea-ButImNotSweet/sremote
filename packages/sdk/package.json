@@ -6,8 +6,12 @@
   "main": "./dist/index.mjs",
   "module": "./dist/index.mjs",
   "types": "./src/index.d.ts",
-  "exports": { ".": { "types": "./src/index.d.ts", "import": "./dist/index.mjs", "default": "./dist/index.mjs" } },
-  "files": ["dist", "src/index.d.ts", "README.md"],
+  "exports": {
+    ".": { "types": "./src/index.d.ts", "import": "./dist/index.mjs", "default": "./dist/index.mjs" },
+    "./drivers": { "types": "./src/index.d.ts", "import": "./src/drivers/index.js", "default": "./src/drivers/index.js" },
+    "./fluent": { "types": "./src/index.d.ts", "import": "./src/fluent/index.js", "default": "./src/fluent/index.js" }
+  },
+  "files": ["dist", "src/index.d.ts", "src/drivers", "src/fluent", "README.md"],
   "publishConfig": { "access": "public" },
   "scripts": { "build": "vite build", "dev": "vite build --watch" },
   "devDependencies": { "@sremote/shared": "*" },

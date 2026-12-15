@@ -51,39 +51,41 @@ export function fail(code, message, extra = {}) {
 }
 
 /**
- * Normalizes any legacy or partial result object into a strict ActionResult.
- * Internal protocol boundary helper.
+ * Type guard for strict ActionResult objects.
+ *
+ * @param {*} value
+ * @returns {boolean}
+ */
+export function isActionResult(value) {
+  return Boolean(value && typeof value === 'object' && typeof value.ok === 'boolean' && 'error' in value);
+}
+
+/**
+ * Ensures a value conforms to strict ActionResult<T> without legacy `{ success, result }` coercion.
+ * Internal protocol/driver boundary helper.
  *
  * @param {*} raw
  * @param {Object} [extra={}]
+ * @param {Object} [options={}]
+ * @param {*} [options.undefinedValue=null]
+ * @param {string} [options.falseCode=ERROR_CODE.COMMAND_FAILED]
+ * @param {string} [options.falseMessage='Action did not succeed']
  * @returns {{ ok: boolean, data: any, error: { code: string, message: string } | null }}
  */
-export function toActionResult(raw, extra = {}) {
-  if (raw && typeof raw === 'object' && typeof raw.ok === 'boolean' && ('error' in raw)) {
-    return { ...raw, ...extra };
-  }
+export function ensureActionResult(raw, extra = {}, options = {}) {
+  const {
+    undefinedValue = null,
+    falseCode = ERROR_CODE.COMMAND_FAILED,
+    falseMessage = 'Action did not succeed',
+  } = options;
 
-  if (raw && typeof raw === 'object' && ('success' in raw || 'error' in raw)) {
-    const isOk = raw.success !== false && !raw.error;
-    const data = raw.data !== undefined ? raw.data : raw.result !== undefined ? raw.result : null;
-    const metaExtra = {
-      ...(raw.state !== undefined ? { state: raw.state } : {}),
-      ...(raw.action !== undefined ? { action: raw.action } : {}),
-      ...(raw.instanceId !== undefined ? { instanceId: raw.instanceId } : {}),
-      ...(raw.autoplayBlocked ? { autoplayBlocked: true } : {}),
-      ...extra,
-    };
-    if (isOk) {
-      return ok(data, metaExtra);
-    }
-    const errCode = typeof raw.error === 'object' ? raw.error?.code || raw.error?.error : raw.error;
-    const errMsg = raw.message || (typeof raw.error === 'object' ? raw.error?.message : null) || errCode || 'Action failed';
-    return fail(errCode || ERROR_CODE.COMMAND_FAILED, errMsg, metaExtra);
+  if (isActionResult(raw)) {
+    return { ...extra, ...raw };
   }
 
   if (raw === false) {
-    return fail(ERROR_CODE.COMMAND_FAILED, 'Action did not succeed', extra);
+    return fail(falseCode, falseMessage, extra);
   }
 
-  return ok(raw === undefined ? null : raw, extra);
+  return ok(raw === undefined ? undefinedValue : raw, extra);
 }
