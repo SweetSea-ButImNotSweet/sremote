@@ -1,4 +1,14 @@
-import type { SRemoteCapabilities, SRemoteMediaState, SRemoteEventPayload, SRemoteEventHandler, SRemoteActionName, SRemoteEventName, SRemoteActionResult } from '@sremote/shared';
+import type {
+  SRemoteCapabilities,
+  SRemoteMediaState,
+  SRemoteEventPayload,
+  SRemoteEventHandler,
+  SRemoteActionName,
+  SRemoteEventName,
+  SRemoteActionResult,
+  QualityDTO,
+  SubtitleDTO,
+} from '@sremote/shared';
 
 export type { SRemoteCapabilities, SRemoteMediaState, SRemoteEventPayload, SRemoteEventHandler, SRemoteActionName, SRemoteEventName };
 
@@ -94,7 +104,6 @@ export interface SRemoteInstancesNamespace {
    * Get the evaluated capabilities of an instance.
    */
   capabilities(instanceId?: string, key?: string): SRemoteCapabilities | null;
-  getCapabilities(instanceId?: string, key?: string): SRemoteCapabilities | null;
 
   /**
    * Get a list of all currently connected media instances and adapters.
@@ -102,24 +111,19 @@ export interface SRemoteInstancesNamespace {
   list(key?: string): SRemoteInstanceInfo[];
 
   /**
-   * Configure multi-media mode (`true` for forced multi, `false` for single, `null` for auto).
+   * Get or configure multi-media mode (`true` for forced multi, `false` for single, `null` for auto).
    */
-  setMultiMode(mode: boolean | null, key?: string): void;
+  multiMode(mode?: boolean | null, key?: string): boolean;
 
   /**
-   * Check whether multi-media mode is currently active.
+   * Get or set exclusive playback mode (`'auto'` to pause others automatically, `instanceId`, or `null`).
    */
-  isMultiMode(key?: string): boolean;
-
-  /**
-   * Set exclusive playback mode (`'auto'` to pause others automatically, `instanceId`, or `null`).
-   */
-  setExclusive(mode: 'auto' | string | null, key?: string): void;
+  exclusive(mode?: 'auto' | string | null, key?: string): string | null;
 
   /**
    * Actively poll GM Storage for hidden or background iframe media instances.
    */
-  query(key?: string): any[];
+  query(key?: string): SRemoteInstanceInfo[];
 
   /**
    * Annotate instances with friendly descriptive labels.
@@ -208,29 +212,6 @@ export interface SRemoteCssNamespace {
 }
 
 /**
- * Parent Debug Namespace (`sremote.debug`).
- */
-export interface SRemoteDebugNamespace {
-  scan(): Promise<any[]>;
-  getMediaElement(instanceId?: string | null): HTMLElement | null;
-  inspect(instanceId?: string | null): HTMLElement | null;
-  getState(instanceId?: string | null): Promise<any>;
-  capabilities(instanceId?: string | null): SRemoteCapabilities | null;
-  getCapabilities(instanceId?: string | null): SRemoteCapabilities | null;
-  dump(instanceId?: string | null): Promise<any>;
-  play(instanceId?: string | null): Promise<SRemoteCommandResult>;
-  pause(instanceId?: string | null): Promise<SRemoteCommandResult>;
-  toggle(instanceId?: string | null): Promise<SRemoteCommandResult>;
-  seek(offset: number, instanceId?: string | null): Promise<SRemoteCommandResult>;
-  seekTo(time: number, instanceId?: string | null): Promise<SRemoteCommandResult>;
-  setVolume(vol: number, instanceId?: string | null): Promise<SRemoteCommandResult>;
-  setMute(muted: boolean, instanceId?: string | null): Promise<SRemoteCommandResult>;
-  setRate(rate: number, instanceId?: string | null): Promise<SRemoteCommandResult>;
-  setSource(sourceUrlOrBlob: string | Blob | File, instanceId?: string | null): Promise<any>;
-  logLevel(newLevel?: number): number;
-}
-
-/**
  * Native SRemote Driver API exposed internally by the userscript.
  */
 export interface SRemoteParentApi {
@@ -245,9 +226,9 @@ export interface SRemoteParentApi {
   mute(muted: boolean, instanceId?: string, key?: string): Promise<SRemoteCommandResult>;
   speed(rate: number, instanceId?: string, key?: string): Promise<SRemoteCommandResult>;
   quality(level: string | number, instanceId?: string, key?: string): Promise<SRemoteCommandResult>;
-  getQualities(instanceId?: string, key?: string): string[];
+  getQualities(instanceId?: string, key?: string): Promise<SRemoteCommandResult<QualityDTO[] | string[]>>;
   subtitle(track: string | null, instanceId?: string, key?: string): Promise<SRemoteCommandResult>;
-  getSubtitles(instanceId?: string, key?: string): any[];
+  getSubtitles(instanceId?: string, key?: string): Promise<SRemoteCommandResult<SubtitleDTO[]>>;
   shuffle(enable: boolean, instanceId?: string, key?: string): Promise<SRemoteCommandResult>;
   repeat(mode: 'off' | 'all' | 'one' | boolean, instanceId?: string, key?: string): Promise<SRemoteCommandResult>;
   next(instanceId?: string, key?: string): Promise<SRemoteCommandResult>;
@@ -281,9 +262,6 @@ export interface SRemoteParentApi {
   /** @deprecated Removed in v4.0. Always false if present. */
   isDummy?: boolean;
   isSremoteNative: boolean;
-
-  // Optional Debug namespace (if enabled)
-  debug?: SRemoteDebugNamespace;
 }
 
 export declare function createExportedApi(context: {

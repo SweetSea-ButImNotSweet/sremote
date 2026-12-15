@@ -4,7 +4,6 @@ Lấy ma trận tính năng hỗ trợ của một instance dựa trên `instanc
 
 ## Cú pháp
 `sremote.instances.capabilities(instanceId?, key?)`
-*(Alias: `sremote.instances.getCapabilities(instanceId?, key?)`)*
 
 ## Tham số
 | Tham số | Kiểu dữ liệu | Mặc định | Mô tả |

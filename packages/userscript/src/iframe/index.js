@@ -1,15 +1,14 @@
 import { logger, descriptors } from '../config.js';
-import { VERSION, ENABLE_DEBUG_API } from '../const.js';
+import { VERSION } from '../const.js';
 import { Storage } from '../core/storage.js';
 import { generateInstanceId, isProgrammatic, getActiveActionScope, packet } from '@sremote/shared';
 import { checkPermission, safeSetProp, normalizeOrigin } from '../core/utils.js';
 import { showConnectedIndicator, hideConnectedIndicator } from '../ui/indicator-badge.js';
 import { IframeStyleEngine } from './style-engine.js';
 import { mockMediaSessionInstance, hookMediaSession } from './media-session.js';
-import { createMediaResolver, findAllMedia } from './media-hunter.js';
+import { createMediaResolver } from './media-hunter.js';
 import { setupMediaHooks } from './hooks.js';
-import { getVideoState, getIframeCapabilities, createMediaController } from './controller.js';
-import { createIframeDebugApi } from '../debug/iframe-debug.js';
+import { getVideoState, createMediaController } from './controller.js';
 import { createRpcRegistry } from './rpc.js';
 import { createIframeTransport } from './transport.js';
 import { createMediaEventEmitter } from './event-emitter.js';
@@ -76,7 +75,6 @@ export function initIframeAgent() {
   const mediaWaiters = [];
   const createdMediaPool = new WeakSet();
   let treatAlmostEndAsEnd = false;
-  let originalMediaSrcBeforeDebug = null;
   let observer = null;
   let livenessScheduled = null;
 
@@ -184,12 +182,6 @@ export function initIframeAgent() {
     },
     set treatAlmostEndAsEnd(v) {
       treatAlmostEndAsEnd = v;
-    },
-    get originalMediaSrc() {
-      return originalMediaSrcBeforeDebug;
-    },
-    set originalMediaSrc(src) {
-      originalMediaSrcBeforeDebug = src;
     },
     closeMediaPort,
     emitToParent,
@@ -329,27 +321,6 @@ export function initIframeAgent() {
 
     try {
       window.addEventListener('pagehide', handleTeardown, { capture: true });
-    } catch {}
-  }
-
-  if (ENABLE_DEBUG_API) {
-    const iframeDebugApi = createIframeDebugApi({
-      activeMediaGetter: resolver.getActiveMedia,
-      resolveActiveMedia: resolver.resolveActiveMedia,
-      findAllMedia,
-      getVideoState: () => getVideoState(null, resolver.getActiveMedia(), resolver.resolveActiveMedia),
-      getIframeCapabilities: () => getIframeCapabilities(null, resolver.getActiveMedia(), resolver.resolveActiveMedia),
-      mockMediaSessionInstance,
-      originalMediaSrcBeforeDebugGetter: () => originalMediaSrcBeforeDebug,
-      originalMediaSrcBeforeDebugSetter: src => {
-        originalMediaSrcBeforeDebug = src;
-      },
-    });
-
-    try {
-      if (typeof globalThis !== 'undefined') {
-        globalThis[Symbol.for('__sremote_iframe_debug__')] = iframeDebugApi;
-      }
     } catch {}
   }
 

@@ -101,23 +101,31 @@ export class SRemoteClient {
         return null;
       },
       assign: (iframeOrSelector, customId) => this.bridgeDriver.assignId(iframeOrSelector, customId),
-      setMultiMode: (mode, key) => {
-        this.domDriver.setMultiMode(mode);
-        if (this.bridgeDriver.isAvailable()) {
-          this.bridgeDriver.setMultiMode(mode, key || this.options.passkey);
+      multiMode: (mode, key) => {
+        if (mode !== undefined) {
+          this.domDriver.multiMode(mode);
+          if (this.bridgeDriver.isAvailable()) {
+            return this.bridgeDriver.multiMode(mode, key || this.options.passkey);
+          }
+          return this.domDriver.multiMode();
         }
+        if (this.bridgeDriver.isAvailable()) {
+          return this.bridgeDriver.multiMode(undefined, key || this.options.passkey);
+        }
+        return this.domDriver.multiMode();
       },
-      isMultiMode: key => {
-        if (this.bridgeDriver.isAvailable()) {
-          return this.bridgeDriver.isMultiMode(key || this.options.passkey);
+      exclusive: (mode, key) => {
+        if (mode !== undefined) {
+          this.domDriver.exclusive(mode);
+          if (this.bridgeDriver.isAvailable()) {
+            return this.bridgeDriver.exclusive(mode, key || this.options.passkey);
+          }
+          return this.domDriver.exclusive();
         }
-        return this.domDriver.isMultiMode();
-      },
-      setExclusive: (mode, key) => {
-        this.domDriver.setExclusive(mode);
         if (this.bridgeDriver.isAvailable()) {
-          this.bridgeDriver.setExclusive(mode, key || this.options.passkey);
+          return this.bridgeDriver.exclusive(undefined, key || this.options.passkey);
         }
+        return this.domDriver.exclusive();
       },
       query: key => {
         if (this.bridgeDriver.isAvailable()) {
@@ -191,26 +199,6 @@ export class SRemoteClient {
       get: (instanceId, key) => this.bridgeDriver.call('getIframeCSS', {}, instanceId, key),
       remove: (instanceId, key) => this.bridgeDriver.call('removeIframeCSS', {}, instanceId, key),
     };
-
-    this.debug = {
-      scan: () => this.bridgeDriver.getApi()?.debug?.scan?.() ?? [],
-      getMediaElement: instanceId => this.bridgeDriver.getApi()?.debug?.getMediaElement?.(instanceId) ?? null,
-      inspect: instanceId => this.bridgeDriver.getApi()?.debug?.inspect?.(instanceId) ?? null,
-      getState: instanceId => this.bridgeDriver.getApi()?.debug?.getState?.(instanceId) ?? null,
-      capabilities: instanceId => this.bridgeDriver.getApi()?.debug?.capabilities?.(instanceId) ?? null,
-      getCapabilities: instanceId => this.bridgeDriver.getApi()?.debug?.getCapabilities?.(instanceId) ?? null,
-      dump: instanceId => this.bridgeDriver.getApi()?.debug?.dump?.(instanceId) ?? null,
-      setSource: (src, instanceId) => this.bridgeDriver.getApi()?.debug?.setSource?.(src, instanceId),
-      logLevel: newLevel => {
-        if (newLevel !== undefined) {
-          setGlobalLogLevel(newLevel);
-          if (this.bridgeDriver?.isAvailable()) {
-            this.bridgeDriver.getApi()?.debug?.logLevel?.(newLevel);
-          }
-        }
-        return getGlobalLogLevel() ?? this.logger.level;
-      },
-    };
   }
 
   get logLevel() {
@@ -218,7 +206,9 @@ export class SRemoteClient {
   }
 
   set logLevel(newLevel) {
-    this.debug.logLevel(newLevel);
+    if (newLevel !== undefined) {
+      setGlobalLogLevel(newLevel);
+    }
   }
 
   syncGlobalAdapters() {
@@ -324,7 +314,7 @@ export class SRemoteClient {
           return { driver: this.adapterDriver, name: 'AdapterDriver' };
         }
         if (!targetOrId && this.adapterDriver.isAvailable()) {
-          const isSingle = this.domDriver ? !this.domDriver.isMultiMode() : true;
+          const isSingle = this.domDriver ? !this.domDriver.multiMode() : true;
           if (isSingle) {
             return { driver: this.adapterDriver, name: 'AdapterDriver' };
           }
@@ -729,11 +719,10 @@ export class SRemoteClient {
     return this._interact('seekToLive', undefined, targetOrId, key);
   }
 
-  getEventDialect() {
-    return this._eventBus ? this._eventBus.getDialect() : this.options.eventDialect;
-  }
-
-  setEventDialect(dialect) {
+  eventDialect(dialect) {
+    if (dialect === undefined) {
+      return this._eventBus ? this._eventBus.getDialect() : this.options.eventDialect;
+    }
     const next = normalizeDialect(dialect);
     this.options.eventDialect = next;
     if (this._eventBus) {
@@ -1003,7 +992,7 @@ export const clientSingleton = new SRemoteClient();
 /**
  * Callable SRemote entrypoint and singleton client.
  * Allows scoped fluent selection: `sremote('#player').play().seek(10)`
- * As well as global calls: `sremote.play()`, `sremote.adapters`, `sremote.debug`
+ * As well as global calls: `sremote.play()`, `sremote.adapters`, `sremote.instances`
  */
 function sremoteCallable(target = null, options = {}) {
   return clientSingleton.select(target, options);

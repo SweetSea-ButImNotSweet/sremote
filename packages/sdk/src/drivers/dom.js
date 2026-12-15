@@ -82,16 +82,18 @@ export class DomDriver {
     );
   }
 
-  setMultiMode(mode) {
-    this.instanceManager.setMultiModeConfig(mode);
-  }
-
-  isMultiMode() {
+  multiMode(mode) {
+    if (mode !== undefined) {
+      this.instanceManager.setMultiModeConfig(mode);
+    }
     return this.instanceManager.isMultiModeActive();
   }
 
-  setExclusive(mode) {
-    this.instanceManager.setExclusiveMode(mode);
+  exclusive(mode) {
+    if (mode !== undefined) {
+      this.instanceManager.setExclusiveMode(mode);
+    }
+    return this.instanceManager.exclusiveMode ?? null;
   }
 
   list() {

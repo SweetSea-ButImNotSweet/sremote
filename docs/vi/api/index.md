@@ -71,9 +71,8 @@ Các hàm điều khiển phát nhanh tác động lên instance đang active (h
 | **Lấy thông tin / State** | `instances.get(instanceId, key?)` | Lấy thông tin trạng thái media của instance |
 | **Lấy Capabilities**| `instances.capabilities(instanceId?, key?)` | Lấy ma trận tính năng hỗ trợ của instance hoặc adapter |
 | **Danh sách Instance** | `instances.list(key?)` | Liệt kê tất cả các instance & adapter đang kết nối |
-| **Chế độ đa media** | `instances.setMultiMode(mode, key?)` | Cấu hình ép buộc Multi-mode (`true`), Single-mode (`false`) hoặc Auto (`null`) |
-| **Kiểm tra đa media** | `instances.isMultiMode(key?)` | Kiểm tra xem trang có đang chạy ở chế độ đa media không |
-| **Chế độ độc quyền** | `instances.setExclusive(mode, key?)` | Thiết lập phát độc quyền (`'auto'` / `instanceId` / `null`) |
+| **Chế độ đa media** | `instances.multiMode(mode?, key?)` | Đọc hoặc cấu hình Multi-mode (`true`), Single-mode (`false`) hoặc Auto (`null`) |
+| **Chế độ độc quyền** | `instances.exclusive(mode?, key?)` | Đọc hoặc thiết lập phát độc quyền (`'auto'` / `instanceId` / `null`) |
 | **Quét chủ động GM** | `instances.query(key?)` | Kích hoạt quét tìm các frame đang phát ngầm qua GM Storage |
 | **Ghi chú Instance** | `instances.note(dict, key?)` | Đặt nhãn/ghi chú gợi nhớ cho các instance |
 | **Xóa Instance** | `instances.remove(instanceId, key?)` | Xóa và giải phóng instance khỏi hệ thống SRemote |
@@ -108,22 +107,6 @@ Các hàm điều khiển phát nhanh tác động lên instance đang active (h
 | **Áp dụng CSS** | `css.set(cssText, instanceId?, key?)` | Inject mã CSS trực tiếp vào bên trong iframe |
 | **Đọc CSS hiện tại** | `css.get(instanceId?, key?)` | Lấy chuỗi CSS đang áp dụng trong iframe |
 | **Xóa CSS** | `css.remove(instanceId?, key?)` | Gỡ bỏ toàn bộ CSS động đã inject trong iframe |
-
----
-
-### 🛠️ G. Bộ công cụ chẩn đoán (`sremote.debug`)
-
-| Hàm API | Cú pháp | Mô tả |
-| :--- | :--- | :--- |
-| **Quét DOM** | `debug.scan()` | Quét toàn bộ iframe trong trang và xuất bảng báo cáo |
-| **Đọc trạng thái chi tiết**| `debug.getState(instanceId?)` | Lấy chi tiết state, media elements & MediaSession |
-| **Dump ra console** | `debug.dump(instanceId?)` | In bảng chi tiết mọi thuộc tính media ra DevTools console |
-| **Đổi nguồn phát test** | `debug.setSource(url, instanceId?)` | Thay thế nguồn video/audio bằng URL hoặc Blob tùy ý |
-| **Tạo âm thanh Sine** | `debug.injectTestTone(freq?, dur?, instanceId?)` | Tạo file WAV âm thanh tần số tùy chọn (mặc định 440Hz) |
-| **Tạo khoảng lặng** | `debug.injectSilentTrack(dur?, instanceId?)` | Tạo file WAV im lặng để test autoplay/permissions |
-| **Tạo nhiễu trắng** | `debug.injectWhiteNoise(dur?, instanceId?)` | Tạo file WAV white noise |
-| **Mô phỏng nghẽn mạng** | `debug.simulateStall(instanceId?)` | Bắn sự kiện `waiting` và `stalled` |
-| **Khôi phục nguồn gốc** | `debug.restoreOriginal(instanceId?)` | Khôi phục lại URL media ban đầu trước khi debug |
 
 ---
 

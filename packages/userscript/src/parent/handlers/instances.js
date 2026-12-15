@@ -132,33 +132,29 @@ export function createInstancesHandlers({ instanceManager, transportManager = nu
     return result;
   };
 
-  const setMultiMode = (mode, key) => {
+  const multiMode = (mode, key) => {
     if (!validateDomainAccess(key)) {
-      logger.scope('auth').error('Blocked setMultiMode()! Valid Passkey is required.');
-      return;
-    }
-    if (typeof mode === 'boolean' || mode === null) {
-      instanceManager.setMultiModeConfig(mode);
-    }
-  };
-
-  const isMultiMode = key => {
-    if (!validateDomainAccess(key)) {
-      logger.scope('auth').error('Blocked isMultiMode()! Valid Passkey is required.');
+      logger.scope('auth').error('Blocked multiMode()! Valid Passkey is required.');
       return false;
+    }
+    if (mode !== undefined && (typeof mode === 'boolean' || mode === null)) {
+      instanceManager.setMultiModeConfig(mode);
     }
     return isMultiModeActive();
   };
 
-  const setExclusive = (mode, key) => {
+  const exclusive = (mode, key) => {
     if (!validateDomainAccess(key)) {
-      logger.scope('auth').error('Blocked setExclusive()! Valid Passkey is required.');
-      return;
+      logger.scope('auth').error('Blocked exclusive()! Valid Passkey is required.');
+      return null;
     }
-    instanceManager.setExclusiveMode(mode);
-    if (mode && mode !== 'auto' && instances.has(mode)) {
-      pauseOthersExcept(mode);
+    if (mode !== undefined) {
+      instanceManager.setExclusiveMode(mode);
+      if (mode && mode !== 'auto' && instances.has(mode)) {
+        pauseOthersExcept(mode);
+      }
     }
+    return instanceManager.exclusiveMode ?? null;
   };
 
   const annotateInstances = (notesDict, key) => {
@@ -225,9 +221,8 @@ export function createInstancesHandlers({ instanceManager, transportManager = nu
     getStatus,
     getCapabilities,
     listInstances,
-    setMultiMode,
-    isMultiMode,
-    setExclusive,
+    multiMode,
+    exclusive,
     annotateInstances,
     queryInstances,
     getQualities,

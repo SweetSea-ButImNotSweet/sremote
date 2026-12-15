@@ -233,7 +233,6 @@ export interface SRemoteInstancesNamespace {
    * Get the evaluated capabilities of an instance.
    */
   capabilities(instanceId?: string, key?: string): SRemoteCapabilities | null;
-  getCapabilities(instanceId?: string, key?: string): SRemoteCapabilities | null;
 
   /**
    * Get a list of all currently connected media instances and adapters.
@@ -241,24 +240,19 @@ export interface SRemoteInstancesNamespace {
   list(key?: string): SRemoteInstanceInfo[];
 
   /**
-   * Configure multi-media mode (`true` for forced multi, `false` for single, `null` for auto).
+   * Get or configure multi-media mode (`true` for forced multi, `false` for single, `null` for auto).
    */
-  setMultiMode(mode: boolean | null, key?: string): void;
+  multiMode(mode?: boolean | null, key?: string): boolean;
 
   /**
-   * Check whether multi-media mode is currently active.
+   * Get or set exclusive playback mode (`'auto'` to pause others automatically, `instanceId`, or `null`).
    */
-  isMultiMode(key?: string): boolean;
-
-  /**
-   * Set exclusive playback mode (`'auto'` to pause others automatically, `instanceId`, or `null`).
-   */
-  setExclusive(mode: 'auto' | string | null, key?: string): void;
+  exclusive(mode?: 'auto' | string | null, key?: string): string | null;
 
   /**
    * Actively poll GM Storage for hidden or background iframe media instances.
    */
-  query(key?: string): any[];
+  query(key?: string): SRemoteInstanceInfo[];
 
   /**
    * Annotate instances with friendly descriptive labels.
@@ -308,7 +302,7 @@ export interface SRemoteRpcNamespace {
   /**
    * Call a custom RPC action inside the target iframe.
    */
-  call(action: string, params?: any, instanceId?: string, key?: string): Promise<any>;
+  call<T = any>(action: string, params?: any, instanceId?: string, key?: string): Promise<SRemoteActionResult<T>>;
 
   /**
    * Bridge arbitrary window `postMessage` directly into the iframe's window context.
@@ -328,17 +322,17 @@ export interface SRemoteCssNamespace {
   /**
    * Inject dynamic CSS styles into the iframe document.
    */
-  set(css: string, instanceId?: string, key?: string): Promise<any>;
+  set(css: string, instanceId?: string, key?: string): Promise<SRemoteActionResult<{ css?: string }>>;
 
   /**
    * Retrieve dynamic CSS styles currently active in the iframe.
    */
-  get(instanceId?: string, key?: string): Promise<any>;
+  get(instanceId?: string, key?: string): Promise<SRemoteActionResult<{ css: string }>>;
 
   /**
    * Remove custom dynamic CSS styles from the iframe.
    */
-  remove(instanceId?: string, key?: string): Promise<any>;
+  remove(instanceId?: string, key?: string): Promise<SRemoteActionResult<boolean>>;
 }
 
 /**
@@ -384,7 +378,7 @@ export declare class BridgeDriver extends BaseDriver {
   constructor(options?: SRemoteClientOptions);
   isAvailable(): boolean;
   getApi(required?: boolean): any;
-  call(action: string, params?: any, instanceId?: string, key?: string): Promise<any>;
+  call<T = any>(action: string, params?: any, instanceId?: string, key?: string): Promise<SRemoteActionResult<T>>;
   postWindowMessage(message: any, targetOrigin?: string, instanceId?: string | null, from?: string, key?: string | null): boolean;
   getIframe(instanceId?: string, key?: string): HTMLIFrameElement | null;
   list(key?: string): SRemoteInstanceInfo[];
@@ -392,10 +386,9 @@ export declare class BridgeDriver extends BaseDriver {
   capabilities(instanceId?: string, key?: string): SRemoteCapabilities | null;
   assignId(iframeOrSelector: string | HTMLIFrameElement, customId: string): boolean;
   bindMetadata(meta: any, instanceId?: string, key?: string): void;
-  setMultiMode(mode: boolean | null, key?: string): void;
-  isMultiMode(key?: string): boolean;
-  setExclusive(mode: 'auto' | string | null, key?: string): void;
-  query(key?: string): any[];
+  multiMode(mode?: boolean | null, key?: string): boolean;
+  exclusive(mode?: 'auto' | string | null, key?: string): string | null;
+  query(key?: string): SRemoteInstanceInfo[];
   [key: string]: any;
 }
 
@@ -406,8 +399,6 @@ export declare class DomDriver extends BaseDriver {
   adaptersMap: Map<string, SRemoteCustomAdapter>;
   eventListeners: Map<string, Set<(data: any) => void>>;
   trackedMediaElements: WeakSet<Element>;
-  multiMode: boolean;
-  exclusiveMode: 'auto' | boolean | string;
 
   constructor(options?: SRemoteClientOptions);
   initDomAutoTracking(): void;
@@ -416,10 +407,8 @@ export declare class DomDriver extends BaseDriver {
   stopAdapterStatePolling(instanceId: string): void;
   resolveMediaElement(target: any): HTMLMediaElement | null;
   list(): SRemoteInstanceInfo[];
-  setMultiMode(mode: boolean | null): void;
-  isMultiMode(): boolean;
-  setExclusive(mode: 'auto' | boolean | string | null): void;
-  getCapabilities(targetOrId?: string | HTMLElement): SRemoteCapabilities | null;
+  multiMode(mode?: boolean | null): boolean;
+  exclusive(mode?: 'auto' | boolean | string | null): string | null;
   emit(event: string, payload?: any): void;
   [key: string]: any;
 }
@@ -460,17 +449,6 @@ export class SRemoteClient {
   adapters: SRemoteAdaptersNamespace;
   rpc: SRemoteRpcNamespace;
   css: SRemoteCssNamespace;
-  debug: {
-    scan(): Promise<any[]>;
-    getMediaElement(instanceId?: string | null): HTMLElement | null;
-    inspect(instanceId?: string | null): HTMLElement | null;
-    getState(instanceId?: string | null): Promise<any>;
-    capabilities(instanceId?: string | null): SRemoteCapabilities | null;
-    getCapabilities(instanceId?: string | null): SRemoteCapabilities | null;
-    dump(instanceId?: string | null): Promise<any>;
-    setSource(sourceUrlOrBlob: string | Blob | File, instanceId?: string | null): Promise<any>;
-    logLevel(newLevel?: number): number;
-  };
 
   /**
    * Unified Driver Execution Pipeline
@@ -510,8 +488,7 @@ export class SRemoteClient {
   seekableRanges(targetOrId?: string | HTMLElement | null): TimeRangeSegmentDTO[];
   isLive(targetOrId?: string | HTMLElement | null): boolean;
   seekToLive(targetOrId?: string | HTMLElement | null, key?: string | null): Promise<SRemoteActionResult<boolean>>;
-  getEventDialect(): SRemoteEventDialect;
-  setEventDialect(dialect: SRemoteEventDialect): SRemoteEventDialect;
+  eventDialect(dialect?: SRemoteEventDialect): SRemoteEventDialect;
   quality(level: string | number): Promise<SRemoteActionResult<boolean>>;
   getQualities(): Promise<SRemoteActionResult<QualityDTO[] | string[]>>;
   subtitle(track: string | null): Promise<SRemoteActionResult<boolean>>;

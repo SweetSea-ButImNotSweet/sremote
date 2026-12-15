@@ -21,7 +21,7 @@ console.log('Connected players:', activeInstances);
 
 ---
 
-## 2. Exclusive Playback Mode (`setExclusive`)
+## 2. Exclusive Playback Mode (`exclusive`)
 
 A critical UX requirement in multi-player applications is: **When the user clicks Play on Video A, any other active videos (B, C) should automatically pause** to prevent acoustic collision.
 
@@ -29,10 +29,10 @@ SRemote handles this automatically with a single line of code:
 
 ```javascript
 // Enable automated exclusive playback:
-sremote.instances.setExclusive('auto');
+sremote.instances.exclusive('auto');
 
 // Or disable exclusive playback:
-sremote.instances.setExclusive(null);
+sremote.instances.exclusive(null);
 ```
 
 - **`'auto'`**: Whenever any instance starts playing, SRemote automatically dispatches `pause()` commands to every other active instance on the page.
@@ -105,7 +105,7 @@ const allStates = sremote.all().state; // Array of SRemoteMediaState[]
 | Paradigm | Signature | When to Use? |
 | :--- | :--- | :--- |
 | **Scoped** | `sremote('#player-1').play()` | Precise control of a single targeted player. |
-| **Exclusive** | `sremote.instances.setExclusive('auto')` | Prevents audio overlap: playing A automatically pauses B, C. |
+| **Exclusive** | `sremote.instances.exclusive('auto')` | Prevents audio overlap: playing A automatically pauses B, C. |
 | **Broadcasting** | `sremote.all('.videos').pause()` | Batch actions executed across multiple players in one fluent call. |
 
 ---

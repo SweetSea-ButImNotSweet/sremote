@@ -11,7 +11,7 @@ In this scenario, SRemote runs in **`'dom-direct'`** mode — completely standal
 If your webpage already has a `<video src="...">` tag, why use SRemote instead of calling `videoElement.play()` directly?
 
 1. **Synchronous & Safe Promise Handling**: Automatically guards against unhandled Promise rejections triggered by browser Autoplay policies.
-2. **Multi-Instance Orchestration**: Coordinates multiple media players effortlessly. For example, playing Video A can automatically pause Video B via built-in exclusive playback mode (`setExclusive('auto')`).
+2. **Multi-Instance Orchestration**: Coordinates multiple media players effortlessly. For example, playing Video A can automatically pause Video B via built-in exclusive playback mode (`exclusive('auto')`).
 3. **Unified Application Logic**: Whether your app mixes self-hosted video (MP4/HLS) with YouTube embeds, your UI components only need to invoke a single `sremote.play()` call.
 
 ---
@@ -79,7 +79,7 @@ await sremote('companion').pause();
 await sremote('#lecture-video').play();
 
 // Or enable exclusive playback mode (auto-pauses others when one starts playing):
-sremote.instances.setExclusive('auto');
+sremote.instances.exclusive('auto');
 ```
 
 ---

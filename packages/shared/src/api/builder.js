@@ -9,12 +9,11 @@ import { API_SPEC } from './schema.js';
  * @param {Object} context.handlers Map of custom handler functions for namespaces and query methods
  * @param {Object} [context.eventsManager] Optional event registration manager ({ on, off, emit })
  * @param {Object} [context.lifecycleHandlers] Optional lifecycle methods ({ hello, lock, bindMetadata })
- * @param {Object} [context.debugApi] Optional debug namespace API
  * @param {Record<string, any>} [context.customExtensions] Optional custom properties/methods to attach
  * @returns {Object} Standard SRemote API Object
  */
 export function buildSRemoteApi(context) {
-  const { dispatchCommand, handlers = {}, eventsManager = {}, lifecycleHandlers = {}, debugApi = null, customExtensions = {} } = context;
+  const { dispatchCommand, handlers = {}, eventsManager = {}, lifecycleHandlers = {}, customExtensions = {} } = context;
 
   const api = {};
 
@@ -65,12 +64,7 @@ export function buildSRemoteApi(context) {
     api.bindMetadata = (meta, instanceId, key) => dispatchCommand('bindMetadata', meta, instanceId, key);
   }
 
-  // 4. Attach Debug namespace if provided
-  if (debugApi) {
-    api.debug = debugApi;
-  }
-
-  // 5. Attach Custom Extensions
+  // 4. Attach Custom Extensions
   Object.assign(api, customExtensions);
 
   return Object.freeze(api);

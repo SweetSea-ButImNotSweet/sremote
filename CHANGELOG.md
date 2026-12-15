@@ -7,6 +7,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [5.0.0] - 2026-12-15
+
+### 💥 Breaking Changes & Unified Interaction Architecture
+- **Canonical Action Registry & Strict Validation (`@sremote/shared`)**:
+  - Added `ACTION_REGISTRY` (`packages/shared/src/actions/registry.js`) as the Single Source of Truth for canonical SRemote action IDs, `aliases`, `html5Aliases`, data-driven `adapterMethods` / `polyfillRequires`, and strict `validate()` rules returning `INVALID_ARGUMENT` on invalid inputs.
+  - Derived `SREMOTE_ACTIONS` directly from `ACTION_REGISTRY`, removed obsolete `SREMOTE_STORAGE_KEYS`, and aligned `API_SPEC` / `buildSRemoteApi` onto canonical action IDs.
+  - Consolidated `action-engine.js` exports onto the `actions` namespace (`{ run, can, resolve, validate, safePlay, safePause, wrapAdapter, isAdapter }`).
+- **Strict `ActionResult<T>` & Unified Protocol Envelope (`@sremote/shared`, `@sremote/userscript`, `@sremote/sdk`)**:
+  - Introduced `ERROR_CODE`, `ok()`, and `fail()` (`packages/shared/src/protocol/result.js`), standardizing action and wire responses to `{ ok, data, error: { code, message } | null, ... }`.
+  - Consolidated `envelope.js` onto `PACKET_TYPE` (with new `PACKET_TYPE.CONTROL`) and the `packet` namespace (`{ create, parse, cmd, ack, rpcReq, rpcRes, control, event }`), removing legacy `sremote:*` flat MessagePort packets and duplicate aliases.
+  - Added unified `_interact()` pipeline in `SRemoteClient`, removed local action-mapping switches in `AdapterDriver` / `DomDriver`, and fixed `BridgeDriver` routing (`speed` instead of nonexistent `rate`).
+- **Public API Simplification & `.debug` Removal**:
+  - Consolidated synchronous `get/set/is` pairs into single polymorphic methods: `eventDialect(dialect?)`, `instances.multiMode(mode?, key?)`, and `instances.exclusive(mode?, key?)`, and removed duplicate `instances.getCapabilities()`.
+  - Removed the `sremote.debug` namespace, `ENABLE_DEBUG_API` / `__DEBUG_BYPASS__`, and `parent-debug.js` / `iframe-debug.js` across `@sremote/userscript`, `@sremote/sdk`, `@sremote/shared`, and API docs (retaining `sremote.logLevel`).
+
+### 🛠️ Providers & Documentation
+- **Ready2Use Provider Alignment (`@sremote/ready2use`)**:
+  - Aligned provider APIs, standardized `setCurrentTime`, deduplicated core helpers, and required explicit source options with YouTube/Bilibili defaults.
+- **Docs & Roadmap**:
+  - Modularized `RecipesPlayground` with Shiki highlighting, cleaned up home page, removed deprecated Polyfills docs, restored compatibility matrix markup, and shifted `FUTURE.md` milestones `+1` following v5.0.0.
+
 ## [4.3.0] - 2026-12-05
 
 ### 🎨 Tri-Dialect Event System & Live Stream Synchronization

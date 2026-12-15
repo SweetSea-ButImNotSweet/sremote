@@ -4,7 +4,6 @@ Retrieves the feature capability matrix of an instance by its instance ID.
 
 ## Signature
 `sremote.instances.capabilities(instanceId?, key?)`
-*(Alias: `sremote.instances.getCapabilities(instanceId?, key?)`)*
 
 ## Parameters
 | Parameter | Type | Default | Description |

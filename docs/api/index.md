@@ -71,9 +71,8 @@ Target the active instance or a specifically designated `instanceId`:
 | **Get State Info** | `instances.get(instanceId, key?)` | Returns full instance media status details |
 | **Get Capabilities**| `instances.capabilities(instanceId?, key?)` | Retrieves supported feature matrix of an instance/adapter |
 | **List Instances** | `instances.list(key?)` | Enumerates all connected media instances & adapters |
-| **Multi-Media Mode** | `instances.setMultiMode(mode, key?)` | Forces Multi-mode (`true`), Single-mode (`false`), or Auto (`null`) |
-| **Is Multi-Media** | `instances.isMultiMode(key?)` | Returns whether multiple active instances are detected |
-| **Exclusive Mode** | `instances.setExclusive(mode, key?)` | Sets playback exclusivity (`'auto'`, `instanceId`, or `null`) |
+| **Multi-Media Mode** | `instances.multiMode(mode?, key?)` | Gets or configures Multi-mode (`true`), Single-mode (`false`), or Auto (`null`) |
+| **Exclusive Mode** | `instances.exclusive(mode?, key?)` | Gets or sets playback exclusivity (`'auto'`, `instanceId`, or `null`) |
 | **Active GM Query** | `instances.query(key?)` | Proactively discovers background frames via GM storage |
 | **Annotate Instance**| `instances.note(dict, key?)` | Assigns semantic labels/notes to instances |
 | **Remove Instance** | `instances.remove(instanceId, key?)` | Removes and cleans up an instance from SRemote |
@@ -107,22 +106,6 @@ Target the active instance or a specifically designated `instanceId`:
 | **Apply CSS** | `css.set(cssText, instanceId?, key?)` | Injects dynamic CSS rules into an iframe |
 | **Get Current CSS** | `css.get(instanceId?, key?)` | Retrieves applied custom CSS |
 | **Remove CSS** | `css.remove(instanceId?, key?)` | Clears custom injected CSS |
-
----
-
-### 🛠️ G. Diagnostics Test Suite (`sremote.debug`)
-
-| API Method | Signature | Description |
-| :--- | :--- | :--- |
-| **Scan Frames** | `debug.scan()` | Scans all iframes on parent page and logs a summary table |
-| **Get State** | `debug.getState(instanceId?)` | Inspects frame state, elements, and MediaSession metadata |
-| **Console Dump** | `debug.dump(instanceId?)` | Outputs formatted property tables to browser console |
-| **Set Test Source** | `debug.setSource(url, instanceId?)` | Replaces active media source with custom URL or Blob |
-| **Sine Tone Generator** | `debug.injectTestTone(freq?, dur?, instanceId?)` | Injects synthetic sine wave audio (default 440Hz) |
-| **Silent Track** | `debug.injectSilentTrack(dur?, instanceId?)` | Injects silent audio for autoplay permission testing |
-| **White Noise** | `debug.injectWhiteNoise(dur?, instanceId?)` | Injects synthesized white noise audio |
-| **Simulate Stall** | `debug.simulateStall(instanceId?)` | Triggers artificial `waiting` and `stalled` events |
-| **Restore Source** | `debug.restoreOriginal(instanceId?)` | Restores original media URL before debug testing |
 
 ---
 

@@ -21,7 +21,7 @@ console.log('Các player đang online:', activeInstances);
 
 ---
 
-## 2. Chế độ phát độc quyền (`setExclusive`)
+## 2. Chế độ phát độc quyền (`exclusive`)
 
 Một vấn đề phổ biến trong thiết kế trải nghiệm người dùng (UX) là: **Khi người dùng bấm Play ở video A, các video B, C khác đang phát phải tự động Pause** để tránh tình trạng âm thanh bị chồng chéo hỗn loạn.
 
@@ -29,10 +29,10 @@ SRemote giải quyết vấn đề này tự động chỉ với 1 dòng lệnh:
 
 ```javascript
 // Bật chế độ tự động độc quyền:
-sremote.instances.setExclusive('auto');
+sremote.instances.exclusive('auto');
 
 // Hoặc tắt chế độ độc quyền:
-sremote.instances.setExclusive(null);
+sremote.instances.exclusive(null);
 ```
 
 - **`'auto'`**: Bất cứ khi nào một instance phát tín hiệu `play`, SRemote sẽ tự động gửi lệnh `pause()` tới tất cả các instance còn lại trên trang.
@@ -105,7 +105,7 @@ const allStates = sremote.all().state; // Mảng SRemoteMediaState[]
 | Mô hình | Cú pháp | Khi nào nên dùng? |
 | :--- | :--- | :--- |
 | **Đích danh (Scoped)** | `sremote('#player-1').play()` | Điều khiển chính xác một player cụ thể. |
-| **Độc quyền (Exclusive)** | `sremote.instances.setExclusive('auto')` | Tránh chồng chéo âm thanh: phát A thì tự động dừng B, C. |
+| **Độc quyền (Exclusive)** | `sremote.instances.exclusive('auto')` | Tránh chồng chéo âm thanh: phát A thì tự động dừng B, C. |
 | **Phát sóng (Broadcasting)** | `sremote.all('.videos').pause()` | Tác động đồng loạt lên nhiều player trong 1 lệnh duy nhất. |
 
 ---

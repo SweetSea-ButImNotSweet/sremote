@@ -79,7 +79,7 @@ await sremote('companion').pause();
 await sremote('#lecture-video').play();
 
 // Hoặc bật chế độ phát độc quyền (chỉ cho phép 1 video phát tại 1 thời điểm):
-sremote.instances.setExclusive('auto');
+sremote.instances.exclusive('auto');
 ```
 
 ---

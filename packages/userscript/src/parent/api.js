@@ -1,6 +1,5 @@
-import { VERSION, NS, ENABLE_DEBUG_API } from '../const.js';
+import { VERSION, NS } from '../const.js';
 import { logger, pageWindow } from '../config.js';
-import { createParentDebugApi } from '../debug/parent-debug.js';
 import { buildSRemoteApi } from '@sremote/shared';
 import { createInstancesHandlers } from './handlers/instances.js';
 import { createRpcHandlers } from './handlers/rpc.js';
@@ -8,8 +7,6 @@ import { createCssHandlers } from './handlers/css.js';
 import { createLifecycleHandlers } from './handlers/lifecycle.js';
 
 export function createExportedApi({ instanceManager, dispatchCommand, validateDomainAccess, topMediaTracker = null, transportManager = null, onHelloInitiated = null }) {
-  const { instances, assignedIframeIdMap, iframeToAssignedIdMap } = instanceManager;
-
   // 1. Initialize Domain Handlers
   const instancesHandlers = createInstancesHandlers({ instanceManager, transportManager, validateDomainAccess, logger });
 
@@ -29,25 +26,11 @@ export function createExportedApi({ instanceManager, dispatchCommand, validateDo
   // 2. Build Unified API Object via buildSRemoteApi
   let exportedApi;
 
-  const debugApi = ENABLE_DEBUG_API
-    ? createParentDebugApi({
-        instances,
-        currentActiveInstanceIdGetter: () => instanceManager.currentActiveInstanceId,
-        assignedIframeIdMap,
-        iframeToAssignedIdMap,
-        dispatchCommand,
-        get exportedApi() {
-          return exportedApi;
-        },
-      })
-    : null;
-
   exportedApi = buildSRemoteApi({
     dispatchCommand,
     handlers: { ...instancesHandlers, ...rpcHandlers, ...cssHandlers, onRpcMessage: (handler, key) => exportedApi.on('iframe:message', handler, key) },
     eventsManager: { on: lifecycleHandlers.onEvent, off: lifecycleHandlers.offEvent },
     lifecycleHandlers: { hello: helloWithInitiateTracking, lock: lifecycleHandlers.lockSession, bindMetadata: lifecycleHandlers.bindMetadata },
-    debugApi,
     customExtensions: {
       isSremoteNative: true,
       [Symbol.for('__sremote_native_driver__')]: true,

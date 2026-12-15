@@ -1,4 +1,4 @@
-import { VERSION, NS, ENABLE_DEBUG_API } from '../const.js';
+import { VERSION, NS } from '../const.js';
 import { logger } from '../config.js';
 import { Storage, GM } from '../core/storage.js';
 import { normalizeOrigin } from '../core/utils.js';
@@ -73,7 +73,6 @@ export function initParentController() {
   const topMediaTracker = setupTopMediaTracker(instanceManager);
 
   function validateDomainAccess(providedKey = null) {
-    if (ENABLE_DEBUG_API && providedKey === '__DEBUG_BYPASS__') return true;
     const hostDomain = location.hostname || 'this_domain';
     const authConfig = Storage.auth.get(hostDomain);
 

@@ -338,7 +338,6 @@ export declare function buildSRemoteApi(context: {
   handlers?: Record<string, any>;
   eventsManager?: { on?: any; off?: any; emit?: any };
   lifecycleHandlers?: { hello?: any; lock?: any; bindMetadata?: any };
-  debugApi?: any;
   customExtensions?: Record<string, any>;
 }): any;
 

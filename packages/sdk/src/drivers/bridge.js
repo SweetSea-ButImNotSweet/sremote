@@ -223,16 +223,12 @@ export class BridgeDriver {
     return this._callOptional('instances.assign', false, iframeOrSelector, customId);
   }
 
-  setMultiMode(mode, key) {
-    return this._callOptional('instances.setMultiMode', undefined, mode, this.getPasskey(key));
+  multiMode(mode, key) {
+    return this._callOptional('instances.multiMode', false, mode, this.getPasskey(key));
   }
 
-  isMultiMode(key) {
-    return this._callOptional('instances.isMultiMode', false, this.getPasskey(key));
-  }
-
-  setExclusive(mode, key) {
-    return this._callOptional('instances.setExclusive', undefined, mode, this.getPasskey(key));
+  exclusive(mode, key) {
+    return this._callOptional('instances.exclusive', null, mode, this.getPasskey(key));
   }
 
   query(key) {
