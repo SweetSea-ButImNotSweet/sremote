@@ -6,7 +6,7 @@ This document outlines the evolutionary ideas, architectural vision, and roadmap
 
 ---
 
-## 🧪 Version 5.x – 6.x — Real-World E2E Test Suite & Comprehensive Documentation Audit
+## 🧪 Version 6.x – 7.x — Real-World E2E Test Suite & Comprehensive Documentation Audit
 
 Ensure rock-solid stability and top-tier developer documentation before venturing onto desktop platforms.
 
@@ -19,7 +19,7 @@ Ensure rock-solid stability and top-tier developer documentation before venturin
   - Systematically review, update, and align all multilingual guides, API references, recipes, and live demo sandboxes.
 ---
 
-## 🖥️ Version 6.0 — Dedicated Desktop Environment (`@sremote/desktop`)
+## 🖥️ Version 7.0 — Dedicated Desktop Environment (`@sremote/desktop`)
 
 Expand SRemote beyond browser tabs into hybrid desktop applications.
 
@@ -32,7 +32,7 @@ Expand SRemote beyond browser tabs into hybrid desktop applications.
 
 ---
 
-## 🌐 Version 7.0 — B2B Expansion & Full Social Media Sweep
+## 🌐 Version 8.0 — B2B Expansion & Full Social Media Sweep
 
 Complete broad-spectrum platform coverage and prepare for enterprise integrations.
 
@@ -43,7 +43,7 @@ Complete broad-spectrum platform coverage and prepare for enterprise integration
 
 ---
 
-## 🛠️ Version 7.1 — Real-Life Mock Use-Cases & Vertical Showcase Suite
+## 🛠️ Version 8.1 — Real-Life Mock Use-Cases & Vertical Showcase Suite
 
 Build a comprehensive suite of real-world end-user application mockups demonstrating SRemote as the core media coordination engine across distinct industries:
 
@@ -65,12 +65,12 @@ Build a comprehensive suite of real-world end-user application mockups demonstra
 
 ---
 
-## 🏆 Version 7.2 — Innovation Contests (Cuộc thi Sáng tạo KHCN), Commercial Outreach & Monetization
+## 🏆 Version 8.2 — Innovation Contests (Cuộc thi Sáng tạo KHCN), Commercial Outreach & Monetization
 
-Once the platform is battle-tested, fully documented, and backed by the real-world mock showcases in v7.1:
+Once the platform is battle-tested, fully documented, and backed by the real-world mock showcases in v8.1:
 
 - [ ] **Science & Tech Innovation Competitions (Cuộc thi Sáng tạo KHCN)**:
-  - Prepare technical solution dossier & live presentation leveraging the v7.1 vertical showcases as living proof of concept (SOP handling, FSM MessagePort transport, Selective Event Fallback, accessibility & educational impact).
+  - Prepare technical solution dossier & live presentation leveraging the v8.1 vertical showcases as living proof of concept (SOP handling, FSM MessagePort transport, Selective Event Fallback, accessibility & educational impact).
   - Submit SRemote to regional and national Science & Technology Innovation competitions.
 - [ ] **Outreach & Client Acquisition**:
   - Actively pitch and onboard prospective enterprise clients, e-learning platforms, and accessibility software creators.
@@ -80,7 +80,7 @@ Once the platform is battle-tested, fully documented, and backed by the real-wor
 
 ---
 
-## 🚀 Version 8.0 — Official Web Extension Companion
+## 🚀 Version 9.0 — Official Web Extension Companion
 
 Graduate from userscript-only bridging to an official, store-distributed browser extension.
 
