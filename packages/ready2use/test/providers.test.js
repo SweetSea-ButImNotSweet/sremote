@@ -43,7 +43,7 @@ const testAdapter = {
   },
   capabilities: { play: true, pause: true, volume: true, seek: true },
 };
-const remote = createRemoteProxy(testAdapter, null, 'audit-id');
+const remote = createRemoteProxy(testAdapter, 'audit-id');
 assert(remote.instanceId === 'audit-id', 'Remote instanceId matches');
 assert(remote.capabilities.play === true, 'Remote capabilities proxy matches');
 
@@ -79,7 +79,7 @@ const failingAdapter = {
   },
   capabilities: { play: true, seek: true },
 };
-const errorRemote = createRemoteProxy(failingAdapter, null, 'err-id');
+const errorRemote = createRemoteProxy(failingAdapter, 'err-id');
 await errorRemote.seek(10).catch().play();
 assert(recoveredPlay === true, '.catch() swallowed error and recovered pipeline to play()');
 
@@ -94,31 +94,23 @@ const lenientAdapter = {
   },
   capabilities: { volume: true, seek: true },
 };
-const lenientRemote = createRemoteProxy(lenientAdapter, null, 'lenient-id');
+const lenientRemote = createRemoteProxy(lenientAdapter, 'lenient-id');
 await lenientRemote.lenient().seek(10).volume(0.5);
 assert(lenientVolumeExecuted === true, '.lenient() skipped failing seek and executed volume(0.5)');
 
-// Test client delegation if client.select is provided
-let clientSelectedTarget = null;
-let clientActionCalled = false;
-const mockClient = {
-  select(target) {
-    clientSelectedTarget = target;
-    return {
-      play() {
-        clientActionCalled = true;
-        return this;
-      },
-      then(cb) {
-        return Promise.resolve(cb ? cb() : undefined);
-      },
-    };
+// Test standalone FluentRemoteProxy wrapping adapter directly (never delegates to SDK client)
+let directAdapterPlayed = false;
+const directAdapter = {
+  play() {
+    directAdapterPlayed = true;
   },
+  capabilities: { play: true },
 };
-const delegatedRemote = createRemoteProxy(testAdapter, mockClient, 'delegated-id');
-await delegatedRemote.play();
-assert(clientSelectedTarget === 'delegated-id', 'Delegated client.select(instanceId) called');
-assert(clientActionCalled === true, 'Delegated fluent action executed');
+const directRemote = createRemoteProxy(directAdapter, 'direct-id');
+await directRemote.play();
+assert(directRemote.instanceId === 'direct-id', 'FluentRemoteProxy exposes instanceId');
+assert(directRemote.adapter === directAdapter, 'FluentRemoteProxy exposes underlying adapter');
+assert(directAdapterPlayed === true, 'FluentRemoteProxy wraps adapter directly without SDK delegation');
 
 console.log(`  ✓ Remote Proxy & Fluent Chaining verified\n`);
 
@@ -203,7 +195,7 @@ console.log('\n3. Auditing Provider Fixes & Adapter Lifecycle:');
   };
   const ptAdapter = ready2use.peertube.provider.createAdapter(mockPtPlayer);
   statusUpdateCb?.({ position: 50, duration: 120 });
-  const ptRemote = createRemoteProxy(ptAdapter, null, 'pt-audit');
+  const ptRemote = createRemoteProxy(ptAdapter, 'pt-audit');
   await ptRemote.seek(10);
   assert(seekedTo === 60, '[peertube] remote.seek(10) from 50s delegates to setCurrentTime(60)');
   ptAdapter.destroy();

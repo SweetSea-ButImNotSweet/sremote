@@ -1,33 +1,12 @@
 /**
- * Creates a standalone remote control interface that delegates commands
- * to the underlying SRemote custom adapter or the registered SRemote client instance.
+ * Creates a standalone fluent remote control interface that wraps the underlying SRemote custom adapter directly.
  *
  * @param {Object} adapter - The custom adapter instance
- * @param {Object} [sremoteClient] - Optional SRemote client instance
- * @param {string} [instanceId] - SRemote instance ID
- * @param {Function} [swapper] - Optional in-place media swapper callback
- * @returns {Object} Unified remote controller
+ * @param {string|null} [instanceId=null] - SRemote instance ID
+ * @param {Function|null} [swapper=null] - Optional in-place media swapper callback
+ * @returns {Object} Unified fluent remote controller
  */
-export function createRemoteProxy(adapter, sremoteClient = null, instanceId = null, swapper = null) {
-  // If SRemote client is provided and supports select()
-  if (sremoteClient && instanceId && typeof sremoteClient.select === 'function') {
-    try {
-      const fluent = sremoteClient.select(instanceId);
-      if (fluent) {
-        if (adapter && !fluent.adapter) {
-          Object.defineProperty(fluent, 'adapter', { get: () => adapter, configurable: true });
-        }
-        if (instanceId && !fluent.instanceId) {
-          Object.defineProperty(fluent, 'instanceId', { get: () => instanceId, configurable: true });
-        }
-        if (swapper && !fluent.swap) {
-          fluent.swap = urlOrOptions => fluent._enqueue(() => swapper(urlOrOptions));
-        }
-        return fluent;
-      }
-    } catch {}
-  }
-
+export function createRemoteProxy(adapter, instanceId = null, swapper = null) {
   const safeAdapter = adapter || {};
 
   class FluentRemoteProxy {
@@ -76,8 +55,7 @@ export function createRemoteProxy(adapter, sremoteClient = null, instanceId = nu
       return this;
     }
 
-    key(passkey) {
-      this._passkey = passkey ?? null;
+    key() {
       return this;
     }
 
@@ -341,6 +319,20 @@ export function createRemoteProxy(adapter, sremoteClient = null, instanceId = nu
         return safeAdapter.getSubtitles();
       }
       return [];
+    }
+
+    on(event, handler) {
+      if (typeof safeAdapter.on === 'function') {
+        return safeAdapter.on(event, handler);
+      }
+      return () => {};
+    }
+
+    off(event, handler) {
+      if (typeof safeAdapter.off === 'function') {
+        safeAdapter.off(event, handler);
+      }
+      return this;
     }
   }
 

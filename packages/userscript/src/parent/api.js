@@ -88,7 +88,7 @@ export function createExportedApi({ instanceManager, dispatchCommand, validateDo
   const dispatchReady = () => {
     try {
       if (typeof targetWin?.dispatchEvent === 'function') {
-        const driverDetail = { version: VERSION, isSremoteNative: true, driver: exportedApi, api: exportedApi };
+        const driverDetail = { version: VERSION, isSremoteNative: true };
         const driverReadyEvent =
           typeof CustomEvent === 'function'
             ? new CustomEvent('sremote:driver:ready', { detail: driverDetail })

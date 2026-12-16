@@ -109,7 +109,8 @@ function parseEnvelope(raw) {
   if (typeof raw.type === 'string' && typeof raw.action === 'string' && raw.meta && typeof raw.meta === 'object') {
     const rawType = raw.type.toUpperCase();
     if (PACKET_TYPE[rawType]) {
-      const action = rawType === PACKET_TYPE.COMMAND ? resolveActionId(raw.action) || raw.action : raw.action.toLowerCase();
+      const action =
+        rawType === PACKET_TYPE.COMMAND ? resolveActionId(raw.action) || raw.action : rawType === PACKET_TYPE.EVENT ? raw.action.toLowerCase() : raw.action;
       return { id: raw.id || nextPacketId(), type: rawType, action, payload: normalizePayloadByType(rawType, raw.payload), meta: raw.meta };
     }
   }

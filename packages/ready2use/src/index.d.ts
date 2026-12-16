@@ -89,6 +89,8 @@ export interface PlayerRemoteControl extends PromiseLike<PlayerRemoteControl> {
   status(): Record<string, any> | null;
   getQualities(): Promise<any>;
   getSubtitles(): Promise<any>;
+  on(event: string, handler: (data: any) => void): () => void;
+  off(event: string, handler?: (data: any) => void): this;
 
   // Error boundary
   catch<TResult = never>(onrejected?: ((reason: any) => TResult | PromiseLike<TResult>) | undefined | null): this & Promise<any | TResult>;
@@ -158,7 +160,7 @@ export declare function hasProvider(name: string): boolean;
 export declare function registerProvider(name: string, provider: BaseProvider): void;
 export declare function listProviders(): string[];
 
-export declare function createRemoteProxy(adapter: SRemoteCustomAdapter, sremoteClient?: any, instanceId?: string, swapper?: any): PlayerRemoteControl;
+export declare function createRemoteProxy(adapter: SRemoteCustomAdapter, instanceId?: string, swapper?: any): PlayerRemoteControl;
 
 /**
  * Abstract BaseProvider class for creating provider implementations

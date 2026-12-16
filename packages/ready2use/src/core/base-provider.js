@@ -337,8 +337,8 @@ export class BaseProvider {
     const mountContext = { container, currentProvider: this, currentResult: null, instanceId, sremoteClient, commonOptions: opts };
     const swapper = createMediaSwapper(mountContext);
 
-    // 7. Create unified remote control
-    const remote = createRemoteProxy(adapter, sremoteClient, instanceId, swapper);
+    // 7. Create unified fluent remote control wrapping adapter directly
+    const remote = createRemoteProxy(adapter, instanceId, swapper);
 
     // 8. Lifecycle cleanup / destroy function
     let isDestroyed = false;
@@ -346,13 +346,9 @@ export class BaseProvider {
       if (isDestroyed) return;
       isDestroyed = true;
 
-      // Eager unregister from SRemote client & bridge
+      // Eager unregister from SRemote client
       try {
-        if (typeof sremoteClient?.instances?.remove === 'function') {
-          sremoteClient.instances.remove(instanceId);
-        } else if (typeof sremoteClient?.adapters?.unregister === 'function') {
-          sremoteClient.adapters.unregister(instanceId);
-        }
+        sremoteClient?.adapters?.unregister?.(instanceId);
       } catch {}
 
       // Call adapter destroy hook if available
