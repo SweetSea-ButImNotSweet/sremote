@@ -179,7 +179,6 @@ async function runTests() {
   assert(client.instance === undefined, 'Duplicate SRemoteClient.instance alias is removed');
   assert(client.bridgeDriver === undefined, 'Internal bridgeDriver is encapsulated');
   assert(client.fsm === undefined, 'Internal fsm is encapsulated');
-  assert(client.driverCache === undefined, 'Internal driverCache is encapsulated');
   assert(client.execute === undefined, 'Internal execute() is encapsulated');
 
   let rpcCalled = null;

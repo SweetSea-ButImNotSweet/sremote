@@ -13,7 +13,6 @@ import {
   ok,
   setGlobalLogLevel,
 } from '@sremote/shared';
-import { DriverCache } from './driver-cache.js';
 import { AdapterDriver } from './drivers/adapter.js';
 import { BridgeDriver } from './drivers/bridge.js';
 import { DomDriver } from './drivers/dom.js';
@@ -45,7 +44,6 @@ export class SRemoteClient {
     const mediaSessionDriver = new MediaSessionDriver(driverOptions);
     const fsm = options.fsm || new HierarchicalFSM();
     const connectionManager = new ConnectionManager({ ...this.options, logger: clientLogger, fsm });
-    const driverCache = new DriverCache({ logger: clientLogger });
 
     this.mode = 'detecting'; // 'userscript' | 'dom-direct' | 'unsupported'
 
@@ -57,7 +55,6 @@ export class SRemoteClient {
       mediaSessionDriver,
       fsm,
       connectionManager,
-      driverCache,
       commandQueue: [],
       readyPromise: null,
       eventBus: null,
@@ -169,7 +166,6 @@ export class SRemoteClient {
       },
       unregister: instanceId => {
         clientLogger.log(`Unregistering adapter for instance: ${instanceId}`);
-        driverCache.invalidate(instanceId);
         return adapterDriver.unregister(instanceId);
       },
       get: instanceId => adapterDriver.get(instanceId),
@@ -342,7 +338,7 @@ export class SRemoteClient {
 
   async #execute(actionName, payload, context = {}) {
     const internals = this[SREMOTE_INTERNALS];
-    const { logger, connectionManager, driverCache, adapterDriver, bridgeDriver, commandQueue } = internals;
+    const { logger, connectionManager, adapterDriver, bridgeDriver, commandQueue } = internals;
 
     const canonical = actions.resolve(actionName);
     if (!canonical && actionName !== 'bindMetadata') {
@@ -386,25 +382,12 @@ export class SRemoteClient {
       });
     }
 
-    let driver = driverCache.getDriverForAction(targetOrId, actionKey);
-
-    if (!driver) {
-      const resolved = this.#getDriverForTarget(targetOrId);
-      if (!resolved?.driver) {
-        logger.error(`No active driver available to execute ${actionKey}()`);
-        return fail(ERROR_CODE.NO_MEDIA_FOUND, `No active driver available to execute ${actionKey}()`, { action: actionKey });
-      }
-
-      driver = resolved.driver;
-
-      let platform = 'generic';
-      if (resolved.name === 'BridgeDriver') platform = 'userscript-bridge';
-      else if (resolved.name === 'AdapterDriver') platform = 'custom-adapter';
-      else if (resolved.name === 'MediaSessionDriver') platform = 'mediasession';
-      else if (resolved.name === 'DomDriver') platform = 'html5-dom';
-
-      driverCache.setDriverForAction(targetOrId, actionKey, driver, { platform, element: typeof targetOrId === 'object' ? targetOrId : null });
+    const resolved = this.#getDriverForTarget(targetOrId);
+    if (!resolved?.driver) {
+      logger.error(`No active driver available to execute ${actionKey}()`);
+      return fail(ERROR_CODE.NO_MEDIA_FOUND, `No active driver available to execute ${actionKey}()`, { action: actionKey });
     }
+    const driver = resolved.driver;
 
     const targetLabel = targetOrId ? ` (target: ${typeof targetOrId === 'string' ? targetOrId : 'custom'})` : '';
     logger.scope('action').log(`(SDK) Dispatching -> ${actionKey}${targetLabel}`, { payload, context });

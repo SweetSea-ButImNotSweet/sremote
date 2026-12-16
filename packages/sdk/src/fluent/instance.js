@@ -227,8 +227,7 @@ export class FluentInstance extends FluentChainBase {
   destroy() {
     return this._enqueue(() => {
       const target = this.resolveTarget();
-      const { driverCache, adapterDriver, domDriver, bridgeDriver } = this.client[INTERNALS];
-      driverCache.invalidate(target);
+      const { adapterDriver, domDriver, bridgeDriver } = this.client[INTERNALS];
       if (adapterDriver) {
         adapterDriver.unregister(target);
       }
