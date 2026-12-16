@@ -1,21 +1,10 @@
-import { BaseProvider, defineProvider } from '../core/base-provider.js';
 import { applyElementAttributes } from '../core/dom-utils.js';
 import { loadMixcloudSdk } from '../utils/sdk-loader.js';
 
-/**
- * Provider for Mixcloud Widget API
- */
-export class MixcloudProvider extends BaseProvider {
-  constructor() {
-    super('mixcloud');
-  }
-
-  async loadSdk() {
-    return loadMixcloudSdk();
-  }
-
-  async initPlayer(options, instanceId) {
-    const Mixcloud = await this.loadSdk();
+export const mixcloud = {
+  name: 'mixcloud',
+  async setup(options, { instanceId }) {
+    const Mixcloud = await loadMixcloudSdk();
     const width = options.width || '100%';
     const height = options.height || (options.mini ? '60' : '120');
     const feed = options.feed || options.url;
@@ -34,7 +23,6 @@ export class MixcloudProvider extends BaseProvider {
 
     applyElementAttributes(iframe, width, height, instanceId);
 
-    // Mixcloud PlayerWidget requires the iframe to be in the active DOM tree to receive postMessage
     if (options.container) {
       options.container.appendChild(iframe);
     }
@@ -45,10 +33,6 @@ export class MixcloudProvider extends BaseProvider {
       await Promise.race([widget.ready.catch?.(() => {}) || widget.ready, new Promise(resolve => setTimeout(resolve, options.timeout || 3000))]);
     }
 
-    return { player: widget, element: iframe, iframe, destroy: () => {} };
-  }
-
-  createAdapter(widget) {
     let isPlaying = false;
     let duration = 0;
     let currentTime = 0;
@@ -152,8 +136,6 @@ export class MixcloudProvider extends BaseProvider {
       });
     }
 
-    return adapter;
-  }
-}
-
-export const { provider: mixcloudProvider, facade: mixcloud } = defineProvider(MixcloudProvider);
+    return { player: widget, element: iframe, iframe, adapter };
+  },
+};

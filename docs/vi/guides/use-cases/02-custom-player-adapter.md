@@ -4,14 +4,14 @@ Khi bạn sử dụng một trình phát video nội bộ của công ty (in-hou
 
 ---
 
-## 1. Hai cách tiếp cận: `sremote.adapters.register` vs `BaseProvider`
+## 1. Hai cách tiếp cận: `sremote.adapters.register` vs Ready2Use Provider (`{ name, setup }`)
 
 Tùy vào quy mô dự án, SRemote cung cấp 2 giải pháp:
 
-| Tiêu chí | Dùng `sremote.adapters.register()` | Kế thừa `BaseProvider` |
+| Tiêu chí | Dùng `sremote.adapters.register()` | Viết Ready2Use Provider (`{ name, setup }`) |
 | :--- | :--- | :--- |
 | **Khi nào nên dùng?** | Khi bạn đã có sẵn thẻ iframe/player trên trang và chỉ cần viết 1 adapter object ánh xạ nhanh. | Khi muốn đóng gói thành module tái sử dụng, tự động nạp SDK và cung cấp cả `mount()` lẫn `create()`. |
-| **Độ phức tạp** | Rất thấp (chỉ cần viết 1 object đơn giản). | Trung bình (cần tạo class kế thừa). |
+| **Độ phức tạp** | Rất thấp (chỉ cần viết 1 object đơn giản). | Thấp (chỉ cần plain object `{ name, setup }`). |
 | **Gói thư viện** | Chỉ cần `@sremote/sdk`. | Dùng `@sremote/ready2use`. |
 
 ---
@@ -53,30 +53,19 @@ await sremote('my-custom-player').seek(15);
 
 ---
 
-## 3. Cách 2: Kế thừa `BaseProvider` (Khuyên dùng)
+## 3. Cách 2: Viết Plain Object Provider `{ name, setup }` (Khuyên dùng)
 
-`@sremote/ready2use` xuất khẩu **`BaseProvider`** để tự động xử lý mount DOM, resolve `sremote` client, gắn event bus (`on` / `off` / `emit`) và đăng ký adapter.
+`@sremote/ready2use` hỗ trợ định nghĩa custom provider dưới dạng plain object `{ name, setup }`. Các hàm `mount()` và `create()` sẽ tự động xử lý mount DOM, gắn event bus (`emit`), tạo `remote` proxy và đăng ký adapter.
 
 ### Ví dụ triển khai hoàn chỉnh một Custom Provider:
 
 ```javascript
-import { BaseProvider } from '@sremote/ready2use';
+import { mount, registerProvider } from '@sremote/ready2use';
 
-export class MyCustomPlayerProvider extends BaseProvider {
-  constructor() {
-    super('custom-player'); // Prefix định danh
-  }
-
-  // 1. (Tùy chọn) Nạp file script SDK nếu cần
-  async loadSdk() {
-    if (window.MySDK) return window.MySDK;
-    // Tải script tag nếu cần...
-    return window.MySDK;
-  }
-
-  // 2. Khởi tạo phần tử DOM và Native Player
-  async initPlayer(options, instanceId) {
-    const SDK = await this.loadSdk();
+export const myCustomProvider = {
+  name: 'custom-player',
+  async setup(options, { instanceId, emit }) {
+    const SDK = window.MySDK;
 
     const iframe = document.createElement('iframe');
     iframe.src = `https://my-service.com/embed/${options.videoId}`;
@@ -84,17 +73,6 @@ export class MyCustomPlayerProvider extends BaseProvider {
     iframe.style.height = options.height || '400px';
 
     const player = new SDK.Player(iframe);
-
-    return {
-      player,
-      element: iframe,
-      iframe,
-      destroy: () => player.destroy?.()
-    };
-  }
-
-  // 3. Xây dựng Adapter chuẩn SRemote
-  createAdapter(player, context) {
     let lastVolume = 1;
 
     const adapter = {
@@ -106,7 +84,7 @@ export class MyCustomPlayerProvider extends BaseProvider {
       seekTo: (sec) => player.seek(sec),
       seek: (delta) => player.seek((player.currentTime || 0) + delta),
       getDuration: () => player.duration || 0,
-      isPaused: () => player.isPaused(),
+      paused: () => player.isPaused(),
       getVolume: () => (player.getSoundLevel?.() ?? 100) / 100,
       setVolume: (v) => {
         lastVolume = v;
@@ -125,24 +103,27 @@ export class MyCustomPlayerProvider extends BaseProvider {
       })
     };
 
-    // Lắng nghe sự kiện từ Native Player và bắn ngược lại về SRemote:
     player.on?.('timeupdate', () => {
-      adapter.emit?.('timeupdate', { state: adapter.getState() });
+      emit('timeupdate', { state: adapter.getState() });
     });
 
-    return adapter;
+    return {
+      player,
+      element: iframe,
+      iframe,
+      adapter, // Đặt null hoặc bỏ qua nếu embed không có JS SDK
+      destroy: () => player.destroy?.()
+    };
   }
-}
+};
 
-// Xuất khẩu để sử dụng:
-export const myCustomProvider = new MyCustomPlayerProvider();
+registerProvider(myCustomProvider);
 ```
 
 Sử dụng Provider vừa tạo:
 ```javascript
-const myVideo = await myCustomProvider.mount('#container', { videoId: '12345' });
-await myVideo.remote.play();
-await myVideo.remote.seek(10);
+const myVideo = await mount('#container', myCustomProvider, { videoId: '12345' });
+await myVideo.remote.play().seek(10);
 ```
 
 ---

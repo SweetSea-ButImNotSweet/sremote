@@ -1,12 +1,6 @@
-import { BaseProvider, defineProvider } from '../core/base-provider.js';
 import { applyElementAttributes, createTempNode } from '../core/dom-utils.js';
 import { loadTwitterSdk } from '../utils/sdk-loader.js';
 
-/**
- * Parses tweet ID from URL or string.
- * @param {string|number} input
- * @returns {string}
- */
 function extractTweetId(input) {
   if (!input) {
     throw new Error('[sremote:twitter] Missing required source option (tweetId, id, url, or videoId).');
@@ -16,20 +10,10 @@ function extractTweetId(input) {
   return match ? match[1] : str;
 }
 
-/**
- * Provider for Twitter / X Tweet Embed Video
- */
-export class TwitterProvider extends BaseProvider {
-  constructor() {
-    super('twitter');
-  }
-
-  async loadSdk() {
-    return loadTwitterSdk();
-  }
-
-  async initPlayer(options, instanceId) {
-    const twttr = await this.loadSdk();
+export const twitter = {
+  name: 'twitter',
+  async setup(options, { instanceId }) {
+    const twttr = await loadTwitterSdk();
     const width = options.width || '100%';
     const height = options.height || 'auto';
     const tweetId = extractTweetId(options.tweetId || options.id || options.url || options.videoId);
@@ -71,34 +55,21 @@ export class TwitterProvider extends BaseProvider {
           player: { tweetId, element, iframe },
           element,
           iframe: iframe || (element?.tagName === 'IFRAME' ? element : null),
-          destroy: () => {
-            cleanup();
-          },
+          adapter: null,
+          destroy: () => cleanup(),
         });
       };
 
       if (twttr?.widgets?.createTweet) {
         twttr.widgets
           .createTweet(tweetId, tweetContainer, tweetOptions)
-          .then(el => {
-            finishInit(el);
-          })
+          .then(el => finishInit(el))
           .catch(() => finishInit(null));
       } else {
         finishInit(null);
       }
 
-      timer = setTimeout(() => {
-        finishInit(null);
-      }, options.timeout || 4000);
+      timer = setTimeout(() => finishInit(null), options.timeout || 4000);
     });
-  }
-
-  createAdapter(_playerInfo, _context) {
-    // Twitter embeds do not provide a 2-way playback API.
-    // Returning null prevents SRemote from registering a non-functional media adapter.
-    return null;
-  }
-}
-
-export const { provider: twitterProvider, facade: twitter } = defineProvider(TwitterProvider);
+  },
+};

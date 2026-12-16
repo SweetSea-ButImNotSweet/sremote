@@ -1,21 +1,9 @@
-import { BaseProvider, defineProvider } from '../core/base-provider.js';
 import { loadMusicKitSdk } from '../utils/sdk-loader.js';
 
-/**
- * Provider for Apple MusicKit JS v3 (Full API Controller).
- * Requires Apple Developer Token.
- */
-export class AppleMusicKitProvider extends BaseProvider {
-  constructor() {
-    super('applemusickit');
-  }
-
-  async loadSdk() {
-    return loadMusicKitSdk();
-  }
-
-  async initPlayer(options = {}) {
-    const MusicKit = await this.loadSdk();
+export const applemusickit = {
+  name: 'applemusickit',
+  async setup(options = {}) {
+    const MusicKit = await loadMusicKitSdk();
 
     if (!options.developerToken) {
       console.warn('[sremote:applemusickit] developerToken is required to configure Apple MusicKit JS.');
@@ -38,7 +26,6 @@ export class AppleMusicKitProvider extends BaseProvider {
       musicKitInstance = MusicKit.getInstance() || MusicKit;
     }
 
-    // Auto load initial item/queue if provided
     if (options.song || options.album || options.playlist || options.url || options.id) {
       try {
         const item = options.song || options.album || options.playlist || options.url || options.id;
@@ -52,19 +39,12 @@ export class AppleMusicKitProvider extends BaseProvider {
       }
     }
 
-    return {
-      player: musicKitInstance,
-      element: null,
-      iframe: null,
-      destroy: () => {
-        try {
-          musicKitInstance?.stop?.();
-        } catch {}
-      },
+    const destroy = () => {
+      try {
+        musicKitInstance?.stop?.();
+      } catch {}
     };
-  }
 
-  createAdapter(musicKitInstance) {
     const mk = musicKitInstance;
     let isPlaying = false;
     let duration = 0;
@@ -201,8 +181,6 @@ export class AppleMusicKitProvider extends BaseProvider {
       } catch {}
     }
 
-    return adapter;
-  }
-}
-
-export const { provider: appleMusicKitProvider, facade: applemusickit } = defineProvider(AppleMusicKitProvider);
+    return { player: musicKitInstance, element: null, iframe: null, adapter, destroy };
+  },
+};

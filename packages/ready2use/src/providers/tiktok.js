@@ -1,11 +1,5 @@
-import { BaseProvider, defineProvider } from '../core/base-provider.js';
 import { applyElementAttributes, waitForIframeHandshake } from '../core/dom-utils.js';
 
-/**
- * Extracts TikTok video ID from URL or raw ID string.
- * @param {string} input
- * @returns {string}
- */
 function extractTikTokId(input) {
   if (!input) return '6718335390845095173';
   const str = String(input).trim();
@@ -13,15 +7,9 @@ function extractTikTokId(input) {
   return match ? match[1] : str;
 }
 
-/**
- * Provider for TikTok Official Embed Player API (v1)
- */
-export class TikTokProvider extends BaseProvider {
-  constructor() {
-    super('tiktok');
-  }
-
-  async initPlayer(options, instanceId) {
+export const tiktok = {
+  name: 'tiktok',
+  async setup(options, { instanceId }) {
     const width = options.width || '100%';
     const height = options.height || '600px';
     const videoId = extractTikTokId(options.videoId || options.id || options.url);
@@ -34,14 +22,8 @@ export class TikTokProvider extends BaseProvider {
 
     applyElementAttributes(iframe, width, height, instanceId);
 
-    // Wait for TikTok postMessage handshake or iframe load
     await waitForIframeHandshake({ iframe, origin: 'https://www.tiktok.com', predicate: data => Boolean(data?.['x-tiktok-player']), timeoutMs: options.timeout || 4000 });
 
-    return { player: { iframe }, element: iframe, iframe, destroy: () => {} };
-  }
-
-  createAdapter(playerInfo, context) {
-    const iframe = context?.iframe || playerInfo?.iframe;
     let isPlaying = false;
     let isMuted = false;
     let currentTime = 0;
@@ -148,8 +130,6 @@ export class TikTokProvider extends BaseProvider {
       window.addEventListener('message', messageHandler);
     }
 
-    return adapter;
-  }
-}
-
-export const { provider: tiktokProvider, facade: tiktok } = defineProvider(TikTokProvider);
+    return { player: { iframe }, element: iframe, iframe, adapter };
+  },
+};

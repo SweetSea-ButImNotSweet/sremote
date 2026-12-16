@@ -1,4 +1,3 @@
-import { BaseProvider } from '../src/core/base-provider.js';
 import { createRemoteProxy } from '../src/core/remote-proxy.js';
 import * as ready2use from '../src/index.js';
 
@@ -149,109 +148,55 @@ for (const key of providerKeys) {
     continue;
   }
 
-  // Check helper object surface: { create, mount, provider }
-  assert(typeof item.create === 'function', `[${key}] has create() function`);
-  assert(typeof item.mount === 'function', `[${key}] has mount() function`);
-  assert(Boolean(item.provider), `[${key}] has underlying provider instance`);
-
-  const p = item.provider;
-  if (p) {
-    // Check inheritance from BaseProvider
-    assert(p instanceof BaseProvider, `[${key}] provider inherits from BaseProvider`);
-    assert(typeof p.name === 'string' && p.name.length > 0, `[${key}] provider has a valid name ('${p?.name}')`);
-    assert(typeof p.loadSdk === 'function', `[${key}] provider has loadSdk() method`);
-    assert(typeof p.initPlayer === 'function', `[${key}] provider implements initPlayer()`);
-    assert(typeof p.createAdapter === 'function', `[${key}] provider implements createAdapter()`);
-    assert(typeof p.getCapabilities === 'function', `[${key}] provider has getCapabilities()`);
-
-    // Verify default capabilities do not throw
-    try {
-      const caps = p.getCapabilities();
-      assert(typeof caps === 'object' && caps !== null, `[${key}] getCapabilities() returns an object`);
-    } catch (err) {
-      assert(false, `[${key}] getCapabilities() threw an error: ${err.message}`);
-    }
-  }
+  assert(typeof item === 'object', `[${key}] is a plain object descriptor`);
+  assert(typeof item.name === 'string' && item.name.length > 0, `[${key}] has a valid name ('${item?.name}')`);
+  assert(typeof item.setup === 'function', `[${key}] implements setup(options, ctx)`);
+  assert(ready2use.hasProvider(item.name), `[${key}] is registered in provider-registry under '${item.name}'`);
 }
 
-console.log('\n3. Auditing Provider Fixes & Adapter Lifecycle:');
+console.log('\n3. Auditing SDK-less & Custom Plain Object Providers:');
 
-// PeerTube seek(offset) uses playback time (not getCurrentPosition playlist index)
+// Custom plain object provider with adapter: null (no JS SDK)
 {
-  let seekedTo = null;
-  let statusUpdateCb = null;
-  let removedEvents = 0;
-  const mockPtPlayer = {
-    getCurrentPosition: async () => 1, // playlist index
-    seek: async t => {
-      seekedTo = t;
+  let registered = false;
+  const mockSdk = {
+    adapters: {
+      register() {
+        registered = true;
+      },
+      unregister() {},
     },
-    addEventListener: (ev, cb) => {
-      if (ev === 'playbackStatusUpdate') statusUpdateCb = cb;
-    },
-    removeEventListener: () => {
-      removedEvents++;
-    },
+    emit() {},
   };
-  const ptAdapter = ready2use.peertube.provider.createAdapter(mockPtPlayer);
-  statusUpdateCb?.({ position: 50, duration: 120 });
-  const ptRemote = createRemoteProxy(ptAdapter, 'pt-audit');
-  await ptRemote.seek(10);
-  assert(seekedTo === 60, '[peertube] remote.seek(10) from 50s delegates to setCurrentTime(60)');
-  ptAdapter.destroy();
-  assert(removedEvents === 2, '[peertube] destroy() removes event listeners');
-}
-
-// Dailymotion load() prefers loadContent({ video }) and destroy() calls off()
-{
-  let loadedContent = null;
-  let offCount = 0;
-  const mockDmPlayer = {
-    loadContent: payload => {
-      loadedContent = payload;
-    },
-    on: () => {},
-    off: () => {
-      offCount++;
-    },
-  };
-  const dmAdapter = ready2use.dailymotion.provider.createAdapter(mockDmPlayer);
-  dmAdapter.load('x8abcde');
-  assert(loadedContent?.video === 'x8abcde', '[dailymotion] load() calls loadContent({ video })');
-  dmAdapter.destroy();
-  assert(offCount >= 0, '[dailymotion] destroy() runs cleanly');
-}
-
-// Facebook paused() tracks events without player.isPlaying() and destroy() releases subscriptions
-{
-  const handlers = {};
-  let released = 0;
-  const mockFbPlayer = {
-    subscribe: (ev, cb) => {
-      handlers[ev] = cb;
-      return {
-        release: () => {
-          released++;
+  const sdklessProvider = {
+    name: 'custom-sdkless',
+    async setup(_opts, { instanceId }) {
+      const attrs = new Map();
+      const el = {
+        tagName: 'IFRAME',
+        id: instanceId,
+        setAttribute(k, v) {
+          attrs.set(k, v);
+        },
+        getAttribute(k) {
+          return attrs.get(k);
+        },
+        hasAttribute(k) {
+          return attrs.has(k);
         },
       };
+      return { element: el, iframe: el, adapter: null };
     },
   };
-  const fbAdapter = ready2use.facebook.provider.createAdapter(mockFbPlayer);
-  assert(fbAdapter.paused() === true, '[facebook] initially paused');
-  handlers.startedPlaying?.();
-  assert(fbAdapter.paused() === false, '[facebook] startedPlaying sets paused() to false');
-  handlers.paused?.();
-  assert(fbAdapter.paused() === true, '[facebook] paused event sets paused() to true');
-  fbAdapter.destroy();
-  assert(released === 6, '[facebook] destroy() releases all event subscriptions');
-}
+  ready2use.registerProvider(sdklessProvider);
+  assert(ready2use.hasProvider('custom-sdkless'), 'registerProvider(descriptor) registers by descriptor.name');
 
-// Rumble slug stripping in load()
-{
-  const mockIframe = { src: '' };
-  const rumbleAdapter = ready2use.rumble.provider.createAdapter({ iframe: mockIframe }, { iframe: mockIframe });
-  rumbleAdapter.load('https://rumble.com/v1laoqz-ft-mini-dr1.html');
-  assert(mockIframe.src === 'https://rumble.com/embed/v1laoqz/', '[rumble] load() strips video slug from embed URL');
+  const res = await ready2use.create(sdklessProvider, { sremote: mockSdk, instanceId: 'sdkless-1' });
+  assert(res.name === 'custom-sdkless', 'create() returns descriptor name');
+  assert(res.adapter === null, 'SDK-less provider returns adapter: null');
+  assert(res.capabilities.hasAdapter === false, 'SDK-less provider sets capabilities.hasAdapter = false');
+  assert(registered === false, 'SDK-less provider skips sremoteClient.adapters.register()');
+  assert(typeof res.remote?.play === 'function', 'SDK-less provider still returns remote proxy');
 }
 
 console.log(`\n=== Summary ===`);

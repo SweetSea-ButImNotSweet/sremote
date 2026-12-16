@@ -14,37 +14,35 @@ npm install @sremote/sdk @sremote/ready2use
 
 ---
 
-## 2. Two Initialization Methods: `.mount()` vs `.create()`
+## 2. Two Initialization Functions: `mount()` vs `create()`
 
-All 22 platform modules exported by `@sremote/ready2use` provide two flexible initialization methods:
+All 22 platform descriptors exported by `@sremote/ready2use` work with two flexible initialization functions:
 
-### A. Method `.mount(container, options)` (Recommended)
+### A. `mount(container, provider, options)` (Recommended)
 Automatically creates the DOM element or iframe, mounts it into the specified `container`, and **automatically binds the adapter to `sremote`**:
 
 ```javascript
 import { sremote } from '@sremote/sdk';
-import { youtube } from '@sremote/ready2use';
+import { mount, youtube } from '@sremote/ready2use';
 
-await youtube.mount('#my-player-container', {
+await mount('#my-player-container', youtube, {
   videoId: 'dQw4w9WgXcQ',
   width: '100%',
   height: 400
 });
 
-// Control cleanly and synchronously via sremote:
-await sremote.play();
-await sremote.pause();
-await sremote.seek(15);
+// Control fluently via sremote:
+await sremote().play().seek(15);
 ```
 
-### B. Method `.create(options)` (Ideal for React / Vue)
+### B. `create(provider, options)` (Ideal for React / Vue)
 Generates the DOM object and adapter, but **does not append it to the DOM**. Suitable when you prefer managing the iframe lifecycle manually within UI component lifecycles:
 
 ```javascript
 import { sremote } from '@sremote/sdk';
-import { vimeo } from '@sremote/ready2use';
+import { create, vimeo } from '@sremote/ready2use';
 
-const vm = await vimeo.create({
+const vm = await create(vimeo, {
   videoId: '76979871',
   width: '100%',
   height: 400
@@ -54,7 +52,7 @@ const vm = await vimeo.create({
 document.getElementById('wrapper-box').appendChild(vm.iframe);
 
 // Control via sremote as usual:
-await sremote.play();
+await sremote().play();
 ```
 
 ---
@@ -68,17 +66,12 @@ When your application features a global media control bar (Floating Player Contr
 
 ```javascript
 import { sremote } from '@sremote/sdk';
-import { youtube } from '@sremote/ready2use';
+import { mount, youtube } from '@sremote/ready2use';
 
-const yt = await youtube.mount('#player', { videoId: 'dQw4w9WgXcQ' });
+const yt = await mount('#player', youtube, { videoId: 'dQw4w9WgXcQ' });
 
-// Controls the currently active player:
-await sremote.play();
-await sremote.seekTo(45);
-await sremote.volume(0.8);
-await sremote.toggle();
-
-// Or target by instanceId or DOM selector (SRemote 4.0):
+// Control default player or target by instanceId / DOM selector:
+await sremote().play().seekTo(45).volume(0.8);
 await sremote(yt.instanceId).play();
 await sremote('#player').seekTo(45);
 
@@ -92,7 +85,7 @@ sremote.on('timeupdate', ({ instanceId, state }) => {
 When creating standalone, reusable UI widgets (such as a video card component inside a feed), you can interact directly with the scoped `remote` controller without relying on the global client:
 
 ```javascript
-const { remote, destroy } = await youtube.mount('#player', { videoId: 'dQw4w9WgXcQ' });
+const { remote, destroy } = await mount('#player', youtube, { videoId: 'dQw4w9WgXcQ' });
 
 // Isolated controls within component scope:
 await remote.play();

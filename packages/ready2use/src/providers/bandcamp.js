@@ -1,4 +1,4 @@
-import { BaseProvider, defineProvider } from '../core/base-provider.js';
+import { createSimpleIframe } from '../core/dom-utils.js';
 
 /**
  * Builds Bandcamp embedded player iframe URL.
@@ -23,27 +23,24 @@ function buildBandcampEmbedUrl(options = {}) {
   throw new Error('[sremote:bandcamp] Missing required source option (albumId/album or trackId/track).');
 }
 
-/**
- * Provider for Bandcamp Music Player Widget
- */
-export class BandcampProvider extends BaseProvider {
-  constructor() {
-    super('bandcamp');
-  }
-
-  async initPlayer(options, instanceId) {
-    return this.initSimpleIframe(options, instanceId, {
+export const bandcamp = {
+  name: 'bandcamp',
+  async setup(options, { instanceId }) {
+    const iframe = await createSimpleIframe('bandcamp', options, instanceId, {
       src: buildBandcampEmbedUrl(options),
       height: options.size === 'small' ? '42px' : '120px',
       allow: 'autoplay',
       allowFullscreen: false,
       border: '0',
     });
-  }
-
-  createAdapter(playerInfo, context) {
-    return this.createSimpleIframeAdapter(playerInfo, context, buildBandcampEmbedUrl, null);
-  }
-}
-
-export const { provider: bandcampProvider, facade: bandcamp } = defineProvider(BandcampProvider);
+    return {
+      element: iframe,
+      iframe,
+      adapter: {
+        load(source) {
+          iframe.src = buildBandcampEmbedUrl(source);
+        },
+      },
+    };
+  },
+};

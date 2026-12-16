@@ -1,21 +1,10 @@
-import { BaseProvider, defineProvider } from '../core/base-provider.js';
 import { applyElementAttributes } from '../core/dom-utils.js';
 import { loadSoundCloudSdk } from '../utils/sdk-loader.js';
 
-/**
- * Provider for SoundCloud Widget API
- */
-export class SoundCloudProvider extends BaseProvider {
-  constructor() {
-    super('soundcloud');
-  }
-
-  async loadSdk() {
-    return loadSoundCloudSdk();
-  }
-
-  async initPlayer(options, instanceId) {
-    const SC = await this.loadSdk();
+export const soundcloud = {
+  name: 'soundcloud',
+  async setup(options, { instanceId }) {
+    const SC = await loadSoundCloudSdk();
     const width = options.width || '100%';
     const height = options.height || (options.visual ? '300' : '166');
     const trackUrl = options.trackUrl || options.url;
@@ -25,7 +14,6 @@ export class SoundCloudProvider extends BaseProvider {
     const autoPlay = options.autoplay ?? options.auto_play ?? false;
     const visual = options.visual ?? false;
 
-    // Create iframe directly
     const iframe = document.createElement('iframe');
     iframe.id = `sremote-sc-${instanceId}`;
     iframe.allow = 'autoplay';
@@ -33,32 +21,22 @@ export class SoundCloudProvider extends BaseProvider {
 
     applyElementAttributes(iframe, width, height, instanceId);
 
-    // SoundCloud Widget initialization
     const widget = SC.Widget(iframe);
 
     await new Promise(resolve => {
       widget.bind(SC.Widget.Events.READY, () => resolve());
-      // Safety timeout in case READY takes too long or fails
       setTimeout(resolve, 2000);
     });
 
-    return {
-      player: widget,
-      element: iframe,
-      iframe,
-      destroy: () => {
-        try {
-          if (widget && typeof widget.unbind === 'function' && SC?.Widget?.Events) {
-            const events = [SC.Widget.Events.READY, SC.Widget.Events.PLAY, SC.Widget.Events.PAUSE, SC.Widget.Events.PLAY_PROGRESS, SC.Widget.Events.SEEK, SC.Widget.Events.FINISH];
-            events.forEach(ev => widget.unbind(ev));
-          }
-        } catch {}
-      },
+    const destroy = () => {
+      try {
+        if (widget && typeof widget.unbind === 'function' && SC?.Widget?.Events) {
+          const events = [SC.Widget.Events.READY, SC.Widget.Events.PLAY, SC.Widget.Events.PAUSE, SC.Widget.Events.PLAY_PROGRESS, SC.Widget.Events.SEEK, SC.Widget.Events.FINISH];
+          events.forEach(ev => widget.unbind(ev));
+        }
+      } catch {}
     };
-  }
 
-  createAdapter(widget) {
-    const SC = typeof window !== 'undefined' ? window.SC : null;
     let isPlaying = false;
     let duration = 0;
     let currentTime = 0;
@@ -183,8 +161,6 @@ export class SoundCloudProvider extends BaseProvider {
       });
     }
 
-    return adapter;
-  }
-}
-
-export const { provider: soundcloudProvider, facade: soundcloud } = defineProvider(SoundCloudProvider);
+    return { player: widget, element: iframe, iframe, adapter, destroy };
+  },
+};

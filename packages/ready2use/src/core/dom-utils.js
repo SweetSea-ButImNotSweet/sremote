@@ -230,3 +230,63 @@ export function pollForElement(container, selector, timeoutMs = 4000, intervalMs
     }, timeoutMs);
   });
 }
+
+/**
+ * Creates a standardized iframe element for simple embed providers.
+ * @param {string} name
+ * @param {Object} options
+ * @param {string} instanceId
+ * @param {Object} config
+ * @returns {Promise<HTMLIFrameElement>}
+ */
+export async function createSimpleIframe(name, options, instanceId, { src, width = '100%', height = '100%', allow = 'autoplay; fullscreen', allowFullscreen = true, border = null }) {
+  const iframe = document.createElement('iframe');
+  iframe.id = `sremote-${name}-${instanceId}`;
+  iframe.allow = allow;
+  if (allowFullscreen) iframe.allowFullscreen = true;
+  if (border !== null) iframe.style.border = border;
+  iframe.src = src;
+
+  applyElementAttributes(iframe, options.width || width, options.height || height, instanceId);
+  await waitForIframeLoad(iframe, options.timeout || 4000);
+  return iframe;
+}
+
+/**
+ * Attaches SRemote DOM metadata attributes and adapter reference to the element.
+ * @param {HTMLElement|null} element
+ * @param {string} instanceId
+ * @param {string} providerName
+ * @param {Object|null} adapter
+ * @param {boolean} [bare=false]
+ */
+export function annotateElement(element, instanceId, providerName, adapter, bare = false) {
+  if (!element) return;
+  element.setAttribute('data-sremote-id', instanceId);
+  element.setAttribute('data-sremote-provider', providerName);
+  if (element.tagName === 'IFRAME') {
+    try {
+      if (!element.hasAttribute('allowfullscreen')) element.setAttribute('allowfullscreen', '');
+      const curAllow = element.getAttribute('allow') || '';
+      const tokens = curAllow
+        .split(';')
+        .map(s => s.trim())
+        .filter(Boolean);
+      if (!tokens.some(t => t === 'fullscreen' || t.startsWith('fullscreen '))) {
+        tokens.push('fullscreen');
+        element.setAttribute('allow', tokens.join('; '));
+      }
+    } catch {}
+  }
+  if (adapter) {
+    try {
+      element[Symbol.for('__sremote_adapter__')] = adapter;
+    } catch {}
+  }
+  if (bare) {
+    try {
+      element.style.width = '';
+      element.style.height = '';
+    } catch {}
+  }
+}

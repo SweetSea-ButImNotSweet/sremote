@@ -1,21 +1,10 @@
-import { BaseProvider, defineProvider } from '../core/base-provider.js';
 import { applyElementAttributes } from '../core/dom-utils.js';
 import { loadVimeoSdk } from '../utils/sdk-loader.js';
 
-/**
- * Provider for Vimeo Player SDK
- */
-export class VimeoProvider extends BaseProvider {
-  constructor() {
-    super('vimeo');
-  }
-
-  async loadSdk() {
-    return loadVimeoSdk();
-  }
-
-  async initPlayer(options, instanceId) {
-    const Vimeo = await this.loadSdk();
+export const vimeo = {
+  name: 'vimeo',
+  async setup(options, { instanceId }) {
+    const Vimeo = await loadVimeoSdk();
     const width = options.width || '100%';
     const height = options.height || '100%';
     const rawId = options.videoId || options.id || options.url;
@@ -42,7 +31,6 @@ export class VimeoProvider extends BaseProvider {
     const muted = (options.muted ?? options.mute) ? 1 : 0;
     const loop = (options.loop ?? options.repeat) ? 1 : 0;
 
-    // Create iframe directly to bypass oEmbed restrictions and speed up mounting
     const iframe = document.createElement('iframe');
     iframe.id = `sremote-vimeo-${instanceId}`;
     iframe.src = `https://player.vimeo.com/video/${videoId}?autoplay=${autoplay}&muted=${muted}&loop=${loop}&api=1#sremote_id=${instanceId}`;
@@ -56,21 +44,14 @@ export class VimeoProvider extends BaseProvider {
 
     await Promise.race([player.ready().catch(() => {}), new Promise(resolve => setTimeout(resolve, options.timeout || 3000))]);
 
-    return {
-      player,
-      element: iframe,
-      iframe,
-      destroy: () => {
-        try {
-          if (player && typeof player.destroy === 'function') {
-            player.destroy();
-          }
-        } catch {}
-      },
+    const destroy = () => {
+      try {
+        if (player && typeof player.destroy === 'function') {
+          player.destroy();
+        }
+      } catch {}
     };
-  }
 
-  createAdapter(player) {
     let isPaused = true;
     let duration = 0;
     let currentTime = 0;
@@ -254,8 +235,6 @@ export class VimeoProvider extends BaseProvider {
       });
     }
 
-    return adapter;
-  }
-}
-
-export const { provider: vimeoProvider, facade: vimeo } = defineProvider(VimeoProvider);
+    return { player, element: iframe, iframe, adapter, destroy };
+  },
+};

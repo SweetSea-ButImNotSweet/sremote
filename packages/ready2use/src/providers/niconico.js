@@ -1,15 +1,8 @@
-import { BaseProvider, defineProvider } from '../core/base-provider.js';
 import { applyElementAttributes, waitForIframeHandshake } from '../core/dom-utils.js';
 
-/**
- * Provider for NicoNico Player (postMessage protocol)
- */
-export class NicoNicoProvider extends BaseProvider {
-  constructor() {
-    super('niconico');
-  }
-
-  async initPlayer(options, instanceId) {
+export const niconico = {
+  name: 'niconico',
+  async setup(options, { instanceId }) {
     const width = options.width || '100%';
     const height = options.height || '100%';
     const watchId = options.watchId || options.videoId || options.id || 'so46693656';
@@ -31,12 +24,6 @@ export class NicoNicoProvider extends BaseProvider {
       timeoutMs: options.timeout || 4000,
     });
 
-    return { player: { iframe, playerId }, element: iframe, iframe, destroy: () => {} };
-  }
-
-  createAdapter(playerInfo, context) {
-    const iframe = context?.iframe || playerInfo?.iframe;
-    const playerId = playerInfo?.playerId || iframe?.id;
     let duration = 0;
     let currentTime = 0;
     let isPlaying = false;
@@ -146,8 +133,6 @@ export class NicoNicoProvider extends BaseProvider {
       window.addEventListener('message', messageHandler);
     }
 
-    return adapter;
-  }
-}
-
-export const { provider: niconicoProvider, facade: niconico } = defineProvider(NicoNicoProvider);
+    return { player: { iframe, playerId }, element: iframe, iframe, adapter };
+  },
+};

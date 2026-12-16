@@ -193,10 +193,10 @@ npm install @sremote/ready2use @sremote/sdk
 ```
 
 ```javascript
-import { youtube, spotify } from '@sremote/ready2use';
+import { mount, youtube } from '@sremote/ready2use';
 
 // Mount YouTube player and auto-bind to SRemote
-const yt = await youtube.mount('#player-container', {
+const yt = await mount('#player-container', youtube, {
   videoId: 'dQw4w9WgXcQ'
 });
 

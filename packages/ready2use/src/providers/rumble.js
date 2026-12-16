@@ -1,4 +1,4 @@
-import { BaseProvider, defineProvider } from '../core/base-provider.js';
+import { createSimpleIframe } from '../core/dom-utils.js';
 
 /**
  * Normalizes Rumble video URL or ID into an embed URL.
@@ -20,23 +20,22 @@ function buildRumbleEmbedUrl(input) {
   return `https://rumble.com/embed/${idMatch ? idMatch[1] : str}/`;
 }
 
-/**
- * Provider for Rumble Embed Player
- * Note: Rumble uses HTML5 video inside iframe (controlled automatically via SRemote userscript).
- */
-export class RumbleProvider extends BaseProvider {
-  constructor() {
-    super('rumble');
-  }
-
-  async initPlayer(options, instanceId) {
+export const rumble = {
+  name: 'rumble',
+  async setup(options, { instanceId }) {
     const video = options.video || options.videoId || options.url;
-    return this.initSimpleIframe(options, instanceId, { src: buildRumbleEmbedUrl(video), height: '400px' });
-  }
-
-  createAdapter(playerInfo, context) {
-    return this.createSimpleIframeAdapter(playerInfo, context, buildRumbleEmbedUrl);
-  }
-}
-
-export const { provider: rumbleProvider, facade: rumble } = defineProvider(RumbleProvider);
+    const iframe = await createSimpleIframe('rumble', options, instanceId, {
+      src: buildRumbleEmbedUrl(video),
+      height: '400px',
+    });
+    return {
+      element: iframe,
+      iframe,
+      adapter: {
+        load(source) {
+          iframe.src = buildRumbleEmbedUrl(source);
+        },
+      },
+    };
+  },
+};

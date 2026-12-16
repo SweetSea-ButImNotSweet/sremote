@@ -1,4 +1,4 @@
-import { BaseProvider, defineProvider } from '../core/base-provider.js';
+import { createSimpleIframe } from '../core/dom-utils.js';
 
 /**
  * Normalizes Odysee video path or URL into an embed URL.
@@ -17,22 +17,21 @@ function buildOdyseeEmbedUrl(input) {
   return `https://odysee.com/$/embed/${str.replace(/^\//, '')}`;
 }
 
-/**
- * Provider for Odysee / LBRY Embed Player
- */
-export class OdyseeProvider extends BaseProvider {
-  constructor() {
-    super('odysee');
-  }
-
-  async initPlayer(options, instanceId) {
+export const odysee = {
+  name: 'odysee',
+  async setup(options, { instanceId }) {
     const video = options.video || options.url || options.claim;
-    return this.initSimpleIframe(options, instanceId, { src: buildOdyseeEmbedUrl(video) });
-  }
-
-  createAdapter(playerInfo, context) {
-    return this.createSimpleIframeAdapter(playerInfo, context, buildOdyseeEmbedUrl);
-  }
-}
-
-export const { provider: odyseeProvider, facade: odysee } = defineProvider(OdyseeProvider);
+    const iframe = await createSimpleIframe('odysee', options, instanceId, {
+      src: buildOdyseeEmbedUrl(video),
+    });
+    return {
+      element: iframe,
+      iframe,
+      adapter: {
+        load(source) {
+          iframe.src = buildOdyseeEmbedUrl(source);
+        },
+      },
+    };
+  },
+};

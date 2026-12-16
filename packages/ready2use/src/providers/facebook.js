@@ -1,4 +1,3 @@
-import { BaseProvider, defineProvider } from '../core/base-provider.js';
 import { applyElementAttributes, createTempNode } from '../core/dom-utils.js';
 import { loadFacebookSdk } from '../utils/sdk-loader.js';
 
@@ -19,112 +18,13 @@ function normalizeFacebookUrl(input) {
  * Provider for Facebook Video Embed & Embedded Video Player API
  * Reference: https://developers.facebook.com/docs/plugins/embedded-video-player/api
  */
-export class FacebookProvider extends BaseProvider {
-  constructor() {
-    super('facebook');
-  }
-
-  async loadSdk(appId = '') {
-    return loadFacebookSdk(appId);
-  }
-
-  async initPlayer(options, instanceId) {
-    const width = options.width || '500px';
-    const height = options.height || 'auto';
-    const rawUrl = options.videoUrl || options.url || options.id || options.videoId || '';
-    const videoUrl = normalizeFacebookUrl(rawUrl);
-    const fbDomId = `sremote-facebook-video-${instanceId}`;
-
-    const { hiddenWrapper, tempNode, cleanup } = createTempNode(instanceId, width, height);
-
-    const fbVideo = document.createElement('div');
-    fbVideo.id = fbDomId;
-    fbVideo.className = 'fb-video';
-    fbVideo.setAttribute('data-href', videoUrl);
-    fbVideo.setAttribute('data-width', typeof width === 'number' ? `${width}` : width);
-    fbVideo.setAttribute('data-show-text', options.showText ? 'true' : 'false');
-    fbVideo.setAttribute('data-autoplay', options.autoplay ? 'true' : 'false');
-    fbVideo.setAttribute('data-allowfullscreen', 'true');
-    if (options.controls !== undefined) {
-      fbVideo.setAttribute('data-controls', options.controls ? 'true' : 'false');
-    }
-    if (options.muted) {
-      fbVideo.setAttribute('data-muted', 'true');
-    }
-
-    tempNode.appendChild(fbVideo);
-
-    const FB = await this.loadSdk(options.appId || '');
-
-    return new Promise(resolve => {
-      let resolved = false;
-      let playerInstance = null;
-      let timer = null;
-
-      const finishInit = (nativePlayer = null) => {
-        if (resolved) return;
-        resolved = true;
-        if (timer) clearTimeout(timer);
-
-        const iframe = tempNode.querySelector('iframe');
-        const element = tempNode;
-
-        if (element?.parentNode === hiddenWrapper) {
-          hiddenWrapper.removeChild(element);
-        }
-        cleanup();
-
-        applyElementAttributes(element, width, height, instanceId);
-
-        resolve({
-          player: nativePlayer || playerInstance || { container: element, videoUrl },
-          element,
-          iframe: iframe || (element?.tagName === 'IFRAME' ? element : null),
-          destroy: () => {
-            cleanup();
-          },
-        });
-      };
-
-      // Subscribe to xfbml.ready event from Facebook SDK
-      if (FB && typeof FB.Event?.subscribe === 'function') {
-        const onXfbmlReady = msg => {
-          if (msg?.type === 'video' && msg?.id === fbDomId) {
-            playerInstance = msg.instance;
-            try {
-              FB.Event?.unsubscribe?.('xfbml.ready', onXfbmlReady);
-            } catch {}
-            finishInit(playerInstance);
-          }
-        };
-
-        FB.Event.subscribe('xfbml.ready', onXfbmlReady);
-      }
-
-      if (FB && typeof FB.XFBML?.parse === 'function') {
-        try {
-          FB.XFBML.parse(tempNode);
-        } catch {
-          finishInit(null);
-        }
-      } else {
-        finishInit(null);
-      }
-
-      // Safety timeout: in case xfbml.ready takes too long or network blocked
-      timer = setTimeout(() => {
-        finishInit(playerInstance);
-      }, options.timeout || 4000);
-    });
-  }
-
-  createAdapter(player) {
-    let isPlaying = false;
-    let duration = 0;
-    let currentTime = 0;
-    let volume = 1;
-    let isMuted = false;
-    let timeupdateTimer = null;
+function createFacebookAdapter(player) {
+  let isPlaying = false;
+  let duration = 0;
+  let currentTime = 0;
+  let volume = 1;
+  let isMuted = false;
+  let timeupdateTimer = null;
 
     const updateSnapshot = () => {
       try {
@@ -263,8 +163,94 @@ export class FacebookProvider extends BaseProvider {
       });
     }
 
-    return adapter;
-  }
+  return adapter;
 }
 
-export const { provider: facebookProvider, facade: facebook } = defineProvider(FacebookProvider);
+export const facebook = {
+  name: 'facebook',
+  async setup(options, { instanceId }) {
+    const width = options.width || '500px';
+    const height = options.height || 'auto';
+    const rawUrl = options.videoUrl || options.url || options.id || options.videoId || '';
+    const videoUrl = normalizeFacebookUrl(rawUrl);
+    const fbDomId = `sremote-facebook-video-${instanceId}`;
+
+    const { hiddenWrapper, tempNode, cleanup } = createTempNode(instanceId, width, height);
+
+    const fbVideo = document.createElement('div');
+    fbVideo.id = fbDomId;
+    fbVideo.className = 'fb-video';
+    fbVideo.setAttribute('data-href', videoUrl);
+    fbVideo.setAttribute('data-width', typeof width === 'number' ? `${width}` : width);
+    fbVideo.setAttribute('data-show-text', options.showText ? 'true' : 'false');
+    fbVideo.setAttribute('data-autoplay', options.autoplay ? 'true' : 'false');
+    fbVideo.setAttribute('data-allowfullscreen', 'true');
+    if (options.controls !== undefined) {
+      fbVideo.setAttribute('data-controls', options.controls ? 'true' : 'false');
+    }
+    if (options.muted) {
+      fbVideo.setAttribute('data-muted', 'true');
+    }
+
+    tempNode.appendChild(fbVideo);
+
+    const FB = await loadFacebookSdk(options.appId || '');
+
+    return new Promise(resolve => {
+      let resolved = false;
+      let playerInstance = null;
+      let timer = null;
+
+      const finishInit = (nativePlayer = null) => {
+        if (resolved) return;
+        resolved = true;
+        if (timer) clearTimeout(timer);
+
+        const iframe = tempNode.querySelector('iframe');
+        const element = tempNode;
+
+        if (element?.parentNode === hiddenWrapper) {
+          hiddenWrapper.removeChild(element);
+        }
+        cleanup();
+
+        applyElementAttributes(element, width, height, instanceId);
+
+        const resolvedPlayer = nativePlayer || playerInstance || { container: element, videoUrl };
+        resolve({
+          player: resolvedPlayer,
+          element,
+          iframe: iframe || (element?.tagName === 'IFRAME' ? element : null),
+          adapter: createFacebookAdapter(resolvedPlayer),
+          destroy: () => cleanup(),
+        });
+      };
+
+      if (FB && typeof FB.Event?.subscribe === 'function') {
+        const onXfbmlReady = msg => {
+          if (msg?.type === 'video' && msg?.id === fbDomId) {
+            playerInstance = msg.instance;
+            try {
+              FB.Event?.unsubscribe?.('xfbml.ready', onXfbmlReady);
+            } catch {}
+            finishInit(playerInstance);
+          }
+        };
+
+        FB.Event.subscribe('xfbml.ready', onXfbmlReady);
+      }
+
+      if (FB && typeof FB.XFBML?.parse === 'function') {
+        try {
+          FB.XFBML.parse(tempNode);
+        } catch {
+          finishInit(null);
+        }
+      } else {
+        finishInit(null);
+      }
+
+      timer = setTimeout(() => finishInit(playerInstance), options.timeout || 4000);
+    });
+  },
+};

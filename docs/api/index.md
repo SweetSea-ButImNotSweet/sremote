@@ -14,9 +14,9 @@ All methods are available on the global `window.sremote` object (or the client i
 Player presets and adapters for YouTube, Vimeo, Spotify, SoundCloud, Twitch, Dailymotion, TikTok, Mixcloud, NicoNico, Bilibili, Facebook.
 
 ```javascript
-import { youtube } from '@sremote/ready2use';
+import { mount, youtube } from '@sremote/ready2use';
 
-const { remote } = await youtube.mount('#player-container', { videoId: 'dQw4w9WgXcQ' });
+const { remote } = await mount('#player-container', youtube, { videoId: 'dQw4w9WgXcQ' });
 await remote.play();
 ```
 

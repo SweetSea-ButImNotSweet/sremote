@@ -4,15 +4,15 @@ When you use an in-house company video player, an open-source web player (such a
 
 ---
 
-## 1. Two Architectural Approaches: `sremote.adapters.register` vs `BaseProvider`
+## 1. Two Architectural Approaches: `sremote.adapters.register` vs Ready2Use Provider (`{ name, setup }`)
 
 Depending on project scope, SRemote provides two straightforward options:
 
-| Criteria | Using `sremote.adapters.register()` | Extending `BaseProvider` |
+| Criteria | Using `sremote.adapters.register()` | Writing a Ready2Use Provider (`{ name, setup }`) |
 | :--- | :--- | :--- |
-| **When to use?** | You already have an existing iframe or player element on your page and need a quick mapping object. | You want to package a reusable module that manages SDK injection, offering both `.mount()` and `.create()`. |
-| **Complexity** | Very low (plain JavaScript object). | Moderate (requires a subclass). |
-| **Packages Needed** | Only `@sremote/sdk`. | Requires `@sremote/ready2use`. |
+| **When to use?** | You already have an existing iframe or player element on your page and need a quick mapping object. | You want to package a reusable module that manages SDK injection, offering both `mount()` and `create()`. |
+| **Complexity** | Very low (plain JavaScript object). | Low (plain JavaScript object `{ name, setup }`). |
+| **Packages Needed** | Only `@sremote/sdk`. | Uses `@sremote/ready2use`. |
 
 ---
 
@@ -53,30 +53,19 @@ await sremote('my-custom-player').seek(15);
 
 ---
 
-## 3. Approach 2: Subclassing `BaseProvider` (Recommended)
+## 3. Approach 2: Plain Object Provider `{ name, setup }` (Recommended)
 
-`@sremote/ready2use` exports **`BaseProvider`**, which handles container mounting, automatic `sremote` client resolution, event bus attachment (`on` / `off` / `emit`), and adapter registration.
+`@sremote/ready2use` lets you define a custom provider as a plain `{ name, setup }` object. `mount()` and `create()` automatically handle container mounting, event bus attachment (`emit`), `remote` proxy creation, and adapter registration.
 
 ### Complete Custom Provider Implementation:
 
 ```javascript
-import { BaseProvider } from '@sremote/ready2use';
+import { mount, registerProvider } from '@sremote/ready2use';
 
-export class MyCustomPlayerProvider extends BaseProvider {
-  constructor() {
-    super('custom-player'); // Identifier prefix
-  }
-
-  // 1. (Optional) Dynamically load the SDK script tag if needed
-  async loadSdk() {
-    if (window.MySDK) return window.MySDK;
-    // Inject vendor script if necessary...
-    return window.MySDK;
-  }
-
-  // 2. Initialize DOM element and Native Player instance
-  async initPlayer(options, instanceId) {
-    const SDK = await this.loadSdk();
+export const myCustomProvider = {
+  name: 'custom-player',
+  async setup(options, { instanceId, emit }) {
+    const SDK = window.MySDK;
 
     const iframe = document.createElement('iframe');
     iframe.src = `https://my-service.com/embed/${options.videoId}`;
@@ -84,17 +73,6 @@ export class MyCustomPlayerProvider extends BaseProvider {
     iframe.style.height = options.height || '400px';
 
     const player = new SDK.Player(iframe);
-
-    return {
-      player,
-      element: iframe,
-      iframe,
-      destroy: () => player.destroy?.()
-    };
-  }
-
-  // 3. Construct the SRemote-compliant Adapter
-  createAdapter(player, context) {
     let lastVolume = 1;
 
     const adapter = {
@@ -106,7 +84,7 @@ export class MyCustomPlayerProvider extends BaseProvider {
       seekTo: (sec) => player.seek(sec),
       seek: (delta) => player.seek((player.currentTime || 0) + delta),
       getDuration: () => player.duration || 0,
-      isPaused: () => player.isPaused(),
+      paused: () => player.isPaused(),
       getVolume: () => (player.getSoundLevel?.() ?? 100) / 100,
       setVolume: (v) => {
         lastVolume = v;
@@ -125,24 +103,27 @@ export class MyCustomPlayerProvider extends BaseProvider {
       })
     };
 
-    // Relay native events back to SRemote:
     player.on?.('timeupdate', () => {
-      adapter.emit?.('timeupdate', { state: adapter.getState() });
+      emit('timeupdate', { state: adapter.getState() });
     });
 
-    return adapter;
+    return {
+      player,
+      element: iframe,
+      iframe,
+      adapter, // Set to null or omit if the embed has no JS SDK
+      destroy: () => player.destroy?.()
+    };
   }
-}
+};
 
-// Export singleton instance:
-export const myCustomProvider = new MyCustomPlayerProvider();
+registerProvider(myCustomProvider);
 ```
 
 Usage:
 ```javascript
-const myVideo = await myCustomProvider.mount('#container', { videoId: '12345' });
-await myVideo.remote.play();
-await myVideo.remote.seek(10);
+const myVideo = await mount('#container', myCustomProvider, { videoId: '12345' });
+await myVideo.remote.play().seek(10);
 ```
 
 ---

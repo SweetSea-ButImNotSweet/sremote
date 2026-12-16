@@ -20,7 +20,7 @@ pnpm add @sremote/ready2use @sremote/sdk
 
 ## 🎯 Supported Providers (22 Platforms)
 
-All exported providers expose `.mount(container, options)` and `.create(options)`.
+All exported providers are plain descriptors `{ name, setup }` used with `mount(container, provider, options)` and `create(provider, options)`.
 
 | Provider | Export | SRemote Adapter | Mechanism & Integration |
 | :--- | :--- | :---: | :--- |
@@ -73,10 +73,10 @@ interface ProviderResult {
 ### 1. Mount & Direct Control via `remote`
 
 ```javascript
-import { youtube } from '@sremote/ready2use';
+import { mount, youtube } from '@sremote/ready2use';
 
 // Mount YouTube Player into '#player-box'
-const yt = await youtube.mount('#player-box', {
+const yt = await mount('#player-box', youtube, {
   videoId: 'dQw4w9WgXcQ',
   playerVars: { autoplay: 0, controls: 1 }
 });
@@ -85,11 +85,11 @@ const yt = await youtube.mount('#player-box', {
 await yt.remote.play();
 await yt.remote.seekTo(45); // Seek to 45s
 await yt.remote.seek(10);   // Relative seek: jump forward 10s
-await yt.remote.setVolume(0.8);
+await yt.remote.volume(0.8);
 await yt.remote.toggle();   // Toggle play / pause
 
-console.log('Current time:', yt.remote.getCurrentTime());
-console.log('Duration:', yt.remote.getDuration());
+console.log('Current time:', yt.remote.state.currentTime);
+console.log('Duration:', yt.remote.state.duration);
 
 // Teardown when unmounting
 // yt.destroy();
@@ -97,26 +97,23 @@ console.log('Duration:', yt.remote.getDuration());
 
 ---
 
-### 2. Integration with SRemote Wrapper
+### 2. Integration with SRemote SDK
 
-By default, `.mount()` and `.create()` automatically register the adapter into the active `sremote` instance (if available):
+By default, `mount()` and `create()` automatically register the adapter (when present) into the active `sremote` instance:
 
 ```javascript
-import { vimeo } from '@sremote/ready2use';
+import { mount, vimeo } from '@sremote/ready2use';
 import { sremote } from '@sremote/sdk';
 
-const { instanceId } = await vimeo.mount('#vimeo-box', {
+const { instanceId } = await mount('#vimeo-box', vimeo, {
   videoId: '76979871'
 });
 
-// Control via SRemote client
-await sremote.play(instanceId);
-await sremote.seek(30, instanceId);
+// Control via SRemote Fluent SDK
+await sremote(instanceId).play().seek(30);
 
-sremote.on('timeupdate', ({ state, instanceId: id }) => {
-  if (id === instanceId) {
-    console.log(`Playback: ${state.currentTime}s / ${state.duration}s`);
-  }
+sremote(instanceId).on('timeupdate', ({ state }) => {
+  console.log(`Playback: ${state.currentTime}s / ${state.duration}s`);
 });
 ```
 
@@ -124,12 +121,12 @@ sremote.on('timeupdate', ({ state, instanceId: id }) => {
 
 ### 3. Framework Usage (React / Vue / Svelte)
 
-Use `.create()` to prepare DOM elements and adapters without immediate attachment:
+Use `create()` to prepare DOM elements and adapters without immediate attachment:
 
 ```javascript
-import { soundcloud } from '@sremote/ready2use';
+import { create, soundcloud } from '@sremote/ready2use';
 
-const { iframe, remote, destroy } = await soundcloud.create({
+const { iframe, remote, destroy } = await create(soundcloud, {
   trackUrl: 'https://api.soundcloud.com/tracks/293',
   color: '#ff5500'
 });
@@ -137,7 +134,7 @@ const { iframe, remote, destroy } = await soundcloud.create({
 // Mount DOM manually in component lifecycle:
 document.getElementById('my-container').appendChild(iframe);
 
-// Control via remote controller:
+// Control via standalone remote controller:
 await remote.play();
 ```
 
@@ -159,58 +156,49 @@ Adapters created in `@sremote/ready2use` follow the `HTML5MediaElement` specific
 
 ---
 
-## 🏗️ Implementing a Custom Provider with `BaseProvider`
+## 🏗️ Implementing a Custom Provider (Plain Object Descriptor)
 
 ```javascript
-import { BaseProvider } from '@sremote/ready2use';
+import { mount, registerProvider } from '@sremote/ready2use';
 
-export class CustomPlayerProvider extends BaseProvider {
-  constructor() {
-    super('custom-player');
-  }
-
-  async loadSdk() {
-    if (window.CustomSDK) return window.CustomSDK;
-    // Load script tag if needed...
-    return window.CustomSDK;
-  }
-
-  async initPlayer(options, instanceId) {
-    const SDK = await this.loadSdk();
+export const customPlayer = {
+  name: 'custom-player',
+  async setup(options, { instanceId, emit }) {
     const iframe = document.createElement('iframe');
     iframe.src = `https://example.com/embed/${options.id}`;
-
-    const player = new SDK.Player(iframe);
+    const player = new window.CustomSDK.Player(iframe);
 
     return {
       player,
       element: iframe,
       iframe,
+      // Omit or set adapter: null if the embed has no JS SDK (e.g. userscript-controlled iframe)
+      adapter: {
+        play: () => player.play(),
+        pause: () => player.pause(),
+        getCurrentTime: () => player.getTime() || 0,
+        setCurrentTime: (sec) => player.seek(sec),
+        getDuration: () => player.getDuration() || 0,
+        paused: () => player.paused(),
+        getVolume: () => player.getVolume() / 100,
+        setVolume: (vol) => player.setVolume(vol * 100),
+        load: (src) => player.load(src),
+        getState: () => ({
+          paused: player.paused(),
+          currentTime: player.getTime() || 0,
+          duration: player.getDuration() || 0
+        })
+      },
       destroy: () => player.destroy?.()
     };
   }
+};
 
-  createAdapter(player, context) {
-    return {
-      play: () => player.play(),
-      pause: () => player.pause(),
-      getCurrentTime: () => player.getTime() || 0,
-      setCurrentTime: (sec) => player.seek(sec),
-      getDuration: () => player.getDuration() || 0,
-      isPaused: () => player.paused(),
-      getVolume: () => player.getVolume() / 100,
-      setVolume: (vol) => player.setVolume(vol * 100),
-      getMuted: () => player.isMuted(),
-      setMuted: (m) => player.setMuted(m),
-      load: (src) => player.load(src),
-      getState: () => ({
-        paused: player.paused(),
-        currentTime: player.getTime() || 0,
-        duration: player.getDuration() || 0
-      })
-    };
-  }
-}
+// Optional: register for URL-based mount()/create()
+registerProvider(customPlayer);
+
+// Direct usage:
+const { remote } = await mount('#player-box', customPlayer, { id: '123' });
 ```
 
 ---

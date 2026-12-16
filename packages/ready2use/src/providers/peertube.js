@@ -1,12 +1,6 @@
-import { BaseProvider, defineProvider } from '../core/base-provider.js';
 import { applyElementAttributes, createTempNode } from '../core/dom-utils.js';
 import { loadPeerTubeSdk } from '../utils/sdk-loader.js';
 
-/**
- * Parses PeerTube embed URL or video URL into an embeddable URL.
- * @param {string} url
- * @returns {string}
- */
 function normalizePeerTubeEmbedUrl(url) {
   if (!url) {
     throw new Error('[sremote:peertube] Missing required source option (videoUrl, url, or videoId).');
@@ -23,20 +17,10 @@ function normalizePeerTubeEmbedUrl(url) {
   return urlObj.toString();
 }
 
-/**
- * Provider for PeerTube Embedded Player
- */
-export class PeerTubeProvider extends BaseProvider {
-  constructor() {
-    super('peertube');
-  }
-
-  async loadSdk() {
-    return loadPeerTubeSdk();
-  }
-
-  async initPlayer(options, instanceId) {
-    const PeerTubePlayer = await this.loadSdk();
+export const peertube = {
+  name: 'peertube',
+  async setup(options, { instanceId }) {
+    const PeerTubePlayer = await loadPeerTubeSdk();
     const width = options.width || '100%';
     const height = options.height || '100%';
     const videoUrl = options.videoUrl || options.url || options.videoId;
@@ -64,19 +48,12 @@ export class PeerTubeProvider extends BaseProvider {
 
     applyElementAttributes(iframe, width, height, instanceId);
 
-    return {
-      player,
-      element: iframe,
-      iframe,
-      destroy: () => {
-        try {
-          cleanup();
-        } catch {}
-      },
+    const destroy = () => {
+      try {
+        cleanup();
+      } catch {}
     };
-  }
 
-  createAdapter(player) {
     let isPlaying = false;
     let duration = 0;
     let currentTime = 0;
@@ -207,8 +184,6 @@ export class PeerTubeProvider extends BaseProvider {
       player.addEventListener('playbackStatusUpdate', onStatusUpdate);
     }
 
-    return adapter;
-  }
-}
-
-export const { provider: peerTubeProvider, facade: peertube } = defineProvider(PeerTubeProvider);
+    return { player, element: iframe, iframe, adapter, destroy };
+  },
+};

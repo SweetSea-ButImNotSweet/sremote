@@ -1,21 +1,11 @@
-import { BaseProvider, defineProvider } from '../core/base-provider.js';
 import { applyElementAttributes, createTempNode } from '../core/dom-utils.js';
 import { loadTwitchSdk } from '../utils/sdk-loader.js';
 
-/**
- * Provider for Twitch Interactive Player SDK
- */
-export class TwitchProvider extends BaseProvider {
-  constructor() {
-    super('twitch');
-  }
-
-  async loadSdk() {
-    return loadTwitchSdk();
-  }
-
-  async initPlayer(options, instanceId) {
-    const Twitch = await this.loadSdk();
+export const twitch = {
+  name: 'twitch',
+  async setup(options, context) {
+    const { instanceId } = context;
+    const Twitch = await loadTwitchSdk();
     const width = options.width || '100%';
     const height = options.height || '100%';
 
@@ -57,23 +47,15 @@ export class TwitchProvider extends BaseProvider {
       applyElementAttributes(iframe, width, height, instanceId);
     }
 
-    return {
-      player,
-      element: iframe,
-      iframe: iframe?.tagName === 'IFRAME' ? iframe : null,
-      destroy: () => {
-        try {
-          if (player && typeof player.destroy === 'function') {
-            player.destroy();
-          }
-        } catch {}
-        cleanup();
-      },
+    const destroy = () => {
+      try {
+        if (player && typeof player.destroy === 'function') {
+          player.destroy();
+        }
+      } catch {}
+      cleanup();
     };
-  }
 
-  createAdapter(player, context) {
-    const Twitch = typeof window !== 'undefined' ? window.Twitch : null;
     const isLive = Boolean(
       context?.options?.isLive !== undefined
         ? context.options.isLive
@@ -199,10 +181,8 @@ export class TwitchProvider extends BaseProvider {
       };
     }
 
-    adapter.capabilities = { ...this.getCapabilities(adapter), seek: !isLive };
+    adapter.capabilities = { seek: !isLive };
 
-    return adapter;
-  }
-}
-
-export const { provider: twitchProvider, facade: twitch } = defineProvider(TwitchProvider);
+    return { player, element: iframe, iframe: iframe?.tagName === 'IFRAME' ? iframe : null, adapter, destroy };
+  },
+};

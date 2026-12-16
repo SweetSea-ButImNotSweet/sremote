@@ -111,9 +111,9 @@ export interface ProviderCreateResult<TPlayer = any> {
   iframe?: HTMLIFrameElement | null;
 
   /**
-   * The SRemote-compatible custom adapter for this instance.
+   * The SRemote-compatible custom adapter for this instance (null if provider has no JS SDK).
    */
-  adapter: SRemoteCustomAdapter;
+  adapter: SRemoteCustomAdapter | null;
 
   /**
    * The unified remote controller for this instance.
@@ -151,34 +151,44 @@ export interface ProviderCreateResult<TPlayer = any> {
  */
 export interface ProviderMountResult<TPlayer = any> extends ProviderCreateResult<TPlayer> {}
 
-export declare function create(urlOrOptions: string | object, options?: BaseProviderOptions): Promise<ProviderCreateResult>;
-export declare function mount(container: string | HTMLElement, urlOrOptions: string | object, options?: BaseProviderOptions): Promise<ProviderMountResult>;
+export interface ProviderSetupResult<TPlayer = any> {
+  element?: HTMLElement | null;
+  iframe?: HTMLIFrameElement | null;
+  player?: TPlayer;
+  adapter?: SRemoteCustomAdapter | null;
+  destroy?: () => void;
+}
+
+export interface ProviderDescriptor<TOptions extends BaseProviderOptions = BaseProviderOptions, TPlayer = any> {
+  readonly name: string;
+  setup(
+    options: TOptions,
+    context: {
+      instanceId: string;
+      container: HTMLElement | null;
+      options: TOptions;
+      emit: (event: string, payload?: any) => void;
+    },
+  ): Promise<ProviderSetupResult<TPlayer>>;
+}
+
+export declare function create<TOptions extends BaseProviderOptions = BaseProviderOptions, TPlayer = any>(
+  providerOrUrlOrOptions: ProviderDescriptor<TOptions, TPlayer> | string | object,
+  options?: TOptions,
+): Promise<ProviderCreateResult<TPlayer>>;
+export declare function mount<TOptions extends BaseProviderOptions = BaseProviderOptions, TPlayer = any>(
+  container: string | HTMLElement,
+  providerOrUrlOrOptions: ProviderDescriptor<TOptions, TPlayer> | string | object,
+  options?: TOptions,
+): Promise<ProviderMountResult<TPlayer>>;
 export declare function resolveProviderFromUrl(url: string, extraOptions?: object): { providerName: string; options: Record<string, any> } | null;
 export declare function isSupportedMediaUrl(url: string): boolean;
-export declare function getProvider(name: string): BaseProvider | null;
+export declare function getProvider(name: string): ProviderDescriptor | null;
 export declare function hasProvider(name: string): boolean;
-export declare function registerProvider(name: string, provider: BaseProvider): void;
+export declare function registerProvider(nameOrDescriptor: string | ProviderDescriptor, maybeDescriptor?: ProviderDescriptor): void;
 export declare function listProviders(): string[];
 
-export declare function createRemoteProxy(adapter: SRemoteCustomAdapter, instanceId?: string, swapper?: any): PlayerRemoteControl;
-
-/**
- * Abstract BaseProvider class for creating provider implementations
- */
-export declare abstract class BaseProvider<TOptions extends BaseProviderOptions = BaseProviderOptions, TPlayer = any> {
-  readonly name: string;
-  constructor(name: string);
-
-  loadSdk(): Promise<any>;
-  generateInstanceId(customId?: string): string;
-
-  getCapabilities(adapter?: SRemoteCustomAdapter | null): SRemoteCapabilities;
-  initPlayer(options: TOptions, instanceId: string): Promise<{ player: TPlayer; element: HTMLElement; iframe?: HTMLIFrameElement; destroy?: () => void }>;
-  createAdapter(player: TPlayer, context: { options: TOptions; instanceId: string; element: HTMLElement; iframe?: HTMLIFrameElement | null }): SRemoteCustomAdapter;
-
-  create(options?: TOptions | string): Promise<ProviderCreateResult<TPlayer>>;
-  mount(container: string | HTMLElement, options?: TOptions | string): Promise<ProviderMountResult<TPlayer>>;
-}
+export declare function createRemoteProxy(adapter: SRemoteCustomAdapter | null, instanceId?: string, swapper?: any): PlayerRemoteControl;
 
 // --- YouTube Provider Definitions ---
 
@@ -192,15 +202,7 @@ export interface YouTubePlayerOptions extends BaseProviderOptions {
 export type YouTubePlayerCreateResult = ProviderCreateResult<any>;
 export type YouTubePlayerMountResult = ProviderMountResult<any>;
 
-export declare class YouTubeProvider extends BaseProvider<YouTubePlayerOptions, any> {
-  constructor();
-}
-
-export declare const youtube: {
-  create: (options?: YouTubePlayerOptions | string) => Promise<YouTubePlayerCreateResult>;
-  mount: (container: string | HTMLElement, options?: YouTubePlayerOptions | string) => Promise<YouTubePlayerMountResult>;
-  provider: YouTubeProvider;
-};
+export declare const youtube: ProviderDescriptor<YouTubePlayerOptions, any>;
 
 // --- Vimeo Provider Definitions ---
 
@@ -213,15 +215,7 @@ export interface VimeoPlayerOptions extends BaseProviderOptions {
   playerOptions?: Record<string, any>;
 }
 
-export declare class VimeoProvider extends BaseProvider<VimeoPlayerOptions, any> {
-  constructor();
-}
-
-export declare const vimeo: {
-  create: (options?: VimeoPlayerOptions | string | number) => Promise<ProviderCreateResult<any>>;
-  mount: (container: string | HTMLElement, options?: VimeoPlayerOptions | string | number) => Promise<ProviderMountResult<any>>;
-  provider: VimeoProvider;
-};
+export declare const vimeo: ProviderDescriptor<VimeoPlayerOptions, any>;
 
 // --- SoundCloud Provider Definitions ---
 
@@ -236,15 +230,7 @@ export interface SoundCloudPlayerOptions extends BaseProviderOptions {
   showTeaser?: boolean;
 }
 
-export declare class SoundCloudProvider extends BaseProvider<SoundCloudPlayerOptions, any> {
-  constructor();
-}
-
-export declare const soundcloud: {
-  create: (options?: SoundCloudPlayerOptions | string) => Promise<ProviderCreateResult<any>>;
-  mount: (container: string | HTMLElement, options?: SoundCloudPlayerOptions | string) => Promise<ProviderMountResult<any>>;
-  provider: SoundCloudProvider;
-};
+export declare const soundcloud: ProviderDescriptor<SoundCloudPlayerOptions, any>;
 
 // --- Dailymotion Provider Definitions ---
 
@@ -258,15 +244,7 @@ export interface DailymotionPlayerOptions extends BaseProviderOptions {
   playerOptions?: Record<string, any>;
 }
 
-export declare class DailymotionProvider extends BaseProvider<DailymotionPlayerOptions, any> {
-  constructor();
-}
-
-export declare const dailymotion: {
-  create: (options?: DailymotionPlayerOptions | string) => Promise<ProviderCreateResult<any>>;
-  mount: (container: string | HTMLElement, options?: DailymotionPlayerOptions | string) => Promise<ProviderMountResult<any>>;
-  provider: DailymotionProvider;
-};
+export declare const dailymotion: ProviderDescriptor<DailymotionPlayerOptions, any>;
 
 // --- Twitch Provider Definitions ---
 
@@ -284,15 +262,7 @@ export interface TwitchPlayerOptions extends BaseProviderOptions {
   playerOptions?: Record<string, any>;
 }
 
-export declare class TwitchProvider extends BaseProvider<TwitchPlayerOptions, any> {
-  constructor();
-}
-
-export declare const twitch: {
-  create: (options?: TwitchPlayerOptions | string) => Promise<ProviderCreateResult<any>>;
-  mount: (container: string | HTMLElement, options?: TwitchPlayerOptions | string) => Promise<ProviderMountResult<any>>;
-  provider: TwitchProvider;
-};
+export declare const twitch: ProviderDescriptor<TwitchPlayerOptions, any>;
 
 // --- Mixcloud Provider Definitions ---
 
@@ -306,15 +276,7 @@ export interface MixcloudPlayerOptions extends BaseProviderOptions {
   light?: boolean;
 }
 
-export declare class MixcloudProvider extends BaseProvider<MixcloudPlayerOptions, any> {
-  constructor();
-}
-
-export declare const mixcloud: {
-  create: (options?: MixcloudPlayerOptions | string) => Promise<ProviderCreateResult<any>>;
-  mount: (container: string | HTMLElement, options?: MixcloudPlayerOptions | string) => Promise<ProviderMountResult<any>>;
-  provider: MixcloudProvider;
-};
+export declare const mixcloud: ProviderDescriptor<MixcloudPlayerOptions, any>;
 
 // --- Spotify Provider Definitions ---
 
@@ -326,15 +288,7 @@ export interface SpotifyPlayerOptions extends BaseProviderOptions {
   controllerOptions?: Record<string, any>;
 }
 
-export declare class SpotifyProvider extends BaseProvider<SpotifyPlayerOptions, any> {
-  constructor();
-}
-
-export declare const spotify: {
-  create: (options?: SpotifyPlayerOptions | string) => Promise<ProviderCreateResult<any>>;
-  mount: (container: string | HTMLElement, options?: SpotifyPlayerOptions | string) => Promise<ProviderMountResult<any>>;
-  provider: SpotifyProvider;
-};
+export declare const spotify: ProviderDescriptor<SpotifyPlayerOptions, any>;
 
 // --- TikTok Provider Definitions ---
 
@@ -347,15 +301,7 @@ export interface TikTokPlayerOptions extends BaseProviderOptions {
   autoplay?: boolean;
 }
 
-export declare class TikTokProvider extends BaseProvider<TikTokPlayerOptions, any> {
-  constructor();
-}
-
-export declare const tiktok: {
-  create: (options?: TikTokPlayerOptions | string) => Promise<ProviderCreateResult<any>>;
-  mount: (container: string | HTMLElement, options?: TikTokPlayerOptions | string) => Promise<ProviderMountResult<any>>;
-  provider: TikTokProvider;
-};
+export declare const tiktok: ProviderDescriptor<TikTokPlayerOptions, any>;
 
 // --- NicoNico Provider Definitions ---
 
@@ -367,15 +313,7 @@ export interface NicoNicoPlayerOptions extends BaseProviderOptions {
   autoplay?: boolean;
 }
 
-export declare class NicoNicoProvider extends BaseProvider<NicoNicoPlayerOptions, any> {
-  constructor();
-}
-
-export declare const niconico: {
-  create: (options?: NicoNicoPlayerOptions | string) => Promise<ProviderCreateResult<any>>;
-  mount: (container: string | HTMLElement, options?: NicoNicoPlayerOptions | string) => Promise<ProviderMountResult<any>>;
-  provider: NicoNicoProvider;
-};
+export declare const niconico: ProviderDescriptor<NicoNicoPlayerOptions, any>;
 
 // --- Bilibili Provider Definitions ---
 
@@ -398,15 +336,7 @@ export interface BilibiliPlayerOptions extends BaseProviderOptions {
   high_quality?: boolean;
 }
 
-export declare class BilibiliProvider extends BaseProvider<BilibiliPlayerOptions, any> {
-  constructor();
-}
-
-export declare const bilibili: {
-  create: (options?: BilibiliPlayerOptions | string) => Promise<ProviderCreateResult<any>>;
-  mount: (container: string | HTMLElement, options?: BilibiliPlayerOptions | string) => Promise<ProviderMountResult<any>>;
-  provider: BilibiliProvider;
-};
+export declare const bilibili: ProviderDescriptor<BilibiliPlayerOptions, any>;
 
 // --- Facebook Provider Definitions ---
 
@@ -422,16 +352,7 @@ export interface FacebookPlayerOptions extends BaseProviderOptions {
   timeout?: number;
 }
 
-export declare class FacebookProvider extends BaseProvider<FacebookPlayerOptions, any> {
-  constructor();
-  loadSdk(appId?: string): Promise<any>;
-}
-
-export declare const facebook: {
-  create: (options?: FacebookPlayerOptions | string) => Promise<ProviderCreateResult<any>>;
-  mount: (container: string | HTMLElement, options?: FacebookPlayerOptions | string) => Promise<ProviderMountResult<any>>;
-  provider: FacebookProvider;
-};
+export declare const facebook: ProviderDescriptor<FacebookPlayerOptions, any>;
 
 // --- Twitter / X Provider Definitions ---
 
@@ -449,15 +370,7 @@ export interface TwitterPlayerOptions extends BaseProviderOptions {
   timeout?: number;
 }
 
-export declare class TwitterProvider extends BaseProvider<TwitterPlayerOptions, any> {
-  constructor();
-}
-
-export declare const twitter: {
-  create: (options?: TwitterPlayerOptions | string | number) => Promise<ProviderCreateResult<any>>;
-  mount: (container: string | HTMLElement, options?: TwitterPlayerOptions | string | number) => Promise<ProviderMountResult<any>>;
-  provider: TwitterProvider;
-};
+export declare const twitter: ProviderDescriptor<TwitterPlayerOptions, any>;
 
 // --- PeerTube Provider Definitions ---
 
@@ -469,15 +382,7 @@ export interface PeerTubePlayerOptions extends BaseProviderOptions {
   timeout?: number;
 }
 
-export declare class PeerTubeProvider extends BaseProvider<PeerTubePlayerOptions, any> {
-  constructor();
-}
-
-export declare const peertube: {
-  create: (options?: PeerTubePlayerOptions | string) => Promise<ProviderCreateResult<any>>;
-  mount: (container: string | HTMLElement, options?: PeerTubePlayerOptions | string) => Promise<ProviderMountResult<any>>;
-  provider: PeerTubeProvider;
-};
+export declare const peertube: ProviderDescriptor<PeerTubePlayerOptions, any>;
 
 // --- Rumble Provider Definitions ---
 
@@ -488,15 +393,7 @@ export interface RumblePlayerOptions extends BaseProviderOptions {
   timeout?: number;
 }
 
-export declare class RumbleProvider extends BaseProvider<RumblePlayerOptions, any> {
-  constructor();
-}
-
-export declare const rumble: {
-  create: (options?: RumblePlayerOptions | string) => Promise<ProviderCreateResult<any>>;
-  mount: (container: string | HTMLElement, options?: RumblePlayerOptions | string) => Promise<ProviderMountResult<any>>;
-  provider: RumbleProvider;
-};
+export declare const rumble: ProviderDescriptor<RumblePlayerOptions, any>;
 
 // --- Kick Provider Definitions ---
 
@@ -508,15 +405,7 @@ export interface KickPlayerOptions extends BaseProviderOptions {
   timeout?: number;
 }
 
-export declare class KickProvider extends BaseProvider<KickPlayerOptions, any> {
-  constructor();
-}
-
-export declare const kick: {
-  create: (options?: KickPlayerOptions | string) => Promise<ProviderCreateResult<any>>;
-  mount: (container: string | HTMLElement, options?: KickPlayerOptions | string) => Promise<ProviderMountResult<any>>;
-  provider: KickProvider;
-};
+export declare const kick: ProviderDescriptor<KickPlayerOptions, any>;
 
 // --- Streamable Provider Definitions ---
 
@@ -528,15 +417,7 @@ export interface StreamablePlayerOptions extends BaseProviderOptions {
   timeout?: number;
 }
 
-export declare class StreamableProvider extends BaseProvider<StreamablePlayerOptions, any> {
-  constructor();
-}
-
-export declare const streamable: {
-  create: (options?: StreamablePlayerOptions | string) => Promise<ProviderCreateResult<any>>;
-  mount: (container: string | HTMLElement, options?: StreamablePlayerOptions | string) => Promise<ProviderMountResult<any>>;
-  provider: StreamableProvider;
-};
+export declare const streamable: ProviderDescriptor<StreamablePlayerOptions, any>;
 
 // --- Odysee Provider Definitions ---
 
@@ -547,15 +428,7 @@ export interface OdyseePlayerOptions extends BaseProviderOptions {
   timeout?: number;
 }
 
-export declare class OdyseeProvider extends BaseProvider<OdyseePlayerOptions, any> {
-  constructor();
-}
-
-export declare const odysee: {
-  create: (options?: OdyseePlayerOptions | string) => Promise<ProviderCreateResult<any>>;
-  mount: (container: string | HTMLElement, options?: OdyseePlayerOptions | string) => Promise<ProviderMountResult<any>>;
-  provider: OdyseeProvider;
-};
+export declare const odysee: ProviderDescriptor<OdyseePlayerOptions, any>;
 
 // --- Bandcamp Provider Definitions ---
 
@@ -571,15 +444,7 @@ export interface BandcampPlayerOptions extends BaseProviderOptions {
   timeout?: number;
 }
 
-export declare class BandcampProvider extends BaseProvider<BandcampPlayerOptions, any> {
-  constructor();
-}
-
-export declare const bandcamp: {
-  create: (options?: BandcampPlayerOptions | string) => Promise<ProviderCreateResult<any>>;
-  mount: (container: string | HTMLElement, options?: BandcampPlayerOptions | string) => Promise<ProviderMountResult<any>>;
-  provider: BandcampProvider;
-};
+export declare const bandcamp: ProviderDescriptor<BandcampPlayerOptions, any>;
 
 // --- Instagram Provider Definitions ---
 export interface InstagramPlayerOptions extends BaseProviderOptions {
@@ -589,15 +454,7 @@ export interface InstagramPlayerOptions extends BaseProviderOptions {
   captioned?: boolean;
 }
 
-export declare class InstagramProvider extends BaseProvider<InstagramPlayerOptions, any> {
-  constructor();
-}
-
-export declare const instagram: {
-  create: (options?: InstagramPlayerOptions | string) => Promise<ProviderCreateResult<any>>;
-  mount: (container: string | HTMLElement, options?: InstagramPlayerOptions | string) => Promise<ProviderMountResult<any>>;
-  provider: InstagramProvider;
-};
+export declare const instagram: ProviderDescriptor<InstagramPlayerOptions, any>;
 
 // --- Threads Provider Definitions ---
 export interface ThreadsPlayerOptions extends BaseProviderOptions {
@@ -606,15 +463,7 @@ export interface ThreadsPlayerOptions extends BaseProviderOptions {
   id?: string;
 }
 
-export declare class ThreadsProvider extends BaseProvider<ThreadsPlayerOptions, any> {
-  constructor();
-}
-
-export declare const threads: {
-  create: (options?: ThreadsPlayerOptions | string) => Promise<ProviderCreateResult<any>>;
-  mount: (container: string | HTMLElement, options?: ThreadsPlayerOptions | string) => Promise<ProviderMountResult<any>>;
-  provider: ThreadsProvider;
-};
+export declare const threads: ProviderDescriptor<ThreadsPlayerOptions, any>;
 
 // --- Apple Music Embed Provider Definitions ---
 export interface AppleMusicPlayerOptions extends BaseProviderOptions {
@@ -625,15 +474,7 @@ export interface AppleMusicPlayerOptions extends BaseProviderOptions {
   songId?: string;
 }
 
-export declare class AppleMusicProvider extends BaseProvider<AppleMusicPlayerOptions, any> {
-  constructor();
-}
-
-export declare const applemusic: {
-  create: (options?: AppleMusicPlayerOptions | string) => Promise<ProviderCreateResult<any>>;
-  mount: (container: string | HTMLElement, options?: AppleMusicPlayerOptions | string) => Promise<ProviderMountResult<any>>;
-  provider: AppleMusicProvider;
-};
+export declare const applemusic: ProviderDescriptor<AppleMusicPlayerOptions, any>;
 
 // --- Apple MusicKit JS Provider Definitions ---
 export interface AppleMusicKitPlayerOptions extends BaseProviderOptions {
@@ -646,18 +487,17 @@ export interface AppleMusicKitPlayerOptions extends BaseProviderOptions {
   musicKitOptions?: Record<string, any>;
 }
 
-export declare class AppleMusicKitProvider extends BaseProvider<AppleMusicKitPlayerOptions, any> {
-  constructor();
-}
-
-export declare const applemusickit: {
-  create: (options?: AppleMusicKitPlayerOptions) => Promise<ProviderCreateResult<any>>;
-  mount: (container: string | HTMLElement, options?: AppleMusicKitPlayerOptions) => Promise<ProviderMountResult<any>>;
-  provider: AppleMusicKitProvider;
-};
+export declare const applemusickit: ProviderDescriptor<AppleMusicKitPlayerOptions, any>;
 
 declare const _default: {
-  BaseProvider: typeof BaseProvider;
+  create: typeof create;
+  mount: typeof mount;
+  resolveProviderFromUrl: typeof resolveProviderFromUrl;
+  isSupportedMediaUrl: typeof isSupportedMediaUrl;
+  getProvider: typeof getProvider;
+  registerProvider: typeof registerProvider;
+  hasProvider: typeof hasProvider;
+  listProviders: typeof listProviders;
   youtube: typeof youtube;
   vimeo: typeof vimeo;
   soundcloud: typeof soundcloud;

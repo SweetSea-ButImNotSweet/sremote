@@ -1,15 +1,9 @@
-import { BaseProvider, defineProvider } from '../core/base-provider.js';
 import { applyElementAttributes, waitForIframeLoad } from '../core/dom-utils.js';
 
-/**
- * Provider for Bilibili Embed Player
- * Bilibili uses native HTML5 inside iframe, so SRemote automatically discovers it.
- */
 function buildBilibiliUrl(options = {}) {
   const opts = typeof options === 'string' ? { videoId: options } : options || {};
   const params = new URLSearchParams();
 
-  // Extract raw ID candidate
   let rawId = opts.bvid || opts.aid || opts.avid || opts.videoId || opts.id;
   if (rawId && typeof rawId === 'object') {
     rawId = rawId.bvid || rawId.aid || rawId.avid || rawId.videoId || rawId.id || null;
@@ -66,12 +60,9 @@ function buildBilibiliUrl(options = {}) {
   return `https://player.bilibili.com/player.html?${params.toString()}`;
 }
 
-export class BilibiliProvider extends BaseProvider {
-  constructor() {
-    super('bilibili');
-  }
-
-  async initPlayer(options, instanceId) {
+export const bilibili = {
+  name: 'bilibili',
+  async setup(options, { instanceId }) {
     const width = options.width || '100%';
     const height = options.height || '100%';
 
@@ -86,18 +77,8 @@ export class BilibiliProvider extends BaseProvider {
     iframe.src = buildBilibiliUrl(options);
 
     applyElementAttributes(iframe, width, height, instanceId);
-
     await waitForIframeLoad(iframe, options.timeout || 4000);
 
-    return { player: { iframe, options }, element: iframe, iframe, destroy: () => {} };
-  }
-
-  createAdapter(_playerInfo, _context) {
-    // Bilibili iframe is natively controlled via SRemote Userscript injected inside the iframe.
-    // Returning null ensures no fake DOM adapter is registered in DomDriver, allowing
-    // SRemote to operate 100% in Userscript signal mode.
-    return null;
-  }
-}
-
-export const { provider: bilibiliProvider, facade: bilibili } = defineProvider(BilibiliProvider);
+    return { player: { iframe, options }, element: iframe, iframe, adapter: null };
+  },
+};

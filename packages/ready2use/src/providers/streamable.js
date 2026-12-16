@@ -1,4 +1,4 @@
-import { BaseProvider, defineProvider } from '../core/base-provider.js';
+import { createSimpleIframe } from '../core/dom-utils.js';
 
 /**
  * Normalizes Streamable clip code or URL into an embed URL.
@@ -19,22 +19,22 @@ function buildStreamableEmbedUrl(input) {
   return `https://streamable.com/e/${str}`;
 }
 
-/**
- * Provider for Streamable Video Player
- */
-export class StreamableProvider extends BaseProvider {
-  constructor() {
-    super('streamable');
-  }
-
-  async initPlayer(options, instanceId) {
+export const streamable = {
+  name: 'streamable',
+  async setup(options, { instanceId }) {
     const shortcode = options.shortcode || options.code || options.url || options.videoId;
-    return this.initSimpleIframe(options, instanceId, { src: buildStreamableEmbedUrl(shortcode), allow: 'autoplay; fullscreen; encrypted-media' });
-  }
-
-  createAdapter(playerInfo, context) {
-    return this.createSimpleIframeAdapter(playerInfo, context, buildStreamableEmbedUrl);
-  }
-}
-
-export const { provider: streamableProvider, facade: streamable } = defineProvider(StreamableProvider);
+    const iframe = await createSimpleIframe('streamable', options, instanceId, {
+      src: buildStreamableEmbedUrl(shortcode),
+      allow: 'autoplay; fullscreen; encrypted-media',
+    });
+    return {
+      element: iframe,
+      iframe,
+      adapter: {
+        load(source) {
+          iframe.src = buildStreamableEmbedUrl(source);
+        },
+      },
+    };
+  },
+};

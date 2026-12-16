@@ -25,7 +25,7 @@ pnpm add @sremote/ready2use @sremote/sdk
 
 ## 2. Danh sách 22 Provider có sẵn
 
-Tất cả các provider xuất ra đều hỗ trợ 2 phương thức chính: `.mount(container, options)` và `.create(options)`.
+Tất cả các provider xuất ra đều là plain object descriptor `{ name, setup }` dùng với `mount(container, provider, options)` và `create(provider, options)`:
 
 | Provider | Import | Adapter SRemote | Nền tảng & Cơ chế |
 | :--- | :--- | :---: | :--- |
@@ -63,11 +63,11 @@ Tất cả các provider xuất ra đều hỗ trợ 2 phương thức chính: `
 Tạo phần tử iframe/container, gắn trực tiếp vào DOM container, trả về bộ điều khiển `remote` và tự động đăng ký adapter vào SRemote.
 
 ```javascript
-import { youtube, vimeo } from '@sremote/ready2use';
+import { mount, youtube, vimeo } from '@sremote/ready2use';
 import { sremote } from '@sremote/sdk';
 
 // Gắn YouTube Player vào thẻ có id="player-box"
-const yt = await youtube.mount('#player-box', {
+const yt = await mount('#player-box', youtube, {
   videoId: 'dQw4w9WgXcQ',
   playerVars: {
     autoplay: 0,
@@ -108,9 +108,9 @@ sremote.on('ended', (data) => {
 Tạo DOM iframe, adapter và controller mà **không** tự động gắn vào DOM. Thích hợp khi bạn muốn quản lý lifecycle mount qua framework UI.
 
 ```javascript
-import { soundcloud } from '@sremote/ready2use';
+import { create, soundcloud } from '@sremote/ready2use';
 
-const { iframe, remote, instanceId, destroy } = await soundcloud.create({
+const { iframe, remote, instanceId, destroy } = await create(soundcloud, {
   trackUrl: 'https://api.soundcloud.com/tracks/293',
   color: '#ff5500'
 });
@@ -126,7 +126,7 @@ await remote.play();
 
 ## 4. Cấu trúc kết quả trả về (`ProviderMountResult` / `ProviderCreateResult`)
 
-Cả `provider.mount()` và `provider.create()` trả về một Promise chứa object đầy đủ context:
+Cả `mount()` và `create()` trả về một Promise chứa object đầy đủ context:
 
 ```typescript
 interface ProviderMountResult {
@@ -200,42 +200,31 @@ await player.remote.swap('https://soundcloud.com/artist/track-name');
 ```
 
 ### B. Tra cứu và quản lý Provider
-- `ready2use.getProvider(name)`: Lấy provider theo tên định danh (`'youtube'`, `'spotify'`).
-- `ready2use.registerProvider(name, provider)`: Đăng ký một custom provider mới vào hệ thống.
+- `ready2use.getProvider(name)`: Lấy provider descriptor theo tên định danh (`'youtube'`, `'spotify'`).
+- `ready2use.registerProvider(provider)` hoặc `ready2use.registerProvider(name, provider)`: Đăng ký một custom provider mới vào hệ thống.
 - `ready2use.listProviders()`: Liệt kê danh sách toàn bộ các provider hiện có.
 - `ready2use.resolveProviderFromUrl(url)`: Phân tích URL và trả về metadata provider phù hợp.
 
 ---
 
-## 8. Xây dựng Custom Provider kế thừa `BaseProvider`
+## 8. Xây dựng Custom Provider (`{ name, setup }`)
 
-Nếu bạn muốn tạo một provider đóng gói sẵn mới cho một player chuyên biệt hoặc private player nội bộ:
+Nếu bạn muốn tạo một provider mới cho player chuyên biệt hoặc private player nội bộ:
 
 > [!TIP]
-> **So sánh `BaseProvider` và `sremote.adapters.register`:**
+> **So sánh `registerProvider({ name, setup })` và `sremote.adapters.register`:**
 > - Dùng **`sremote.adapters.register()`**: Khi bạn đã có sẵn thẻ iframe trên trang và chỉ cần viết một adapter object để điều khiển.
-> - Kế thừa **`BaseProvider`**: Khi bạn muốn tạo một package hoặc module tái sử dụng, tự động tải SDK của bên thứ 3, tự sinh thẻ iframe, cung cấp cả `create()` lẫn `mount()`, và tích hợp sẵn `remote` controller cùng quản lý vòng đời `destroy()`.
+> - Dùng **`{ name, setup }` + `mount()` / `create()`**: Khi bạn muốn đóng gói một module tái sử dụng, tự tải SDK bên thứ 3, tự sinh thẻ iframe/DOM, tích hợp sẵn `remote` controller và quản lý vòng đời `destroy()`.
 
 ### Mẫu triển khai Provider mở rộng:
 
 ```javascript
-import { BaseProvider } from '@sremote/ready2use';
+import { mount, registerProvider } from '@sremote/ready2use';
 
-export class MyCustomVideoProvider extends BaseProvider {
-  constructor() {
-    super('my-custom-video'); // Tên prefix định danh
-  }
-
-  // 1. (Tùy chọn) Nạp SDK của bên thứ 3
-  async loadSdk() {
-    if (window.MySDK) return window.MySDK;
-    // Tải script SDK nếu cần...
-    return window.MySDK;
-  }
-
-  // 2. Khởi tạo native player
-  async initPlayer(options, instanceId) {
-    const SDK = await this.loadSdk();
+export const myCustomVideo = {
+  name: 'my-custom-video',
+  async setup(options, { instanceId, emit }) {
+    const SDK = window.MySDK;
 
     const iframe = document.createElement('iframe');
     iframe.src = `https://example.com/embed/${options.videoId}`;
@@ -243,17 +232,6 @@ export class MyCustomVideoProvider extends BaseProvider {
     iframe.style.height = options.height || '400px';
 
     const player = new SDK.Player(iframe);
-
-    return {
-      player,
-      element: iframe,
-      iframe,
-      destroy: () => player.destroy?.()
-    };
-  }
-
-  // 3. Ánh xạ thành SRemote Custom Adapter theo chuẩn HTML5
-  createAdapter(player, context) {
     let currentVolume = 1;
     let isMuted = false;
 
@@ -265,7 +243,7 @@ export class MyCustomVideoProvider extends BaseProvider {
       seekTo: (sec) => player.seek(sec),
       seek: (delta) => player.seek((player.currentTime || 0) + delta),
       getDuration: () => player.duration || 0,
-      isPaused: () => player.isPaused(),
+      paused: () => player.isPaused(),
       getVolume: () => currentVolume,
       setVolume: (vol) => {
         currentVolume = vol;
@@ -287,23 +265,23 @@ export class MyCustomVideoProvider extends BaseProvider {
       })
     };
 
-    // Lắng nghe event từ SDK gốc của Player và phát signal sự kiện
     if (player && typeof player.on === 'function') {
-      player.on('play', () => adapter.emit?.('play', { state: adapter.getState() }));
-      player.on('pause', () => adapter.emit?.('pause', { state: adapter.getState() }));
-      player.on('timeupdate', () => adapter.emit?.('timeupdate', { state: adapter.getState() }));
-      player.on('ended', () => adapter.emit?.('ended', { state: { ...adapter.getState(), paused: true, ended: true } }));
+      player.on('play', () => emit('play', { state: adapter.getState() }));
+      player.on('pause', () => emit('pause', { state: adapter.getState() }));
+      player.on('timeupdate', () => emit('timeupdate', { state: adapter.getState() }));
+      player.on('ended', () => emit('ended', { state: { ...adapter.getState(), paused: true, ended: true } }));
     }
 
-    return adapter;
+    return {
+      player,
+      element: iframe,
+      iframe,
+      adapter, // Đặt null hoặc bỏ qua nếu embed không có JS SDK
+      destroy: () => player.destroy?.()
+    };
   }
-}
-
-// Khởi tạo instance và xuất hàm tiện ích
-export const myCustomProvider = new MyCustomVideoProvider();
-export const myCustomVideo = {
-  create: (opts) => myCustomProvider.create(opts),
-  mount: (container, opts) => myCustomProvider.mount(container, opts),
-  provider: myCustomProvider
 };
+
+registerProvider(myCustomVideo);
+const { remote } = await mount('#player-box', myCustomVideo, { videoId: '123' });
 ```

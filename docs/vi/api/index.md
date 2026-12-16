@@ -14,9 +14,9 @@ Tất cả các hàm được cung cấp qua đối tượng toàn cục `window
 Bộ Preset và Adapter dựng sẵn cho YouTube, Vimeo, Spotify, SoundCloud, Twitch, Dailymotion, TikTok, Mixcloud, NicoNico, Bilibili, Facebook.
 
 ```javascript
-import { youtube } from '@sremote/ready2use';
+import { mount, youtube } from '@sremote/ready2use';
 
-const { remote } = await youtube.mount('#player-container', { videoId: 'dQw4w9WgXcQ' });
+const { remote } = await mount('#player-container', youtube, { videoId: 'dQw4w9WgXcQ' });
 await remote.play();
 ```
 

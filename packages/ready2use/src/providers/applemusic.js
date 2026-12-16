@@ -1,4 +1,3 @@
-import { BaseProvider, defineProvider } from '../core/base-provider.js';
 import { applyElementAttributes, waitForIframeLoad } from '../core/dom-utils.js';
 
 /**
@@ -30,20 +29,9 @@ function buildAppleMusicEmbedUrl(input, options = {}) {
   return `https://embed.music.apple.com/${storefront}/${type}/${str}`;
 }
 
-/**
- * Provider for Apple Music Embed (Iframe Player).
- * Does not require Apple Developer Token.
- */
-export class AppleMusicProvider extends BaseProvider {
-  constructor() {
-    super('applemusic');
-  }
-
-  async loadSdk() {
-    return true;
-  }
-
-  async initPlayer(options, instanceId) {
+export const applemusic = {
+  name: 'applemusic',
+  async setup(options, { instanceId }) {
     const width = options.width || '100%';
     const height = options.height || '450px';
     const embedSrc = buildAppleMusicEmbedUrl(options.url || options.src || options.albumId || options.playlistId || options.songId, options);
@@ -60,27 +48,20 @@ export class AppleMusicProvider extends BaseProvider {
     iframe.style.borderRadius = '12px';
 
     applyElementAttributes(iframe, width, height, instanceId);
-
     await waitForIframeLoad(iframe, options.timeout || 4000);
 
-    return { player: { iframe, src: embedSrc }, element: iframe, iframe, destroy: () => {} };
-  }
-
-  createAdapter(playerInfo, context) {
-    const iframe = context?.iframe || playerInfo?.iframe;
-    const element = context?.element || playerInfo?.element || iframe;
-
     return {
-      load(newUrl) {
-        if (iframe) {
+      player: { iframe, src: embedSrc },
+      element: iframe,
+      iframe,
+      adapter: {
+        load(newUrl) {
           iframe.src = buildAppleMusicEmbedUrl(newUrl);
-        }
-      },
-      getState() {
-        return { iframe, element, src: iframe?.src || playerInfo?.src };
+        },
+        getState() {
+          return { iframe, element: iframe, src: iframe?.src || embedSrc };
+        },
       },
     };
-  }
-}
-
-export const { provider: appleMusicProvider, facade: applemusic } = defineProvider(AppleMusicProvider);
+  },
+};

@@ -1,13 +1,6 @@
-import { BaseProvider, defineProvider } from '../core/base-provider.js';
 import { applyElementAttributes, createTempNode, pollForElement } from '../core/dom-utils.js';
 import { loadThreadsSdk } from '../utils/sdk-loader.js';
 
-/**
- * Normalizes Threads URL (post).
- * @param {string} input
- * @param {Object} [options]
- * @returns {string}
- */
 function normalizeThreadsUrl(input, options = {}) {
   if (!input) {
     throw new Error('[sremote:threads] Missing required source option (postUrl, url, id, or videoId).');
@@ -26,22 +19,10 @@ function normalizeThreadsUrl(input, options = {}) {
   return `https://www.threads.net/post/${str}`;
 }
 
-/**
- * Provider for Threads Post / Video Embed.
- * Note: Threads Embed does not offer a two-way JavaScript media playback controller API.
- * The adapter provides lifecycle helpers and container state.
- */
-export class ThreadsProvider extends BaseProvider {
-  constructor() {
-    super('threads');
-  }
-
-  async loadSdk() {
-    return loadThreadsSdk();
-  }
-
-  async initPlayer(options, instanceId) {
-    await this.loadSdk();
+export const threads = {
+  name: 'threads',
+  async setup(options, { instanceId }) {
+    await loadThreadsSdk();
     const width = options.width || '540px';
     const height = options.height || 'auto';
     const postUrl = normalizeThreadsUrl(options.postUrl || options.url || options.id || options.videoId, options);
@@ -92,17 +73,8 @@ export class ThreadsProvider extends BaseProvider {
       player: { postUrl, element, iframe },
       element,
       iframe: iframe || (element?.tagName === 'IFRAME' ? element : null),
-      destroy: () => {
-        cleanup();
-      },
+      adapter: null,
+      destroy: () => cleanup(),
     };
-  }
-
-  createAdapter(_playerInfo, _context) {
-    // Threads embeds do not offer a 2-way JavaScript playback controller API.
-    // Returning null prevents SRemote from registering a non-functional media adapter.
-    return null;
-  }
-}
-
-export const { provider: threadsProvider, facade: threads } = defineProvider(ThreadsProvider);
+  },
+};

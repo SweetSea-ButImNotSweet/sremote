@@ -4,59 +4,59 @@
  * while allowing runtime registration of custom providers.
  */
 
-import { appleMusicProvider } from '../providers/applemusic.js';
-import { bandcampProvider } from '../providers/bandcamp.js';
-import { bilibiliProvider } from '../providers/bilibili.js';
-import { dailymotionProvider } from '../providers/dailymotion.js';
-import { facebookProvider } from '../providers/facebook.js';
-import { instagramProvider } from '../providers/instagram.js';
-import { kickProvider } from '../providers/kick.js';
-import { mixcloudProvider } from '../providers/mixcloud.js';
-import { appleMusicKitProvider } from '../providers/musickit.js';
-import { niconicoProvider } from '../providers/niconico.js';
-import { odyseeProvider } from '../providers/odysee.js';
-import { peerTubeProvider } from '../providers/peertube.js';
-import { rumbleProvider } from '../providers/rumble.js';
-import { soundcloudProvider } from '../providers/soundcloud.js';
-import { spotifyProvider } from '../providers/spotify.js';
-import { streamableProvider } from '../providers/streamable.js';
-import { threadsProvider } from '../providers/threads.js';
-import { tiktokProvider } from '../providers/tiktok.js';
-import { twitchProvider } from '../providers/twitch.js';
-import { twitterProvider } from '../providers/twitter.js';
-import { vimeoProvider } from '../providers/vimeo.js';
-import { youtubeProvider } from '../providers/youtube.js';
+import { applemusic } from '../providers/applemusic.js';
+import { bandcamp } from '../providers/bandcamp.js';
+import { bilibili } from '../providers/bilibili.js';
+import { dailymotion } from '../providers/dailymotion.js';
+import { facebook } from '../providers/facebook.js';
+import { instagram } from '../providers/instagram.js';
+import { kick } from '../providers/kick.js';
+import { mixcloud } from '../providers/mixcloud.js';
+import { applemusickit } from '../providers/musickit.js';
+import { niconico } from '../providers/niconico.js';
+import { odysee } from '../providers/odysee.js';
+import { peertube } from '../providers/peertube.js';
+import { rumble } from '../providers/rumble.js';
+import { soundcloud } from '../providers/soundcloud.js';
+import { spotify } from '../providers/spotify.js';
+import { streamable } from '../providers/streamable.js';
+import { threads } from '../providers/threads.js';
+import { tiktok } from '../providers/tiktok.js';
+import { twitch } from '../providers/twitch.js';
+import { twitter } from '../providers/twitter.js';
+import { vimeo } from '../providers/vimeo.js';
+import { youtube } from '../providers/youtube.js';
 
 const registry = new Map([
-  ['youtube', youtubeProvider],
-  ['bilibili', bilibiliProvider],
-  ['niconico', niconicoProvider],
-  ['soundcloud', soundcloudProvider],
-  ['spotify', spotifyProvider],
-  ['vimeo', vimeoProvider],
-  ['dailymotion', dailymotionProvider],
-  ['twitch', twitchProvider],
-  ['mixcloud', mixcloudProvider],
-  ['tiktok', tiktokProvider],
-  ['facebook', facebookProvider],
-  ['twitter', twitterProvider],
-  ['peertube', peerTubeProvider],
-  ['rumble', rumbleProvider],
-  ['kick', kickProvider],
-  ['streamable', streamableProvider],
-  ['odysee', odyseeProvider],
-  ['bandcamp', bandcampProvider],
-  ['instagram', instagramProvider],
-  ['threads', threadsProvider],
-  ['applemusic', appleMusicProvider],
-  ['musickit', appleMusicKitProvider],
-  ['applemusickit', appleMusicKitProvider],
+  ['youtube', youtube],
+  ['bilibili', bilibili],
+  ['niconico', niconico],
+  ['soundcloud', soundcloud],
+  ['spotify', spotify],
+  ['vimeo', vimeo],
+  ['dailymotion', dailymotion],
+  ['twitch', twitch],
+  ['mixcloud', mixcloud],
+  ['tiktok', tiktok],
+  ['facebook', facebook],
+  ['twitter', twitter],
+  ['peertube', peertube],
+  ['rumble', rumble],
+  ['kick', kick],
+  ['streamable', streamable],
+  ['odysee', odysee],
+  ['bandcamp', bandcamp],
+  ['instagram', instagram],
+  ['threads', threads],
+  ['applemusic', applemusic],
+  ['musickit', applemusickit],
+  ['applemusickit', applemusickit],
 ]);
 
 /**
- * Retrieves a provider instance by platform name.
+ * Retrieves a provider descriptor by platform name.
  * @param {string} name - Platform name (e.g. 'youtube', 'soundcloud')
- * @returns {import('./base-provider.js').BaseProvider | null}
+ * @returns {import('../index.d.ts').ProviderDescriptor | null}
  */
 export function getProvider(name) {
   if (!name || typeof name !== 'string') return null;
@@ -75,17 +75,29 @@ export function hasProvider(name) {
 
 /**
  * Registers a new provider or overrides an existing provider.
- * @param {string} name - Platform name
- * @param {import('./base-provider.js').BaseProvider} provider - Provider instance
+ * Accepts `registerProvider(name, descriptor)` or `registerProvider(descriptor)` (using `descriptor.name`).
+ * @param {string|import('../index.d.ts').ProviderDescriptor} nameOrDescriptor
+ * @param {import('../index.d.ts').ProviderDescriptor} [maybeDescriptor]
  */
-export function registerProvider(name, provider) {
+export function registerProvider(nameOrDescriptor, maybeDescriptor) {
+  let name;
+  let descriptor;
+
+  if (typeof nameOrDescriptor === 'string') {
+    name = nameOrDescriptor;
+    descriptor = maybeDescriptor;
+  } else if (nameOrDescriptor && typeof nameOrDescriptor === 'object') {
+    descriptor = nameOrDescriptor;
+    name = descriptor.name;
+  }
+
   if (!name || typeof name !== 'string') {
     throw new Error('[SRemote:Ready2Use] Provider name must be a non-empty string');
   }
-  if (!provider || typeof provider !== 'object') {
-    throw new Error('[SRemote:Ready2Use] Provider must be an object implementing BaseProvider');
+  if (!descriptor || typeof descriptor !== 'object' || typeof descriptor.setup !== 'function') {
+    throw new Error('[SRemote:Ready2Use] Provider must be a plain object { name, setup }');
   }
-  registry.set(name.toLowerCase().trim(), provider);
+  registry.set(name.toLowerCase().trim(), descriptor);
 }
 
 /**

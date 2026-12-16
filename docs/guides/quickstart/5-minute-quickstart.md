@@ -45,20 +45,20 @@ Create a container for the player in your HTML:
 ### JavaScript / TypeScript:
 ```javascript
 import { sremote } from '@sremote/sdk';
-import { youtube } from '@sremote/ready2use';
+import { mount, youtube } from '@sremote/ready2use';
 
 // 1. Mount YouTube Player directly into the container
-await youtube.mount('#player-box', {
+await mount('#player-box', youtube, {
   videoId: 'dQw4w9WgXcQ',
   width: '100%',
   height: '100%'
 });
 
-// 2. Control cleanly and naturally via sremote:
-document.getElementById('btn-play').onclick = () => sremote.play();
-document.getElementById('btn-pause').onclick = () => sremote.pause();
-document.getElementById('btn-seek').onclick = () => sremote.seek(10);
-document.getElementById('btn-mute').onclick = () => sremote.mute();
+// 2. Control fluently via sremote:
+document.getElementById('btn-play').onclick = () => sremote().play();
+document.getElementById('btn-pause').onclick = () => sremote().pause();
+document.getElementById('btn-seek').onclick = () => sremote().seek(10);
+document.getElementById('btn-mute').onclick = () => sremote().mute();
 
 // 3. Listen to unified media events
 sremote.on('timeupdate', ({ instanceId, state }) => {
@@ -82,8 +82,8 @@ sremote.on('statechange', ({ state }) => {
 
 ## 3. How It Works
 
-1. **`youtube.mount()`**: Automatically injects the necessary player SDK or iframe, initializes the player instance, and registers an adapter with `sremote`.
-2. **`sremote.*`**: Acts as a centralized controller. Commands such as `play()`, `pause()`, and `seek()` are automatically dispatched to the active media instance without needing to manage platform-specific API differences manually.
+1. **`mount('#player-box', youtube, ...)`**: Automatically injects the necessary player SDK or iframe, initializes the player instance, and registers its adapter with `sremote`.
+2. **`sremote()`**: Acts as a fluent controller. Commands such as `play()`, `pause()`, and `seek()` are automatically dispatched to the active media instance without needing to manage platform-specific API differences manually.
 3. **No Userscript Required for Presets**: Platforms with official embed APIs (like YouTube, Vimeo, Spotify, SoundCloud) work out-of-the-box in normal browsers.
 
 ---

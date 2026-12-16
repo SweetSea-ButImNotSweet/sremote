@@ -1,21 +1,10 @@
-import { BaseProvider, defineProvider } from '../core/base-provider.js';
 import { applyElementAttributes, createHiddenMountTarget } from '../core/dom-utils.js';
 import { loadDailymotionSdk } from '../utils/sdk-loader.js';
 
-/**
- * Provider for Dailymotion Player SDK
- */
-export class DailymotionProvider extends BaseProvider {
-  constructor() {
-    super('dailymotion');
-  }
-
-  async loadSdk() {
-    return loadDailymotionSdk();
-  }
-
-  async initPlayer(options, instanceId) {
-    const dailymotion = await this.loadSdk();
+export const dailymotion = {
+  name: 'dailymotion',
+  async setup(options, { instanceId }) {
+    const dailymotionSdk = await loadDailymotionSdk();
     const width = options.width || '100%';
     const height = options.height || '100%';
     const video = options.video || options.videoId;
@@ -27,15 +16,13 @@ export class DailymotionProvider extends BaseProvider {
 
     const playerOptions = { video, params: { autoplay: options.autoplay ?? false, mute: options.mute ?? options.muted ?? false, ...options.params }, ...options.playerOptions };
 
-    // Dailymotion createPlayer expects container ID string (e.g. "sremote-dailymotion-xxx") or target selector
     const targetId = targetNode.id || `sremote-dailymotion-${instanceId}`;
     targetNode.id = targetId;
 
-    const player = await dailymotion.createPlayer(targetId, playerOptions);
+    const player = await dailymotionSdk.createPlayer(targetId, playerOptions);
 
     const iframe = (targetNode && typeof targetNode.querySelector === 'function' ? targetNode.querySelector('iframe') : null) || document.querySelector(`#${targetId} iframe`);
-
-    const finalElement = options.container ? iframe || targetNode : iframe || targetNode;
+    const finalElement = iframe || targetNode;
 
     if (iframe) {
       applyElementAttributes(iframe, width, height, instanceId);
@@ -44,23 +31,16 @@ export class DailymotionProvider extends BaseProvider {
       applyElementAttributes(targetNode, width, height, instanceId);
     }
 
-    return {
-      player,
-      element: targetNode || finalElement,
-      iframe: iframe || (targetNode?.tagName === 'IFRAME' ? targetNode : null),
-      destroy: () => {
-        try {
-          if (player && typeof player.destroy === 'function') {
-            player.destroy();
-          }
-        } catch {}
-        cleanupTemp();
-      },
+    const destroy = () => {
+      try {
+        if (player && typeof player.destroy === 'function') {
+          player.destroy();
+        }
+      } catch {}
+      cleanupTemp();
     };
-  }
 
-  createAdapter(player) {
-    const dailymotion = typeof window !== 'undefined' ? window.dailymotion : null;
+    const dailymotionGlobal = dailymotionSdk || (typeof window !== 'undefined' ? window.dailymotion : null);
     let isPaused = true;
     let duration = 0;
     let currentTime = 0;
@@ -170,7 +150,7 @@ export class DailymotionProvider extends BaseProvider {
     };
 
     if (player && typeof player.on === 'function') {
-      const events = dailymotion?.events || {};
+      const events = dailymotionGlobal?.events || {};
 
       bindEvent(events.PLAYER_PLAY, () => {
         isPaused = false;
@@ -215,8 +195,6 @@ export class DailymotionProvider extends BaseProvider {
       });
     }
 
-    return adapter;
-  }
-}
-
-export const { provider: dailymotionProvider, facade: dailymotion } = defineProvider(DailymotionProvider);
+    return { player, element: targetNode || finalElement, iframe: iframe || (targetNode?.tagName === 'IFRAME' ? targetNode : null), adapter, destroy };
+  },
+};

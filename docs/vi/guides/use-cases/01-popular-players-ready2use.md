@@ -14,37 +14,35 @@ npm install @sremote/sdk @sremote/ready2use
 
 ---
 
-## 2. Hai phương thức khởi tạo: `.mount()` và `.create()`
+## 2. Hai hàm khởi tạo: `mount()` và `create()`
 
-Tất cả 22 nền tảng được xuất khẩu từ `@sremote/ready2use` đều cung cấp hai hàm khởi tạo linh hoạt:
+Tất cả 22 nền tảng được xuất khẩu từ `@sremote/ready2use` đều là plain object `{ name, setup }` dùng với hai hàm khởi tạo linh hoạt:
 
-### A. Phương thức `.mount(container, options)` (Khuyên dùng)
+### A. Hàm `mount(container, provider, options)` (Khuyên dùng)
 Tự động tạo DOM element / iframe, gắn vào vùng chứa (`container`) chỉ định, đồng thời **tự động liên kết adapter vào `sremote`**:
 
 ```javascript
 import { sremote } from '@sremote/sdk';
-import { youtube } from '@sremote/ready2use';
+import { mount, youtube } from '@sremote/ready2use';
 
-await youtube.mount('#my-player-container', {
+await mount('#my-player-container', youtube, {
   videoId: 'dQw4w9WgXcQ',
   width: '100%',
   height: 400
 });
 
-// Điều khiển tự nhiên và đồng bộ qua sremote:
-await sremote.play();
-await sremote.pause();
-await sremote.seek(15);
+// Điều khiển fluent qua sremote:
+await sremote().play().seek(15);
 ```
 
-### B. Phương thức `.create(options)` (Dành cho React / Vue)
+### B. Hàm `create(provider, options)` (Dành cho React / Vue)
 Tạo sẵn đối tượng DOM và adapter nhưng **chưa gắn vào DOM**. Thích hợp khi bạn muốn tự quản lý việc gắn thẻ iframe qua lifecycle của component UI:
 
 ```javascript
 import { sremote } from '@sremote/sdk';
-import { vimeo } from '@sremote/ready2use';
+import { create, vimeo } from '@sremote/ready2use';
 
-const vm = await vimeo.create({
+const vm = await create(vimeo, {
   videoId: '76979871',
   width: '100%',
   height: 400
@@ -54,7 +52,7 @@ const vm = await vimeo.create({
 document.getElementById('wrapper-box').appendChild(vm.iframe);
 
 // Điều khiển qua sremote như bình thường:
-await sremote.play();
+await sremote().play();
 ```
 
 ---
@@ -68,17 +66,12 @@ Khi trang web có thanh điều khiển chung (Global Media Bar, Floating Player
 
 ```javascript
 import { sremote } from '@sremote/sdk';
-import { youtube } from '@sremote/ready2use';
+import { mount, youtube } from '@sremote/ready2use';
 
-const yt = await youtube.mount('#player', { videoId: 'dQw4w9WgXcQ' });
+const yt = await mount('#player', youtube, { videoId: 'dQw4w9WgXcQ' });
 
-// Điều khiển active player hiện tại:
-await sremote.play();
-await sremote.seekTo(45);
-await sremote.volume(0.8);
-await sremote.toggle();
-
-// Hoặc điều khiển đích danh theo instanceId hoặc DOM selector (SRemote 4.0):
+// Điều khiển active player hoặc đích danh theo instanceId / DOM selector:
+await sremote().play().seekTo(45).volume(0.8);
 await sremote(yt.instanceId).play();
 await sremote('#player').seekTo(45);
 
@@ -92,7 +85,7 @@ sremote.on('timeupdate', ({ instanceId, state }) => {
 Nếu bạn đang viết một UI component tái sử dụng độc lập (ví dụ: một Card sản phẩm trong React có chứa video), bạn có thể lấy trực tiếp bộ điều khiển scoped `remote` mà không cần phụ thuộc vào client toàn cục:
 
 ```javascript
-const { remote, destroy } = await youtube.mount('#player', { videoId: 'dQw4w9WgXcQ' });
+const { remote, destroy } = await mount('#player', youtube, { videoId: 'dQw4w9WgXcQ' });
 
 // Điều khiển cô lập bên trong component:
 await remote.play();

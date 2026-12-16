@@ -1,4 +1,4 @@
-import { BaseProvider, defineProvider } from '../core/base-provider.js';
+import { createSimpleIframe } from '../core/dom-utils.js';
 
 /**
  * Normalizes Kick channel name or embed URL.
@@ -19,23 +19,22 @@ function buildKickEmbedUrl(input) {
   return `https://player.kick.com/${str.replace(/^@/, '')}`;
 }
 
-/**
- * Provider for Kick Livestream Player
- * Note: Kick uses native video inside iframe (auto-discovered by SRemote userscript).
- */
-export class KickProvider extends BaseProvider {
-  constructor() {
-    super('kick');
-  }
-
-  async initPlayer(options, instanceId) {
+export const kick = {
+  name: 'kick',
+  async setup(options, { instanceId }) {
     const channel = options.channel || options.user || options.username || options.url;
-    return this.initSimpleIframe(options, instanceId, { src: buildKickEmbedUrl(channel), allow: 'autoplay; fullscreen; encrypted-media' });
-  }
-
-  createAdapter(playerInfo, context) {
-    return this.createSimpleIframeAdapter(playerInfo, context, buildKickEmbedUrl);
-  }
-}
-
-export const { provider: kickProvider, facade: kick } = defineProvider(KickProvider);
+    const iframe = await createSimpleIframe('kick', options, instanceId, {
+      src: buildKickEmbedUrl(channel),
+      allow: 'autoplay; fullscreen; encrypted-media',
+    });
+    return {
+      element: iframe,
+      iframe,
+      adapter: {
+        load(source) {
+          iframe.src = buildKickEmbedUrl(source);
+        },
+      },
+    };
+  },
+};

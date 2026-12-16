@@ -1,4 +1,3 @@
-import { BaseProvider, defineProvider } from '../core/base-provider.js';
 import { applyElementAttributes, createHiddenMountTarget } from '../core/dom-utils.js';
 import { loadYouTubeIframeApi } from '../utils/sdk-loader.js';
 
@@ -61,100 +60,8 @@ function setCaptions(player, track) {
 /**
  * Provider for YouTube IFrame API
  */
-export class YouTubeProvider extends BaseProvider {
-  constructor() {
-    super('youtube');
-  }
-
-  async loadSdk() {
-    return loadYouTubeIframeApi();
-  }
-
-  async initPlayer(options, instanceId) {
-    const YT = await this.loadSdk();
-    const width = options.width || '100%';
-    const height = options.height || '100%';
-    const videoId = extractYouTubeId(options.videoId || options.url || options.id) || 'M7lc1UVf-VE';
-
-    const { targetNode, cleanup: cleanupTemp } = createHiddenMountTarget(options, instanceId, 'youtube', width, height);
-
-    return new Promise((resolve, reject) => {
-      let player = null;
-
-      player = new YT.Player(targetNode.id, {
-        width,
-        height,
-        videoId,
-        playerVars: { enablejsapi: 1, origin: typeof window !== 'undefined' ? window.location.origin : undefined, ...options.playerVars },
-        events: {
-          onReady: () => {
-            const iframe = player.getIFrame ? player.getIFrame() : document.getElementById(targetNode.id);
-            if (iframe) {
-              applyElementAttributes(iframe, width, height, instanceId);
-            }
-
-            const buildResult = () => ({
-              player,
-              element: iframe || targetNode,
-              iframe: iframe || (targetNode?.tagName === 'IFRAME' ? targetNode : null),
-              destroy: () => {
-                try {
-                  if (player && typeof player.destroy === 'function') {
-                    player.destroy();
-                  }
-                } catch {}
-                cleanupTemp();
-              },
-            });
-
-            // If player already has duration/metadata ready, resolve immediately
-            try {
-              if (player.getDuration && player.getDuration() > 0) {
-                resolve(buildResult());
-                return;
-              }
-            } catch {}
-
-            let isResolved = false;
-            const completeResolve = () => {
-              if (isResolved) return;
-              isResolved = true;
-              clearTimeout(timeoutTimer);
-              resolve(buildResult());
-            };
-
-            // Fallback timeout to prevent hanging if live stream or slow network
-            const timeoutTimer = setTimeout(completeResolve, 1500);
-
-            // Wait for video metadata/state to be cued or playable
-            const onStateChange = ev => {
-              const s = ev.data;
-              // 1: PLAYING, 2: PAUSED, 3: BUFFERING, 5: CUED
-              if ([1, 2, 3, 5].includes(s)) {
-                try {
-                  player.removeEventListener('onStateChange', onStateChange);
-                } catch {}
-                completeResolve();
-              }
-            };
-
-            try {
-              player.addEventListener('onStateChange', onStateChange);
-            } catch {
-              completeResolve();
-            }
-          },
-          onError: err => {
-            cleanupTemp();
-            reject(err);
-          },
-        },
-      });
-    });
-  }
-
-  createAdapter(player, context) {
-    const YT = typeof window !== 'undefined' ? window.YT : null;
+function createYouTubeAdapter(player, context) {
+  const YT = typeof window !== 'undefined' ? window.YT : null;
 
     let lastKnownState = { paused: true, ended: false, isLive: false, currentTime: 0, duration: 0, volume: 1, muted: false, playbackRate: 1 };
     let timeupdateTimer = null;
@@ -420,8 +327,91 @@ export class YouTubeProvider extends BaseProvider {
       player.addEventListener('onPlaybackRateChange', onPlaybackRateChange);
     }
 
-    return adapter;
-  }
+  return adapter;
 }
 
-export const { provider: youtubeProvider, facade: youtube } = defineProvider(YouTubeProvider);
+export const youtube = {
+  name: 'youtube',
+  async setup(options, context) {
+    const { instanceId } = context;
+    const YT = await loadYouTubeIframeApi();
+    const width = options.width || '100%';
+    const height = options.height || '100%';
+    const videoId = extractYouTubeId(options.videoId || options.url || options.id) || 'M7lc1UVf-VE';
+
+    const { targetNode, cleanup: cleanupTemp } = createHiddenMountTarget(options, instanceId, 'youtube', width, height);
+
+    return new Promise((resolve, reject) => {
+      let player = null;
+
+      player = new YT.Player(targetNode.id, {
+        width,
+        height,
+        videoId,
+        playerVars: { enablejsapi: 1, origin: typeof window !== 'undefined' ? window.location.origin : undefined, ...options.playerVars },
+        events: {
+          onReady: () => {
+            const iframe = player.getIFrame ? player.getIFrame() : document.getElementById(targetNode.id);
+            if (iframe) {
+              applyElementAttributes(iframe, width, height, instanceId);
+            }
+
+            const el = iframe || targetNode;
+            const resolvedIframe = iframe || (targetNode?.tagName === 'IFRAME' ? targetNode : null);
+            const buildResult = () => ({
+              player,
+              element: el,
+              iframe: resolvedIframe,
+              adapter: createYouTubeAdapter(player, { ...context, element: el, iframe: resolvedIframe }),
+              destroy: () => {
+                try {
+                  if (player && typeof player.destroy === 'function') {
+                    player.destroy();
+                  }
+                } catch {}
+                cleanupTemp();
+              },
+            });
+
+            try {
+              if (player.getDuration && player.getDuration() > 0) {
+                resolve(buildResult());
+                return;
+              }
+            } catch {}
+
+            let isResolved = false;
+            const completeResolve = () => {
+              if (isResolved) return;
+              isResolved = true;
+              clearTimeout(timeoutTimer);
+              resolve(buildResult());
+            };
+
+            const timeoutTimer = setTimeout(completeResolve, 1500);
+
+            const onStateChange = ev => {
+              const s = ev.data;
+              if ([1, 2, 3, 5].includes(s)) {
+                try {
+                  player.removeEventListener('onStateChange', onStateChange);
+                } catch {}
+                completeResolve();
+              }
+            };
+
+            try {
+              player.addEventListener('onStateChange', onStateChange);
+            } catch {
+              completeResolve();
+            }
+          },
+          onError: err => {
+            cleanupTemp();
+            reject(err);
+          },
+        },
+      });
+    });
+  },
+};

@@ -25,7 +25,7 @@ pnpm add @sremote/ready2use
 
 ## 2. Supported Out-of-the-Box Providers (22 Platforms)
 
-All exported providers support both `.mount(container, options)` and `.create(options)`:
+All exported providers are plain `{ name, setup }` descriptors passed to `mount(container, provider, options)` or `create(provider, options)`:
 
 | Provider | Import | SRemote Adapter | Platform & Mechanism |
 | :--- | :--- | :---: | :--- |
@@ -63,11 +63,11 @@ All exported providers support both `.mount(container, options)` and `.create(op
 Generates the iframe/element, appends it into a target DOM container, returns a direct `remote` controller, and automatically registers the adapter into SRemote.
 
 ```javascript
-import { youtube, vimeo } from '@sremote/ready2use';
+import { mount, youtube, vimeo } from '@sremote/ready2use';
 import { sremote } from '@sremote/sdk';
 
 // Mount YouTube Player directly into element #player-box
-const yt = await youtube.mount('#player-box', {
+const yt = await mount('#player-box', youtube, {
   videoId: 'dQw4w9WgXcQ',
   playerVars: {
     autoplay: 0,
@@ -108,9 +108,9 @@ sremote.on('ended', (data) => {
 Generates the DOM element, adapter, and controller **without** attaching it to the DOM immediately. Ideal for UI framework component lifecycles.
 
 ```javascript
-import { soundcloud } from '@sremote/ready2use';
+import { create, soundcloud } from '@sremote/ready2use';
 
-const { iframe, remote, instanceId, destroy } = await soundcloud.create({
+const { iframe, remote, instanceId, destroy } = await create(soundcloud, {
   trackUrl: 'https://api.soundcloud.com/tracks/293',
   color: '#ff5500'
 });
@@ -126,7 +126,7 @@ await remote.play();
 
 ## 4. Returned Result Structure (`ProviderMountResult` / `ProviderCreateResult`)
 
-Both `provider.mount()` and `provider.create()` return a Promise resolving to a unified context object:
+Both `mount()` and `create()` return a Promise resolving to a unified context object:
 
 ```typescript
 interface ProviderMountResult {
@@ -200,33 +200,22 @@ await player.remote.swap('https://soundcloud.com/artist/track-name');
 ```
 
 ### B. Provider Registry & Introspection
-- `ready2use.getProvider(name)`: Retrieves a provider instance by name (`'youtube'`, `'spotify'`).
-- `ready2use.registerProvider(name, provider)`: Registers a custom provider into the central registry.
+- `ready2use.getProvider(name)`: Retrieves a provider descriptor by name (`'youtube'`, `'spotify'`).
+- `ready2use.registerProvider(provider)` or `ready2use.registerProvider(name, provider)`: Registers a custom provider descriptor into the central registry.
 - `ready2use.listProviders()`: Lists all registered provider names.
 - `ready2use.resolveProviderFromUrl(url)`: Analyzes a URL and returns matched provider metadata.
 
 ---
 
-## 8. Creating a Custom Provider with `BaseProvider`
+## 8. Creating a Custom Provider (`{ name, setup }`)
 
 ```javascript
-import { BaseProvider } from '@sremote/ready2use';
+import { mount, registerProvider } from '@sremote/ready2use';
 
-export class MyCustomVideoProvider extends BaseProvider {
-  constructor() {
-    super('my-custom-video'); // Identifier prefix
-  }
-
-  // 1. (Optional) Load third-party SDK
-  async loadSdk() {
-    if (window.MySDK) return window.MySDK;
-    // Load script tag if needed...
-    return window.MySDK;
-  }
-
-  // 2. Initialize native player
-  async initPlayer(options, instanceId) {
-    const SDK = await this.loadSdk();
+export const myCustomVideo = {
+  name: 'my-custom-video',
+  async setup(options, { instanceId, emit }) {
+    const SDK = window.MySDK;
 
     const iframe = document.createElement('iframe');
     iframe.src = `https://example.com/embed/${options.videoId}`;
@@ -234,17 +223,6 @@ export class MyCustomVideoProvider extends BaseProvider {
     iframe.style.height = options.height || '400px';
 
     const player = new SDK.Player(iframe);
-
-    return {
-      player,
-      element: iframe,
-      iframe,
-      destroy: () => player.destroy?.()
-    };
-  }
-
-  // 3. Map to HTML5 Media Element compliant SRemote Adapter
-  createAdapter(player, context) {
     let currentVolume = 1;
     let isMuted = false;
 
@@ -256,7 +234,7 @@ export class MyCustomVideoProvider extends BaseProvider {
       seekTo: (sec) => player.seek(sec),
       seek: (delta) => player.seek((player.currentTime || 0) + delta),
       getDuration: () => player.duration || 0,
-      isPaused: () => player.isPaused(),
+      paused: () => player.isPaused(),
       getVolume: () => currentVolume,
       setVolume: (vol) => {
         currentVolume = vol;
@@ -278,23 +256,23 @@ export class MyCustomVideoProvider extends BaseProvider {
       })
     };
 
-    // Listen to native player events and emit SRemote signals
     if (player && typeof player.on === 'function') {
-      player.on('play', () => adapter.emit?.('play', { state: adapter.getState() }));
-      player.on('pause', () => adapter.emit?.('pause', { state: adapter.getState() }));
-      player.on('timeupdate', () => adapter.emit?.('timeupdate', { state: adapter.getState() }));
-      player.on('ended', () => adapter.emit?.('ended', { state: { ...adapter.getState(), paused: true, ended: true } }));
+      player.on('play', () => emit('play', { state: adapter.getState() }));
+      player.on('pause', () => emit('pause', { state: adapter.getState() }));
+      player.on('timeupdate', () => emit('timeupdate', { state: adapter.getState() }));
+      player.on('ended', () => emit('ended', { state: { ...adapter.getState(), paused: true, ended: true } }));
     }
 
-    return adapter;
+    return {
+      player,
+      element: iframe,
+      iframe,
+      adapter, // Set to null or omit if the embed has no JS SDK
+      destroy: () => player.destroy?.()
+    };
   }
-}
-
-// Instantiate and export utility helpers
-export const myCustomProvider = new MyCustomVideoProvider();
-export const myCustomVideo = {
-  create: (opts) => myCustomProvider.create(opts),
-  mount: (container, opts) => myCustomProvider.mount(container, opts),
-  provider: myCustomProvider
 };
+
+registerProvider(myCustomVideo);
+const { remote } = await mount('#player-box', myCustomVideo, { videoId: '123' });
 ```

@@ -1,12 +1,6 @@
-import { BaseProvider, defineProvider } from '../core/base-provider.js';
 import { applyElementAttributes, createTempNode, pollForElement } from '../core/dom-utils.js';
 import { loadInstagramSdk } from '../utils/sdk-loader.js';
 
-/**
- * Normalizes Instagram URL (post, reel, tv).
- * @param {string} input
- * @returns {string}
- */
 function normalizeInstagramUrl(input) {
   if (!input) {
     throw new Error('[sremote:instagram] Missing required source option (postUrl, url, id, or videoId).');
@@ -15,26 +9,13 @@ function normalizeInstagramUrl(input) {
   if (str.startsWith('http://') || str.startsWith('https://')) {
     return str;
   }
-  // If shortcode provided
   return `https://www.instagram.com/p/${str}/`;
 }
 
-/**
- * Provider for Instagram Post / Reel Embed.
- * Note: Instagram Embed does not offer a two-way JavaScript media playback controller API.
- * The adapter provides lifecycle helpers and container state.
- */
-export class InstagramProvider extends BaseProvider {
-  constructor() {
-    super('instagram');
-  }
-
-  async loadSdk() {
-    return loadInstagramSdk();
-  }
-
-  async initPlayer(options, instanceId) {
-    const instgrm = await this.loadSdk();
+export const instagram = {
+  name: 'instagram',
+  async setup(options, { instanceId }) {
+    const instgrm = await loadInstagramSdk();
     const width = options.width || '540px';
     const height = options.height || 'auto';
     const postUrl = normalizeInstagramUrl(options.postUrl || options.url || options.id || options.videoId);
@@ -88,17 +69,8 @@ export class InstagramProvider extends BaseProvider {
       player: { postUrl, element, iframe },
       element,
       iframe: iframe || (element?.tagName === 'IFRAME' ? element : null),
-      destroy: () => {
-        cleanup();
-      },
+      adapter: null,
+      destroy: () => cleanup(),
     };
-  }
-
-  createAdapter(_playerInfo, _context) {
-    // Instagram embeds do not support direct 2-way playback controller API.
-    // Returning null prevents SRemote from registering a non-functional media adapter.
-    return null;
-  }
-}
-
-export const { provider: instagramProvider, facade: instagram } = defineProvider(InstagramProvider);
+  },
+};

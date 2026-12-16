@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-## [5.0.0] - 2026-12-15
+## [5.0.0] - 2026-12-16
 
 ### ⚠️ Migration Notice (v4.x → v5.0.0)
 v5.0.0 **drops all v4.x backward-compatibility shims** and moves to a **100% Fluent Public API** with strict Public/Internal encapsulation. Code migrated from v4.x without updating will break at runtime if it relies on:
@@ -39,7 +39,8 @@ v5.0.0 **drops all v4.x backward-compatibility shims** and moves to a **100% Flu
    - `FluentInstance.off()` and `FluentInstance.bindMetadata()` now return `this` for chaining (`on()` still returns the `unbind()` function).
 
 3. **Encapsulated Internals & Narrowed Package Exports**:
-   - `@sremote/sdk` root entrypoint no longer exports `BaseDriver`, `BridgeDriver`, `DomDriver`, `AdapterDriver`, `MediaSessionDriver`, `FluentInstance`, or `FluentGroupInstance` (only `sremote`, `createSRemote`, `SRemoteClient`, `showInstallModal`, and shared constants/types). `@sremote/ready2use` continues to export `BaseProvider` for custom providers.
+   - `@sremote/sdk` root entrypoint no longer exports `BaseDriver`, `BridgeDriver`, `DomDriver`, `AdapterDriver`, `MediaSessionDriver`, `FluentInstance`, or `FluentGroupInstance` (only `sremote`, `createSRemote`, `SRemoteClient`, `showInstallModal`, and shared constants/types).
+   - `@sremote/ready2use` removes `BaseProvider` and `defineProvider`: providers are plain `{ name, setup }` objects passed to `mount(container, provider, opts)` / `create(provider, opts)` (replacing `youtube.mount(...)` / `youtube.create(...)`), and `setup()` may return `adapter: null` for SDK-less iframes.
    - `SRemoteClient` internal drivers, `driverCache`, `fsm`, `connectionManager`, `execute()`, and sync helpers are encapsulated under `Symbol.for('__sremote_internals__')` and are no longer public properties on `sremote`.
    - `@sremote/userscript` acts strictly as a headless internal bridge via `Symbol.for('__sremote_native_driver__')` (no longer exposing `window.SRemote`), `sremote:driver:ready` only dispatches `{ version, isSremoteNative: true }` (without leaking `driver`/`api`), and `buildSRemoteApi` is removed from `@sremote/shared`.
    - `@sremote/ready2use` `res.remote` (`createRemoteProxy(adapter, instanceId?, swapper?)`) now wraps `res.adapter` directly in `FluentRemoteProxy` without delegating to `sremoteClient.select()`, while `res.adapter` still registers automatically with `@sremote/sdk`.
@@ -48,6 +49,18 @@ v5.0.0 **drops all v4.x backward-compatibility shims** and moves to a **100% Flu
    - **`res.success` / `res.result` or `try/catch` on commands**: All actions and RPCs strictly return `ActionResult<T>` (`{ ok, data, error }`); `FluentInstance` strict mode throws on `res.ok === false` unless `.lenient()` or `.catch()` is used.
    - **Wire Handshake v5 & Envelope**: `HANDSHAKE_VERSION` is bumped to `5` (`SRemote Handshake v5`), flat `sremote:*` `MessagePort` packets and `{ success, result }` ACK payloads are rejected/not coerced, and `ConnectionManager` listens solely to `sremote:driver:ready` (removing legacy `sremote:ready` / `sremote:bridge:announce`).
    - **Other removed APIs**: `sremote.debug`, `instances.multiMode()`, `instances.exclusive()`, `instances.assign()`, `instances.getCapabilities()`, `getEventDialect()` / `setEventDialect()` (use `eventDialect(dialect?)`), and `SREMOTE_STORAGE_KEYS`.
+
+5. **`@sremote/ready2use` Plain Object Providers & `res.remote` Decoupling**:
+   - **Removed `BaseProvider` & `defineProvider`**: Providers are now plain `{ name, setup(options, ctx) }` descriptor objects. `setup()` returns `{ adapter, element?, destroy? }`, and may return `adapter: null` (or omit methods) for SDK-less iframe embeds.
+   - **Centralized `mount()` / `create()`**: Per-provider `.mount()` / `.create()` methods are removed; pass the provider descriptor to `mount(container, provider, options)` or `create(provider, options)`.
+   - **Decoupled `res.remote`**: `res.remote` (`FluentRemoteProxy`) wraps `res.adapter` directly instead of delegating to `sremoteClient.select()`, while `res.adapter` still registers automatically with `@sremote/sdk` when present.
+   - **Migration mapping (`@sremote/ready2use`)**:
+     | v4.x (Removed) | v5.0.0 |
+     | :--- | :--- |
+     | `youtube.mount('#el', opts)` | `mount('#el', youtube, opts)` |
+     | `youtube.create(opts)` | `create(youtube, opts)` |
+     | `class Custom extends BaseProvider` / `defineProvider(...)` | `const custom = { name: 'custom', setup(opts, ctx) { ... } }` |
+     | `registerProvider('custom', CustomClass)` | `registerProvider(custom)` (or `registerProvider('custom', custom)`) |
 
 ### 💥 Breaking Changes & Unified Interaction Architecture
 - **Canonical Action Registry & Strict Validation (`@sremote/shared`)**:
@@ -70,6 +83,7 @@ v5.0.0 **drops all v4.x backward-compatibility shims** and moves to a **100% Flu
   - Replaced `BRIDGE_ACTION_ROUTES` and 35+ individual playback method wrappers in `@sremote/userscript` (`parent/api.js`) with a unified `execute(action, payload, { targetId, passkey })` internal bridge contract on `Symbol.for('__sremote_native_driver__')`, removing `window.SRemote` global exposure and stripping `driver`/`api` from `sremote:driver:ready` `detail`.
   - Bumped `HANDSHAKE_VERSION` to `5`, removed legacy `sremote:ready` / `sremote:bridge:announce` listeners in `ConnectionManager`, and preserved `RPC_REQUEST` action casing in `parseEnvelope()`.
   - Encapsulated `SRemoteClient` internal drivers, `driverCache`, `fsm`, `connectionManager`, `execute()`, and sync helpers under `Symbol.for('__sremote_internals__')`, removed the duplicate `client.instance()` alias (use `client.select()`), and narrowed `@sremote/sdk` root exports to `sremote`, `createSRemote`, `SRemoteClient`, `showInstallModal`, and shared constants/types.
+  - Removed `BaseProvider` and `defineProvider` from `@sremote/ready2use`, converting all 22 providers to plain `{ name, setup }` descriptors invoked via `mount(container, provider, opts)` / `create(provider, opts)` in `packages/ready2use/src/index.js` (supporting `adapter: null` for SDK-less iframe embeds) and replacing `initSimpleIframe()` with `createSimpleIframe()` / `annotateElement()` in `dom-utils.js`.
   - Decoupled `@sremote/ready2use` `createRemoteProxy(adapter, instanceId?, swapper?)` (`res.remote`) to wrap `res.adapter` directly (with `.on()` / `.off()`) instead of delegating to `sremoteClient.select()`, while still registering `res.adapter` with `@sremote/sdk`.
 - **100% Fluent Public API & `buildSRemoteApi` Removal (`@sremote/sdk`, `@sremote/shared`, `@sremote/userscript`, `@sremote/ready2use`)**:
   - Removed all root playback/inspection methods (`play`, `pause`, `status`, `capabilities`, `fullscreen`, `isFullscreen`, `bufferedRanges`, `seekableRanges`, `isLive`, `seekToLive`, `getQualities`, `getSubtitles`, `css.*`, `rpc.call()`, and `instances.{get, capabilities, getIframe, tag, untag, remove}`) from `SRemoteClient`; all media control now goes exclusively through `sremote()` / `sremote(target)` / `sremote.all(selector)`.

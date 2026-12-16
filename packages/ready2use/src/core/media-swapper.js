@@ -101,7 +101,7 @@ export function createMediaSwapper(mountContext) {
       const nextProvider = await getProvider(targetProviderName);
       const mergedOptions = { ...commonOptions, ...targetOptions, instanceId, container, register: true, sremote: sremoteClient };
 
-      const newResult = await nextProvider.mount(container, mergedOptions);
+      const newResult = await mountContext.mountProvider(container, nextProvider, mergedOptions);
 
       // Update mount context references
       mountContext.currentProvider = nextProvider;

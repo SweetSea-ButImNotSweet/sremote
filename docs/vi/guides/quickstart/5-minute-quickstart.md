@@ -79,18 +79,16 @@ Hoặc sử dụng trực tiếp qua CDN (ES Modules):
 #### Triển khai với `@sremote/ready2use` (YouTube):
 ```javascript
 import { sremote } from '@sremote/sdk';
-import { youtube } from '@sremote/ready2use';
+import { mount, youtube } from '@sremote/ready2use';
 
 // 1. Gắn player vào container
-await youtube.mount('#player-box', {
+await mount('#player-box', youtube, {
   videoId: 'dQw4w9WgXcQ',
   playerVars: { controls: 1, autoplay: 0 }
 });
 
-// 2. Điều khiển thông qua API chuẩn HTML5 Media
-await sremote.play();
-await sremote.seek(15);      // Tua tiến 15 giây
-await sremote.volume(0.8);   // Âm lượng 80%
+// 2. Điều khiển fluent thông qua sremote:
+await sremote().play().seek(15).volume(0.8);
 
 // 3. Lắng nghe tiến độ phát
 sremote.on('timeupdate', ({ state }) => {
@@ -109,7 +107,7 @@ sremote.on('timeupdate', ({ state }) => {
 #### Quản lý Lifecycle an toàn trong React:
 ```jsx
 import React, { useEffect, useRef } from 'react';
-import { youtube } from '@sremote/ready2use';
+import { mount, youtube } from '@sremote/ready2use';
 
 export function VideoPlayer({ videoId }) {
   const containerRef = useRef(null);
@@ -119,7 +117,7 @@ export function VideoPlayer({ videoId }) {
 
     async function init() {
       // mount() trả về đối tượng { remote, destroy }
-      instance = await youtube.mount(containerRef.current, { videoId });
+      instance = await mount(containerRef.current, youtube, { videoId });
     }
 
     init();
