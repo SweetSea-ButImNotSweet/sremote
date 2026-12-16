@@ -1,7 +1,7 @@
-import { createLogger, LOG_LEVELS } from './logger.js';
 import { TIMEUPDATE_LOG_THROTTLE_MS } from './events/constants.js';
 import { createCanonicalEventBus } from './events/event-bus.js';
 import { normalizeIngressEvent } from './events/normalizer.js';
+import { createLogger, LOG_LEVELS } from './logger.js';
 import { createTagManager } from './tag-manager.js';
 
 /**

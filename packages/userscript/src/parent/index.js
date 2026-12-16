@@ -1,14 +1,14 @@
-import { VERSION, NS } from '../const.js';
+import { actions, dom, ERROR_CODE, fail, instance, ok, packet } from '@sremote/shared';
 import { logger } from '../config.js';
-import { Storage, GM } from '../core/storage.js';
-import { normalizeOrigin } from '../core/utils.js';
+import { NS, VERSION } from '../const.js';
 import { t } from '../core/i18n.js';
+import { GM, Storage } from '../core/storage.js';
+import { normalizeOrigin } from '../core/utils.js';
+import { createExportedApi } from './api.js';
 import { registerMenuCommands } from './menu.js';
 import { pendingCommandQueue, trackCmd } from './queue.js';
-import { createExportedApi } from './api.js';
-import { createParentTransport } from './transport.js';
 import { setupTopMediaTracker } from './top-media.js';
-import { actions, dom, instance, packet, ERROR_CODE, ok, fail } from '@sremote/shared';
+import { createParentTransport } from './transport.js';
 
 export function initParentController() {
   const currentOrigin = location.origin;
@@ -131,21 +131,11 @@ export function initParentController() {
     if (canonical === 'enterFullscreen' || canonical === 'exitFullscreen' || canonical === 'fullscreen') {
       const iframeEl = target?.iframeEl || (targetId ? assignedIframeIdMap.get(targetId) : null);
       const shouldEnter =
-        canonical === 'enterFullscreen' ||
-        (canonical === 'fullscreen' && (typeof value === 'boolean' ? value : !(typeof document !== 'undefined' && document.fullscreenElement)));
+        canonical === 'enterFullscreen' || (canonical === 'fullscreen' && (typeof value === 'boolean' ? value : !(typeof document !== 'undefined' && document.fullscreenElement)));
 
       if (shouldEnter && iframeEl) {
         try {
-          if (!iframeEl.hasAttribute('allowfullscreen')) iframeEl.setAttribute('allowfullscreen', '');
-          const curAllow = iframeEl.getAttribute('allow') || '';
-          const tokens = curAllow
-            .split(';')
-            .map(s => s.trim())
-            .filter(Boolean);
-          if (!tokens.some(t => t === 'fullscreen' || t.startsWith('fullscreen '))) {
-            tokens.push('fullscreen');
-            iframeEl.setAttribute('allow', tokens.join('; '));
-          }
+          dom.ensureFullscreenAllow(iframeEl);
           if (typeof iframeEl.requestFullscreen === 'function') {
             await iframeEl.requestFullscreen();
             if (target?.state) target.state = { ...target.state, fullscreen: true };
@@ -183,12 +173,7 @@ export function initParentController() {
     if (!validateDomainAccess(key)) {
       const errMsg = `[SRemote:auth] Blocked command '${canonical}'! Valid Passkey is required.`;
       logger.error(`%c${errMsg}`, 'color: #ef4444; font-weight: bold;');
-      return Promise.resolve(
-        fail(ERROR_CODE.AUTH_FAILED, `Access denied. Valid Passkey is required for command '${canonical}'`, {
-          action: canonical,
-          instanceId: targetInput,
-        }),
-      );
+      return Promise.resolve(fail(ERROR_CODE.AUTH_FAILED, `Access denied. Valid Passkey is required for command '${canonical}'`, { action: canonical, instanceId: targetInput }));
     }
 
     if (canonical && actions.resolve(action)) {
@@ -224,9 +209,7 @@ export function initParentController() {
       }
       emitWhereIsInstanceIdError(canonical);
       return Promise.resolve(
-        fail(ERROR_CODE.WHERE_IS_INSTANCE_ID, `Multiple medias detected; target (tag, selector, element, or 'all') is required for command '${canonical}'`, {
-          action: canonical,
-        }),
+        fail(ERROR_CODE.WHERE_IS_INSTANCE_ID, `Multiple medias detected; target (tag, selector, element, or 'all') is required for command '${canonical}'`, { action: canonical }),
       );
     }
 

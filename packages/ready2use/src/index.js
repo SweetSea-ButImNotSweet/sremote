@@ -1,56 +1,62 @@
-import { resolveProviderFromUrl, isSupportedMediaUrl } from './core/url-resolver.js';
-import { getProvider, registerProvider, hasProvider, listProviders } from './core/provider-registry.js';
 import { BaseProvider } from './core/base-provider.js';
-import { youtube } from './providers/youtube.js';
-import { vimeo } from './providers/vimeo.js';
-import { soundcloud } from './providers/soundcloud.js';
-import { dailymotion } from './providers/dailymotion.js';
-import { twitch } from './providers/twitch.js';
-import { mixcloud } from './providers/mixcloud.js';
-import { spotify } from './providers/spotify.js';
-import { tiktok } from './providers/tiktok.js';
-import { niconico } from './providers/niconico.js';
+import { getProvider, hasProvider, listProviders, registerProvider } from './core/provider-registry.js';
+import { createRemoteProxy } from './core/remote-proxy.js';
+import { isSupportedMediaUrl, resolveProviderFromUrl } from './core/url-resolver.js';
+import { applemusic } from './providers/applemusic.js';
+import { bandcamp } from './providers/bandcamp.js';
 import { bilibili } from './providers/bilibili.js';
+import { dailymotion } from './providers/dailymotion.js';
 import { facebook } from './providers/facebook.js';
-import { twitter } from './providers/twitter.js';
+import { instagram } from './providers/instagram.js';
+import { kick } from './providers/kick.js';
+import { mixcloud } from './providers/mixcloud.js';
+import { applemusickit } from './providers/musickit.js';
+import { niconico } from './providers/niconico.js';
+import { odysee } from './providers/odysee.js';
 import { peertube } from './providers/peertube.js';
 import { rumble } from './providers/rumble.js';
-import { kick } from './providers/kick.js';
+import { soundcloud } from './providers/soundcloud.js';
+import { spotify } from './providers/spotify.js';
 import { streamable } from './providers/streamable.js';
-import { odysee } from './providers/odysee.js';
-import { bandcamp } from './providers/bandcamp.js';
-import { instagram } from './providers/instagram.js';
 import { threads } from './providers/threads.js';
-import { applemusic } from './providers/applemusic.js';
-import { applemusickit } from './providers/musickit.js';
-import { createRemoteProxy } from './core/remote-proxy.js';
+import { tiktok } from './providers/tiktok.js';
+import { twitch } from './providers/twitch.js';
+import { twitter } from './providers/twitter.js';
+import { vimeo } from './providers/vimeo.js';
+import { youtube } from './providers/youtube.js';
 
-export { BaseProvider };
-export { youtube };
-export { vimeo };
-export { soundcloud };
-export { dailymotion };
-export { twitch };
-export { mixcloud };
-export { spotify };
-export { tiktok };
-export { niconico };
-export { bilibili };
-export { facebook };
-export { twitter };
-export { peertube };
-export { rumble };
-export { kick };
-export { streamable };
-export { odysee };
-export { bandcamp };
-export { instagram };
-export { threads };
-export { applemusic };
-export { applemusickit };
-export { createRemoteProxy };
-export { resolveProviderFromUrl, isSupportedMediaUrl };
-export { getProvider, registerProvider, hasProvider, listProviders };
+export {
+  applemusic,
+  applemusickit,
+  BaseProvider,
+  bandcamp,
+  bilibili,
+  createRemoteProxy,
+  dailymotion,
+  facebook,
+  getProvider,
+  hasProvider,
+  instagram,
+  isSupportedMediaUrl,
+  kick,
+  listProviders,
+  mixcloud,
+  niconico,
+  odysee,
+  peertube,
+  registerProvider,
+  resolveProviderFromUrl,
+  rumble,
+  soundcloud,
+  spotify,
+  streamable,
+  threads,
+  tiktok,
+  twitch,
+  twitter,
+  vimeo,
+  youtube,
+};
 
 /**
  * Universal media creator: resolves URL to provider, instantiates player without mounting.

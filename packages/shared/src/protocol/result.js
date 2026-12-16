@@ -39,15 +39,7 @@ export function ok(data = null, extra = {}) {
  * @returns {{ ok: false, data: null, error: { code: string, message: string } }}
  */
 export function fail(code, message, extra = {}) {
-  return {
-    ok: false,
-    data: null,
-    error: {
-      code: String(code || ERROR_CODE.COMMAND_FAILED),
-      message: String(message || 'Action failed'),
-    },
-    ...extra,
-  };
+  return { ok: false, data: null, error: { code: String(code || ERROR_CODE.COMMAND_FAILED), message: String(message || 'Action failed') }, ...extra };
 }
 
 /**
@@ -73,11 +65,7 @@ export function isActionResult(value) {
  * @returns {{ ok: boolean, data: any, error: { code: string, message: string } | null }}
  */
 export function ensureActionResult(raw, extra = {}, options = {}) {
-  const {
-    undefinedValue = null,
-    falseCode = ERROR_CODE.COMMAND_FAILED,
-    falseMessage = 'Action did not succeed',
-  } = options;
+  const { undefinedValue = null, falseCode = ERROR_CODE.COMMAND_FAILED, falseMessage = 'Action did not succeed' } = options;
 
   if (isActionResult(raw)) {
     return { ...extra, ...raw };

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { PACKET_TYPE, packet, ERROR_CODE, ok, fail, buildEventPayload, normalizeIngressEvent } from '../src/index.js';
+import { buildEventPayload, ERROR_CODE, fail, normalizeIngressEvent, ok, PACKET_TYPE, packet } from '../src/index.js';
 
 test('PACKET_TYPE includes CONTROL and all packet builders round-trip cleanly', () => {
   assert.equal(PACKET_TYPE.CONTROL, 'CONTROL');

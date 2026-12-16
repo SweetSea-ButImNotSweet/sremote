@@ -1,7 +1,7 @@
-import { MEDIA_EVENTS, descriptors } from '../config.js';
+import { getActiveActionScope, isProgrammatic, PROGRESS_THROTTLE_MS, setMediaDiagnostics, TIMEUPDATE_THROTTLE_MS } from '@sremote/shared';
+import { descriptors, MEDIA_EVENTS } from '../config.js';
 import { safeGetProp } from '../core/utils.js';
 import { getVideoState } from './controller.js';
-import { isProgrammatic, getActiveActionScope, setMediaDiagnostics, TIMEUPDATE_THROTTLE_MS, PROGRESS_THROTTLE_MS } from '@sremote/shared';
 
 /**
  * Creates the media event listener and rVFC frame-loop manager for video elements inside the iframe.

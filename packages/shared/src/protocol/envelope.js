@@ -6,9 +6,9 @@
  *   { id, type, action, payload, meta }
  */
 
+import { resolveActionId } from '../actions/registry.js';
 import { isHandshakePacket } from './handshake-contract.js';
 import { ensureActionResult } from './result.js';
-import { resolveActionId } from '../actions/registry.js';
 
 export const PACKET_TYPE = Object.freeze({
   RPC_REQUEST: 'RPC_REQUEST',
@@ -77,13 +77,7 @@ function createCmd(action, value = undefined, meta = {}, id = null) {
 }
 
 function createAck(cmdId, result, meta = {}) {
-  return createEnvelope({
-    type: PACKET_TYPE.COMMAND_ACK,
-    action: 'command_ack',
-    id: cmdId,
-    payload: ensureActionResult(result),
-    meta,
-  });
+  return createEnvelope({ type: PACKET_TYPE.COMMAND_ACK, action: 'command_ack', id: cmdId, payload: ensureActionResult(result), meta });
 }
 
 function createRpcReq(action, params = null, meta = {}, id = null) {
@@ -91,13 +85,7 @@ function createRpcReq(action, params = null, meta = {}, id = null) {
 }
 
 function createRpcRes(rpcId, result, meta = {}) {
-  return createEnvelope({
-    type: PACKET_TYPE.RPC_RESPONSE,
-    action: 'rpc_response',
-    id: rpcId,
-    payload: ensureActionResult(result),
-    meta,
-  });
+  return createEnvelope({ type: PACKET_TYPE.RPC_RESPONSE, action: 'rpc_response', id: rpcId, payload: ensureActionResult(result), meta });
 }
 
 function createControl(action, payload = null, meta = {}) {
@@ -122,13 +110,7 @@ function parseEnvelope(raw) {
     const rawType = raw.type.toUpperCase();
     if (PACKET_TYPE[rawType]) {
       const action = rawType === PACKET_TYPE.COMMAND ? resolveActionId(raw.action) || raw.action : raw.action.toLowerCase();
-      return {
-        id: raw.id || nextPacketId(),
-        type: rawType,
-        action,
-        payload: normalizePayloadByType(rawType, raw.payload),
-        meta: raw.meta,
-      };
+      return { id: raw.id || nextPacketId(), type: rawType, action, payload: normalizePayloadByType(rawType, raw.payload), meta: raw.meta };
     }
   }
 

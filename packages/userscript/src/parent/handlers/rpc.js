@@ -1,4 +1,4 @@
-import { generateInstanceId, packet, ERROR_CODE, fail } from '@sremote/shared';
+import { ERROR_CODE, fail, generateInstanceId, packet } from '@sremote/shared';
 import { pendingRpcRequests } from '../queue.js';
 
 /**
@@ -9,22 +9,12 @@ export function createRpcHandlers({ instanceManager, validateDomainAccess, getIf
 
   const rpcCall = (action, params, instanceId, key) => {
     if (!validateDomainAccess(key)) {
-      return Promise.resolve(
-        fail(ERROR_CODE.AUTH_FAILED, `Access denied. Valid Passkey is required for call('${action}')`, {
-          action,
-          instanceId: instanceId || null,
-        }),
-      );
+      return Promise.resolve(fail(ERROR_CODE.AUTH_FAILED, `Access denied. Valid Passkey is required for call('${action}')`, { action, instanceId: instanceId || null }));
     }
     const targetId = instanceId || getLatestActiveInstanceId();
     const target = targetId ? instances.get(targetId) : null;
     if (!target?.port) {
-      return Promise.resolve(
-        fail(ERROR_CODE.INSTANCE_NOT_FOUND, `No active port for instance '${targetId || 'unknown'}'`, {
-          action,
-          instanceId: targetId || null,
-        }),
-      );
+      return Promise.resolve(fail(ERROR_CODE.INSTANCE_NOT_FOUND, `No active port for instance '${targetId || 'unknown'}'`, { action, instanceId: targetId || null }));
     }
     return new Promise(resolve => {
       const rpcId = generateInstanceId('rpc');

@@ -1,5 +1,5 @@
-import { actions, events, captureMediaSnapshot, serializeTimeRanges, evaluateCapabilities, wrapAdapter } from '../src/index.js';
 import { SRemoteClient } from '../../sdk/dist/index.mjs';
+import { actions, captureMediaSnapshot, evaluateCapabilities, events, serializeTimeRanges, wrapAdapter } from '../src/index.js';
 
 let passed = 0;
 let failed = 0;
@@ -153,7 +153,10 @@ async function runTestSuite() {
     },
   });
   const adPlayRes = await actions.run(blockedAdapter, 'play');
-  assert(adPlayRes?.ok === false && adPlayRes?.error?.code === 'NOT_ALLOWED_ERROR' && adapterBlockedFired === true, 'Adapter NotAllowedError emits autoplay:blocked and returns NOT_ALLOWED_ERROR');
+  assert(
+    adPlayRes?.ok === false && adPlayRes?.error?.code === 'NOT_ALLOWED_ERROR' && adapterBlockedFired === true,
+    'Adapter NotAllowedError emits autoplay:blocked and returns NOT_ALLOWED_ERROR',
+  );
 
   // 5. Cross-Origin Fullscreen Orchestration (Hybrid Parent-First)
   console.log('\nTest 5: Cross-Origin Fullscreen Orchestration');

@@ -1,5 +1,5 @@
+import { ERROR_CODE, fail, generateInstanceId, ok, packet } from '@sremote/shared';
 import { logger } from '../config.js';
-import { packet, ERROR_CODE, ok, fail, generateInstanceId } from '@sremote/shared';
 
 export const pendingCommandQueue = []; // [{ action, value, targetInstanceId, timestamp, resolve }]
 export const pendingRpcRequests = new Map(); // rpcId -> { resolve, timer }
@@ -51,9 +51,7 @@ export function flushPendingCommands(forInstanceId, port, resolveTargets = null)
       continue;
     }
     const matchesTarget =
-      !cmd.targetInstanceId ||
-      cmd.targetInstanceId === forInstanceId ||
-      (typeof resolveTargets === 'function' && resolveTargets(cmd.targetInstanceId).includes(forInstanceId));
+      !cmd.targetInstanceId || cmd.targetInstanceId === forInstanceId || (typeof resolveTargets === 'function' && resolveTargets(cmd.targetInstanceId).includes(forInstanceId));
     if (matchesTarget) {
       const act = String(cmd.action || '').toLowerCase();
       // Mutually exclusive playback commands: latest decision wins, previous resolves

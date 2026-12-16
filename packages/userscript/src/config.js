@@ -1,7 +1,7 @@
-import { LOG_LEVEL } from './const.js';
+import { events, logger as sharedLogger } from '@sremote/shared';
 
 import { unsafeWindow } from '$';
-import { logger as sharedLogger, events } from '@sremote/shared';
+import { LOG_LEVEL } from './const.js';
 
 // Create unified logger for userscript with dynamic level checking
 export const logger = sharedLogger.create({ prefix: 'userscript', level: LOG_LEVEL, defaultLevel: sharedLogger.LEVELS.INFO });

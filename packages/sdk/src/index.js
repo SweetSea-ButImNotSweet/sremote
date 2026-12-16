@@ -1,9 +1,10 @@
 // Public SDK Entrypoint
+
+export { ERROR_CODE, MEDIA_EVENTS, SREMOTE_ACTIONS, SREMOTE_EVENTS } from '@sremote/shared';
 export * from './client.js';
 export { default } from './client.js';
-export { showInstallModal } from './ui/install-modal.js';
-export { SREMOTE_EVENTS, SREMOTE_ACTIONS, MEDIA_EVENTS, ERROR_CODE } from '@sremote/shared';
+export * from './drivers/index.js';
 
 // Internal barrel re-exports bundled into dist/index.mjs
 export * from './fluent/index.js';
-export * from './drivers/index.js';
+export { showInstallModal } from './ui/install-modal.js';

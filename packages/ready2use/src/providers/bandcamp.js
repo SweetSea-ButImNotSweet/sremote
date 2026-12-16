@@ -1,5 +1,4 @@
 import { BaseProvider, defineProvider } from '../core/base-provider.js';
-import { applyElementAttributes, waitForIframeLoad } from '../core/dom-utils.js';
 
 /**
  * Builds Bandcamp embedded player iframe URL.
@@ -33,32 +32,17 @@ export class BandcampProvider extends BaseProvider {
   }
 
   async initPlayer(options, instanceId) {
-    const width = options.width || '100%';
-    const height = options.height || (options.size === 'small' ? '42px' : '120px');
-
-    const iframe = document.createElement('iframe');
-    iframe.id = `sremote-bandcamp-${instanceId}`;
-    iframe.allow = 'autoplay';
-    iframe.style.border = '0';
-    iframe.src = buildBandcampEmbedUrl(options);
-
-    applyElementAttributes(iframe, width, height, instanceId);
-
-    await waitForIframeLoad(iframe, options.timeout || 4000);
-
-    return { player: { iframe }, element: iframe, iframe, destroy: () => {} };
+    return this.initSimpleIframe(options, instanceId, {
+      src: buildBandcampEmbedUrl(options),
+      height: options.size === 'small' ? '42px' : '120px',
+      allow: 'autoplay',
+      allowFullscreen: false,
+      border: '0',
+    });
   }
 
   createAdapter(playerInfo, context) {
-    const iframe = context?.iframe || playerInfo?.iframe;
-
-    return {
-      load(options) {
-        if (iframe) {
-          iframe.src = buildBandcampEmbedUrl(options);
-        }
-      },
-    };
+    return this.createSimpleIframeAdapter(playerInfo, context, buildBandcampEmbedUrl, null);
   }
 }
 

@@ -1,8 +1,8 @@
-import { NS } from '../const.js';
+import { actions, ERROR_CODE, fail, HANDSHAKE_STEPS, isHandshakePacket, ok, PACKET_TYPE, packet } from '@sremote/shared';
 import { logger } from '../config.js';
-import { getVideoState, getIframeCapabilities } from './controller.js';
+import { NS } from '../const.js';
+import { getIframeCapabilities, getVideoState } from './controller.js';
 import { IFRAME_TRANSPORT_STATE } from './transport.js';
-import { actions, packet, PACKET_TYPE, ERROR_CODE, ok, fail, isHandshakePacket, HANDSHAKE_STEPS } from '@sremote/shared';
 
 /**
  * Creates the unified message dispatcher for both MessagePort and Window fallback channels.
@@ -73,12 +73,7 @@ export function createIframeDispatcher(options) {
             packet.create({
               type: PACKET_TYPE.HEARTBEAT,
               action: 'pong',
-              payload: {
-                mediaType: resolver.getMediaType(),
-                hasMedia: Boolean(resolver.getActiveMedia()),
-                capabilities,
-                state,
-              },
+              payload: { mediaType: resolver.getMediaType(), hasMedia: Boolean(resolver.getActiveMedia()), capabilities, state },
               meta: { source: 'iframe', instanceId },
             }),
           );
@@ -119,11 +114,10 @@ export function createIframeDispatcher(options) {
           } catch (err) {
             const isNotFound = String(err).includes('not found');
             port.postMessage(
-              packet.rpcRes(
-                rpcId,
-                fail(isNotFound ? ERROR_CODE.METHOD_NOT_FOUND : ERROR_CODE.RPC_ERROR, String(err?.message || err), { action: targetAction, instanceId }),
-                { source: 'iframe', instanceId },
-              ),
+              packet.rpcRes(rpcId, fail(isNotFound ? ERROR_CODE.METHOD_NOT_FOUND : ERROR_CODE.RPC_ERROR, String(err?.message || err), { action: targetAction, instanceId }), {
+                source: 'iframe',
+                instanceId,
+              }),
             );
           }
           return;

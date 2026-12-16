@@ -1,18 +1,18 @@
-import { logger, descriptors } from '../config.js';
+import { generateInstanceId, getActiveActionScope, isProgrammatic, packet } from '@sremote/shared';
+import { descriptors, logger } from '../config.js';
 import { VERSION } from '../const.js';
 import { Storage } from '../core/storage.js';
-import { generateInstanceId, isProgrammatic, getActiveActionScope, packet } from '@sremote/shared';
-import { checkPermission, safeSetProp, normalizeOrigin } from '../core/utils.js';
-import { showConnectedIndicator, hideConnectedIndicator } from '../ui/indicator-badge.js';
-import { IframeStyleEngine } from './style-engine.js';
-import { mockMediaSessionInstance, hookMediaSession } from './media-session.js';
-import { createMediaResolver } from './media-hunter.js';
-import { setupMediaHooks } from './hooks.js';
-import { getVideoState, createMediaController } from './controller.js';
-import { createRpcRegistry } from './rpc.js';
-import { createIframeTransport } from './transport.js';
-import { createMediaEventEmitter } from './event-emitter.js';
+import { checkPermission, normalizeOrigin, safeSetProp } from '../core/utils.js';
+import { hideConnectedIndicator, showConnectedIndicator } from '../ui/indicator-badge.js';
+import { createMediaController, getVideoState } from './controller.js';
 import { createIframeDispatcher } from './dispatcher.js';
+import { createMediaEventEmitter } from './event-emitter.js';
+import { setupMediaHooks } from './hooks.js';
+import { createMediaResolver } from './media-hunter.js';
+import { hookMediaSession, mockMediaSessionInstance } from './media-session.js';
+import { createRpcRegistry } from './rpc.js';
+import { IframeStyleEngine } from './style-engine.js';
+import { createIframeTransport } from './transport.js';
 
 export function initIframeAgent() {
   // ==========================================
@@ -98,11 +98,7 @@ export function initIframeAgent() {
       return;
     }
 
-    const envelope = packet.event(
-      eventOrAction,
-      { location: location.href, origin: location.origin, ...payload },
-      { source: 'iframe', instanceId },
-    );
+    const envelope = packet.event(eventOrAction, { location: location.href, origin: location.origin, ...payload }, { source: 'iframe', instanceId });
     logger.debug(`%c[SRemote:signal] Iframe emit -> ${eventOrAction} (source: iframe)`, 'color: #10b981;', envelope);
 
     if (mediaPort) {

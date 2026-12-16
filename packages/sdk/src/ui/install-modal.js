@@ -1,5 +1,5 @@
-import THEME_CSS from '@sremote/shared/src/css/theme.css?raw';
 import MODAL_CSS from '@sremote/shared/src/css/modal.css?raw';
+import THEME_CSS from '@sremote/shared/src/css/theme.css?raw';
 import INSTALL_CSS from './install-modal.css?raw';
 
 const COMBINED_INSTALL_CSS = `${THEME_CSS}\n${MODAL_CSS}\n${INSTALL_CSS}`;

@@ -134,12 +134,7 @@ export function createHiddenMountTarget(options, instanceId, prefix, width = '10
     targetNode.id = `sremote-${prefix}-${instanceId}`;
     applyElementAttributes(targetNode, width, height, instanceId);
     options.container.appendChild(targetNode);
-    return {
-      targetNode,
-      hiddenWrapper: null,
-      cleanup: () => {},
-      detach: () => {},
-    };
+    return { targetNode, hiddenWrapper: null, cleanup: () => {}, detach: () => {} };
   }
 
   const { hiddenWrapper, tempNode, cleanup } = createTempNode(instanceId, width, height);

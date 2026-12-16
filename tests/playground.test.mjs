@@ -1,21 +1,12 @@
-import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import {
-  READY2USE_PROVIDERS,
-  getProviderPresets,
-  translateComments,
-  generateReady2UseSnippet,
-  resolveJsSnippet,
-  formatTime,
-} from '../docs/.vitepress/playground/recipesData.js';
+import { formatTime, generateReady2UseSnippet, getProviderPresets, READY2USE_PROVIDERS, resolveJsSnippet, translateComments } from '../docs/.vitepress/playground/recipesData.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const platformsJson = JSON.parse(
-  fs.readFileSync(path.resolve(__dirname, '../docs/recipes/platforms.json'), 'utf-8'),
-);
+const platformsJson = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../docs/recipes/platforms.json'), 'utf-8'));
 
 describe('playground recipesData helpers', () => {
   it('formatTime handles valid, zero, negative, NaN, and Infinity values', () => {
@@ -43,9 +34,7 @@ describe('playground recipesData helpers', () => {
   });
 
   it('resolveJsSnippet normalizes legacy /packages/wrapper/src/index.js imports', () => {
-    const mockFiles = {
-      '../../recipes/youtube/sdk.js': "import { sremote } from '/packages/wrapper/src/index.js';\nsremote.play();",
-    };
+    const mockFiles = { '../../recipes/youtube/sdk.js': "import { sremote } from '/packages/wrapper/src/index.js';\nsremote.play();" };
     const out = resolveJsSnippet('youtube', 'sdk', 'en', mockFiles);
     assert.match(out, /import \{ sremote \} from "@sremote\/sdk";/);
     assert.ok(!out.includes('/packages/wrapper/'));

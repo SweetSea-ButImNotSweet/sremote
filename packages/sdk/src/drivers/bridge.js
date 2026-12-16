@@ -1,5 +1,5 @@
+import { actions, ERROR_CODE, ensureActionResult, fail } from '@sremote/shared';
 import { isNativeSRemoteInstance } from '../guard.js';
-import { actions, ERROR_CODE, fail, ensureActionResult } from '@sremote/shared';
 
 const BRIDGE_ACTION_ROUTES = Object.freeze({
   play: { method: 'play', hasPayload: false, required: true },
@@ -152,19 +152,13 @@ export class BridgeDriver {
           ? await this._callRequired(route.method, arg, instanceId, passkey)
           : await this._callOptional(route.method, route.defaultVal, arg, instanceId, passkey);
       } else {
-        rawResult = route.required
-          ? await this._callRequired(route.method, instanceId, passkey)
-          : await this._callOptional(route.method, route.defaultVal, instanceId, passkey);
+        rawResult = route.required ? await this._callRequired(route.method, instanceId, passkey) : await this._callOptional(route.method, route.defaultVal, instanceId, passkey);
       }
 
       return ensureActionResult(
         rawResult,
         { action: canonical, ...(instanceId ? { instanceId } : {}) },
-        {
-          undefinedValue: true,
-          falseCode: ERROR_CODE.UNSUPPORTED_ACTION,
-          falseMessage: `Host bridge did not handle '${canonical}'`,
-        },
+        { undefinedValue: true, falseCode: ERROR_CODE.UNSUPPORTED_ACTION, falseMessage: `Host bridge did not handle '${canonical}'` },
       );
     } catch (err) {
       const msg = String(err?.message || err);

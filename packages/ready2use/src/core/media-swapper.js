@@ -6,7 +6,6 @@
  */
 
 import { resolveProviderFromUrl } from './url-resolver.js';
-import { getProvider } from './provider-registry.js';
 
 /**
  * Creates an in-place media swapper bound to an active mount instance.
@@ -98,6 +97,7 @@ export function createMediaSwapper(mountContext) {
       }
 
       // Fetch and mount new provider
+      const { getProvider } = await import('./provider-registry.js');
       const nextProvider = await getProvider(targetProviderName);
       const mergedOptions = { ...commonOptions, ...targetOptions, instanceId, container, register: true, sremote: sremoteClient };
 

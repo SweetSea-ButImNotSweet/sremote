@@ -1,6 +1,6 @@
-import { resolveElement } from './dom-utils.js';
-import { createRemoteProxy } from './remote-proxy.js';
+import { applyElementAttributes, resolveElement, waitForIframeLoad } from './dom-utils.js';
 import { createMediaSwapper } from './media-swapper.js';
+import { createRemoteProxy } from './remote-proxy.js';
 
 let providerCounter = 0;
 
@@ -150,6 +150,43 @@ export class BaseProvider {
   generateInstanceId(customId) {
     if (customId && typeof customId === 'string') return customId.trim();
     return `${this.name}-player-${++providerCounter}-${Math.random().toString(36).slice(2, 7)}`;
+  }
+
+  /**
+   * Shared initializer for simple iframe-only providers without a vendor JS SDK.
+   * @protected
+   */
+  async initSimpleIframe(options, instanceId, { src, width = '100%', height = '100%', allow = 'autoplay; fullscreen', allowFullscreen = true, border = null }) {
+    const iframe = document.createElement('iframe');
+    iframe.id = `sremote-${this.name}-${instanceId}`;
+    iframe.allow = allow;
+    if (allowFullscreen) iframe.allowFullscreen = true;
+    if (border !== null) iframe.style.border = border;
+    iframe.src = src;
+
+    applyElementAttributes(iframe, options.width || width, options.height || height, instanceId);
+    await waitForIframeLoad(iframe, options.timeout || 4000);
+
+    return { player: { iframe }, element: iframe, iframe, destroy: () => {} };
+  }
+
+  /**
+   * Shared adapter builder for simple iframe-only providers supporting source reload.
+   * @protected
+   */
+  createSimpleIframeAdapter(playerInfo, context, resolveSrc, extraCaps = { seek: false }) {
+    const iframe = context?.iframe || playerInfo?.iframe;
+    const adapter = {
+      load(source) {
+        if (iframe) {
+          iframe.src = resolveSrc(source);
+        }
+      },
+    };
+    if (extraCaps) {
+      adapter.capabilities = { ...this.getCapabilities(adapter), ...extraCaps };
+    }
+    return adapter;
   }
 
   /**
@@ -383,12 +420,5 @@ export class BaseProvider {
  */
 export function defineProvider(ProviderClass, ...args) {
   const provider = new ProviderClass(...args);
-  return {
-    provider,
-    facade: {
-      create: options => provider.create(options),
-      mount: (container, options) => provider.mount(container, options),
-      provider,
-    },
-  };
+  return { provider, facade: { create: options => provider.create(options), mount: (container, options) => provider.mount(container, options), provider } };
 }

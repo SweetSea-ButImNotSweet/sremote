@@ -1,4 +1,4 @@
-import { capabilities, dom, events, generateInstanceId, state, TIMEUPDATE_THROTTLE_MS, TIMEUPDATE_LOG_THROTTLE_MS } from '@sremote/shared';
+import { capabilities, dom, events, generateInstanceId, state, TIMEUPDATE_LOG_THROTTLE_MS, TIMEUPDATE_THROTTLE_MS } from '@sremote/shared';
 import { logger } from '../config.js';
 
 /**

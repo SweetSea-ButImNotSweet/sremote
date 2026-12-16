@@ -1,4 +1,5 @@
 import { installApiCommands } from '@sremote/shared';
+import { FluentChainBase } from './base.js';
 
 /**
  * FluentInstance
@@ -8,7 +9,7 @@ import { installApiCommands } from '@sremote/shared';
  *   await sremote('#hero-video', { key: 'secret' }).play().seek(10).volume(0.8);
  */
 
-export class FluentInstance {
+export class FluentInstance extends FluentChainBase {
   /**
    * @param {import('../client.js').SRemoteClient} client
    * @param {string|HTMLElement|null} [target=null]
@@ -16,31 +17,12 @@ export class FluentInstance {
    * @param {string|null} [options.key=null]
    */
   constructor(client, target = null, options = {}) {
+    super(false);
     this.client = client;
     this.target = target;
     this.options = options;
     this._resolvedInstanceId = null;
-    this._chain = Promise.resolve();
-    this._lenient = false;
     this._scopedListeners = new Map(); // originalHandler -> wrappedHandler
-  }
-
-  /**
-   * Enables Lenient Mode: errors in chained actions are swallowed/logged and the pipeline continues.
-   * @returns {this}
-   */
-  lenient() {
-    this._lenient = true;
-    return this;
-  }
-
-  /**
-   * Enables Strict Mode: failures reject the pipeline (Fail-Fast default).
-   * @returns {this}
-   */
-  strict() {
-    this._lenient = false;
-    return this;
   }
 
   /**
@@ -149,33 +131,6 @@ export class FluentInstance {
       },
     );
     return this;
-  }
-
-  /**
-   * Inspect current reactive state between steps without breaking the chain
-   * @param {(state: import('@sremote/shared').SRemoteMediaState) => void} fn
-   * @returns {this}
-   */
-  tap(fn) {
-    return this._enqueue(() => {
-      if (typeof fn === 'function') fn(this.state);
-    });
-  }
-
-  // --- Thenable Contract & Error Boundary ---
-  then(onFulfilled, onRejected) {
-    return this._chain.then(onFulfilled, onRejected);
-  }
-
-  catch(onRejected) {
-    // If called with no arguments or undefined, swallow error and recover chain to resolved
-    const handler = typeof onRejected === 'function' ? onRejected : () => undefined;
-    this._chain = this._chain.catch(handler);
-    return this;
-  }
-
-  finally(onFinally) {
-    return this._chain.finally(onFinally);
   }
 
   // --- Pure Playback Methods (Generated from API_SPEC below, except custom fullscreen orchestration) ---

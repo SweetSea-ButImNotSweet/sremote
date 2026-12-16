@@ -1,7 +1,7 @@
 import './const.js';
-import { registerMenuCommands } from './parent/menu.js';
-import { initParentController } from './parent/index.js';
 import { initIframeAgent } from './iframe/index.js';
+import { initParentController } from './parent/index.js';
+import { registerMenuCommands } from './parent/menu.js';
 
 (function SRemoteMain() {
   'use strict';

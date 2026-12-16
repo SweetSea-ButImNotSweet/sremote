@@ -1,5 +1,5 @@
 import { BaseProvider, defineProvider } from '../core/base-provider.js';
-import { createTempNode, applyElementAttributes } from '../core/dom-utils.js';
+import { applyElementAttributes, createTempNode } from '../core/dom-utils.js';
 import { loadTwitchSdk } from '../utils/sdk-loader.js';
 
 /**

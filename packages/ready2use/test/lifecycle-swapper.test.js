@@ -1,5 +1,5 @@
-import * as ready2use from '../src/index.js';
 import { BaseProvider } from '../src/core/base-provider.js';
+import * as ready2use from '../src/index.js';
 
 let passed = 0;
 let failed = 0;

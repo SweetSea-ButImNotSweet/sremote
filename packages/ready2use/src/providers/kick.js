@@ -1,5 +1,4 @@
 import { BaseProvider, defineProvider } from '../core/base-provider.js';
-import { applyElementAttributes, waitForIframeLoad } from '../core/dom-utils.js';
 
 /**
  * Normalizes Kick channel name or embed URL.
@@ -30,37 +29,12 @@ export class KickProvider extends BaseProvider {
   }
 
   async initPlayer(options, instanceId) {
-    const width = options.width || '100%';
-    const height = options.height || '100%';
     const channel = options.channel || options.user || options.username || options.url;
-
-    const iframe = document.createElement('iframe');
-    iframe.id = `sremote-kick-${instanceId}`;
-    iframe.allow = 'autoplay; fullscreen; encrypted-media';
-    iframe.allowFullscreen = true;
-    iframe.src = buildKickEmbedUrl(channel);
-
-    applyElementAttributes(iframe, width, height, instanceId);
-
-    await waitForIframeLoad(iframe, options.timeout || 4000);
-
-    return { player: { iframe }, element: iframe, iframe, destroy: () => {} };
+    return this.initSimpleIframe(options, instanceId, { src: buildKickEmbedUrl(channel), allow: 'autoplay; fullscreen; encrypted-media' });
   }
 
   createAdapter(playerInfo, context) {
-    const iframe = context?.iframe || playerInfo?.iframe;
-
-    const adapter = {
-      load(channel) {
-        if (iframe) {
-          iframe.src = buildKickEmbedUrl(channel);
-        }
-      },
-    };
-
-    adapter.capabilities = { ...this.getCapabilities(adapter), seek: false };
-
-    return adapter;
+    return this.createSimpleIframeAdapter(playerInfo, context, buildKickEmbedUrl);
   }
 }
 

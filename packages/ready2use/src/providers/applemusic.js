@@ -63,12 +63,7 @@ export class AppleMusicProvider extends BaseProvider {
 
     await waitForIframeLoad(iframe, options.timeout || 4000);
 
-    return {
-      player: { iframe, src: embedSrc },
-      element: iframe,
-      iframe,
-      destroy: () => {},
-    };
+    return { player: { iframe, src: embedSrc }, element: iframe, iframe, destroy: () => {} };
   }
 
   createAdapter(playerInfo, context) {

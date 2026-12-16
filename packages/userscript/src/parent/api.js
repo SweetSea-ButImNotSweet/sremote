@@ -1,10 +1,10 @@
-import { VERSION, NS } from '../const.js';
-import { logger, pageWindow } from '../config.js';
 import { buildSRemoteApi } from '@sremote/shared';
-import { createInstancesHandlers } from './handlers/instances.js';
-import { createRpcHandlers } from './handlers/rpc.js';
+import { logger, pageWindow } from '../config.js';
+import { NS, VERSION } from '../const.js';
 import { createCssHandlers } from './handlers/css.js';
+import { createInstancesHandlers } from './handlers/instances.js';
 import { createLifecycleHandlers } from './handlers/lifecycle.js';
+import { createRpcHandlers } from './handlers/rpc.js';
 
 export function createExportedApi({ instanceManager, dispatchCommand, validateDomainAccess, topMediaTracker = null, transportManager = null, onHelloInitiated = null }) {
   // 1. Initialize Domain Handlers

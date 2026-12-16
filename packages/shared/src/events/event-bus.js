@@ -40,12 +40,17 @@ export function createCanonicalEventBus(options = {}) {
     return false;
   }
 
-  function resolveSubscriptionKeys(event, dialect) {
+  function parseRawEvent(event) {
     const rawEv = String(event || '')
       .toLowerCase()
       .trim();
     const isPrefixed = Boolean(stripPrefix && rawEv.startsWith(stripPrefix));
     const ev = isPrefixed ? rawEv.slice(stripPrefix.length) : rawEv;
+    return { rawEv, isPrefixed, ev };
+  }
+
+  function resolveSubscriptionKeys(event, dialect) {
+    const { rawEv, isPrefixed, ev } = parseRawEvent(event);
     const canonicals = isPrefixed ? [ev] : resolveCanonicalEvents(ev, dialect);
     const keys = new Set(canonicals);
     if (isPrefixed || (stripPrefix && ev === 'ready')) {
@@ -108,11 +113,7 @@ export function createCanonicalEventBus(options = {}) {
   }
 
   function off(event, handler) {
-    const rawEv = String(event || '')
-      .toLowerCase()
-      .trim();
-    const isPrefixed = Boolean(stripPrefix && rawEv.startsWith(stripPrefix));
-    const ev = isPrefixed ? rawEv.slice(stripPrefix.length) : rawEv;
+    const { isPrefixed, ev } = parseRawEvent(event);
 
     for (const [bucketKey, set] of Array.from(buckets.entries())) {
       for (const sub of Array.from(set)) {

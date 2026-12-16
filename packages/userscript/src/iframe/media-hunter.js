@@ -1,7 +1,7 @@
-import { mockMediaSessionInstance, activeMediaSession } from './media-session.js';
+import { dom } from '@sremote/shared';
 import { pageWindow } from '../config.js';
 import { getKnownShadowRoots } from './hooks.js';
-import { dom } from '@sremote/shared';
+import { activeMediaSession, mockMediaSessionInstance } from './media-session.js';
 
 export function findAllMedia() {
   return dom.findAll({ getKnownShadowRoots });

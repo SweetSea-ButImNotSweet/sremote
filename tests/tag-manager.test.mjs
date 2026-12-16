@@ -1,5 +1,5 @@
-import test from 'node:test';
 import assert from 'node:assert/strict';
+import test from 'node:test';
 import { createInstanceManager, createTagManager } from '../packages/shared/src/index.js';
 
 test('TagManager supports 1-to-N tagging, resolution, untagging, and cleanup', () => {
@@ -39,10 +39,7 @@ test('TagManager syncs data-sremote-tag and pending element tags', () => {
   const instances = new Map();
   const tm = createTagManager({ instances });
 
-  const mockEl = {
-    nodeType: 1,
-    getAttribute: name => (name === 'data-sremote-tag' ? 'hero, bgm' : null),
-  };
+  const mockEl = { nodeType: 1, getAttribute: name => (name === 'data-sremote-tag' ? 'hero, bgm' : null) };
 
   // Pre-tag before instance connects
   assert.equal(tm.tag(mockEl, 'pre_tagged'), true);

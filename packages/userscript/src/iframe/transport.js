@@ -1,9 +1,9 @@
-import { VERSION } from '../const.js';
+import { createHandshakePacket, generateInstanceId, HANDSHAKE_STEPS } from '@sremote/shared';
 import { logger } from '../config.js';
-import { generateInstanceId, createHandshakePacket, HANDSHAKE_STEPS } from '@sremote/shared';
+import { VERSION } from '../const.js';
 import { showConnectedIndicator } from '../ui/indicator-badge.js';
+import { getIframeCapabilities, getVideoState } from './controller.js';
 import { IframeStyleEngine } from './style-engine.js';
-import { getVideoState, getIframeCapabilities } from './controller.js';
 
 /**
  * Transport Connection State for Iframe

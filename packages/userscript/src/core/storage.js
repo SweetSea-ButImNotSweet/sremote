@@ -1,5 +1,5 @@
 // GM API Bridge & Storage Helper
-import { GM_getValue, GM_setValue, GM_deleteValue, GM_listValues, GM_registerMenuCommand } from '$';
+import { GM_deleteValue, GM_getValue, GM_listValues, GM_registerMenuCommand, GM_setValue } from '$';
 
 export const GM = {
   get: GM_getValue,
@@ -69,6 +69,16 @@ function updateStore(mutator) {
   return current;
 }
 
+function setAuthField(hostDomain, field, value) {
+  if (!hostDomain) return;
+  updateStore(store => {
+    if (!store.auth[hostDomain]) {
+      store.auth[hostDomain] = { passkey: null, locked: false };
+    }
+    store.auth[hostDomain][field] = value;
+  });
+}
+
 export const Storage = {
   // 1. Primitive / Raw storage operations (used for IPC or direct access)
   raw: rawStorage,
@@ -130,13 +140,7 @@ export const Storage = {
     },
 
     setPasskey(hostDomain, passkey) {
-      if (!hostDomain) return;
-      updateStore(store => {
-        if (!store.auth[hostDomain]) {
-          store.auth[hostDomain] = { passkey: null, locked: false };
-        }
-        store.auth[hostDomain].passkey = passkey;
-      });
+      setAuthField(hostDomain, 'passkey', passkey);
     },
 
     removePasskey(hostDomain) {
@@ -152,13 +156,7 @@ export const Storage = {
     },
 
     setLocked(hostDomain, locked) {
-      if (!hostDomain) return;
-      updateStore(store => {
-        if (!store.auth[hostDomain]) {
-          store.auth[hostDomain] = { passkey: null, locked: false };
-        }
-        store.auth[hostDomain].locked = Boolean(locked);
-      });
+      setAuthField(hostDomain, 'locked', Boolean(locked));
     },
 
     isLocked(hostDomain) {

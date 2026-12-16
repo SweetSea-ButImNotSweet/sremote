@@ -35,12 +35,7 @@ export class TikTokProvider extends BaseProvider {
     applyElementAttributes(iframe, width, height, instanceId);
 
     // Wait for TikTok postMessage handshake or iframe load
-    await waitForIframeHandshake({
-      iframe,
-      origin: 'https://www.tiktok.com',
-      predicate: data => Boolean(data?.['x-tiktok-player']),
-      timeoutMs: options.timeout || 4000,
-    });
+    await waitForIframeHandshake({ iframe, origin: 'https://www.tiktok.com', predicate: data => Boolean(data?.['x-tiktok-player']), timeoutMs: options.timeout || 4000 });
 
     return { player: { iframe }, element: iframe, iframe, destroy: () => {} };
   }

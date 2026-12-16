@@ -1,6 +1,6 @@
-import type { SRemoteClient, SRemoteCustomAdapter, SRemoteCapabilities, LoadSourceDTO, RepeatModeDTO } from '@sremote/sdk';
+import type { LoadSourceDTO, RepeatModeDTO, SRemoteCapabilities, SRemoteClient, SRemoteCustomAdapter } from '@sremote/sdk';
 
-export type { SRemoteClient, SRemoteCustomAdapter, SRemoteCapabilities, LoadSourceDTO, RepeatModeDTO };
+export type { LoadSourceDTO, RepeatModeDTO, SRemoteCapabilities, SRemoteClient, SRemoteCustomAdapter };
 
 /**
  * Standard options accepted by all player providers

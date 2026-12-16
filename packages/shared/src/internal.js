@@ -2,36 +2,37 @@
  * @sremote/shared Internal Monorepo Subsystems
  * Explicit named exports for @sremote/sdk, @sremote/userscript, and tests.
  */
+
+export { buildSRemoteApi, installApiCommands } from './api/builder.js';
+export { ConnectionManager } from './connection/index.js';
 export { dom } from './dom/dom-hunter.js';
-export { TransportState, MediaState, HierarchicalFSM, createFSM, state } from './state/fsm.js';
 export {
-  events,
-  capabilities,
-  createCanonicalEventBus,
-  normalizeIngressEvent,
   buildEventPayload,
-  captureMediaSnapshot,
-  normalizeMediaSnapshot,
-  serializeTimeRanges,
-  evaluateCapabilities,
-  wrapAdapter,
   CANONICAL_EVENTS,
+  capabilities,
+  captureMediaSnapshot,
+  createCanonicalEventBus,
   EVENT_DIALECT_TABLE,
-  normalizeDialect,
-  resolveCanonicalEvents,
-  resolvePrimaryCanonical,
-  toDialectEvent,
-  runInActionScope,
+  evaluateCapabilities,
+  events,
   getActiveActionScope,
   isProgrammatic,
-  setMediaDiagnostics,
-  TIMEUPDATE_THROTTLE_MS,
-  TIMEUPDATE_LOG_THROTTLE_MS,
+  normalizeDialect,
+  normalizeIngressEvent,
+  normalizeMediaSnapshot,
   PROGRESS_THROTTLE_MS,
+  resolveCanonicalEvents,
+  resolvePrimaryCanonical,
+  runInActionScope,
+  serializeTimeRanges,
+  setMediaDiagnostics,
+  TIMEUPDATE_LOG_THROTTLE_MS,
+  TIMEUPDATE_THROTTLE_MS,
+  toDialectEvent,
+  wrapAdapter,
 } from './events/index.js';
-export { instance, createInstanceManager, generateInstanceId } from './instance-manager.js';
-export { createTagManager } from './tag-manager.js';
-export { logger, setGlobalLogLevel, getGlobalLogLevel } from './logger.js';
-export { ConnectionManager } from './connection/index.js';
-export { buildSRemoteApi, installApiCommands } from './api/builder.js';
+export { createInstanceManager, generateInstanceId, instance } from './instance-manager.js';
+export { getGlobalLogLevel, logger, setGlobalLogLevel } from './logger.js';
 export { ensureActionResult } from './protocol/result.js';
+export { createFSM, HierarchicalFSM, MediaState, state, TransportState } from './state/fsm.js';
+export { createTagManager } from './tag-manager.js';

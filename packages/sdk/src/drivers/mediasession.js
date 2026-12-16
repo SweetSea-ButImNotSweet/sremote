@@ -1,4 +1,4 @@
-import { actions, ERROR_CODE, ok, fail } from '@sremote/shared';
+import { actions, ERROR_CODE, fail, ok } from '@sremote/shared';
 
 export class MediaSessionDriver {
   constructor(options = {}) {

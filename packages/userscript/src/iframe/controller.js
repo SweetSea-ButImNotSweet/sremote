@@ -1,6 +1,6 @@
+import { actions, capabilities, ERROR_CODE, fail, ok, state } from '@sremote/shared';
 import { logger } from '../config.js';
 import { mockMediaSessionInstance } from './media-session.js';
-import { actions, capabilities, state, ERROR_CODE, ok, fail } from '@sremote/shared';
 
 /**
  * Resolves media target safely from parameters or resolver.

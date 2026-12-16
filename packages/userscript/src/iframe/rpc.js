@@ -1,6 +1,6 @@
 import { ok } from '@sremote/shared';
+import { getIframeCapabilities, getVideoState } from './controller.js';
 import { IframeStyleEngine } from './style-engine.js';
-import { getVideoState, getIframeCapabilities } from './controller.js';
 
 export function createRpcRegistry(options) {
   const { ctx, resolver = ctx?.resolver || options.resolver } = options;

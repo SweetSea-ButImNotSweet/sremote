@@ -1,7 +1,7 @@
-import THEME_CSS from '@sremote/shared/src/css/theme.css?raw';
 import MODAL_CSS from '@sremote/shared/src/css/modal.css?raw';
-import USERSCRIPT_CSS from './styles.css?raw';
+import THEME_CSS from '@sremote/shared/src/css/theme.css?raw';
 import { createButton } from '../core/utils.js';
+import USERSCRIPT_CSS from './styles.css?raw';
 
 const COMBINED_CSS = `${THEME_CSS}\n${MODAL_CSS}\n${USERSCRIPT_CSS}`;
 

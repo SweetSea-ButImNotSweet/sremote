@@ -1,7 +1,7 @@
-import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -43,35 +43,20 @@ test('no wrapper.js or adapters.set( remains anywhere in docs/recipes/', () => {
   for (const filePath of allFiles) {
     assert.notEqual(path.basename(filePath), 'wrapper.js', `Found leftover wrapper.js at ${filePath}`);
     const content = fs.readFileSync(filePath, 'utf8');
-    assert.equal(
-      content.includes('adapters.set('),
-      false,
-      `Found legacy adapters.set( in ${path.relative(rootDir, filePath)}`,
-    );
+    assert.equal(content.includes('adapters.set('), false, `Found legacy adapters.set( in ${path.relative(rootDir, filePath)}`);
   }
 });
 
 test('platforms.json noteVi and noteEn contain plain text without raw HTML tags', () => {
   const htmlTagPattern = /<[^>]+>/;
   for (const platform of platformsData.platforms) {
-    assert.equal(
-      htmlTagPattern.test(platform.noteVi || ''),
-      false,
-      `noteVi for ${platform.id} contains raw HTML tags: ${platform.noteVi}`,
-    );
-    assert.equal(
-      htmlTagPattern.test(platform.noteEn || ''),
-      false,
-      `noteEn for ${platform.id} contains raw HTML tags: ${platform.noteEn}`,
-    );
+    assert.equal(htmlTagPattern.test(platform.noteVi || ''), false, `noteVi for ${platform.id} contains raw HTML tags: ${platform.noteVi}`);
+    assert.equal(htmlTagPattern.test(platform.noteEn || ''), false, `noteEn for ${platform.id} contains raw HTML tags: ${platform.noteEn}`);
   }
 });
 
 test('VitePress playground component and pages exist', () => {
-  assert.ok(
-    fs.existsSync(path.join(rootDir, 'docs', '.vitepress', 'components', 'RecipesPlayground.vue')),
-    'Missing RecipesPlayground.vue',
-  );
+  assert.ok(fs.existsSync(path.join(rootDir, 'docs', '.vitepress', 'components', 'RecipesPlayground.vue')), 'Missing RecipesPlayground.vue');
   assert.ok(fs.existsSync(path.join(rootDir, 'docs', 'playground.md')), 'Missing docs/playground.md');
   assert.ok(fs.existsSync(path.join(rootDir, 'docs', 'vi', 'playground.md')), 'Missing docs/vi/playground.md');
 });

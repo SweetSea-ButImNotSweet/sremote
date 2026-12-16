@@ -1,4 +1,5 @@
-import { state, capabilities, actions, instance, ERROR_CODE, fail } from '@sremote/shared';
+import { actions, capabilities, ERROR_CODE, instance, state } from '@sremote/shared';
+import { executeResolvedTarget } from './exec-helper.js';
 
 export class AdapterDriver {
   constructor(options = {}) {
@@ -166,20 +167,11 @@ export class AdapterDriver {
    * @returns {Promise<import('@sremote/shared').SRemoteActionResult>}
    */
   async execute(actionName, payload, context = {}) {
-    const target = context?.targetId ?? null;
-    const resolved = this.resolveTarget(target);
-    const canonical = actions.resolve(actionName) || actionName;
-    if (!resolved) {
-      return fail(ERROR_CODE.INSTANCE_NOT_FOUND, `Adapter target '${target || 'default'}' not found`, { action: canonical });
-    }
-    const instId = resolved.instanceId || 'adapter';
-    const adapterName = resolved.instance?.name || instId;
-
-    if (this.logger?.scope) {
-      this.logger.scope('action').log(`(AdapterDriver) Executing '${canonical}' via Adapter [${adapterName}]`, { payload, instanceId: instId });
-    }
-
-    const cmdId = context?.cmdId || null;
-    return actions.run(resolved.instance, canonical, payload, { cmdId, isProgrammatic: true, instanceId: instId, logger: this.logger });
+    return executeResolvedTarget(this, actionName, payload, context, {
+      notFoundCode: ERROR_CODE.INSTANCE_NOT_FOUND,
+      notFoundMessage: target => `Adapter target '${target || 'default'}' not found`,
+      getInstanceId: resolved => resolved.instanceId || 'adapter',
+      formatLog: (canonical, resolved, instId) => `(AdapterDriver) Executing '${canonical}' via Adapter [${resolved.instance?.name || instId}]`,
+    });
   }
 }

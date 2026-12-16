@@ -11,18 +11,18 @@
  */
 
 import {
-  createEnvelope,
   createCmd,
   createCmdAck,
-  parseEnvelope,
-  PACKET_TYPE,
+  createEnvelope,
   createFSM,
-  TransportState,
-  MediaState,
   createHandshakePacket,
-  isHandshakePacket,
-  parseHandshakePacket,
   HANDSHAKE_STEPS,
+  isHandshakePacket,
+  MediaState,
+  PACKET_TYPE,
+  parseEnvelope,
+  parseHandshakePacket,
+  TransportState,
 } from '../packages/shared/src/index.js';
 
 let passed = 0;

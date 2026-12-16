@@ -21,12 +21,7 @@ const fileContents = new Map(allFiles.map(f => [f, fs.readFileSync(f, 'utf8')]))
 
 const targetFiles = allFiles.filter(f => {
   const rel = path.relative(ROOT, f).replace(/\\/g, '/');
-  return (
-    rel.startsWith('packages/shared/src/') ||
-    rel.startsWith('packages/sdk/src/') ||
-    rel.startsWith('packages/userscript/src/') ||
-    rel.startsWith('packages/ready2use/src/')
-  );
+  return rel.startsWith('packages/shared/src/') || rel.startsWith('packages/sdk/src/') || rel.startsWith('packages/userscript/src/') || rel.startsWith('packages/ready2use/src/');
 });
 
 const BARREL_FILES = new Set([
@@ -74,7 +69,7 @@ for (const def of exportDefs) {
 }
 
 const namespaces = {
-  dom: ['resolve', 'findAll', 'watch', 'isValid', 'hasSource'],
+  dom: ['resolve', 'findAll', 'watch', 'isValid', 'hasSource', 'ensureFullscreenAllow'],
   state: ['get'],
   events: ['bind', 'MEDIA_EVENTS'],
   capabilities: ['get'],
@@ -98,7 +93,20 @@ for (const [ns, props] of Object.entries(namespaces)) {
   }
 }
 
-if (unusedExports.length > 0 || unusedNsProps.length > 0) {
+const unusedPrivateFns = [];
+for (const file of targetFiles) {
+  const rel = path.relative(ROOT, file).replace(/\\/g, '/');
+  const text = fileContents.get(file);
+  for (const m of text.matchAll(/^(?:async\s+)?function\s+([A-Za-z0-9_$]+)\s*\(/gm)) {
+    const fnName = m[1];
+    const matches = text.match(new RegExp(`\\b${fnName}\\b`, 'g'));
+    if (!matches || matches.length <= 1) {
+      unusedPrivateFns.push({ name: fnName, file: rel });
+    }
+  }
+}
+
+if (unusedExports.length > 0 || unusedNsProps.length > 0 || unusedPrivateFns.length > 0) {
   if (unusedExports.length > 0) {
     console.error('Unused exports found:');
     for (const u of unusedExports) console.error(`  - ${u.name} (${u.file})`);
@@ -107,7 +115,11 @@ if (unusedExports.length > 0 || unusedNsProps.length > 0) {
     console.error('Unused namespace properties found:');
     for (const p of unusedNsProps) console.error(`  - ${p}`);
   }
+  if (unusedPrivateFns.length > 0) {
+    console.error('Unused private top-level functions found:');
+    for (const fn of unusedPrivateFns) console.error(`  - ${fn.name} (${fn.file})`);
+  }
   process.exit(1);
 }
 
-console.log('Dead-code & namespace export audit passed (0 unused exports, 0 unused namespace properties).');
+console.log('Dead-code & namespace export audit passed (0 unused exports, 0 unused namespace properties, 0 unused private functions).');

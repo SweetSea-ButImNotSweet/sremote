@@ -181,14 +181,5 @@ export function createTagManager(options = {}) {
     return out;
   }
 
-  return {
-    tag,
-    untag,
-    getByTag,
-    getTags,
-    resolve,
-    syncElement,
-    cleanupInstance,
-    listTags,
-  };
+  return { tag, untag, getByTag, getTags, resolve, syncElement, cleanupInstance, listTags };
 }

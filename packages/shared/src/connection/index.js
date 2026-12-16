@@ -1,4 +1,4 @@
-import { HierarchicalFSM, TransportState, MediaState } from '../state/fsm.js';
+import { HierarchicalFSM, MediaState, TransportState } from '../state/fsm.js';
 
 /**
  * ConnectionManager

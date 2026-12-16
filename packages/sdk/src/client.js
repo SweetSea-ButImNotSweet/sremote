@@ -1,26 +1,27 @@
-import { AdapterDriver } from './drivers/adapter.js';
-import { MediaSessionDriver } from './drivers/mediasession.js';
-import { DomDriver } from './drivers/dom.js';
-import { BridgeDriver } from './drivers/bridge.js';
-import { DriverCache } from './driver-cache.js';
-import { FluentInstance } from './fluent/instance.js';
-import { FluentGroupInstance } from './fluent/group.js';
-import { showInstallModal } from './ui/install-modal.js';
 import {
-  logger,
   actions,
-  ERROR_CODE,
-  ok,
-  fail,
   ConnectionManager,
-  HierarchicalFSM,
-  setGlobalLogLevel,
-  getGlobalLogLevel,
-  normalizeDialect,
   createCanonicalEventBus,
-  normalizeIngressEvent,
+  dom,
+  ERROR_CODE,
+  fail,
+  getGlobalLogLevel,
+  HierarchicalFSM,
   installApiCommands,
+  logger,
+  normalizeDialect,
+  normalizeIngressEvent,
+  ok,
+  setGlobalLogLevel,
 } from '@sremote/shared';
+import { DriverCache } from './driver-cache.js';
+import { AdapterDriver } from './drivers/adapter.js';
+import { BridgeDriver } from './drivers/bridge.js';
+import { DomDriver } from './drivers/dom.js';
+import { MediaSessionDriver } from './drivers/mediasession.js';
+import { FluentGroupInstance } from './fluent/group.js';
+import { FluentInstance } from './fluent/instance.js';
+import { showInstallModal } from './ui/install-modal.js';
 
 export class SRemoteClient {
   constructor(options = {}) {
@@ -479,9 +480,7 @@ export class SRemoteClient {
     });
 
     // Fallback: If AdapterDriver could not handle the action and external BridgeDriver is available
-    const shouldFallback =
-      execResult?.ok === false &&
-      (execResult.error?.code === ERROR_CODE.UNSUPPORTED_ACTION || execResult.error?.code === ERROR_CODE.NO_MEDIA_FOUND);
+    const shouldFallback = execResult?.ok === false && (execResult.error?.code === ERROR_CODE.UNSUPPORTED_ACTION || execResult.error?.code === ERROR_CODE.NO_MEDIA_FOUND);
     if (shouldFallback && driver === this.adapterDriver && this.bridgeDriver?.isAvailable()) {
       this.logger.scope('action').log(`(SDK) Adapter did not handle '${actionKey}', falling back to BridgeDriver...`);
       return this.bridgeDriver.execute(actionKey, payload, {
@@ -501,10 +500,7 @@ export class SRemoteClient {
    * @private
    */
   _interact(action, value = undefined, targetOrId = null, key = null) {
-    return this.execute(action, value, {
-      targetId: targetOrId,
-      ...(key !== null && key !== undefined ? { passkey: key } : {}),
-    });
+    return this.execute(action, value, { targetId: targetOrId, ...(key !== null && key !== undefined ? { passkey: key } : {}) });
   }
 
   /**
@@ -569,28 +565,6 @@ export class SRemoteClient {
     return defaultAd?.iframe || defaultAd?.element || null;
   }
 
-  /**
-   * Ensures an iframe element has `allow="fullscreen"` and `allowfullscreen` attributes.
-   * @private
-   */
-  _ensureIframeFullscreenAllow(el) {
-    if (el?.tagName !== 'IFRAME') return;
-    try {
-      if (!el.hasAttribute('allowfullscreen')) {
-        el.setAttribute('allowfullscreen', '');
-      }
-      const curAllow = el.getAttribute('allow') || '';
-      const tokens = curAllow
-        .split(';')
-        .map(s => s.trim())
-        .filter(Boolean);
-      if (!tokens.some(t => t === 'fullscreen' || t.startsWith('fullscreen '))) {
-        tokens.push('fullscreen');
-        el.setAttribute('allow', tokens.join('; '));
-      }
-    } catch {}
-  }
-
   async fullscreen(enable = true, targetOrId = null) {
     const shouldEnter = typeof enable === 'boolean' ? enable : !this.isFullscreen(targetOrId);
     return shouldEnter ? this.requestFullscreen(targetOrId) : this.exitFullscreen(targetOrId);
@@ -599,7 +573,7 @@ export class SRemoteClient {
   async requestFullscreen(targetOrId = null) {
     const hostEl = this._resolveHostFullscreenElement(targetOrId);
     if (hostEl) {
-      this._ensureIframeFullscreenAllow(hostEl);
+      dom.ensureFullscreenAllow(hostEl);
       if (hostEl.tagName === 'IFRAME' || typeof hostEl.requestFullscreen === 'function' || typeof hostEl.webkitRequestFullscreen === 'function') {
         try {
           if (typeof document !== 'undefined' && document.fullscreenElement === hostEl) {

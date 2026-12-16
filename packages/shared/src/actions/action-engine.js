@@ -4,12 +4,12 @@
  * powered by ACTION_REGISTRY and ACTION_MATRIX.
  */
 
-import { wrapAdapter, runInActionScope, setMediaDiagnostics } from '../events/index.js';
-import { ERROR_CODE, ok, fail } from '../protocol/result.js';
-import { ACTION_REGISTRY, resolveActionId, getActionDef } from './registry.js';
+import { runInActionScope, setMediaDiagnostics, wrapAdapter } from '../events/index.js';
+import { ERROR_CODE, fail, ok } from '../protocol/result.js';
 import { ACTION_MATRIX } from './action-matrix.js';
+import { ACTION_REGISTRY, getActionDef, resolveActionId } from './registry.js';
 
-export { ACTION_REGISTRY, ACTION_MATRIX };
+export { ACTION_MATRIX, ACTION_REGISTRY };
 
 /**
  * Resolves a media element from a selector, DOM node, or same-origin iframe.
@@ -249,11 +249,7 @@ async function runAction(target, action, value = undefined, options = {}) {
         if (logger?.warn) {
           logger.warn(`[sremote:action] Unsupported action '${id}' on Adapter [${target.name || instanceId}] (mode: ${modeLabel}, polyfill: ${policy.allowPolyfill})`);
         }
-        return fail(
-          execResult.error || ERROR_CODE.UNSUPPORTED_ACTION,
-          execResult.message || `Action '${id}' is not supported in ${modeLabel} mode`,
-          { action: id },
-        );
+        return fail(execResult.error || ERROR_CODE.UNSUPPORTED_ACTION, execResult.message || `Action '${id}' is not supported in ${modeLabel} mode`, { action: id });
       }
 
       // 5. Automatic canonical event emission (if permitted)
@@ -315,10 +311,4 @@ async function runAction(target, action, value = undefined, options = {}) {
 /**
  * Unified actions namespace.
  */
-export const actions = {
-  run: runAction,
-  can: canRun,
-  resolve: resolveActionId,
-  validate: validateAction,
-  wrapAdapter,
-};
+export const actions = { run: runAction, can: canRun, resolve: resolveActionId, validate: validateAction, wrapAdapter };

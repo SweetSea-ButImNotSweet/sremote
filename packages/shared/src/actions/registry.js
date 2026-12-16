@@ -289,7 +289,8 @@ export const ACTION_REGISTRY = Object.freeze({
     adapterMethods: ['setRepeat', 'repeat'],
     polyfillRequires: [],
     emits: [],
-    validate: v => (v === undefined || typeof v === 'boolean' || v === 'off' || v === 'one' || v === 'all' ? valid(v) : invalid("repeat requires boolean or 'off' | 'one' | 'all'")),
+    validate: v =>
+      v === undefined || typeof v === 'boolean' || v === 'off' || v === 'one' || v === 'all' ? valid(v) : invalid("repeat requires boolean or 'off' | 'one' | 'all'"),
   }),
 
   next: Object.freeze({

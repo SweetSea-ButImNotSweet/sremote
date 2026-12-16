@@ -70,12 +70,7 @@ export function buildSRemoteApi(context) {
   return Object.freeze(api);
 }
 
-const DEFAULT_COMMAND_ARGS = Object.freeze({
-  mute: true,
-  pip: true,
-  shuffle: true,
-  repeat: true,
-});
+const DEFAULT_COMMAND_ARGS = Object.freeze({ mute: true, pip: true, shuffle: true, repeat: true });
 
 /**
  * Installs standard root playback command methods onto a target prototype from API_SPEC.

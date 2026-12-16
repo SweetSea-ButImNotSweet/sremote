@@ -4,11 +4,21 @@
  * and event notifications for every media action.
  */
 
-import { getNativeMediaProp, setNativeMediaProp, callNative } from '../dom/native-media.js';
+import { callNative, getNativeMediaProp, setNativeMediaProp } from '../dom/native-media.js';
 import { setMediaDiagnostics } from '../events/snapshot.js';
 import { ERROR_CODE, fail } from '../protocol/result.js';
 
 const adapterPreviousVolumeMap = new WeakMap();
+
+async function tryAdapterMethods(adapter, methodNames, ...args) {
+  for (const name of methodNames) {
+    if (typeof adapter?.[name] === 'function') {
+      const res = await adapter[name](...args);
+      return { handled: true, result: res ?? true };
+    }
+  }
+  return { handled: false };
+}
 
 /**
  * Safely plays a media element, recovering from ended state, unstarted videos,
@@ -268,18 +278,7 @@ export const ACTION_MATRIX = {
   },
 
   seekTo: {
-    executeAdapter: async (targetAdapter, actionPayload) => {
-      const targetTime = Number(actionPayload);
-      if (typeof targetAdapter.seekTo === 'function') {
-        const res = await targetAdapter.seekTo(targetTime);
-        return { handled: true, result: res ?? true };
-      }
-      if (typeof targetAdapter.setCurrentTime === 'function') {
-        const res = await targetAdapter.setCurrentTime(targetTime);
-        return { handled: true, result: res ?? true };
-      }
-      return { handled: false };
-    },
+    executeAdapter: (targetAdapter, actionPayload) => tryAdapterMethods(targetAdapter, ['seekTo', 'setCurrentTime'], Number(actionPayload)),
     polyfill: async (targetAdapter, actionPayload) => {
       if (typeof targetAdapter.seek === 'function') {
         let cur = 0;
@@ -698,13 +697,7 @@ export const ACTION_MATRIX = {
   // 6. Source Loading
   // ----------------------------------------------------
   load: {
-    executeAdapter: async (targetAdapter, actionPayload) => {
-      if (typeof targetAdapter.load === 'function') {
-        const res = await targetAdapter.load(actionPayload);
-        return { handled: true, result: res ?? true };
-      }
-      return { handled: false };
-    },
+    executeAdapter: (targetAdapter, actionPayload) => tryAdapterMethods(targetAdapter, ['load'], actionPayload),
     polyfill: null,
     executeNative: async (mediaElement, actionPayload) => {
       if (typeof actionPayload === 'string' && actionPayload) {
@@ -722,13 +715,7 @@ export const ACTION_MATRIX = {
   // 7. Video Quality
   // ----------------------------------------------------
   quality: {
-    executeAdapter: async (targetAdapter, actionPayload) => {
-      if (typeof targetAdapter.setQuality === 'function') {
-        const res = await targetAdapter.setQuality(actionPayload);
-        return { handled: true, result: res ?? true };
-      }
-      return { handled: false };
-    },
+    executeAdapter: (targetAdapter, actionPayload) => tryAdapterMethods(targetAdapter, ['setQuality'], actionPayload),
     polyfill: null,
     executeNative: async () => ({ handled: false }), // Native media elements do not have standard setQuality API
     mediaSessionAction: null,
@@ -877,17 +864,7 @@ export const ACTION_MATRIX = {
   },
 
   swap: {
-    executeAdapter: async (targetAdapter, actionPayload) => {
-      if (typeof targetAdapter.swap === 'function') {
-        const res = await targetAdapter.swap(actionPayload);
-        return { handled: true, result: res ?? true };
-      }
-      if (typeof targetAdapter.load === 'function') {
-        const res = await targetAdapter.load(actionPayload);
-        return { handled: true, result: res ?? true };
-      }
-      return { handled: false };
-    },
+    executeAdapter: (targetAdapter, actionPayload) => tryAdapterMethods(targetAdapter, ['swap', 'load'], actionPayload),
     polyfill: null,
     executeNative: async () => ({ handled: false }),
     mediaSessionAction: null,

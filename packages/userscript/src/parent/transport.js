@@ -1,18 +1,8 @@
-import { NS } from '../const.js';
+import { createFSM, createHandshakePacket, generateInstanceId, HANDSHAKE_STEPS, isHandshakePacket, MediaState, PACKET_TYPE, packet, TransportState } from '@sremote/shared';
 import { logger } from '../config.js';
+import { NS } from '../const.js';
 import { createPermissionDialog } from '../ui/permission-dialog.js';
-import { flushPendingCommands, pendingRpcRequests, pendingCmds } from './queue.js';
-import {
-  packet,
-  PACKET_TYPE,
-  createFSM,
-  TransportState,
-  MediaState,
-  generateInstanceId,
-  createHandshakePacket,
-  HANDSHAKE_STEPS,
-  isHandshakePacket,
-} from '@sremote/shared';
+import { flushPendingCommands, pendingCmds, pendingRpcRequests } from './queue.js';
 
 /**
  * Transport Connection State Enum

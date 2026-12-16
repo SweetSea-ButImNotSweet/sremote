@@ -1,8 +1,8 @@
+import { logger } from '../config.js';
+import { t } from '../core/i18n.js';
 import { Storage } from '../core/storage.js';
 import { checkPermission, normalizeOrigin } from '../core/utils.js';
-import { t } from '../core/i18n.js';
 import { createModal } from './modal.js';
-import { logger } from '../config.js';
 
 // Table Queue management: gom toàn bộ các iframe origin đang chờ
 // pendingItems: Map<pairKey, { parentOrigin, iframeOrigin, isTop, callbacks: Function[], rowElement?: HTMLElement }>
@@ -245,42 +245,26 @@ function openOrUpdateDialog(isTop) {
 
   renderContent();
 
+  const resolveAll = (allowed, close) => {
+    const items = Array.from(pendingItems.values());
+    pendingItems.clear();
+    const dlg = activeDialog;
+    activeDialog = null;
+    try {
+      dlg?.modal?.close();
+    } catch {}
+    close(allowed);
+    items.forEach(it => applyDecision(it, allowed, rememberChecked));
+  };
+
   const modal = createModal({
     titleText: t('dialogTitle'),
     bodyElement: container,
     isTop,
     hostId: isTop ? 'sremote-top-permission-host' : 'sremote-permission-host',
     buttons: [
-      {
-        className: 'sv-btn sv-btn-deny',
-        text: () => (pendingItems.size > 1 ? t('denyAllBtn') : t('denyBtn')),
-        onClick: (_, { close }) => {
-          const items = Array.from(pendingItems.values());
-          pendingItems.clear();
-          const dlg = activeDialog;
-          activeDialog = null;
-          try {
-            dlg?.modal?.close();
-          } catch {}
-          close(false);
-          items.forEach(it => applyDecision(it, false, rememberChecked));
-        },
-      },
-      {
-        className: 'sv-btn sv-btn-allow',
-        text: () => (pendingItems.size > 1 ? t('allowAllBtn') : t('allowBtn')),
-        onClick: (_, { close }) => {
-          const items = Array.from(pendingItems.values());
-          pendingItems.clear();
-          const dlg = activeDialog;
-          activeDialog = null;
-          try {
-            dlg?.modal?.close();
-          } catch {}
-          close(true);
-          items.forEach(it => applyDecision(it, true, rememberChecked));
-        },
-      },
+      { className: 'sv-btn sv-btn-deny', text: () => (pendingItems.size > 1 ? t('denyAllBtn') : t('denyBtn')), onClick: (_, { close }) => resolveAll(false, close) },
+      { className: 'sv-btn sv-btn-allow', text: () => (pendingItems.size > 1 ? t('allowAllBtn') : t('allowBtn')), onClick: (_, { close }) => resolveAll(true, close) },
     ],
     onClose: () => {
       if (activeDialog) {

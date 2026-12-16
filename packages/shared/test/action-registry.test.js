@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { ACTION_REGISTRY, ACTION_MATRIX, SREMOTE_ACTIONS, actions, ERROR_CODE } from '../src/index.js';
+import { ACTION_MATRIX, ACTION_REGISTRY, actions, ERROR_CODE, SREMOTE_ACTIONS } from '../src/index.js';
 
 test('ACTION_REGISTRY stays 1:1 with ACTION_MATRIX and SREMOTE_ACTIONS', () => {
   const regKeys = Object.keys(ACTION_REGISTRY).sort();
@@ -82,11 +82,7 @@ test('actions.run enforces strict argument validation and returns ActionResult',
 });
 
 test('actions.can evaluates direct, polyfill, DOM fallback, and raw mode from registry', () => {
-  const minimalAdapter = actions.wrapAdapter({
-    play() {},
-    pause() {},
-    setVolume() {},
-  });
+  const minimalAdapter = actions.wrapAdapter({ play() {}, pause() {}, setVolume() {} });
 
   assert.equal(actions.can(minimalAdapter, 'play'), true);
   assert.equal(actions.can(minimalAdapter, 'toggle'), true, 'toggle satisfied via play+pause polyfill');
@@ -94,11 +90,7 @@ test('actions.can evaluates direct, polyfill, DOM fallback, and raw mode from re
   assert.equal(actions.can(minimalAdapter, 'muted'), true, 'mute satisfied via setVolume polyfill');
   assert.equal(actions.can(minimalAdapter, 'seekToLive'), false);
 
-  const rawAdapter = actions.wrapAdapter({
-    mode: 'raw',
-    play() {},
-    pause() {},
-  });
+  const rawAdapter = actions.wrapAdapter({ mode: 'raw', play() {}, pause() {} });
   assert.equal(actions.can(rawAdapter, 'toggle'), false, 'raw mode disables polyfills');
   assert.equal(actions.can(rawAdapter, 'stop'), false, 'raw mode disables polyfills');
 });

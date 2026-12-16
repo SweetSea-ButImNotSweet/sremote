@@ -1,12 +1,12 @@
-import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-import { getFiles, compareDocDirs, auditDocsSync } from '../scripts/audit-docs-sync.js';
-import { collectMarkdownFiles, collectDocFiles, runApiDocsAudit } from '../scripts/check-api-docs.js';
+import { auditDocsSync, compareDocDirs, getFiles } from '../scripts/audit-docs-sync.js';
+import { collectDocFiles, collectMarkdownFiles, runApiDocsAudit } from '../scripts/check-api-docs.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);

@@ -1,5 +1,5 @@
-import { resolveProviderFromUrl, isSupportedMediaUrl } from '../src/core/url-resolver.js';
 import { getProvider, hasProvider, listProviders, registerProvider } from '../src/core/provider-registry.js';
+import { isSupportedMediaUrl, resolveProviderFromUrl } from '../src/core/url-resolver.js';
 
 let passed = 0;
 let failed = 0;

@@ -1,16 +1,16 @@
 import type {
-  SRemoteCapabilities,
-  SRemoteMediaState,
-  SRemoteEventPayload,
-  SRemoteEventHandler,
-  SRemoteActionName,
-  SRemoteEventName,
-  SRemoteActionResult,
   QualityDTO,
+  SRemoteActionName,
+  SRemoteActionResult,
+  SRemoteCapabilities,
+  SRemoteEventHandler,
+  SRemoteEventName,
+  SRemoteEventPayload,
+  SRemoteMediaState,
   SubtitleDTO,
 } from '@sremote/shared';
 
-export type { SRemoteCapabilities, SRemoteMediaState, SRemoteEventPayload, SRemoteEventHandler, SRemoteActionName, SRemoteEventName };
+export type { SRemoteActionName, SRemoteCapabilities, SRemoteEventHandler, SRemoteEventName, SRemoteEventPayload, SRemoteMediaState };
 
 /**
  * Connected media instance information item in userscript parent runtime.

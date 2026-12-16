@@ -1,4 +1,5 @@
-import { dom, state, capabilities, actions, events, instance, createCanonicalEventBus, normalizeIngressEvent, ERROR_CODE, fail } from '@sremote/shared';
+import { capabilities, createCanonicalEventBus, dom, ERROR_CODE, events, instance, normalizeIngressEvent, state } from '@sremote/shared';
+import { executeResolvedTarget } from './exec-helper.js';
 
 export class DomDriver {
   constructor(options = {}) {
@@ -127,21 +128,15 @@ export class DomDriver {
    * @returns {Promise<import('@sremote/shared').SRemoteActionResult>}
    */
   async execute(actionName, payload, context = {}) {
-    const target = context?.targetId ?? null;
-    const resolved = this.resolveTarget(target);
-    const canonical = actions.resolve(actionName) || actionName;
-    if (!resolved) {
-      return fail(ERROR_CODE.NO_MEDIA_FOUND, `No DOM media element found for target '${target || 'default'}'`, { action: canonical });
-    }
-    const instId = resolved.instance?.id || 'dom-media';
-    const tagName = resolved.instance?.tagName ? resolved.instance.tagName.toLowerCase() : 'element';
-
-    if (this.logger?.scope) {
-      this.logger.scope('action').log(`(DomDriver) Executing '${canonical}' via In-Page DOM <${tagName}> [${instId}]`, { payload, instanceId: instId });
-    }
-
-    const cmdId = context?.cmdId || null;
-    return actions.run(resolved.instance, canonical, payload, { cmdId, isProgrammatic: true, instanceId: instId, logger: this.logger });
+    return executeResolvedTarget(this, actionName, payload, context, {
+      notFoundCode: ERROR_CODE.NO_MEDIA_FOUND,
+      notFoundMessage: target => `No DOM media element found for target '${target || 'default'}'`,
+      getInstanceId: resolved => resolved.instance?.id || 'dom-media',
+      formatLog: (canonical, resolved, instId) => {
+        const tagName = resolved.instance?.tagName ? resolved.instance.tagName.toLowerCase() : 'element';
+        return `(DomDriver) Executing '${canonical}' via In-Page DOM <${tagName}> [${instId}]`;
+      },
+    });
   }
 
   async status(target) {

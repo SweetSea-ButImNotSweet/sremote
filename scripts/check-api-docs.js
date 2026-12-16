@@ -41,11 +41,7 @@ export function collectDocFiles(rootDir = defaultRootDir) {
 
   return allPaths.map(rel => {
     const fullPath = path.join(rootDir, rel);
-    return {
-      path: rel,
-      fullPath,
-      content: fs.existsSync(fullPath) ? fs.readFileSync(fullPath, 'utf-8') : '',
-    };
+    return { path: rel, fullPath, content: fs.existsSync(fullPath) ? fs.readFileSync(fullPath, 'utf-8') : '' };
   });
 }
 
@@ -92,17 +88,7 @@ export function runApiDocsAudit(rootDir = defaultRootDir) {
     checkItem('SREMOTE_EVENTS', key, true, false);
   }
 
-  const expectedOptions = [
-    'fallbackToDom',
-    'timeout',
-    'passkey',
-    'treatAlmostEndAsEnd',
-    'trackParent',
-    'target',
-    'key',
-    'css',
-    'eventDialect',
-  ];
+  const expectedOptions = ['fallbackToDom', 'timeout', 'passkey', 'treatAlmostEndAsEnd', 'trackParent', 'target', 'key', 'css', 'eventDialect'];
   for (const opt of expectedOptions) {
     checkItem('Client/Hello Option', opt, true, false);
   }

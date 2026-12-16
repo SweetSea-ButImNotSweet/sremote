@@ -1,5 +1,5 @@
-import { isValidMedia, hasMediaSource } from '../events/index.js';
 import { resolveMediaElement } from '../actions/action-engine.js';
+import { hasMediaSource, isValidMedia } from '../events/index.js';
 
 /**
  * Recursively queries media elements across DOM tree, open Shadow DOM, and accessible iframes.
@@ -173,4 +173,33 @@ function createMediaWatcher(onMediaAdded, options = {}) {
   };
 }
 
-export const dom = { resolve: resolveMediaElement, findAll: findAllMedia, watch: createMediaWatcher, isValid: isValidMedia, hasSource: hasMediaSource };
+/**
+ * Ensures an iframe element has `allow="fullscreen"` and `allowfullscreen` attributes.
+ * @param {Element|null|undefined} el
+ */
+function ensureIframeFullscreenAllow(el) {
+  if (el?.tagName !== 'IFRAME') return;
+  try {
+    if (!el.hasAttribute('allowfullscreen')) {
+      el.setAttribute('allowfullscreen', '');
+    }
+    const curAllow = el.getAttribute('allow') || '';
+    const tokens = curAllow
+      .split(';')
+      .map(s => s.trim())
+      .filter(Boolean);
+    if (!tokens.some(t => t === 'fullscreen' || t.startsWith('fullscreen '))) {
+      tokens.push('fullscreen');
+      el.setAttribute('allow', tokens.join('; '));
+    }
+  } catch {}
+}
+
+export const dom = {
+  resolve: resolveMediaElement,
+  findAll: findAllMedia,
+  watch: createMediaWatcher,
+  isValid: isValidMedia,
+  hasSource: hasMediaSource,
+  ensureFullscreenAllow: ensureIframeFullscreenAllow,
+};

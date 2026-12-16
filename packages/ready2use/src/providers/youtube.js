@@ -1,5 +1,5 @@
 import { BaseProvider, defineProvider } from '../core/base-provider.js';
-import { createHiddenMountTarget, applyElementAttributes } from '../core/dom-utils.js';
+import { applyElementAttributes, createHiddenMountTarget } from '../core/dom-utils.js';
 import { loadYouTubeIframeApi } from '../utils/sdk-loader.js';
 
 /**

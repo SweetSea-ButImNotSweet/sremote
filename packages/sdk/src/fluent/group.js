@@ -1,4 +1,5 @@
 import { installApiCommands } from '@sremote/shared';
+import { FluentChainBase } from './base.js';
 import { FluentInstance } from './instance.js';
 
 /**
@@ -10,18 +11,17 @@ import { FluentInstance } from './instance.js';
  * Example:
  *   await sremote.all('.video-player').play().volume(0.5);
  */
-export class FluentGroupInstance {
+export class FluentGroupInstance extends FluentChainBase {
   /**
    * @param {import('../client.js').SRemoteClient} client
    * @param {string|Array<string|HTMLElement>|null} [selector=null]
    * @param {Object} [options={}]
    */
   constructor(client, selector = null, options = {}) {
+    super(true); // Multi-instance broadcast is naturally resilient
     this.client = client;
     this.selector = selector;
     this.options = options;
-    this._chain = Promise.resolve();
-    this._lenient = true; // Multi-instance broadcast is naturally resilient
   }
 
   /**
@@ -130,32 +130,6 @@ export class FluentGroupInstance {
       },
     );
     return this;
-  }
-
-  /**
-   * Inspect current reactive states across group between steps
-   * @param {(states: Array<import('@sremote/shared').SRemoteMediaState>) => void} fn
-   * @returns {this}
-   */
-  tap(fn) {
-    return this._enqueue(() => {
-      if (typeof fn === 'function') fn(this.state);
-    });
-  }
-
-  // --- Thenable Contract & Error Boundary ---
-  then(onFulfilled, onRejected) {
-    return this._chain.then(onFulfilled, onRejected);
-  }
-
-  catch(onRejected) {
-    const handler = typeof onRejected === 'function' ? onRejected : () => undefined;
-    this._chain = this._chain.catch(handler);
-    return this;
-  }
-
-  finally(onFinally) {
-    return this._chain.finally(onFinally);
   }
 
   // --- Broadcast Playback Controls (Generated from API_SPEC below, except fullscreen/exitFullscreen) ---

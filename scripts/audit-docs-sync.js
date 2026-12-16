@@ -35,28 +35,16 @@ export function compareDocDirs(enDir, viDir) {
 }
 
 export function auditDocsSync(rootDir = path.resolve(__dirname, '..')) {
-  const guides = compareDocDirs(
-    path.join(rootDir, 'docs', 'guides'),
-    path.join(rootDir, 'docs', 'vi', 'guides'),
-  );
-  const api = compareDocDirs(
-    path.join(rootDir, 'docs', 'api'),
-    path.join(rootDir, 'docs', 'vi', 'api'),
-  );
+  const guides = compareDocDirs(path.join(rootDir, 'docs', 'guides'), path.join(rootDir, 'docs', 'vi', 'guides'));
+  const api = compareDocDirs(path.join(rootDir, 'docs', 'api'), path.join(rootDir, 'docs', 'vi', 'api'));
 
-  return {
-    guides,
-    api,
-    allInSync: guides.inSync && api.inSync,
-  };
+  return { guides, api, allInSync: guides.inSync && api.inSync };
 }
 
 function printSectionReport(label, result) {
   console.log(`\n=== ${label} ===`);
   if (!result.enExists || !result.viExists) {
-    console.log(
-      `Migration pending or missing directory (EN exists: ${result.enExists}, VI exists: ${result.viExists}).`,
-    );
+    console.log(`Migration pending or missing directory (EN exists: ${result.enExists}, VI exists: ${result.viExists}).`);
   }
   console.log(`EN files (${result.enFiles.length}):`);
   if (result.enFiles.length > 0) console.log(result.enFiles.join('\n'));
