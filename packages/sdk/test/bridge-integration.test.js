@@ -1,4 +1,4 @@
-import { SRemoteClient } from '../dist/index.mjs';
+import { SRemoteClient } from '../src/index.js';
 
 let passed = 0;
 let failed = 0;
@@ -144,22 +144,63 @@ async function runTests() {
     return true;
   };
 
-  client.lock('secret_key_123');
+  client.options.passkey = 'secret_key_123';
+  client.lock();
   assert(lockPasskeyReceived === 'secret_key_123', `lock() forwarded passkey correctly: ${lockPasskeyReceived}`);
+  client.options.passkey = null;
 
   // ----------------------------------------------------
   // TEST 5: Auto-Queue Command Execution Prior to Ready
   // ----------------------------------------------------
   console.log('\nTest 5: Auto-Queue Command Buffer Execution');
   const delayedClient = new SRemoteClient({ debug: false, timeout: 3000 });
-  // Call command before ready
-  const queuedPlayPromise = delayedClient.play();
+  // Call command before ready via fluent select()
+  const queuedPlayPromise = delayedClient.select().play();
+  await Promise.resolve();
   assert(delayedClient._commandQueue.length === 1, 'Command successfully enqueued in Auto-Queue buffer');
 
   // Trigger ready, which should flush command buffer
   await delayedClient.ready();
-  const queuedResult = await queuedPlayPromise;
-  assert(queuedResult?.action === 'play', 'Queued command executed seamlessly upon connection readiness');
+  await queuedPlayPromise;
+  assert(delayedClient._commandQueue.length === 0, 'Queued command executed seamlessly upon connection readiness');
+
+  // ----------------------------------------------------
+  // TEST 6: 100% Fluent Surface (no root playback, fluent rpc/css/key/off/bindMetadata)
+  // ----------------------------------------------------
+  console.log('\nTest 6: 100% Fluent Surface & Root Cleanup');
+  assert(client.play === undefined, 'Root SRemoteClient.play is removed');
+  assert(client.status === undefined, 'Root SRemoteClient.status is removed');
+  assert(client.css === undefined, 'Root SRemoteClient.css is removed');
+  assert(client.rpc.call === undefined, 'Root SRemoteClient.rpc.call is removed');
+
+  let rpcCalled = null;
+  let cssSet = null;
+  let metaBound = null;
+  mockBridge.rpc = {
+    call(action, params, id, key) {
+      if (action === 'setIframeCSS') {
+        cssSet = { css: params?.css, id, key };
+        return Promise.resolve({ ok: true, data: true, error: null });
+      }
+      rpcCalled = { action, params, id, key };
+      return Promise.resolve({ ok: true, data: { custom: 42 }, error: null });
+    },
+  };
+  mockBridge.bindMetadata = (meta, id, key) => {
+    metaBound = { meta, id, key };
+    return Promise.resolve({ ok: true, data: true, error: null });
+  };
+
+  const inst = client.select('inst_1').key('fluent_key');
+  const offChain = inst.off('play');
+  assert(offChain === inst, 'FluentInstance.off() returns this for chaining');
+
+  await inst.css('body { color: red; }').bindMetadata({ title: 'Track 1' }).play();
+  assert(cssSet?.css === 'body { color: red; }' && cssSet?.id === 'inst_1' && cssSet?.key === 'fluent_key', 'FluentInstance.css() chains and forwards target + key');
+  assert(metaBound?.meta?.title === 'Track 1' && metaBound?.id === 'inst_1' && metaBound?.key === 'fluent_key', 'FluentInstance.bindMetadata() chains and forwards target + key');
+
+  const rpcRes = await inst.rpc('customPing', { n: 1 });
+  assert(rpcRes?.data?.custom === 42 && rpcCalled?.action === 'customPing' && rpcCalled?.id === 'inst_1' && rpcCalled?.key === 'fluent_key', 'FluentInstance.rpc() resolves RPC result with target + key');
 
   // ----------------------------------------------------
   // Summary

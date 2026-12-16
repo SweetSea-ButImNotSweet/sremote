@@ -3,7 +3,7 @@
 Tất cả các hàm được cung cấp qua đối tượng toàn cục `window.sremote` (hoặc instance client từ `@sremote/sdk`).
 
 > [!NOTE]
-> **Chuẩn kết quả v5.0.0**: Mọi lệnh playback bất đồng bộ trên `SRemoteClient` và `rpc.call()` đều trả về `ActionResult<T>` (`{ ok, data, error }`). Xem [Chẩn đoán & Xử lý sự cố](/vi/guides/advanced/troubleshooting-and-debugging) để tra cứu bảng mã lỗi `ERROR_CODE`.
+> **v5.0.0 100% Fluent API**: Mọi thao tác playback, kiểm tra trạng thái, CSS, RPC và gắn tag đều được scope qua `sremote(target, { key })` hoặc `sremote.all(selector, { key })`. Đối tượng root `sremote` chỉ giữ các API vòng đời, sự kiện và registry toàn cục (`hello`, `lock`, `on`, `off`, `instances`, `adapters`, `rpc.postMessage`/`onMessage`). Xem [Chẩn đoán & Xử lý sự cố](/vi/guides/advanced/troubleshooting-and-debugging) để tra cứu bảng mã lỗi `ERROR_CODE`.
 
 ---
 
@@ -30,61 +30,46 @@ Khởi tạo bắt tay kết nối, quản lý lắng nghe sự kiện, đồng 
 
 | Hàm API | Cú pháp | Mô tả |
 | :--- | :--- | :--- |
-| **Phát lệnh chào** | `hello(options?, target?)` | Phát tín hiệu bắt tay tìm kiếm các frame con trong trang |
-| **Lắng nghe sự kiện** | `on(event, handler, keyOrOptions?)` | Đăng ký lắng nghe sự kiện từ iframe/adapter (hỗ trợ `'*'`, `{ dialect, signal }`) |
-| **Hủy lắng nghe** | `off(event, handler)` | Hủy đăng ký listener |
+| **Phát lệnh chào** | `hello(options?)` | Phát tín hiệu bắt tay tìm kiếm các frame con trong trang |
+| **Lắng nghe sự kiện** | `on(event, handler, options?)` | Đăng ký lắng nghe sự kiện từ iframe/adapter (hỗ trợ `'*'`, `{ dialect, signal }`) |
+| **Hủy lắng nghe** | `off(event, handler?)` | Hủy đăng ký listener |
 | **Event Dialect** | `eventDialect(dialect?)` | Đọc hoặc đổi dialect sự kiện (`'html5' \| 'sremote' \| 'vivid'`) |
 | **Mức Log** | `logLevel` | Đọc hoặc đặt mức chi tiết log runtime (`0` = tắt .. `4` = debug) |
-| **Khóa Session** | `lock(passkey?)` | Khóa bảo vệ phiên điều khiển của trang |
-| **Metadata** | `bindMetadata(meta, instanceId?, key?)` | Cập nhật thông tin bài hát / video (Title, Artist, Artwork...) |
+| **Khóa Session** | `lock()` | Khóa bảo vệ phiên điều khiển của trang (dùng `passkey` của client) |
 
 ---
 
-### 🎮 B. Điều khiển phát nhanh (Root Quick Controls)
-Các hàm điều khiển phát nhanh tác động lên instance đang active (hoặc instance được chỉ định):
+### 🎮 B. Điều khiển Fluent (`sremote(target)` / `sremote.all(selector)`)
+Chọn target (`selector`, `HTMLElement`, `tag`, hoặc `instanceId`) qua `sremote(target, { key })` (hoặc `sremote()` cho mặc định) để chain lệnh:
 
 | Hàm API | Cú pháp | Mô tả |
 | :--- | :--- | :--- |
-| **Phát** | `play(instanceId?, key?)` | Gửi yêu cầu phát media |
-| **Tạm dừng** | `pause(instanceId?, key?)` | Tạm dừng phát media |
-| **Bật / Dừng toggle** | `toggle(instanceId?, key?)` | Đảo trạng thái giữa phát và tạm dừng |
-| **Dừng hẳn** | `stop(instanceId?, key?)` | Dừng phát và đưa currentTime về 0 |
-| **Tua tương đối** | `seek(offset, instanceId?, key?)` | Tua tiến (+) hoặc lùi (-) theo số giây |
-| **Tua tuyệt đối** | `seekTo(time, instanceId?, key?)` | Nhảy đến mốc thời gian cụ thể (giây) |
-| **Âm lượng** | `volume(vol, instanceId?, key?)` | Thiết lập âm lượng từ `0.0` đến `1.0` |
-| **Tắt / Bật tiếng** | `mute(muted?, instanceId?, key?)` | Bật/tắt mute hoặc đảo trạng thái |
-| **Tốc độ phát** | `speed(rate, targetOrId?, key?)` | Đổi tốc độ phát (0.25 - 4.0) |
-| **Tải nguồn phát mới** | `load(source, instanceId?, key?)` | Nạp nguồn/video mới (ID video, URL hoặc object cấu hình) |
-| **Độ phân giải / Quality** | `quality(level, instanceId?, key?)`<br>`getQualities(instanceId?, key?)` | Thiết lập hoặc lấy danh sách chất lượng video (`'1080p'`, `'720p'`, `'auto'`) |
-| **Phụ đề / Subtitle** | `subtitle(track, instanceId?, key?)`<br>`getSubtitles(instanceId?, key?)` | Bật/tắt phụ đề (`'vi'`, `'en'`, `null`) hoặc lấy danh sách subtitle tracks |
-| **Trộn bài / Shuffle** | `shuffle(enable?, instanceId?, key?)` | Bật/tắt hoặc toggle chế độ phát ngẫu nhiên playlist |
-| **Lặp lại / Repeat** | `repeat(mode?, instanceId?, key?)` | Đặt chế độ lặp lại (`'off'`, `'all'`, `'one'`) |
-| **Bài kế tiếp / Next** | `next(instanceId?, key?)` | Chuyển sang bài hát / video tiếp theo trong playlist |
-| **Bài trước / Previous** | `previous(instanceId?, key?)` | Quay lại bài hát / video trước đó |
-| **Picture-in-Picture** | `pip(enable?, instanceId?, key?)` | Bật / tắt hoặc toggle chế độ PiP |
-| **Toàn màn hình** | `fullscreen(enable?, targetOrId?)`<br>`requestFullscreen(targetOrId?)` / `exitFullscreen(targetOrId?)`<br>`isFullscreen(targetOrId?)` | Bật, tắt, đảo hoặc kiểm tra trạng thái toàn màn hình |
-| **Livestream** | `isLive(targetOrId?)`<br>`seekToLive(targetOrId?, key?)` | Kiểm tra luồng trực tiếp hoặc tua tới điểm live mới nhất |
-| **Vùng đệm & Tua** | `bufferedRanges(targetOrId?)`<br>`seekableRanges(targetOrId?)` | Đọc các khoảng thời gian đã đệm và có thể tua (`{ start, end }[]`) |
-| **Hoán đổi nguồn** | `swap(source, targetOrId?, key?)` | Hoán đổi nóng nguồn phát hoặc provider đang chạy |
-| **Trạng thái media** | `status(instanceId?, key?)` | Lấy state hiện tại của media instance |
-| **Tính năng hỗ trợ** | `capabilities(instanceId?, key?)` | Lấy danh sách capabilities/tính năng hỗ trợ của player hoặc adapter |
+| **Chain Key** | `key(passkey)` | Đặt hoặc ghi đè passkey cho chuỗi chain hiện tại (chainable) |
+| **Phát / Tạm dừng / Toggle / Dừng** | `play()` / `pause()` / `toggle()` / `stop()` | Các lệnh điều khiển phát cơ bản (chainable) |
+| **Tua thời gian** | `seek(offset)` / `seekTo(time)` | Tua tương đối hoặc tuyệt đối theo giây (chainable) |
+| **Âm lượng / Mute / Tốc độ** | `volume(vol)` / `mute(muted?)` / `speed(rate)` | Điều chỉnh âm lượng, mute và tốc độ phát (chainable) |
+| **Nạp / Hoán đổi nguồn** | `load(source)` / `swap(source)` | Nạp nguồn mới hoặc hoán đổi nóng provider (chainable) |
+| **Chất lượng / Phụ đề** | `quality(level)` / `subtitle(track)`<br>`getQualities()` / `getSubtitles()` | Thiết lập hoặc truy vấn danh sách chất lượng/phụ đề |
+| **Trộn / Lặp / Chuyển bài** | `shuffle(enable?)` / `repeat(mode?)` / `next()` / `previous()` | Điều khiển playlist (chainable) |
+| **Picture-in-Picture** | `pip(enable?)` | Bật/tắt hoặc toggle chế độ PiP (chainable) |
+| **Toàn màn hình** | `fullscreen(enable?)` / `requestFullscreen()` / `exitFullscreen()`<br>`isFullscreen()` | Bật, tắt, đảo hoặc kiểm tra trạng thái toàn màn hình |
+| **Livestream** | `isLive()` / `seekToLive()` | Kiểm tra luồng trực tiếp hoặc tua tới điểm live mới nhất |
+| **Vùng đệm & Tua** | `bufferedRanges()` / `seekableRanges()` | Đọc các khoảng thời gian đã đệm và có thể tua (`{ start, end }[]`) |
+| **Trạng thái & Tính năng** | `status()` / `capabilities()` / `state` | Đọc snapshot trạng thái media hoặc capabilities |
+| **Metadata & Tag** | `bindMetadata(meta)` / `tag(tagName)` / `untag(tagName)` | Cập nhật metadata hoặc gắn/gỡ tag 1-N (chainable) |
+| **CSS Iframe động** | `css(cssText)` / `removeCss()` / `getCss()` | Inject, xóa CSS (chainable) hoặc đọc CSS hiện tại |
+| **RPC & Iframe** | `rpc(action, params?)` / `getIframe()` / `destroy()` | Gọi RPC tùy biến, lấy thẻ iframe hoặc hủy instance |
 
 ---
 
-### 🗂️ C. Quản lý Instance (`sremote.instances`)
+### 🗂️ C. Quản lý Registry toàn cục (`sremote.instances`)
 
 | Hàm API | Cú pháp | Mô tả |
 | :--- | :--- | :--- |
-| **Gắn Tag (1-N)** | `instances.tag(target, tagName, key?)` | Gắn nhãn 1-N cho CSS selector, phần tử DOM hoặc instance |
-| **Gỡ Tag** | `instances.untag(tagName, target?, key?)` | Gỡ tag khỏi target hoặc xoá hoàn toàn tag |
-| **Tra cứu theo Tag** | `instances.getByTag(tagName, key?)` | Lấy danh sách instance đang mang tag |
-| **Lấy phần tử Iframe** | `instances.getIframe(target?, key?)` | Lấy thẻ `HTMLIFrameElement` tương ứng trên Parent DOM |
-| **Lấy thông tin / State** | `instances.get(target?, key?)` | Lấy thông tin trạng thái media của instance |
-| **Lấy Capabilities**| `instances.capabilities(target?, key?)` | Lấy ma trận tính năng hỗ trợ của instance hoặc adapter |
-| **Danh sách Instance** | `instances.list(key?)` | Liệt kê tất cả các instance & adapter đang kết nối |
-| **Quét chủ động GM** | `instances.query(key?)` | Kích hoạt quét tìm các frame đang phát ngầm qua GM Storage |
-| **Ghi chú Instance** | `instances.note(dict, key?)` | Đặt nhãn/ghi chú gợi nhớ cho các instance |
-| **Xóa Instance** | `instances.remove(instanceId, key?)` | Xóa và giải phóng instance khỏi hệ thống SRemote |
+| **Tra cứu theo Tag** | `instances.getByTag(tagName)` | Lấy danh sách instance đang mang tag |
+| **Danh sách Instance** | `instances.list()` | Liệt kê tất cả các instance & adapter đang kết nối |
+| **Quét chủ động GM** | `instances.query()` | Kích hoạt quét tìm các frame đang phát ngầm qua GM Storage |
+| **Ghi chú Instance** | `instances.note(dict)` | Đặt nhãn/ghi chú gợi nhớ cho các instance |
 
 ---
 
@@ -92,30 +77,18 @@ Các hàm điều khiển phát nhanh tác động lên instance đang active (h
 
 | Hàm API | Cú pháp | Mô tả |
 | :--- | :--- | :--- |
-| **Đăng ký Adapter** | `adapters.register(adapter, instanceId?, key?)` | Đăng ký một custom adapter cho player nhúng đặc thù (YouTube, SoundCloud, Spotify, Vimeo...) |
-| **Hủy Adapter** | `adapters.unregister(instanceId?, key?)` | Gỡ bỏ adapter đã đăng ký khỏi hệ thống |
-| **Lấy Adapter** | `adapters.get(instanceId?, key?)` | Lấy đối tượng adapter đang hoạt động |
-
-
----
-
-### ⚡ E. Giao tiếp & RPC Subsystem (`sremote.rpc`)
-
-| Hàm API | Cú pháp | Mô tả |
-| :--- | :--- | :--- |
-| **Gọi RPC** | `rpc.call(action, params?, instanceId?, key?)` | Gọi thực thi một RPC action tùy biến từ Parent xuống Iframe |
-| **Gửi Window Message** | `rpc.postMessage(message, targetOrigin?, instanceId?, from?, key?)` | Gửi thông điệp postMessage bắc cầu xuống cửa sổ iframe |
-| **Lắng nghe Frame Msg** | `rpc.onMessage(handler, key?)` | Lắng nghe các thông điệp do iframe gửi ngược lên |
+| **Đăng ký Adapter** | `adapters.register(adapter, instanceId?, options?)` | Đăng ký một custom adapter cho player nhúng đặc thù |
+| **Hủy Adapter** | `adapters.unregister(instanceId)` | Gỡ bỏ adapter đã đăng ký khỏi hệ thống |
+| **Lấy Adapter** | `adapters.get(instanceId?)` | Lấy đối tượng adapter đang hoạt động |
 
 ---
 
-### 🎨 F. Tùy biến CSS Iframe (`sremote.css`)
+### ⚡ E. Giao tiếp Cross-Frame toàn cục (`sremote.rpc`)
 
 | Hàm API | Cú pháp | Mô tả |
 | :--- | :--- | :--- |
-| **Áp dụng CSS** | `css.set(cssText, instanceId?, key?)` | Inject mã CSS trực tiếp vào bên trong iframe |
-| **Đọc CSS hiện tại** | `css.get(instanceId?, key?)` | Lấy chuỗi CSS đang áp dụng trong iframe |
-| **Xóa CSS** | `css.remove(instanceId?, key?)` | Gỡ bỏ toàn bộ CSS động đã inject trong iframe |
+| **Gửi Window Message** | `rpc.postMessage(message, targetOrigin?, from?)` | Gửi thông điệp postMessage bắc cầu xuống cửa sổ iframe |
+| **Lắng nghe Frame Msg** | `rpc.onMessage(handler)` | Lắng nghe các thông điệp do iframe gửi ngược lên |
 
 ---
 

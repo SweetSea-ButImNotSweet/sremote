@@ -213,49 +213,24 @@ export interface SRemoteInstallModalHandle {
  */
 export interface SRemoteInstancesNamespace {
   /**
-   * Assign a 1-to-N tag to a target (CSS selector, DOM element, or existing tag/instance).
-   */
-  tag(target: string | HTMLElement, tagName: string, key?: string): boolean;
-
-  /**
-   * Remove a tag from a target, or remove the tag completely if target is omitted.
-   */
-  untag(tagName: string, target?: string | HTMLElement | null, key?: string): boolean;
-
-  /**
    * Get all connected instances matching a given tag.
    */
-  getByTag(tagName: string, key?: string): SRemoteInstanceInfo[];
-
-  /**
-   * Get the DOM `<iframe>` element corresponding to a target.
-   */
-  getIframe(target?: string | HTMLElement, key?: string): HTMLIFrameElement | null;
-
-  /**
-   * Get the current snapshot state of a target.
-   */
-  get(target?: string | HTMLElement, key?: string): SRemoteMediaState | null;
-
-  /**
-   * Get the evaluated capabilities of a target.
-   */
-  capabilities(target?: string | HTMLElement, key?: string): SRemoteCapabilities | null;
+  getByTag(tagName: string): SRemoteInstanceInfo[];
 
   /**
    * Get a list of all currently connected media instances and adapters.
    */
-  list(key?: string): SRemoteInstanceInfo[];
+  list(): SRemoteInstanceInfo[];
 
   /**
    * Actively poll GM Storage for hidden or background iframe media instances.
    */
-  query(key?: string): SRemoteInstanceInfo[];
+  query(): SRemoteInstanceInfo[];
 
   /**
    * Annotate instances with friendly descriptive labels.
    */
-  note(dict: Record<string, string>, key?: string): void;
+  note(dict: Record<string, string>): void;
 }
 
 /**
@@ -265,17 +240,17 @@ export interface SRemoteAdaptersNamespace {
   /**
    * Register a custom adapter object for third-party player SDKs.
    */
-  register(adapter: SRemoteCustomAdapter, instanceId?: string, key?: string): string | null;
+  register(adapter: SRemoteCustomAdapter, instanceId?: string, options?: any): string | null;
 
   /**
    * Unregister and remove a custom adapter.
    */
-  unregister(instanceId: string, key?: string): boolean;
+  unregister(instanceId: string): boolean;
 
   /**
    * Retrieve an active custom adapter object.
    */
-  get(instanceId?: string, key?: string): SRemoteCustomAdapter | null;
+  get(instanceId?: string): SRemoteCustomAdapter | null;
 
   /**
    * Check if an adapter with the specified instance ID is currently registered.
@@ -294,43 +269,18 @@ export interface SRemoteAdaptersNamespace {
 }
 
 /**
- * RPC & Cross-Frame Messaging Subsystem (`sremote.rpc`).
+ * Global Cross-Frame Messaging Subsystem (`sremote.rpc`).
  */
 export interface SRemoteRpcNamespace {
   /**
-   * Call a custom RPC action inside the target iframe.
-   */
-  call<T = any>(action: string, params?: any, instanceId?: string, key?: string): Promise<SRemoteActionResult<T>>;
-
-  /**
    * Bridge arbitrary window `postMessage` directly into the iframe's window context.
    */
-  postMessage(message: any, targetOrigin?: string, instanceId?: string | null, from?: string, key?: string | null): boolean;
+  postMessage(message: any, targetOrigin?: string, from?: string): boolean;
 
   /**
    * Subscribe to messages bridged from child iframes.
    */
-  onMessage(handler: (data: any) => void, key?: string): () => void;
-}
-
-/**
- * Dynamic Iframe CSS Subsystem (`sremote.css`).
- */
-export interface SRemoteCssNamespace {
-  /**
-   * Inject dynamic CSS styles into the iframe document.
-   */
-  set(css: string, instanceId?: string, key?: string): Promise<SRemoteActionResult<{ css?: string }>>;
-
-  /**
-   * Retrieve dynamic CSS styles currently active in the iframe.
-   */
-  get(instanceId?: string, key?: string): Promise<SRemoteActionResult<{ css: string }>>;
-
-  /**
-   * Remove custom dynamic CSS styles from the iframe.
-   */
-  remove(instanceId?: string, key?: string): Promise<SRemoteActionResult<boolean>>;
+  onMessage(handler: (data: any) => void): () => void;
 }
 
 /**
@@ -447,7 +397,6 @@ export class SRemoteClient {
   instances: SRemoteInstancesNamespace;
   adapters: SRemoteAdaptersNamespace;
   rpc: SRemoteRpcNamespace;
-  css: SRemoteCssNamespace;
 
   /**
    * Unified Driver Execution Pipeline
@@ -464,48 +413,22 @@ export class SRemoteClient {
   select(target?: string | HTMLElement | null, options?: { key?: string | null }): SRemoteFluentInstance;
 
   /**
+   * Alias for select()
+   */
+  instance(target?: string | HTMLElement | null, options?: { key?: string | null }): SRemoteFluentInstance;
+
+  /**
    * Scopes multiple iframes, media elements or broadcasts across all instances for fluent chaining.
    */
   all(selector?: string | Array<string | HTMLElement> | null, options?: { key?: string | null }): SRemoteFluentGroupInstance;
 
-  // --- Quick Playback Controls (Root / Default Instance) ---
-  play(): Promise<SRemoteActionResult<boolean>>;
-  pause(): Promise<SRemoteActionResult<boolean>>;
-  toggle(): Promise<SRemoteActionResult<boolean>>;
-  stop(): Promise<SRemoteActionResult<boolean>>;
-  seek(offset: number): Promise<SRemoteActionResult<boolean>>;
-  seekTo(time: number): Promise<SRemoteActionResult<boolean>>;
-  volume(vol: number): Promise<SRemoteActionResult<boolean>>;
-  mute(muted?: boolean): Promise<SRemoteActionResult<boolean>>;
-  speed(rate: number): Promise<SRemoteActionResult<boolean>>;
-  pip(enable?: boolean): Promise<SRemoteActionResult<boolean>>;
-  fullscreen(enable?: boolean, targetOrId?: string | HTMLElement | null): Promise<SRemoteActionResult<boolean>>;
-  requestFullscreen(targetOrId?: string | HTMLElement | null): Promise<SRemoteActionResult<boolean>>;
-  exitFullscreen(targetOrId?: string | HTMLElement | null): Promise<SRemoteActionResult<boolean>>;
-  isFullscreen(targetOrId?: string | HTMLElement | null): boolean;
-  bufferedRanges(targetOrId?: string | HTMLElement | null): TimeRangeSegmentDTO[];
-  seekableRanges(targetOrId?: string | HTMLElement | null): TimeRangeSegmentDTO[];
-  isLive(targetOrId?: string | HTMLElement | null): boolean;
-  seekToLive(targetOrId?: string | HTMLElement | null, key?: string | null): Promise<SRemoteActionResult<boolean>>;
   eventDialect(dialect?: SRemoteEventDialect): SRemoteEventDialect;
-  quality(level: string | number): Promise<SRemoteActionResult<boolean>>;
-  getQualities(): Promise<SRemoteActionResult<QualityDTO[] | string[]>>;
-  subtitle(track: string | null): Promise<SRemoteActionResult<boolean>>;
-  getSubtitles(): Promise<SRemoteActionResult<SubtitleDTO[]>>;
-  shuffle(enable?: boolean): Promise<SRemoteActionResult<boolean>>;
-  repeat(mode?: RepeatModeDTO): Promise<SRemoteActionResult<boolean>>;
-  next(): Promise<SRemoteActionResult<boolean>>;
-  previous(): Promise<SRemoteActionResult<boolean>>;
-  load(source: string | LoadSourceDTO): Promise<SRemoteActionResult<boolean>>;
-  swap(source: string | LoadSourceDTO): Promise<SRemoteActionResult<boolean>>;
-  status(instanceId?: string, key?: string | null): SRemoteMediaState | null;
-  capabilities(targetOrId?: string | HTMLElement, key?: string | null): SRemoteCapabilities | null;
 
   // --- Global Lifecycle & Events ---
-  hello(options?: SRemoteHelloOptions, key?: string): Promise<boolean | void>;
-  bindMetadata(meta: any, instanceId?: string, key?: string): void;
+  hello(options?: SRemoteHelloOptions): Promise<boolean | void>;
+  lock(): boolean;
   emit(event: string, payload?: any): void;
-  on(event: string, handler: (data: any) => void, keyOrOptions?: string | SRemoteSubscribeOptions | null): () => void;
+  on(event: string, handler: (data: any) => void, options?: SRemoteSubscribeOptions): () => void;
   off(event: string, handler?: (data: any) => void): void;
   destroy(): void;
 
@@ -516,9 +439,10 @@ export class SRemoteClient {
  * Scoped, Promise-like (Thenable) fluent chain instance for an individual media/iframe target.
  */
 export interface SRemoteFluentInstance extends PromiseLike<SRemoteFluentInstance> {
-  // Flow Modifiers
+  // Flow Modifiers & Key
   lenient(): this;
   strict(): this;
+  key(passkey: string | null): this;
 
   // Reactive State & Tap
   readonly state: SRemoteMediaState;
@@ -539,7 +463,6 @@ export interface SRemoteFluentInstance extends PromiseLike<SRemoteFluentInstance
   fullscreen(enable?: boolean): this;
   requestFullscreen(): this;
   exitFullscreen(): this;
-  seekToLive(): this;
   load(source: string | LoadSourceDTO): this;
   quality(level: string | number): this;
   subtitle(track: string | null): this;
@@ -549,18 +472,26 @@ export interface SRemoteFluentInstance extends PromiseLike<SRemoteFluentInstance
   previous(): this;
   swap(urlOrOptions: string | object): this;
 
-  // Scoped Inspection & Events
+  // Scoped Inspection, RPC, CSS, Lifecycle & Events
   status(): SRemoteMediaState | null;
   isFullscreen(): boolean;
   bufferedRanges(): TimeRangeSegmentDTO[];
   seekableRanges(): TimeRangeSegmentDTO[];
   isLive(): boolean;
   capabilities(): SRemoteCapabilities | null;
-  bindMetadata(meta: any): void;
+  getQualities(): Promise<SRemoteActionResult<QualityDTO[] | string[]>>;
+  getSubtitles(): Promise<SRemoteActionResult<SubtitleDTO[]>>;
+  rpc<T = any>(action: string, params?: any): Promise<SRemoteActionResult<T>>;
+  css(css: string | null): this;
+  getCss(): Promise<SRemoteActionResult<{ css: string }>>;
+  removeCss(): this;
+  getIframe(): HTMLIFrameElement | null;
+  destroy(): this;
+  bindMetadata(meta: any): this;
   tag(tagName: string): this;
   untag(tagName: string): this;
   on(event: string, handler: (data: any) => void, options?: SRemoteSubscribeOptions): () => void;
-  off(event: string, handler?: (data: any) => void): void;
+  off(event: string, handler?: (data: any) => void): this;
 
   // Thenable Interface & Error Boundary
   then<TResult1 = SRemoteFluentInstance, TResult2 = never>(
@@ -575,9 +506,10 @@ export interface SRemoteFluentInstance extends PromiseLike<SRemoteFluentInstance
  * Scoped, Promise-like (Thenable) fluent chain instance for multi-instance broadcasting.
  */
 export interface SRemoteFluentGroupInstance extends PromiseLike<SRemoteFluentGroupInstance> {
-  // Flow Modifiers
+  // Flow Modifiers & Key
   lenient(): this;
   strict(): this;
+  key(passkey: string | null): this;
 
   // Reactive State & Tap (Group Snapshot Array)
   readonly state: SRemoteMediaState[];
@@ -598,7 +530,6 @@ export interface SRemoteFluentGroupInstance extends PromiseLike<SRemoteFluentGro
   fullscreen(enable?: boolean): this;
   requestFullscreen(): this;
   exitFullscreen(): this;
-  seekToLive(): this;
   load(source: string | LoadSourceDTO): this;
   quality(level: string | number): this;
   subtitle(track: string | null): this;
@@ -608,7 +539,12 @@ export interface SRemoteFluentGroupInstance extends PromiseLike<SRemoteFluentGro
   previous(): this;
   swap(urlOrOptions: string | object): this;
 
-  // Lifecycle
+  // Broadcast CSS, Metadata, Events & Lifecycle
+  css(css: string | null): this;
+  removeCss(): this;
+  bindMetadata(meta: any): this;
+  on(event: string, handler: (data: any) => void, options?: SRemoteSubscribeOptions): () => void;
+  off(event: string, handler?: (data: any) => void): this;
   destroy(): this;
 
   // Thenable Interface & Error Boundary

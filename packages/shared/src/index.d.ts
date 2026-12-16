@@ -341,13 +341,6 @@ export interface Logger {
 }
 
 export declare const API_SPEC: any;
-export declare function buildSRemoteApi(context: {
-  dispatchCommand?: (action: string, value?: any, targetInstanceId?: string | null, key?: string | null) => Promise<any>;
-  handlers?: Record<string, any>;
-  eventsManager?: { on?: any; off?: any; emit?: any };
-  lifecycleHandlers?: { hello?: any; lock?: any; bindMetadata?: any };
-  customExtensions?: Record<string, any>;
-}): any;
 
 export declare const TransportState: {
   readonly DISCONNECTED: 'DISCONNECTED';

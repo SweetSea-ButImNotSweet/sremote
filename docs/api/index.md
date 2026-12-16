@@ -3,7 +3,7 @@
 All methods are available on the global `window.sremote` object (or the client instance created from `@sremote/sdk`).
 
 > [!NOTE]
-> **v5.0.0 Return Contract**: All async `SRemoteClient` playback commands and `rpc.call()` settle with a strict `ActionResult<T>` (`{ ok, data, error }`). See [Troubleshooting & Debugging](/guides/advanced/troubleshooting-and-debugging) for the canonical `ERROR_CODE` reference.
+> **v5.0.0 100% Fluent API**: All playback, inspection, CSS, RPC, and tag operations are scoped via `sremote(target, { key })` or `sremote.all(selector, { key })`. Root `sremote` only exposes global lifecycle, event, and registry APIs (`hello`, `lock`, `on`, `off`, `instances`, `adapters`, `rpc.postMessage`/`onMessage`). See [Troubleshooting & Debugging](/guides/advanced/troubleshooting-and-debugging) for the canonical `ERROR_CODE` reference.
 
 ---
 
@@ -30,61 +30,46 @@ Initiate handshake connection, manage event listeners, sync metadata, and enforc
 
 | API Method | Signature | Description |
 | :--- | :--- | :--- |
-| **Broadcast Hello** | `hello(options?, target?)` | Broadcasts handshake discovery to child frames |
-| **Listen to Events** | `on(event, handler, keyOrOptions?)` | Subscribes to events from frames/adapters (supports `'*'`, `{ dialect, signal }`) |
-| **Unsubscribe** | `off(event, handler)` | Removes an event listener |
+| **Broadcast Hello** | `hello(options?)` | Broadcasts handshake discovery to child frames |
+| **Listen to Events** | `on(event, handler, options?)` | Subscribes to events from frames/adapters (supports `'*'`, `{ dialect, signal }`) |
+| **Unsubscribe** | `off(event, handler?)` | Removes an event listener |
 | **Event Dialect** | `eventDialect(dialect?)` | Gets or sets the active event dialect (`'html5' \| 'sremote' \| 'vivid'`) |
 | **Log Level** | `logLevel` | Gets or sets runtime log verbosity (`0` = silent .. `4` = debug) |
-| **Session Lock** | `lock(passkey?)` | Locks SRemote execution on the current page |
-| **Metadata** | `bindMetadata(meta, instanceId?, key?)` | Sets track title, artist, album, and artwork |
+| **Session Lock** | `lock()` | Locks SRemote execution on the current page (uses `passkey` option) |
 
 ---
 
-### 🎮 B. Quick Playback Controls (Root)
-Target the active instance or a specifically designated `instanceId`:
+### 🎮 B. Fluent Playback, Inspection, CSS & RPC (`sremote(target)` / `sremote.all(selector)`)
+Select a target (`selector`, `HTMLElement`, `tag`, or `instanceId`) via `sremote(target, { key })` (or `sremote()` for default) to chain commands:
 
 | API Method | Signature | Description |
 | :--- | :--- | :--- |
-| **Play** | `play(instanceId?, key?)` | Requests media playback |
-| **Pause** | `pause(instanceId?, key?)` | Pauses media playback |
-| **Toggle Play/Pause** | `toggle(instanceId?, key?)` | Toggles between play and pause |
-| **Stop** | `stop(instanceId?, key?)` | Pauses playback and resets currentTime to 0 |
-| **Relative Seek** | `seek(offset, instanceId?, key?)` | Seeks forward (+) or backward (-) by seconds |
-| **Absolute Seek** | `seekTo(time, instanceId?, key?)` | Jumps to a specific timestamp in seconds |
-| **Volume** | `volume(vol, instanceId?, key?)` | Sets volume level from `0.0` to `1.0` |
-| **Mute / Unmute** | `mute(muted?, instanceId?, key?)` | Sets or toggles muted state |
-| **Playback Rate** | `speed(rate, targetOrId?, key?)` | Changes playback speed (0.25 - 4.0) |
-| **Load New Source** | `load(source, instanceId?, key?)` | Loads a new media source (Video ID, URL string, or config object) |
-| **Quality / Resolution** | `quality(level, instanceId?, key?)`<br>`getQualities(instanceId?, key?)` | Sets or retrieves available video resolution qualities (`'1080p'`, `'720p'`, `'auto'`) |
-| **Subtitle / Captions** | `subtitle(track, instanceId?, key?)`<br>`getSubtitles(instanceId?, key?)` | Sets or disables subtitle (`'vi'`, `'en'`, `null`) or retrieves available subtitle tracks |
-| **Shuffle** | `shuffle(enable?, instanceId?, key?)` | Sets or toggles playlist shuffle state |
-| **Repeat** | `repeat(mode?, instanceId?, key?)` | Sets playlist repeat mode (`'off'`, `'all'`, `'one'`) |
-| **Next Track** | `next(instanceId?, key?)` | Advances to the next track/video in playlist |
-| **Previous Track** | `previous(instanceId?, key?)` | Returns to the previous track/video in playlist |
-| **Picture-in-Picture** | `pip(enable?, instanceId?, key?)` | Requests or toggles Picture-in-Picture mode |
-| **Fullscreen** | `fullscreen(enable?, targetOrId?)`<br>`requestFullscreen(targetOrId?)` / `exitFullscreen(targetOrId?)`<br>`isFullscreen(targetOrId?)` | Enters, exits, toggles, or checks fullscreen state |
-| **Live Stream** | `isLive(targetOrId?)`<br>`seekToLive(targetOrId?, key?)` | Checks live stream status or catches up to live edge |
-| **Media Ranges** | `bufferedRanges(targetOrId?)`<br>`seekableRanges(targetOrId?)` | Reads buffered and seekable time ranges (`{ start, end }[]`) |
-| **Hot-Swap Source** | `swap(source, targetOrId?, key?)` | Hot-swaps the active media source or provider |
-| **Media Status** | `status(instanceId?, key?)` | Retrieves the current state snapshot of a media instance |
-| **Capabilities** | `capabilities(instanceId?, key?)` | Retrieves the supported capabilities map of a player or adapter |
+| **Chain Key** | `key(passkey)` | Sets/overrides passkey for this fluent chain (chainable) |
+| **Play / Pause / Toggle / Stop** | `play()` / `pause()` / `toggle()` / `stop()` | Playback controls (chainable) |
+| **Seek** | `seek(offset)` / `seekTo(time)` | Relative or absolute seek in seconds (chainable) |
+| **Volume / Mute / Speed** | `volume(vol)` / `mute(muted?)` / `speed(rate)` | Audio & playback rate controls (chainable) |
+| **Load / Swap** | `load(source)` / `swap(source)` | Loads or hot-swaps media source (chainable) |
+| **Quality / Subtitle** | `quality(level)` / `subtitle(track)`<br>`getQualities()` / `getSubtitles()` | Sets or queries available qualities/subtitles |
+| **Shuffle / Repeat / Track** | `shuffle(enable?)` / `repeat(mode?)` / `next()` / `previous()` | Playlist controls (chainable) |
+| **Picture-in-Picture** | `pip(enable?)` | Requests or toggles PiP mode (chainable) |
+| **Fullscreen** | `fullscreen(enable?)` / `requestFullscreen()` / `exitFullscreen()`<br>`isFullscreen()` | Enters, exits, toggles, or checks fullscreen state |
+| **Live Stream** | `isLive()` / `seekToLive()` | Checks live stream status or catches up to live edge |
+| **Media Ranges** | `bufferedRanges()` / `seekableRanges()` | Reads buffered and seekable time ranges (`{ start, end }[]`) |
+| **Status & Capabilities** | `status()` / `capabilities()` / `state` | Reads current media state snapshot or capabilities |
+| **Metadata & Tags** | `bindMetadata(meta)` / `tag(tagName)` / `untag(tagName)` | Sets media metadata or manages 1-to-N tags (chainable) |
+| **Dynamic Iframe CSS** | `css(cssText)` / `removeCss()` / `getCss()` | Injects, removes (chainable), or reads custom CSS |
+| **Scoped RPC & Iframe** | `rpc(action, params?)` / `getIframe()` / `destroy()` | Invokes custom RPC, retrieves iframe node, or destroys instance |
 
 ---
 
-### 🗂️ C. Instance Management (`sremote.instances`)
+### 🗂️ C. Global Instance Registry (`sremote.instances`)
 
 | API Method | Signature | Description |
 | :--- | :--- | :--- |
-| **Tag Target (1-N)** | `instances.tag(target, tagName, key?)` | Assigns a 1-to-N tag to a selector, element, or instance |
-| **Untag Target** | `instances.untag(tagName, target?, key?)` | Removes a tag from a target or clears the tag |
-| **Get By Tag** | `instances.getByTag(tagName, key?)` | Lists all connected instances matching a tag |
-| **Get Iframe Node** | `instances.getIframe(target?, key?)` | Retrieves the `HTMLIFrameElement` in the parent DOM |
-| **Get State Info** | `instances.get(target?, key?)` | Returns full instance media status details |
-| **Get Capabilities**| `instances.capabilities(target?, key?)` | Retrieves supported feature matrix of an instance/adapter |
-| **List Instances** | `instances.list(key?)` | Enumerates all connected media instances & adapters |
-| **Active GM Query** | `instances.query(key?)` | Proactively discovers background frames via GM storage |
-| **Annotate Instance**| `instances.note(dict, key?)` | Assigns semantic labels/notes to instances |
-| **Remove Instance** | `instances.remove(instanceId, key?)` | Removes and cleans up an instance from SRemote |
+| **Get By Tag** | `instances.getByTag(tagName)` | Lists all connected instances matching a tag |
+| **List Instances** | `instances.list()` | Enumerates all connected media instances & adapters |
+| **Active GM Query** | `instances.query()` | Proactively discovers background frames via GM storage |
+| **Annotate Instance**| `instances.note(dict)` | Assigns semantic labels/notes to instances |
 
 ---
 
@@ -92,29 +77,18 @@ Target the active instance or a specifically designated `instanceId`:
 
 | API Method | Signature | Description |
 | :--- | :--- | :--- |
-| **Register Adapter** | `adapters.register(adapter, instanceId?, key?)` | Registers a custom adapter for proprietary embeds |
-| **Unregister Adapter**| `adapters.unregister(instanceId?, key?)` | Removes a registered custom adapter |
-| **Get Adapter** | `adapters.get(instanceId?, key?)` | Retrieves an active custom adapter instance |
+| **Register Adapter** | `adapters.register(adapter, instanceId?, options?)` | Registers a custom adapter for proprietary embeds |
+| **Unregister Adapter**| `adapters.unregister(instanceId)` | Removes a registered custom adapter |
+| **Get Adapter** | `adapters.get(instanceId?)` | Retrieves an active custom adapter instance |
 
 ---
 
-### ⚡ E. RPC & Cross-Frame Messaging (`sremote.rpc`)
+### ⚡ E. Global Cross-Frame Messaging (`sremote.rpc`)
 
 | API Method | Signature | Description |
 | :--- | :--- | :--- |
-| **Invoke RPC** | `rpc.call(action, params?, instanceId?, key?)` | Invokes a custom RPC action inside an iframe |
-| **Post Window Message** | `rpc.postMessage(message, targetOrigin?, instanceId?, from?, key?)` | Bridges postMessage directly into an iframe's window context |
-| **Listen to Frame Msg** | `rpc.onMessage(handler, key?)` | Listens to arbitrary messages sent from child iframes |
-
----
-
-### 🎨 F. Dynamic Iframe CSS (`sremote.css`)
-
-| API Method | Signature | Description |
-| :--- | :--- | :--- |
-| **Apply CSS** | `css.set(cssText, instanceId?, key?)` | Injects dynamic CSS rules into an iframe |
-| **Get Current CSS** | `css.get(instanceId?, key?)` | Retrieves applied custom CSS |
-| **Remove CSS** | `css.remove(instanceId?, key?)` | Clears custom injected CSS |
+| **Post Window Message** | `rpc.postMessage(message, targetOrigin?, from?)` | Bridges postMessage directly into an iframe's window context |
+| **Listen to Frame Msg** | `rpc.onMessage(handler)` | Listens to arbitrary messages sent from child iframes |
 
 ---
 

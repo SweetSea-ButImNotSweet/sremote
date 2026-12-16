@@ -132,25 +132,42 @@ export class FluentGroupInstance extends FluentChainBase {
     return this;
   }
 
-  // --- Broadcast Playback Controls (Generated from API_SPEC below, except fullscreen/exitFullscreen) ---
+  // --- Broadcast Playback Controls (Generated from API_SPEC below, except fullscreen/exitFullscreen/requestFullscreen/getQualities/getSubtitles) ---
   fullscreen(enable = true) {
     return this._enqueue('fullscreen', enable);
+  }
+
+  requestFullscreen() {
+    return this._enqueue('requestFullscreen');
   }
 
   exitFullscreen() {
     return this._enqueue('exitFullscreen');
   }
 
+  css(cssString) {
+    return this._enqueue('css', cssString);
+  }
+
+  removeCss() {
+    return this._enqueue('removeCss');
+  }
+
+  bindMetadata(meta) {
+    return this._enqueue('bindMetadata', meta);
+  }
+
   /**
    * Subscribes to events across all instances currently in the group.
    * @param {string} event
    * @param {Function} handler
+   * @param {Object} [options={}]
    * @returns {Function} Unbind callback
    */
-  on(event, handler) {
+  on(event, handler, options = {}) {
     if (typeof handler !== 'function') return () => {};
     const instances = this.resolveInstances();
-    const unbinders = instances.map(inst => inst.on(event, handler));
+    const unbinders = instances.map(inst => inst.on(event, handler, options));
     return () => {
       unbinders.forEach(u => {
         try {
@@ -164,22 +181,19 @@ export class FluentGroupInstance extends FluentChainBase {
    * Unsubscribes from events across all instances in the group.
    * @param {string} event
    * @param {Function} [handler]
+   * @returns {this}
    */
   off(event, handler) {
     const instances = this.resolveInstances();
     instances.forEach(inst => inst.off(event, handler));
+    return this;
   }
 
   /**
    * Destroys all targets in the group: unregisters adapters and cleans up listeners.
    */
   destroy() {
-    return this._enqueue(inst => {
-      const target = inst.resolveTarget();
-      if (typeof target === 'string' && this.client.adapters) {
-        this.client.adapters.unregister(target);
-      }
-    });
+    return this._enqueue(inst => inst.destroy());
   }
 }
 
@@ -188,5 +202,5 @@ installApiCommands(
   function (action, value) {
     return this._enqueue(action, value);
   },
-  { exclude: ['fullscreen', 'requestFullscreen', 'exitFullscreen'] },
+  { exclude: ['fullscreen', 'requestFullscreen', 'exitFullscreen', 'getQualities', 'getSubtitles'] },
 );

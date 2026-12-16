@@ -26,6 +26,19 @@ export class FluentChainBase {
   }
 
   /**
+   * Sets or overrides the passkey for this fluent chain.
+   * @param {string|null} passkey
+   * @returns {this}
+   */
+  key(passkey) {
+    if (!this.options) {
+      this.options = {};
+    }
+    this.options.key = passkey ?? null;
+    return this;
+  }
+
+  /**
    * Inspect current reactive state between steps without breaking the chain.
    * @param {(state: any) => void} fn
    * @returns {this}

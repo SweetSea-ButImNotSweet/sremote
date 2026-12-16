@@ -3,7 +3,7 @@
  * Explicit named exports for @sremote/sdk, @sremote/userscript, and tests.
  */
 
-export { buildSRemoteApi, installApiCommands } from './api/builder.js';
+export { installApiCommands } from './api/builder.js';
 export { ConnectionManager } from './connection/index.js';
 export { dom } from './dom/dom-hunter.js';
 export {

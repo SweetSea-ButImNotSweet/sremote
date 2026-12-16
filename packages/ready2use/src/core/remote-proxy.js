@@ -9,35 +9,23 @@
  * @returns {Object} Unified remote controller
  */
 export function createRemoteProxy(adapter, sremoteClient = null, instanceId = null, swapper = null) {
-  // If SRemote client is provided and supports select() or get()
-  if (sremoteClient && instanceId) {
-    if (typeof sremoteClient.select === 'function') {
-      try {
-        const fluent = sremoteClient.select(instanceId);
-        if (fluent) {
-          if (adapter && !fluent.adapter) {
-            Object.defineProperty(fluent, 'adapter', { get: () => adapter, configurable: true });
-          }
-          if (instanceId && !fluent.instanceId) {
-            Object.defineProperty(fluent, 'instanceId', { get: () => instanceId, configurable: true });
-          }
-          if (swapper && !fluent.swap) {
-            fluent.swap = urlOrOptions => fluent._enqueue(() => swapper(urlOrOptions));
-          }
-          return fluent;
+  // If SRemote client is provided and supports select()
+  if (sremoteClient && instanceId && typeof sremoteClient.select === 'function') {
+    try {
+      const fluent = sremoteClient.select(instanceId);
+      if (fluent) {
+        if (adapter && !fluent.adapter) {
+          Object.defineProperty(fluent, 'adapter', { get: () => adapter, configurable: true });
         }
-      } catch {}
-    } else if (typeof sremoteClient.get === 'function') {
-      try {
-        const instanceRemote = sremoteClient.get(instanceId);
-        if (instanceRemote) {
-          if (swapper && !instanceRemote.swap) {
-            instanceRemote.swap = urlOrOptions => swapper(urlOrOptions);
-          }
-          return instanceRemote;
+        if (instanceId && !fluent.instanceId) {
+          Object.defineProperty(fluent, 'instanceId', { get: () => instanceId, configurable: true });
         }
-      } catch {}
-    }
+        if (swapper && !fluent.swap) {
+          fluent.swap = urlOrOptions => fluent._enqueue(() => swapper(urlOrOptions));
+        }
+        return fluent;
+      }
+    } catch {}
   }
 
   const safeAdapter = adapter || {};
@@ -85,6 +73,11 @@ export function createRemoteProxy(adapter, sremoteClient = null, instanceId = nu
      */
     strict() {
       this._lenient = false;
+      return this;
+    }
+
+    key(passkey) {
+      this._passkey = passkey ?? null;
       return this;
     }
 
@@ -330,6 +323,24 @@ export function createRemoteProxy(adapter, sremoteClient = null, instanceId = nu
 
     isLive() {
       return Boolean(this.state?.isLive);
+    }
+
+    status() {
+      return this.state;
+    }
+
+    async getQualities() {
+      if (typeof safeAdapter.getQualities === 'function') {
+        return safeAdapter.getQualities();
+      }
+      return [];
+    }
+
+    async getSubtitles() {
+      if (typeof safeAdapter.getSubtitles === 'function') {
+        return safeAdapter.getSubtitles();
+      }
+      return [];
     }
   }
 

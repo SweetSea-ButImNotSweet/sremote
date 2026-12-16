@@ -7,7 +7,6 @@ import {
   fail,
   getGlobalLogLevel,
   HierarchicalFSM,
-  installApiCommands,
   logger,
   normalizeDialect,
   normalizeIngressEvent,
@@ -57,7 +56,7 @@ export class SRemoteClient {
     this._setupInternalEventHub();
 
     this.instances = {
-      list: key => {
+      list: () => {
         const result = [];
         const seenIds = new Set();
 
@@ -72,7 +71,7 @@ export class SRemoteClient {
 
         // 2. Second Priority: External Bridge (Userscript / Host) instances
         if (this.bridgeDriver.isAvailable()) {
-          const userList = this.bridgeDriver.list(key || this.options.passkey) || [];
+          const userList = this.bridgeDriver.list(this.options.passkey) || [];
           for (const item of userList) {
             const id = typeof item === 'string' ? item : item.instanceId;
             if (id && !seenIds.has(id)) {
@@ -94,55 +93,41 @@ export class SRemoteClient {
 
         return result;
       },
-      get: (instanceId, key) => this.status(instanceId, key),
-      capabilities: (instanceId, key) => this.capabilities(instanceId, key),
-      getIframe: (target, key) => {
+      getByTag: tagName => {
         if (this.bridgeDriver.isAvailable()) {
-          return this.bridgeDriver.getIframe(target, key || this.options.passkey);
+          return this.bridgeDriver.getByTag(tagName, this.options.passkey);
         }
-        return null;
+        return this.domDriver.getByTag(tagName);
       },
-      tag: (target, tagName, key) => {
+      query: () => {
+        if (this.bridgeDriver.isAvailable()) {
+          return this.bridgeDriver.query(this.options.passkey);
+        }
+        return [];
+      },
+      note: dict => {
+        if (this.bridgeDriver.isAvailable()) {
+          this.bridgeDriver.note(dict, this.options.passkey);
+        }
+      },
+      // Internal helpers for FluentInstance / host fullscreen resolution
+      _tag: (target, tagName, key) => {
         if (this.bridgeDriver.isAvailable()) {
           return this.bridgeDriver.tag(target, tagName, key || this.options.passkey);
         }
         return this.domDriver.tag(target, tagName);
       },
-      untag: (tagName, target = null, key = null) => {
+      _untag: (tagName, target = null, key = null) => {
         if (this.bridgeDriver.isAvailable()) {
           return this.bridgeDriver.untag(tagName, target, key || this.options.passkey);
         }
         return this.domDriver.untag(tagName, target);
       },
-      getByTag: (tagName, key) => {
+      _getIframe: (target, key) => {
         if (this.bridgeDriver.isAvailable()) {
-          return this.bridgeDriver.getByTag(tagName, key || this.options.passkey);
+          return this.bridgeDriver.getIframe(target, key || this.options.passkey);
         }
-        return this.domDriver.getByTag(tagName);
-      },
-      query: key => {
-        if (this.bridgeDriver.isAvailable()) {
-          return this.bridgeDriver.query(key || this.options.passkey);
-        }
-        return [];
-      },
-      note: (dict, key) => {
-        if (this.bridgeDriver.isAvailable()) {
-          this.bridgeDriver.note(dict, key || this.options.passkey);
-        }
-      },
-      remove: (instanceId, key) => {
-        this.driverCache.invalidate(instanceId);
-        if (this.adapterDriver) {
-          this.adapterDriver.unregister(instanceId);
-        }
-        if (this.domDriver) {
-          this.domDriver.instanceManager?.removeInstance?.(instanceId, 'eager_destroy');
-        }
-        if (this.bridgeDriver.isAvailable()) {
-          return this.bridgeDriver.remove(instanceId, key || this.options.passkey);
-        }
-        return true;
+        return null;
       },
     };
 
@@ -177,20 +162,8 @@ export class SRemoteClient {
     this.syncGlobalAdapters();
 
     this.rpc = {
-      call: (action, params, instanceId, key) => {
-        if (instanceId) {
-          this.logger.warn('[sremote] Trailing instanceId argument on root rpc.call() is deprecated. Use sremote(target).rpc(action, params) instead.');
-        }
-        return this.bridgeDriver.call(action, params, instanceId, key);
-      },
-      postMessage: (msg, origin, instanceId, from, key) => this.bridgeDriver.postWindowMessage(msg, origin, instanceId, from, key),
-      onMessage: (handler, key) => this.on('iframe:message', handler, key),
-    };
-
-    this.css = {
-      set: (css, instanceId, key) => this.bridgeDriver.call('setIframeCSS', { css }, instanceId, key),
-      get: (instanceId, key) => this.bridgeDriver.call('getIframeCSS', {}, instanceId, key),
-      remove: (instanceId, key) => this.bridgeDriver.call('removeIframeCSS', {}, instanceId, key),
+      postMessage: (msg, origin, from) => this.bridgeDriver.postWindowMessage(msg, origin, null, from, this.options.passkey),
+      onMessage: handler => this.on('iframe:message', handler),
     };
   }
 
@@ -534,19 +507,17 @@ export class SRemoteClient {
     return new FluentGroupInstance(this, selector, options);
   }
 
-  // --- Pure Root Playback Controls (Generated from API_SPEC in static block below) ---
-
   /**
    * Resolves a host DOM element (iframe or media container) on the parent page for fullscreen orchestration.
    * @private
    */
-  _resolveHostFullscreenElement(targetOrId = null) {
+  _resolveHostFullscreenElement(targetOrId = null, key = null) {
     if (typeof document === 'undefined') return null;
     if (targetOrId && typeof targetOrId === 'object' && targetOrId.nodeType === 1) {
       return targetOrId;
     }
     if (typeof targetOrId === 'string') {
-      const iframe = this.instances?.getIframe?.(targetOrId);
+      const iframe = this.instances?._getIframe?.(targetOrId, key);
       if (iframe) return iframe;
       const ad = this.adapterDriver?.get?.(targetOrId);
       if (ad?.iframe || ad?.element) return ad.iframe || ad.element;
@@ -559,19 +530,21 @@ export class SRemoteClient {
         if (el) return el;
       } catch {}
     }
-    const defaultIframe = this.instances?.getIframe?.();
+    const defaultIframe = this.instances?._getIframe?.(undefined, key);
     if (defaultIframe) return defaultIframe;
     const defaultAd = this.adapterDriver?.get?.();
     return defaultAd?.iframe || defaultAd?.element || null;
   }
 
-  async fullscreen(enable = true, targetOrId = null) {
-    const shouldEnter = typeof enable === 'boolean' ? enable : !this.isFullscreen(targetOrId);
-    return shouldEnter ? this.requestFullscreen(targetOrId) : this.exitFullscreen(targetOrId);
+  /** @private */
+  async _fullscreen(enable = true, targetOrId = null, key = null) {
+    const shouldEnter = typeof enable === 'boolean' ? enable : !this._isFullscreen(targetOrId, key);
+    return shouldEnter ? this._requestFullscreen(targetOrId, key) : this._exitFullscreen(targetOrId, key);
   }
 
-  async requestFullscreen(targetOrId = null) {
-    const hostEl = this._resolveHostFullscreenElement(targetOrId);
+  /** @private */
+  async _requestFullscreen(targetOrId = null, key = null) {
+    const hostEl = this._resolveHostFullscreenElement(targetOrId, key);
     if (hostEl) {
       dom.ensureFullscreenAllow(hostEl);
       if (hostEl.tagName === 'IFRAME' || typeof hostEl.requestFullscreen === 'function' || typeof hostEl.webkitRequestFullscreen === 'function') {
@@ -592,10 +565,11 @@ export class SRemoteClient {
         }
       }
     }
-    return this._interact('enterFullscreen', true, targetOrId);
+    return this._interact('enterFullscreen', true, targetOrId, key);
   }
 
-  async exitFullscreen(targetOrId = null) {
+  /** @private */
+  async _exitFullscreen(targetOrId = null, key = null) {
     let exitedParent = false;
     if (typeof document !== 'undefined') {
       try {
@@ -609,7 +583,7 @@ export class SRemoteClient {
       } catch {}
     }
     try {
-      const driverRes = await this._interact('exitFullscreen', false, targetOrId);
+      const driverRes = await this._interact('exitFullscreen', false, targetOrId, key);
       return exitedParent ? ok(true, { action: 'exitFullscreen', source: 'parent-dom' }) : driverRes;
     } catch {
       return exitedParent
@@ -618,35 +592,17 @@ export class SRemoteClient {
     }
   }
 
-  isFullscreen(targetOrId = null) {
+  /** @private */
+  _isFullscreen(targetOrId = null, key = null) {
     if (typeof document !== 'undefined' && (document.fullscreenElement || document.webkitFullscreenElement)) {
       const fsEl = document.fullscreenElement || document.webkitFullscreenElement;
-      const hostEl = this._resolveHostFullscreenElement(targetOrId);
+      const hostEl = this._resolveHostFullscreenElement(targetOrId, key);
       if (hostEl && (fsEl === hostEl || fsEl.contains?.(hostEl) || hostEl.contains?.(fsEl))) {
         return true;
       }
       if (!targetOrId) return true;
     }
-    return Boolean(this.status(typeof targetOrId === 'string' ? targetOrId : undefined)?.fullscreen);
-  }
-
-  bufferedRanges(targetOrId = null) {
-    const st = this.status(typeof targetOrId === 'string' ? targetOrId : undefined);
-    return Array.isArray(st?.bufferedRanges) ? st.bufferedRanges : [];
-  }
-
-  seekableRanges(targetOrId = null) {
-    const st = this.status(typeof targetOrId === 'string' ? targetOrId : undefined);
-    return Array.isArray(st?.seekableRanges) ? st.seekableRanges : [];
-  }
-
-  isLive(targetOrId = null) {
-    const st = this.status(typeof targetOrId === 'string' ? targetOrId : undefined);
-    return Boolean(st?.isLive);
-  }
-
-  async seekToLive(targetOrId = null, key = null) {
-    return this._interact('seekToLive', undefined, targetOrId, key);
+    return Boolean(this._resolveStatus(typeof targetOrId === 'string' ? targetOrId : undefined, key)?.fullscreen);
   }
 
   eventDialect(dialect) {
@@ -661,15 +617,8 @@ export class SRemoteClient {
     return next;
   }
 
-  async getQualities() {
-    return this._interact('getQualities');
-  }
-
-  async getSubtitles() {
-    return this._interact('getSubtitles');
-  }
-
-  status(instanceId, key) {
+  /** @private */
+  _resolveStatus(instanceId, key) {
     // 1. Check local adapters first
     if (this.adapterDriver?.adaptersMap) {
       if (instanceId && this.adapterDriver.adaptersMap.has(instanceId)) {
@@ -682,10 +631,7 @@ export class SRemoteClient {
 
     // 2. Query bridgeDriver
     if (this.bridgeDriver.isAvailable()) {
-      if (instanceId) {
-        this.logger.warn('[sremote] Trailing instanceId argument on root status() is deprecated. Use sremote(target).status() instead.');
-      }
-      return this.bridgeDriver.status(instanceId, key);
+      return this.bridgeDriver.status(instanceId, key || this.options.passkey);
     }
     if (this.domDriver) {
       return this.domDriver.status(instanceId);
@@ -693,7 +639,8 @@ export class SRemoteClient {
     return null;
   }
 
-  capabilities(targetOrId, key) {
+  /** @private */
+  _resolveCapabilities(targetOrId, key) {
     // 1. Check local adapters first
     if (this.adapterDriver?.adaptersMap) {
       if (typeof targetOrId === 'string' && this.adapterDriver.adaptersMap.has(targetOrId)) {
@@ -706,10 +653,7 @@ export class SRemoteClient {
 
     // 2. Query bridgeDriver
     if (this.bridgeDriver.isAvailable()) {
-      if (targetOrId) {
-        this.logger.warn('[sremote] Trailing argument on root capabilities() is deprecated. Use sremote(target).capabilities() instead.');
-      }
-      return this.bridgeDriver.capabilities(targetOrId, key);
+      return this.bridgeDriver.capabilities(targetOrId, key || this.options.passkey);
     }
     if (this.domDriver) {
       return this.domDriver.capabilities(targetOrId);
@@ -718,26 +662,22 @@ export class SRemoteClient {
   }
 
   // --- Global Lifecycle & Events ---
-  async hello(options, key) {
+  async hello(options) {
     await this.ready();
     if (this.bridgeDriver.isAvailable()) {
       const api = this.bridgeDriver.getApi();
       if (api && typeof api.hello === 'function') {
-        return api.hello(options, key || this.options.passkey);
+        return api.hello(options, this.options.passkey);
       }
     }
     return false;
   }
 
-  lock(key) {
+  lock() {
     if (this.bridgeDriver.isAvailable()) {
-      return this.bridgeDriver.lock(key || this.options.passkey);
+      return this.bridgeDriver.lock(this.options.passkey);
     }
     return false;
-  }
-
-  bindMetadata(meta, instanceId, key) {
-    return this.bridgeDriver.bindMetadata(meta, instanceId, key);
   }
 
   _setupInternalEventHub() {
@@ -764,7 +704,7 @@ export class SRemoteClient {
           // since the Userscript host already performs sticky replay natively)
           try {
             if ((event === 'state' || event === 'accept' || event === '*') && !this.bridgeDriver.isAvailable()) {
-              const curStatus = this.status();
+              const curStatus = this._resolveStatus();
               if (curStatus) {
                 const replayPayload = {
                   event: event === '*' ? 'state' : event,
@@ -836,13 +776,10 @@ export class SRemoteClient {
     }
   }
 
-  on(event, handler, keyOrOptions) {
+  on(event, handler, options = {}) {
     if (typeof handler !== 'function') return () => {};
     this.logger.debug(`Listening to event: ${event}`);
-    const opts =
-      typeof keyOrOptions === 'object' && keyOrOptions !== null
-        ? { ...keyOrOptions, key: keyOrOptions.key ?? this.options.passkey }
-        : { key: keyOrOptions || this.options.passkey };
+    const opts = typeof options === 'object' && options !== null ? { ...options, key: options.key ?? this.options.passkey } : { key: this.options.passkey };
     return this._eventBus.on(event, handler, opts);
   }
 
@@ -879,14 +816,6 @@ export class SRemoteClient {
     return showInstallModal(options);
   }
 }
-
-installApiCommands(
-  SRemoteClient.prototype,
-  function (action, value) {
-    return this._interact(action, value);
-  },
-  { exclude: ['fullscreen', 'requestFullscreen', 'exitFullscreen', 'seekToLive'] },
-);
 
 export function createSRemote(options) {
   return new SRemoteClient(options);

@@ -179,10 +179,11 @@ if (!remote.isUserscriptAvailable()) {
   remote.showInstallModal();
 }
 
-// Control playback across same-origin and bridged cross-origin players
-await remote.play();
-await remote.seek(10);
-await remote.volume(0.8);
+// Control playback across same-origin and bridged cross-origin players (100% Fluent API)
+await remote().play().seek(10).volume(0.8);
+
+// Or target a specific iframe/element/tag
+await remote('#hero-video').play().seek(10);
 ```
 
 ### 2. Using `@sremote/ready2use` (Pre-configured Player Presets)
@@ -210,7 +211,7 @@ await yt.remote.seek(15);
 <script>
   window.sremote.hello();
   window.sremote.on('accept', (data) => console.log('Connected:', data.instanceId));
-  window.sremote.play();
+  window.sremote().play();
 </script>
 ```
 

@@ -231,6 +231,14 @@ export class BridgeDriver {
     return this._callOptional('instances.list', [], this.getPasskey(key));
   }
 
+  status(target, key) {
+    return this._callOptional('status', null, target, this.getPasskey(key));
+  }
+
+  capabilities(target, key) {
+    return this._callOptional('capabilities', null, target, this.getPasskey(key));
+  }
+
   remove(instanceId, key) {
     return this._callOptional('instances.remove', false, instanceId, this.getPasskey(key));
   }

@@ -51,9 +51,10 @@ export interface PlayerRemoteControl extends PromiseLike<PlayerRemoteControl> {
   readonly adapter: SRemoteCustomAdapter;
   readonly capabilities: SRemoteCapabilities;
 
-  // Flow Modifiers
+  // Flow Modifiers & Key
   lenient(): this;
   strict(): this;
+  key(passkey: string | null): this;
 
   // Reactive State & Tap
   readonly state: Record<string, any>;
@@ -85,6 +86,9 @@ export interface PlayerRemoteControl extends PromiseLike<PlayerRemoteControl> {
   bufferedRanges(): Array<{ start: number; end: number }>;
   seekableRanges(): Array<{ start: number; end: number }>;
   isLive(): boolean;
+  status(): Record<string, any> | null;
+  getQualities(): Promise<any>;
+  getSubtitles(): Promise<any>;
 
   // Error boundary
   catch<TResult = never>(onrejected?: ((reason: any) => TResult | PromiseLike<TResult>) | undefined | null): this & Promise<any | TResult>;

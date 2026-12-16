@@ -31,7 +31,7 @@ export class FluentInstance extends FluentChainBase {
    */
   get state() {
     const target = this.resolveTarget();
-    return this.client.status(typeof target === 'string' ? target : null) || {};
+    return this.client._resolveStatus(typeof target === 'string' ? target : null, this.options.key) || {};
   }
 
   /**
@@ -133,26 +133,26 @@ export class FluentInstance extends FluentChainBase {
     return this;
   }
 
-  // --- Pure Playback Methods (Generated from API_SPEC below, except custom fullscreen orchestration) ---
+  // --- Pure Playback Methods (Generated from API_SPEC below, except custom fullscreen orchestration & async queries) ---
   fullscreen(enable = true) {
-    return this._enqueue(() => this.client.fullscreen(enable, this.resolveTarget() ?? this.target));
+    return this._enqueue(() => this.client._fullscreen(enable, this.resolveTarget() ?? this.target, this.options.key));
   }
 
   requestFullscreen() {
-    return this._enqueue(() => this.client.requestFullscreen(this.resolveTarget() ?? this.target));
+    return this._enqueue(() => this.client._requestFullscreen(this.resolveTarget() ?? this.target, this.options.key));
   }
 
   exitFullscreen() {
-    return this._enqueue(() => this.client.exitFullscreen(this.resolveTarget() ?? this.target));
+    return this._enqueue(() => this.client._exitFullscreen(this.resolveTarget() ?? this.target, this.options.key));
   }
 
-  // --- Scoped Inspection & Events ---
+  // --- Scoped Inspection, RPC, CSS & Events ---
   status() {
     return this.state;
   }
 
   isFullscreen() {
-    return this.client.isFullscreen(this.resolveTarget() ?? this.target);
+    return this.client._isFullscreen(this.resolveTarget() ?? this.target, this.options.key);
   }
 
   bufferedRanges() {
@@ -171,12 +171,71 @@ export class FluentInstance extends FluentChainBase {
 
   capabilities() {
     const target = this.resolveTarget();
-    return this.client.capabilities(target);
+    return this.client._resolveCapabilities(target, this.options.key);
+  }
+
+  async getQualities() {
+    return this._exec('getQualities');
+  }
+
+  async getSubtitles() {
+    return this._exec('getSubtitles');
+  }
+
+  async rpc(action, params = {}) {
+    const target = this.resolveTarget();
+    return this.client.bridgeDriver.call(action, params, target, this.options.key || this.client.options.passkey);
+  }
+
+  css(cssString) {
+    return this._enqueue(() => {
+      const target = this.resolveTarget();
+      const key = this.options.key || this.client.options.passkey;
+      if (cssString === null || cssString === undefined) {
+        return this.client.bridgeDriver.call('removeIframeCSS', {}, target, key);
+      }
+      return this.client.bridgeDriver.call('setIframeCSS', { css: String(cssString) }, target, key);
+    });
+  }
+
+  async getCss() {
+    const target = this.resolveTarget();
+    return this.client.bridgeDriver.call('getIframeCSS', {}, target, this.options.key || this.client.options.passkey);
+  }
+
+  removeCss() {
+    return this._enqueue(() => {
+      const target = this.resolveTarget();
+      return this.client.bridgeDriver.call('removeIframeCSS', {}, target, this.options.key || this.client.options.passkey);
+    });
+  }
+
+  getIframe() {
+    if (this.client.bridgeDriver.isAvailable()) {
+      return this.client.bridgeDriver.getIframe(this.resolveTarget(), this.options.key || this.client.options.passkey);
+    }
+    return null;
+  }
+
+  destroy() {
+    return this._enqueue(() => {
+      const target = this.resolveTarget();
+      this.client.driverCache.invalidate(target);
+      if (this.client.adapterDriver) {
+        this.client.adapterDriver.unregister(target);
+      }
+      if (this.client.domDriver) {
+        this.client.domDriver.instanceManager?.removeInstance?.(target, 'eager_destroy');
+      }
+      if (this.client.bridgeDriver.isAvailable()) {
+        return this.client.bridgeDriver.remove(target, this.options.key || this.client.options.passkey);
+      }
+      return true;
+    });
   }
 
   bindMetadata(meta) {
-    const target = this.resolveTarget();
-    return this.client.bindMetadata(meta, target, this.options.key);
+    return this._enqueue('bindMetadata', meta);
   }
 
   /**
@@ -185,7 +244,7 @@ export class FluentInstance extends FluentChainBase {
    * @returns {this}
    */
   tag(tagName) {
-    this.client.instances.tag(this.target ?? this.resolveTarget(), tagName, this.options.key);
+    this.client.instances._tag(this.target ?? this.resolveTarget(), tagName, this.options.key);
     return this;
   }
 
@@ -195,7 +254,7 @@ export class FluentInstance extends FluentChainBase {
    * @returns {this}
    */
   untag(tagName) {
-    this.client.instances.untag(tagName, this.target ?? this.resolveTarget(), this.options.key);
+    this.client.instances._untag(tagName, this.target ?? this.resolveTarget(), this.options.key);
     return this;
   }
 
@@ -298,6 +357,7 @@ export class FluentInstance extends FluentChainBase {
     } else {
       this.client.off(evKey, handler);
     }
+    return this;
   }
 }
 
@@ -306,5 +366,5 @@ installApiCommands(
   function (action, value) {
     return this._enqueue(action, value);
   },
-  { exclude: ['fullscreen', 'requestFullscreen', 'exitFullscreen'] },
+  { exclude: ['fullscreen', 'requestFullscreen', 'exitFullscreen', 'getQualities', 'getSubtitles'] },
 );
