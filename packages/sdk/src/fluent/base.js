@@ -39,14 +39,22 @@ export class FluentChainBase {
   }
 
   /**
-   * Inspect current reactive state between steps without breaking the chain.
-   * @param {(state: any) => void} fn
+   * Inspect current reactive state and previous step result between steps without breaking the chain.
+   * @param {(state: any, lastResult?: any) => void | Promise<void>} fn
    * @returns {this}
    */
   tap(fn) {
-    return this._enqueue(() => {
-      if (typeof fn === 'function') fn(this.state);
+    const runTap = async prevResult => {
+      if (typeof fn === 'function') {
+        await fn(this.state, prevResult);
+      }
+      return prevResult;
+    };
+    this._chain = this._chain.then(runTap, err => {
+      if (this._lenient) return runTap(undefined);
+      throw err;
     });
+    return this;
   }
 
   // --- Thenable Contract & Error Boundary ---

@@ -58,7 +58,7 @@ export interface PlayerRemoteControl extends PromiseLike<PlayerRemoteControl> {
 
   // Reactive State & Tap
   readonly state: Record<string, any>;
-  tap(fn: (state: Record<string, any>) => void): this;
+  tap(fn: (state: Record<string, any>, lastResult?: any) => void | Promise<void>): this;
 
   // Playback Controls (Clean Verbs)
   play(): this;
@@ -87,8 +87,8 @@ export interface PlayerRemoteControl extends PromiseLike<PlayerRemoteControl> {
   seekableRanges(): Array<{ start: number; end: number }>;
   isLive(): boolean;
   status(): Record<string, any> | null;
-  getQualities(): Promise<any>;
-  getSubtitles(): Promise<any>;
+  getQualities(): this;
+  getSubtitles(): this;
   on(event: string, handler: (data: any) => void): () => void;
   off(event: string, handler?: (data: any) => void): this;
 

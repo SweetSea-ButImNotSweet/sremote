@@ -348,7 +348,7 @@ export interface SRemoteFluentInstance extends PromiseLike<SRemoteFluentInstance
 
   // Reactive State & Tap
   readonly state: SRemoteMediaState;
-  tap(fn: (state: SRemoteMediaState) => void): this;
+  tap(fn: (state: SRemoteMediaState, lastResult?: any) => void | Promise<void>): this;
 
   // Pure Playback Chaining (Clean Verbs)
   play(): this;
@@ -381,11 +381,11 @@ export interface SRemoteFluentInstance extends PromiseLike<SRemoteFluentInstance
   seekableRanges(): TimeRangeSegmentDTO[];
   isLive(): boolean;
   capabilities(): SRemoteCapabilities | null;
-  getQualities(): Promise<SRemoteActionResult<QualityDTO[] | string[]>>;
-  getSubtitles(): Promise<SRemoteActionResult<SubtitleDTO[]>>;
+  getQualities(): this;
+  getSubtitles(): this;
   rpc<T = any>(action: string, params?: any): Promise<SRemoteActionResult<T>>;
   css(css: string | null): this;
-  getCss(): Promise<SRemoteActionResult<{ css: string }>>;
+  getCss(): this;
   removeCss(): this;
   getIframe(): HTMLIFrameElement | null;
   destroy(): this;
@@ -415,7 +415,7 @@ export interface SRemoteFluentGroupInstance extends PromiseLike<SRemoteFluentGro
 
   // Reactive State & Tap (Group Snapshot Array)
   readonly state: SRemoteMediaState[];
-  tap(fn: (states: SRemoteMediaState[]) => void): this;
+  tap(fn: (states: SRemoteMediaState[], lastResult?: any) => void | Promise<void>): this;
 
   // Pure Playback Chaining (Clean Verbs)
   play(): this;

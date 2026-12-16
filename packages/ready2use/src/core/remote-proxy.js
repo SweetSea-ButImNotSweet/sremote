@@ -88,10 +88,10 @@ export function createRemoteProxy(adapter, instanceId = null, swapper = null) {
     }
 
     /**
-     * Inspect current reactive state between steps without breaking the chain
+     * Inspect current reactive state and previous step result between steps without breaking the chain
      */
     tap(fn) {
-      return this._enqueue(async () => {
+      const runTap = async prevResult => {
         if (typeof fn === 'function') {
           let s = this.state;
           if (typeof safeAdapter.getState === 'function') {
@@ -99,9 +99,15 @@ export function createRemoteProxy(adapter, instanceId = null, swapper = null) {
               s = await safeAdapter.getState();
             } catch {}
           }
-          fn(s);
+          await fn(s, prevResult);
         }
+        return prevResult;
+      };
+      this._chain = this._chain.then(runTap, err => {
+        if (this._lenient) return runTap(undefined);
+        throw err;
       });
+      return this;
     }
 
     // --- Fluent Playback Methods ---
@@ -307,18 +313,12 @@ export function createRemoteProxy(adapter, instanceId = null, swapper = null) {
       return this.state;
     }
 
-    async getQualities() {
-      if (typeof safeAdapter.getQualities === 'function') {
-        return safeAdapter.getQualities();
-      }
-      return [];
+    getQualities() {
+      return this._enqueue(() => (typeof safeAdapter.getQualities === 'function' ? safeAdapter.getQualities() : []));
     }
 
-    async getSubtitles() {
-      if (typeof safeAdapter.getSubtitles === 'function') {
-        return safeAdapter.getSubtitles();
-      }
-      return [];
+    getSubtitles() {
+      return this._enqueue(() => (typeof safeAdapter.getSubtitles === 'function' ? safeAdapter.getSubtitles() : []));
     }
 
     on(event, handler) {

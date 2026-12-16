@@ -177,12 +177,12 @@ export class FluentInstance extends FluentChainBase {
     return this.client[INTERNALS].resolveCapabilities(target, this.options.key);
   }
 
-  async getQualities() {
-    return this._exec('getQualities');
+  getQualities() {
+    return this._enqueue('getQualities');
   }
 
-  async getSubtitles() {
-    return this._exec('getSubtitles');
+  getSubtitles() {
+    return this._enqueue('getSubtitles');
   }
 
   async rpc(action, params = {}) {
@@ -202,9 +202,11 @@ export class FluentInstance extends FluentChainBase {
     });
   }
 
-  async getCss() {
-    const target = this.resolveTarget();
-    return this.client[INTERNALS].bridgeDriver.call('getIframeCSS', {}, target, this.options.key || this.client.options.passkey);
+  getCss() {
+    return this._enqueue(() => {
+      const target = this.resolveTarget();
+      return this.client[INTERNALS].bridgeDriver.call('getIframeCSS', {}, target, this.options.key || this.client.options.passkey);
+    });
   }
 
   removeCss() {

@@ -40,6 +40,12 @@ const testAdapter = {
   getCurrentTime() {
     return currentOffset;
   },
+  getQualities() {
+    return ['1080p', '720p'];
+  },
+  getSubtitles() {
+    return [{ id: 'vi', label: 'Vietnamese' }];
+  },
   capabilities: { play: true, pause: true, volume: true, seek: true },
 };
 const remote = createRemoteProxy(testAdapter, 'audit-id');
@@ -52,6 +58,26 @@ assert(played === true, 'Fluent chained play() executed');
 assert(currentOffset === 15, 'Fluent chained seek(15) executed');
 assert(currentVolume === 0.6, 'Fluent chained volume(0.6) executed');
 assert(paused === true, 'Fluent chained pause() executed');
+
+// Test getQualities/getSubtitles fluent chaining + tap(state, lastResult)
+const directQualities = await remote.getQualities();
+assert(Array.isArray(directQualities) && directQualities[0] === '1080p', 'Direct awaited getQualities() returns qualities');
+let chainedQualities = null;
+let chainedSubs = null;
+paused = false;
+await remote
+  .getQualities()
+  .tap((_s, q) => {
+    chainedQualities = q;
+  })
+  .getSubtitles()
+  .tap((_s, s) => {
+    chainedSubs = s;
+  })
+  .pause();
+assert(Array.isArray(chainedQualities) && chainedQualities.length === 2, 'tap() receives getQualities() result mid-chain');
+assert(Array.isArray(chainedSubs) && chainedSubs[0]?.id === 'vi', 'tap() receives getSubtitles() result mid-chain');
+assert(paused === true, 'Chain continues after getQualities().tap().getSubtitles().tap()');
 
 // Test Clean Fluent Chaining with .tap() and synchronous .state
 let tappedState = null;
