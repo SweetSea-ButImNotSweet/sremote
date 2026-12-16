@@ -1,6 +1,8 @@
 import { installApiCommands } from '@sremote/shared';
 import { FluentChainBase } from './base.js';
 
+const INTERNALS = Symbol.for('__sremote_internals__');
+
 /**
  * FluentInstance
  *
@@ -31,7 +33,7 @@ export class FluentInstance extends FluentChainBase {
    */
   get state() {
     const target = this.resolveTarget();
-    return this.client._resolveStatus(typeof target === 'string' ? target : null, this.options.key) || {};
+    return this.client[INTERNALS].resolveStatus(typeof target === 'string' ? target : null, this.options.key) || {};
   }
 
   /**
@@ -47,7 +49,7 @@ export class FluentInstance extends FluentChainBase {
     if (!t) return null;
 
     // Direct DOM element
-    if (typeof t === 'object' && t !== null && t.nodeType === 1) {
+    if (typeof t === 'object' && t?.nodeType === 1) {
       const existingId = t.getAttribute?.('data-sremote-id') || t.id;
       if (existingId) {
         this._resolvedInstanceId = existingId;
@@ -58,7 +60,7 @@ export class FluentInstance extends FluentChainBase {
 
     if (typeof t === 'string') {
       // 1. Check if it's already an active instanceId in AdapterDriver
-      if (this.client.adapterDriver?.has(t)) {
+      if (this.client[INTERNALS].adapterDriver?.has(t)) {
         this._resolvedInstanceId = t;
         return t;
       }
@@ -93,7 +95,7 @@ export class FluentInstance extends FluentChainBase {
    */
   async _exec(action, payload) {
     const target = this.resolveTarget();
-    const res = await this.client.execute(action, payload, { targetId: target, passkey: this.options.key || this.client.options.passkey });
+    const res = await this.client[INTERNALS].execute(action, payload, { targetId: target, passkey: this.options.key || this.client.options.passkey });
     if (!this._lenient && res && typeof res === 'object' && res.ok === false) {
       const code = res.error?.code || 'COMMAND_FAILED';
       const msg = res.error?.message || `[SRemote:Fluent] Command '${action}' failed with code '${code}'`;
@@ -122,8 +124,9 @@ export class FluentInstance extends FluentChainBase {
       },
       err => {
         if (this._lenient) {
-          if (this.client?.logger?.warn) {
-            this.client.logger.warn(`[sremote:lenient] Skipped failed action '${typeof actionOrFn === 'string' ? actionOrFn : 'fn'}':`, err);
+          const logger = this.client?.[INTERNALS]?.logger;
+          if (logger?.warn) {
+            logger.warn(`[sremote:lenient] Skipped failed action '${typeof actionOrFn === 'string' ? actionOrFn : 'fn'}':`, err);
           }
           return typeof actionOrFn === 'function' ? actionOrFn() : this._exec(actionOrFn, payload);
         }
@@ -135,15 +138,15 @@ export class FluentInstance extends FluentChainBase {
 
   // --- Pure Playback Methods (Generated from API_SPEC below, except custom fullscreen orchestration & async queries) ---
   fullscreen(enable = true) {
-    return this._enqueue(() => this.client._fullscreen(enable, this.resolveTarget() ?? this.target, this.options.key));
+    return this._enqueue(() => this.client[INTERNALS].fullscreen(enable, this.resolveTarget() ?? this.target, this.options.key));
   }
 
   requestFullscreen() {
-    return this._enqueue(() => this.client._requestFullscreen(this.resolveTarget() ?? this.target, this.options.key));
+    return this._enqueue(() => this.client[INTERNALS].requestFullscreen(this.resolveTarget() ?? this.target, this.options.key));
   }
 
   exitFullscreen() {
-    return this._enqueue(() => this.client._exitFullscreen(this.resolveTarget() ?? this.target, this.options.key));
+    return this._enqueue(() => this.client[INTERNALS].exitFullscreen(this.resolveTarget() ?? this.target, this.options.key));
   }
 
   // --- Scoped Inspection, RPC, CSS & Events ---
@@ -152,7 +155,7 @@ export class FluentInstance extends FluentChainBase {
   }
 
   isFullscreen() {
-    return this.client._isFullscreen(this.resolveTarget() ?? this.target, this.options.key);
+    return this.client[INTERNALS].isFullscreen(this.resolveTarget() ?? this.target, this.options.key);
   }
 
   bufferedRanges() {
@@ -171,7 +174,7 @@ export class FluentInstance extends FluentChainBase {
 
   capabilities() {
     const target = this.resolveTarget();
-    return this.client._resolveCapabilities(target, this.options.key);
+    return this.client[INTERNALS].resolveCapabilities(target, this.options.key);
   }
 
   async getQualities() {
@@ -184,35 +187,37 @@ export class FluentInstance extends FluentChainBase {
 
   async rpc(action, params = {}) {
     const target = this.resolveTarget();
-    return this.client.bridgeDriver.call(action, params, target, this.options.key || this.client.options.passkey);
+    return this.client[INTERNALS].bridgeDriver.call(action, params, target, this.options.key || this.client.options.passkey);
   }
 
   css(cssString) {
     return this._enqueue(() => {
       const target = this.resolveTarget();
       const key = this.options.key || this.client.options.passkey;
+      const { bridgeDriver } = this.client[INTERNALS];
       if (cssString === null || cssString === undefined) {
-        return this.client.bridgeDriver.call('removeIframeCSS', {}, target, key);
+        return bridgeDriver.call('removeIframeCSS', {}, target, key);
       }
-      return this.client.bridgeDriver.call('setIframeCSS', { css: String(cssString) }, target, key);
+      return bridgeDriver.call('setIframeCSS', { css: String(cssString) }, target, key);
     });
   }
 
   async getCss() {
     const target = this.resolveTarget();
-    return this.client.bridgeDriver.call('getIframeCSS', {}, target, this.options.key || this.client.options.passkey);
+    return this.client[INTERNALS].bridgeDriver.call('getIframeCSS', {}, target, this.options.key || this.client.options.passkey);
   }
 
   removeCss() {
     return this._enqueue(() => {
       const target = this.resolveTarget();
-      return this.client.bridgeDriver.call('removeIframeCSS', {}, target, this.options.key || this.client.options.passkey);
+      return this.client[INTERNALS].bridgeDriver.call('removeIframeCSS', {}, target, this.options.key || this.client.options.passkey);
     });
   }
 
   getIframe() {
-    if (this.client.bridgeDriver.isAvailable()) {
-      return this.client.bridgeDriver.getIframe(this.resolveTarget(), this.options.key || this.client.options.passkey);
+    const { bridgeDriver } = this.client[INTERNALS];
+    if (bridgeDriver.isAvailable()) {
+      return bridgeDriver.getIframe(this.resolveTarget(), this.options.key || this.client.options.passkey);
     }
     return null;
   }
@@ -220,15 +225,16 @@ export class FluentInstance extends FluentChainBase {
   destroy() {
     return this._enqueue(() => {
       const target = this.resolveTarget();
-      this.client.driverCache.invalidate(target);
-      if (this.client.adapterDriver) {
-        this.client.adapterDriver.unregister(target);
+      const { driverCache, adapterDriver, domDriver, bridgeDriver } = this.client[INTERNALS];
+      driverCache.invalidate(target);
+      if (adapterDriver) {
+        adapterDriver.unregister(target);
       }
-      if (this.client.domDriver) {
-        this.client.domDriver.instanceManager?.removeInstance?.(target, 'eager_destroy');
+      if (domDriver) {
+        domDriver.instanceManager?.removeInstance?.(target, 'eager_destroy');
       }
-      if (this.client.bridgeDriver.isAvailable()) {
-        return this.client.bridgeDriver.remove(target, this.options.key || this.client.options.passkey);
+      if (bridgeDriver.isAvailable()) {
+        return bridgeDriver.remove(target, this.options.key || this.client.options.passkey);
       }
       return true;
     });
@@ -244,7 +250,7 @@ export class FluentInstance extends FluentChainBase {
    * @returns {this}
    */
   tag(tagName) {
-    this.client.instances._tag(this.target ?? this.resolveTarget(), tagName, this.options.key);
+    this.client[INTERNALS].tag(this.target ?? this.resolveTarget(), tagName, this.options.key);
     return this;
   }
 
@@ -254,7 +260,7 @@ export class FluentInstance extends FluentChainBase {
    * @returns {this}
    */
   untag(tagName) {
-    this.client.instances._untag(tagName, this.target ?? this.resolveTarget(), this.options.key);
+    this.client[INTERNALS].untag(tagName, this.target ?? this.resolveTarget(), this.options.key);
     return this;
   }
 

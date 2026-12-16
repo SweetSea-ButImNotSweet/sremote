@@ -2,6 +2,8 @@ import { installApiCommands } from '@sremote/shared';
 import { FluentChainBase } from './base.js';
 import { FluentInstance } from './instance.js';
 
+const INTERNALS = Symbol.for('__sremote_internals__');
+
 /**
  * FluentGroupInstance
  *
@@ -34,8 +36,9 @@ export class FluentGroupInstance extends FluentChainBase {
 
     // 1. If no selector is provided: target all active registered adapter instances
     if (!s) {
-      if (this.client.adapterDriver?.adaptersMap) {
-        for (const id of this.client.adapterDriver.adaptersMap.keys()) {
+      const adapterDriver = this.client[INTERNALS]?.adapterDriver;
+      if (adapterDriver?.adaptersMap) {
+        for (const id of adapterDriver.adaptersMap.keys()) {
           instances.push(new FluentInstance(this.client, id, this.options));
         }
       }

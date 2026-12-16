@@ -62,14 +62,16 @@ async function runTests() {
     capabilities() {
       return { canPlay: true, canPause: true };
     },
-    play(id) {
-      if (id === 'not_found') {
+    execute(action, payload, ctx) {
+      const id = ctx?.targetId ?? null;
+      if (action === 'play' && id === 'not_found') {
         return Promise.resolve({ ok: false, data: null, error: { code: 'INSTANCE_NOT_FOUND', message: 'Instance not found' } });
       }
-      return Promise.resolve({ ok: true, data: true, error: null, instanceId: id, action: 'play' });
-    },
-    pause(id) {
-      return Promise.resolve({ ok: true, data: true, error: null, instanceId: id, action: 'pause' });
+      if (action === 'bindMetadata') {
+        metaBound = { meta: payload, id, key: ctx?.passkey ?? null };
+        return Promise.resolve({ ok: true, data: true, error: null });
+      }
+      return Promise.resolve({ ok: true, data: true, error: null, instanceId: id, action });
     },
     on(_event, _handler) {
       return () => {};
@@ -90,10 +92,11 @@ async function runTests() {
   // ----------------------------------------------------
   console.log('\nTest 2: Fluent Chaining Fail-Fast vs Lenient');
 
+  let metaBound = null;
   let errorThrown = false;
   try {
-    // Calling instance with 'not_found' should fail-fast by default
-    await client.instance('not_found').play();
+    // Calling select with 'not_found' should fail-fast by default
+    await client.select('not_found').play();
   } catch (err) {
     console.log('Caught error:', err);
     errorThrown = true;
@@ -104,7 +107,7 @@ async function runTests() {
   // Lenient mode should swallow the error without throwing
   let lenientSuccess = false;
   try {
-    await client.instance('not_found').lenient().play();
+    await client.select('not_found').lenient().play();
     lenientSuccess = true;
   } catch {
     lenientSuccess = false;
@@ -126,11 +129,11 @@ async function runTests() {
   };
   globalThis._mockElements.set('#my-video-frame', mockIframe);
 
-  const instanceFromSelector = client.instance('#my-video-frame');
+  const instanceFromSelector = client.select('#my-video-frame');
   const resolvedTarget = instanceFromSelector.resolveTarget();
   assert(resolvedTarget === 'custom-assigned-id', `Selector resolved element custom ID: ${resolvedTarget}`);
 
-  const directElementInstance = client.instance(mockIframe);
+  const directElementInstance = client.select(mockIframe);
   const resolvedDirect = directElementInstance.resolveTarget();
   assert(resolvedDirect === 'custom-assigned-id', `Direct HTMLIFrameElement resolved target: ${resolvedDirect}`);
 
@@ -155,27 +158,32 @@ async function runTests() {
   console.log('\nTest 5: Auto-Queue Command Buffer Execution');
   const delayedClient = new SRemoteClient({ debug: false, timeout: 3000 });
   // Call command before ready via fluent select()
+  const delayedInternals = delayedClient[Symbol.for('__sremote_internals__')];
   const queuedPlayPromise = delayedClient.select().play();
   await Promise.resolve();
-  assert(delayedClient._commandQueue.length === 1, 'Command successfully enqueued in Auto-Queue buffer');
+  assert(delayedInternals.commandQueue.length === 1, 'Command successfully enqueued in Auto-Queue buffer');
 
   // Trigger ready, which should flush command buffer
   await delayedClient.ready();
   await queuedPlayPromise;
-  assert(delayedClient._commandQueue.length === 0, 'Queued command executed seamlessly upon connection readiness');
+  assert(delayedInternals.commandQueue.length === 0, 'Queued command executed seamlessly upon connection readiness');
 
   // ----------------------------------------------------
-  // TEST 6: 100% Fluent Surface (no root playback, fluent rpc/css/key/off/bindMetadata)
+  // TEST 6: 100% Fluent Surface & Internal Encapsulation
   // ----------------------------------------------------
-  console.log('\nTest 6: 100% Fluent Surface & Root Cleanup');
+  console.log('\nTest 6: 100% Fluent Surface & Internal Encapsulation');
   assert(client.play === undefined, 'Root SRemoteClient.play is removed');
   assert(client.status === undefined, 'Root SRemoteClient.status is removed');
   assert(client.css === undefined, 'Root SRemoteClient.css is removed');
   assert(client.rpc.call === undefined, 'Root SRemoteClient.rpc.call is removed');
+  assert(client.instance === undefined, 'Duplicate SRemoteClient.instance alias is removed');
+  assert(client.bridgeDriver === undefined, 'Internal bridgeDriver is encapsulated');
+  assert(client.fsm === undefined, 'Internal fsm is encapsulated');
+  assert(client.driverCache === undefined, 'Internal driverCache is encapsulated');
+  assert(client.execute === undefined, 'Internal execute() is encapsulated');
 
   let rpcCalled = null;
   let cssSet = null;
-  let metaBound = null;
   mockBridge.rpc = {
     call(action, params, id, key) {
       if (action === 'setIframeCSS') {
@@ -185,10 +193,6 @@ async function runTests() {
       rpcCalled = { action, params, id, key };
       return Promise.resolve({ ok: true, data: { custom: 42 }, error: null });
     },
-  };
-  mockBridge.bindMetadata = (meta, id, key) => {
-    metaBound = { meta, id, key };
-    return Promise.resolve({ ok: true, data: true, error: null });
   };
 
   const inst = client.select('inst_1').key('fluent_key');

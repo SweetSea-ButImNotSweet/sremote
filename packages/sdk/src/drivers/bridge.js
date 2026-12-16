@@ -1,42 +1,11 @@
 import { actions, ERROR_CODE, ensureActionResult, fail } from '@sremote/shared';
 import { isNativeSRemoteInstance } from '../guard.js';
 
-const BRIDGE_ACTION_ROUTES = Object.freeze({
-  play: { method: 'play', hasPayload: false, required: true },
-  pause: { method: 'pause', hasPayload: false, required: true },
-  toggle: { method: 'toggle', hasPayload: false, required: true },
-  stop: { method: 'stop', hasPayload: false, required: true },
-  seek: { method: 'seek', hasPayload: true, required: true },
-  seekTo: { method: 'seekTo', hasPayload: true, required: true },
-  seekToLive: { method: 'seekToLive', hasPayload: false, required: false, defaultVal: false },
-  volume: { method: 'volume', hasPayload: true, required: true },
-  mute: { method: 'mute', hasPayload: true, required: true },
-  speed: { method: 'speed', hasPayload: true, required: true },
-  pip: { method: 'pip', hasPayload: true, required: true },
-  enterPip: { method: 'pip', hasPayload: true, fixedPayload: true, required: true },
-  exitPip: { method: 'pip', hasPayload: true, fixedPayload: false, required: true },
-  fullscreen: { method: 'fullscreen', hasPayload: true, required: false, defaultVal: false },
-  enterFullscreen: { method: 'requestFullscreen', hasPayload: false, required: false, defaultVal: false },
-  exitFullscreen: { method: 'exitFullscreen', hasPayload: false, required: false, defaultVal: false },
-  load: { method: 'load', hasPayload: true, required: true },
-  quality: { method: 'quality', hasPayload: true, required: false, defaultVal: undefined },
-  getQualities: { method: 'getQualities', hasPayload: false, required: false, defaultVal: [] },
-  subtitle: { method: 'subtitle', hasPayload: true, required: false, defaultVal: undefined },
-  getSubtitles: { method: 'getSubtitles', hasPayload: false, required: false, defaultVal: [] },
-  shuffle: { method: 'shuffle', hasPayload: true, required: false, defaultVal: undefined },
-  repeat: { method: 'repeat', hasPayload: true, required: false, defaultVal: undefined },
-  next: { method: 'next', hasPayload: false, required: false, defaultVal: undefined },
-  previous: { method: 'previous', hasPayload: false, required: false, defaultVal: undefined },
-  swap: { method: 'swap', hasPayload: true, required: false, defaultVal: undefined },
-});
-
-// Boundary enforcement is delegated to @sremote/shared ensureActionResult()
-
 /**
  * BridgeDriver (Extensible Host Bridge)
  *
- * Connects the SDK to external high-privilege host environments.
- * Currently uses UserscriptTransport (window.sremote / window.SRemote / GM).
+ * Connects the SDK to external high-privilege host environments via a minimal internal bridge contract.
+ * Currently uses UserscriptTransport (Symbol.for('__sremote_native_driver__')).
  * Future-proofed for ElectronTransport and TauriTransport.
  */
 export class BridgeDriver {
@@ -51,7 +20,6 @@ export class BridgeDriver {
   }
 
   isAvailable() {
-    if (typeof window === 'undefined') return false;
     if (typeof globalThis !== 'undefined') {
       const nativeDriver = globalThis[Symbol.for('__sremote_native_driver__')];
       if (nativeDriver && isNativeSRemoteInstance(nativeDriver)) {
@@ -62,19 +30,10 @@ export class BridgeDriver {
         return true;
       }
     }
-    const api = window.SRemote;
-    // Do not treat wrapper itself as external bridge
-    if (api?.[Symbol.for('__sremote_source__')] === 'wrapper') {
-      return false;
-    }
-    return isNativeSRemoteInstance(api);
+    return false;
   }
 
   getApi(required = false) {
-    if (typeof window === 'undefined') {
-      if (required) throw new Error('[SRemote:BridgeDriver] External host bridge not detected');
-      return null;
-    }
     if (typeof globalThis !== 'undefined') {
       const nativeDriver = globalThis[Symbol.for('__sremote_native_driver__')];
       if (nativeDriver && isNativeSRemoteInstance(nativeDriver)) {
@@ -85,15 +44,10 @@ export class BridgeDriver {
         return internalBridge;
       }
     }
-    const api = window.SRemote || null;
-    if (api?.[Symbol.for('__sremote_source__')] === 'wrapper') {
-      return null;
-    }
-    const nativeApi = isNativeSRemoteInstance(api) ? api : null;
-    if (required && !nativeApi) {
+    if (required) {
       throw new Error('[SRemote:BridgeDriver] External host bridge not detected');
     }
-    return nativeApi;
+    return null;
   }
 
   _resolveMethod(api, methodPath) {
@@ -140,20 +94,9 @@ export class BridgeDriver {
     const instanceId = context?.targetId ?? null;
     const passkey = this.getPasskey(context?.passkey);
     const canonical = actions.resolve(actionName) || String(actionName || '');
-    const route = BRIDGE_ACTION_ROUTES[canonical];
 
     try {
-      let rawResult;
-      if (!route) {
-        rawResult = await this._callOptional(canonical, undefined, payload, instanceId, passkey);
-      } else if (route.hasPayload) {
-        const arg = 'fixedPayload' in route ? route.fixedPayload : payload;
-        rawResult = route.required
-          ? await this._callRequired(route.method, arg, instanceId, passkey)
-          : await this._callOptional(route.method, route.defaultVal, arg, instanceId, passkey);
-      } else {
-        rawResult = route.required ? await this._callRequired(route.method, instanceId, passkey) : await this._callOptional(route.method, route.defaultVal, instanceId, passkey);
-      }
+      const rawResult = await this._callRequired('execute', canonical, payload, { targetId: instanceId, passkey });
 
       return ensureActionResult(
         rawResult,

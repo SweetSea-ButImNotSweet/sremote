@@ -5,17 +5,10 @@ import { createInstancesHandlers } from './handlers/instances.js';
 import { createLifecycleHandlers } from './handlers/lifecycle.js';
 import { createRpcHandlers } from './handlers/rpc.js';
 
-const BRIDGE_ZERO_ARG_COMMANDS = ['play', 'pause', 'toggle', 'stop', 'seekToLive', 'next', 'previous'];
-const BRIDGE_VALUE_COMMANDS = ['seek', 'seekTo', 'volume', 'mute', 'speed', 'quality', 'subtitle', 'shuffle', 'repeat', 'load', 'swap'];
-
 export function createExportedApi({ instanceManager, dispatchCommand, validateDomainAccess, topMediaTracker = null, transportManager = null, onHelloInitiated = null }) {
-  // 1. Initialize Domain Handlers
   const instancesHandlers = createInstancesHandlers({ instanceManager, transportManager, validateDomainAccess, logger });
-
   const rpcHandlers = createRpcHandlers({ instanceManager, validateDomainAccess, getIframeElement: instancesHandlers.getIframeElement, logger, NS });
-
   const cssHandlers = createCssHandlers({ rpcCall: rpcHandlers.rpcCall });
-
   const lifecycleHandlers = createLifecycleHandlers({ instanceManager, validateDomainAccess, dispatchCommand, topMediaTracker, transportManager, logger, NS });
 
   const helloWithInitiateTracking = (...args) => {
@@ -25,44 +18,15 @@ export function createExportedApi({ instanceManager, dispatchCommand, validateDo
     return lifecycleHandlers.broadcastHello(...args);
   };
 
-  // 2. Build Internal Bridge Object directly (no buildSRemoteApi)
-  const bridgeCommands = {};
-  for (const action of BRIDGE_ZERO_ARG_COMMANDS) {
-    bridgeCommands[action] = (targetOrId, key) => dispatchCommand(action, undefined, targetOrId, key);
-  }
-  for (const action of BRIDGE_VALUE_COMMANDS) {
-    bridgeCommands[action] = (val, targetOrId, key) => dispatchCommand(action, val, targetOrId, key);
-  }
-
   let exportedApi;
 
   exportedApi = Object.freeze({
-    ...bridgeCommands,
-    requestFullscreen: (targetOrId, key) => dispatchCommand('enterFullscreen', undefined, targetOrId, key),
-    exitFullscreen: (targetOrId, key) => dispatchCommand('exitFullscreen', undefined, targetOrId, key),
-    pip: (enable, targetOrId, key) => {
-      const _instanceId = typeof enable === 'string' ? enable : targetOrId;
-      const _enabled = typeof enable === 'boolean' ? enable : undefined;
-      return dispatchCommand(_enabled === true ? 'enterPip' : _enabled === false ? 'exitPip' : 'pip', undefined, _instanceId, key);
-    },
-    fullscreen: (enable, targetOrId, key) => {
-      const _instanceId = typeof enable === 'string' ? enable : targetOrId;
-      const _enabled = typeof enable === 'boolean' ? enable : undefined;
-      return dispatchCommand(_enabled === true ? 'enterFullscreen' : _enabled === false ? 'exitFullscreen' : 'fullscreen', _enabled, _instanceId, key);
-    },
+    execute: (action, payload, ctx = {}) => dispatchCommand(action, payload, ctx?.targetId ?? null, ctx?.passkey ?? null),
     status: instancesHandlers.getStatus,
     capabilities: instancesHandlers.getCapabilities,
-    getQualities: instancesHandlers.getQualities,
-    getSubtitles: instancesHandlers.getSubtitles,
-    isLive: instancesHandlers.isLive,
-    isFullscreen: instancesHandlers.isFullscreen,
-    bufferedRanges: instancesHandlers.bufferedRanges,
-    seekableRanges: instancesHandlers.seekableRanges,
 
     instances: Object.freeze({
       list: instancesHandlers.listInstances,
-      get: instancesHandlers.getStatus,
-      capabilities: instancesHandlers.getCapabilities,
       getIframe: instancesHandlers.getIframeElement,
       tag: instancesHandlers.tagInstance,
       untag: instancesHandlers.untagInstance,
@@ -107,7 +71,7 @@ export function createExportedApi({ instanceManager, dispatchCommand, validateDo
     },
   });
 
-  // Register Native Driver to internal Symbols for 100% collision-free SDK discovery
+  // Register Native Driver to internal Symbols for collision-free SDK discovery (no window.SRemote exposure)
   const targetWin = typeof unsafeWindow !== 'undefined' ? unsafeWindow : pageWindow;
   try {
     if (targetWin) {

@@ -284,85 +284,6 @@ export interface SRemoteRpcNamespace {
 }
 
 /**
- * Base abstract strategy driver for SRemote client operations.
- */
-export declare abstract class BaseDriver {
-  options: Record<string, any>;
-  constructor(options?: Record<string, any>);
-  getPasskey(key?: string | null): string | null;
-
-  play(target?: string | HTMLElement, key?: string): Promise<SRemoteActionResult<boolean>>;
-  pause(target?: string | HTMLElement, key?: string): Promise<SRemoteActionResult<boolean>>;
-  toggle(target?: string | HTMLElement, key?: string): Promise<SRemoteActionResult<boolean>>;
-  stop(target?: string | HTMLElement, key?: string): Promise<SRemoteActionResult<boolean>>;
-  seek(offset: number, target?: string | HTMLElement, key?: string): Promise<SRemoteActionResult<boolean>>;
-  seekTo(time: number, target?: string | HTMLElement, key?: string): Promise<SRemoteActionResult<boolean>>;
-  volume(vol: number, target?: string | HTMLElement, key?: string): Promise<SRemoteActionResult<boolean>>;
-  mute(muted?: boolean, target?: string | HTMLElement, key?: string): Promise<SRemoteActionResult<boolean>>;
-  speed(rate: number, target?: string | HTMLElement, key?: string): Promise<SRemoteActionResult<boolean>>;
-  pip(enable?: boolean, target?: string | HTMLElement, key?: string): Promise<SRemoteActionResult<boolean>>;
-  load(source: any, target?: string | HTMLElement, key?: string): Promise<SRemoteActionResult<boolean>>;
-  quality(level: string | number, target?: string | HTMLElement, key?: string): Promise<SRemoteActionResult<boolean>>;
-  getQualities(target?: string | HTMLElement, key?: string): Promise<SRemoteActionResult<QualityDTO[] | string[]>>;
-  subtitle(track: string | null, target?: string | HTMLElement, key?: string): Promise<SRemoteActionResult<boolean>>;
-  getSubtitles(target?: string | HTMLElement, key?: string): Promise<SRemoteActionResult<SubtitleDTO[]>>;
-  shuffle(enable?: boolean, target?: string | HTMLElement, key?: string): Promise<SRemoteActionResult<boolean>>;
-  repeat(mode?: 'off' | 'all' | 'one' | boolean, target?: string | HTMLElement, key?: string): Promise<SRemoteActionResult<boolean>>;
-  next(target?: string | HTMLElement, key?: string): Promise<SRemoteActionResult<boolean>>;
-  previous(target?: string | HTMLElement, key?: string): Promise<SRemoteActionResult<boolean>>;
-
-  useAdapter(adapter: SRemoteCustomAdapter, instanceId?: string, key?: string): string | null;
-  removeAdapter(instanceId: string, key?: string): boolean;
-  getCustomAdapter(instanceId?: string, key?: string): SRemoteCustomAdapter | null;
-
-  on(event: string, handler: (data: any) => void, keyOrOptions?: string | SRemoteSubscribeOptions | null): () => void;
-  off(event: string, handler?: (data: any) => void): void;
-}
-
-/**
- * Driver interfacing with the cross-domain host environment (userscript / electron / tauri).
- */
-export declare class BridgeDriver extends BaseDriver {
-  constructor(options?: SRemoteClientOptions);
-  isAvailable(): boolean;
-  getApi(required?: boolean): any;
-  call<T = any>(action: string, params?: any, instanceId?: string, key?: string): Promise<SRemoteActionResult<T>>;
-  postWindowMessage(message: any, targetOrigin?: string, instanceId?: string | null, from?: string, key?: string | null): boolean;
-  getIframe(target?: string | HTMLElement, key?: string): HTMLIFrameElement | null;
-  list(key?: string): SRemoteInstanceInfo[];
-  status(target?: string | HTMLElement, key?: string): SRemoteMediaState | null;
-  capabilities(target?: string | HTMLElement, key?: string): SRemoteCapabilities | null;
-  tag(target: string | HTMLElement, tagName: string, key?: string): boolean;
-  untag(tagName: string, target?: string | HTMLElement | null, key?: string): boolean;
-  getByTag(tagName: string, key?: string): SRemoteInstanceInfo[];
-  bindMetadata(meta: any, target?: string | HTMLElement, key?: string): void;
-  query(key?: string): SRemoteInstanceInfo[];
-  [key: string]: any;
-}
-
-/**
- * Driver operating via direct DOM access and local media tracking (same-origin fallback).
- */
-export declare class DomDriver extends BaseDriver {
-  adaptersMap: Map<string, SRemoteCustomAdapter>;
-  eventListeners: Map<string, Set<(data: any) => void>>;
-  trackedMediaElements: WeakSet<Element>;
-
-  constructor(options?: SRemoteClientOptions);
-  initDomAutoTracking(): void;
-  trackMediaElement(mediaEl: HTMLMediaElement): void;
-  startAdapterStatePolling(instanceId: string, adapter: SRemoteCustomAdapter): void;
-  stopAdapterStatePolling(instanceId: string): void;
-  resolveMediaElement(target: any): HTMLMediaElement | null;
-  tag(target: any, tagName: string): boolean;
-  untag(tagName: string, target?: any): boolean;
-  getByTag(tagName: string): SRemoteInstanceInfo[];
-  list(): SRemoteInstanceInfo[];
-  emit(event: string, payload?: any): void;
-  [key: string]: any;
-}
-
-/**
  * SRemote Client SDK - Unified cross-domain iframe media controller and abstraction layer.
  */
 export class SRemoteClient {
@@ -374,9 +295,9 @@ export class SRemoteClient {
   mode: SRemoteClientMode;
 
   /**
-   * Active driver instance (UserscriptDriver or DomDriver).
+   * Runtime log verbosity level.
    */
-  readonly activeDriver: BaseDriver | null;
+  logLevel: number;
 
   /**
    * Check if the cross-domain SRemote userscript is active and connected on the page.
@@ -388,34 +309,15 @@ export class SRemoteClient {
    */
   ready(): Promise<this>;
 
-  /**
-   * Synchronize registered parent adapters into the userscript environment.
-   */
-  syncAdaptersToUserscript(): void;
-
   // --- Sub-Namespaces ---
   instances: SRemoteInstancesNamespace;
   adapters: SRemoteAdaptersNamespace;
   rpc: SRemoteRpcNamespace;
 
   /**
-   * Unified Driver Execution Pipeline
-   */
-  execute<T = any>(
-    actionName: string,
-    payload?: any,
-    context?: { targetId?: string | HTMLElement | null; passkey?: string | null; [key: string]: any },
-  ): Promise<SRemoteActionResult<T>>;
-
-  /**
    * Scopes a specific iframe, media element or instance for fluent chaining.
    */
   select(target?: string | HTMLElement | null, options?: { key?: string | null }): SRemoteFluentInstance;
-
-  /**
-   * Alias for select()
-   */
-  instance(target?: string | HTMLElement | null, options?: { key?: string | null }): SRemoteFluentInstance;
 
   /**
    * Scopes multiple iframes, media elements or broadcasts across all instances for fluent chaining.
@@ -578,22 +480,3 @@ export declare function createSRemote(options?: SRemoteClientOptions): SRemoteCl
 
 export declare const sremote: SRemoteClient & SRemoteCallable;
 export default sremote;
-
-export declare class AdapterDriver {
-  constructor(options?: any);
-  adaptersMap: Map<string, any>;
-  has(instanceId: string): boolean;
-  list(): SRemoteInstanceInfo[];
-  get(instanceId?: string): SRemoteCustomAdapter | null;
-  register(rawAdapter: SRemoteCustomAdapter, customInstanceId?: string | null): string | null;
-  unregister(instanceId?: string): boolean;
-  isAvailable(): boolean;
-  [key: string]: any;
-}
-
-export declare class MediaSessionDriver {
-  constructor(options?: any);
-  isAvailable(): boolean;
-  isEligible(): boolean;
-  [key: string]: any;
-}
