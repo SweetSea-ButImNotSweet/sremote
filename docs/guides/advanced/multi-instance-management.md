@@ -49,18 +49,23 @@ sremote.on('play', ({ instanceId }) => {
 
 ## 3. Declarative Tagging via `data-sremote-tag`
 
-By default, players receive generated instance IDs (e.g. `sv_youtube_1a2b3c`). For cleaner application architecture and tests, assign permanent semantic identifiers directly to DOM selectors:
+By default, players receive generated instance IDs (e.g. `sv_youtube_1a2b3c`). For cleaner application architecture and tests, attach semantic tags directly in HTML or via `sremote.instances.tag()`:
+
+```html
+<iframe src="..." data-sremote-tag="hero-player featured"></iframe>
+<audio src="..." data-sremote-tag="podcast-player"></audio>
+```
 
 ```javascript
-// Map DOM selectors to clean, descriptive instance aliases:
-sremote.instances.assign('#video-header', 'hero-player');
-sremote.instances.assign('#sidebar-podcast', 'podcast-player');
+// Or tag dynamically via JavaScript:
+sremote.instances.tag('#video-header', 'hero-player');
+sremote.instances.tag('#sidebar-podcast', 'podcast-player');
 
-// SRemote 4.0: Target directly via Fluent Selector or assigned ID:
+// Target directly via tag or CSS selector:
 await sremote('hero-player').play();
 await sremote('podcast-player').volume(0.5);
 
-// Or target directly via DOM selector & method chaining:
+// Or chain directly with a DOM selector:
 await sremote('#video-header').play().seek(10);
 ```
 
@@ -112,7 +117,7 @@ const allStates = sremote.all().state; // Array of SRemoteMediaState[]
 | Paradigm | Signature | When to Use? |
 | :--- | :--- | :--- |
 | **Scoped** | `sremote('#player-1').play()` | Precise control of a single targeted player. |
-| **Exclusive** | `sremote.instances.exclusive('auto')` | Prevents audio overlap: playing A automatically pauses B, C. |
+| **Exclusive (Event-driven)** | `sremote.on('play', ...)` | Prevents audio overlap: playing A pauses other active instances. |
 | **Broadcasting** | `sremote.all('.videos').pause()` | Batch actions executed across multiple players in one fluent call. |
 
 ---

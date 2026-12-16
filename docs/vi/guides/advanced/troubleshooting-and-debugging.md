@@ -1,58 +1,82 @@
 # Chẩn đoán & Xử lý sự cố (Troubleshooting & Debugging)
 
-Tài liệu này tổng hợp các kỹ thuật kiểm thử, công cụ tự chẩn đoán và hướng dẫn xử lý các vấn đề phổ biến nhất trong quá trình phát triển với SRemote.
+Tài liệu này tổng hợp các kỹ thuật kiểm thử, cấu hình log runtime, cách đọc `ActionResult` và hướng dẫn xử lý các vấn đề phổ biến nhất khi tích hợp SRemote v5.
 
 ---
 
-## 1. Bộ công cụ tự chẩn đoán (`sremote.debug`)
+## 1. Công cụ chẩn đoán Runtime (`sremote.logLevel` & `ActionResult`)
 
-SRemote tích hợp sẵn một namespace **`sremote.debug`** cho phép bạn kiểm tra nhanh toàn bộ hệ thống ngay trong DevTools Console:
+SRemote v5 cung cấp cơ chế chẩn đoán gọn nhẹ thông qua `sremote.logLevel`, `sremote.instances` và chuẩn kết quả `ActionResult<T>`:
 
 ```javascript
 import { sremote } from '@sremote/sdk';
 
-// 1. Quét nhanh toàn bộ iframe và trạng thái media trên trang:
-const activeIframes = sremote.debug.scan();
-console.table(activeIframes);
+// 1. Bật log chi tiết (0 = tắt, 1 = error, 2 = warn, 3 = info, 4 = debug):
+sremote.logLevel = 4;
 
-// 2. Xuất toàn bộ trạng thái handshake, adapter và instance ra console:
-sremote.debug.dump();
+// 2. Kiểm tra danh sách instance đang kết nối và trạng thái media hiện tại:
+const activeInstances = sremote.instances.list();
+console.table(activeInstances);
+
+// 3. Kiểm tra trạng thái hoặc tag của một target cụ thể:
+console.log(sremote.instances.get('hero')?.state);
+console.log(sremote.instances.getByTag('feed'));
+
+// 4. Kiểm tra kết quả ActionResult trả về từ các lệnh:
+const res = await sremote.play();
+if (!res.ok) {
+  console.warn(`[${res.error.code}] ${res.error.message}`);
+}
 ```
+
+> [!TIP]
+> Bạn cũng có thể lắng nghe toàn bộ sự kiện lifecycle và media đã được chuẩn hóa bằng `sremote.on('*', (eventName, payload) => console.log(eventName, payload))`.
 
 ---
 
 ## 2. Các sự cố phổ biến & Cách xử lý
 
-### Sự cố 1: Lỗi chính sách Autoplay (`NotAllowedError`)
-- **Hiện tượng**: Gọi `sremote.play()` bị từ chối với lỗi: `NotAllowedError: play() failed because the user didn't interact with the document first`.
+### Sự cố 1: Lỗi chính sách Autoplay (`NOT_ALLOWED_ERROR`)
+- **Hiện tượng**: Gọi `sremote.play()` trả về `{ ok: false, error: { code: 'NOT_ALLOWED_ERROR', message: '...' } }` (hoặc ném lỗi nếu dùng chuỗi `FluentInstance` ở chế độ strict).
 - **Nguyên nhân**: Trình duyệt hiện đại (Chrome, Edge, Safari, Firefox) cấm phát âm thanh tự động nếu người dùng chưa có ít nhất 1 tương tác (click/tap) trên trang.
 - **Cách khắc phục**:
   1. Đảm bảo thẻ `<iframe>` đã có quyền `allow="autoplay"`.
-  2. Không gọi `sremote.play()` ngay trong sự kiện nạp trang. Hãy gắn lệnh `play()` vào một nút bấm trên giao diện để người dùng chủ động kích hoạt.
+  2. Không gọi `sremote.play()` ngay khi nạp trang. Hãy gắn lệnh `play()` vào nút bấm do người dùng kích hoạt, hoặc phát ở chế độ tắt tiếng (`await sremote('#player').mute(true).play()`).
 
 ### Sự cố 2: Iframe không phản hồi sau khi gọi `hello()`
-- **Hiện tượng**: Không nhận được sự kiện `accept`.
+- **Hiện tượng**: Không nhận được sự kiện `accept` và lệnh trả về lỗi `TIMEOUT` hoặc `DISCONNECTED`.
 - **Nguyên nhân**:
   1. Nếu là Iframe khác domain: Người dùng chưa cài Userscript hoặc script chưa bật quyền chạy trên domain của iframe.
   2. Thẻ `<iframe>` bị chặn bởi thuộc tính `sandbox` thiếu cờ `allow-scripts` hoặc `allow-same-origin`.
   3. Gọi `hello()` quá sớm khi iframe chưa kịp tải xong HTML.
-- **Cách khắc phục**: Gọi `sremote.hello()` bên trong sự kiện `iframe.onload` hoặc `DOMContentLoaded`.
+- **Cách khắc phục**: Gọi `sremote.hello()` bên trong sự kiện `iframe.onload` hoặc `DOMContentLoaded`, đồng thời kiểm tra `sremote.mode` (`'userscript'`, `'dom-direct'`, hoặc `'unsupported'`).
 
-### Sự cố 3: Lỗi `MISSING_MEDIA_SOURCE`
-- **Hiện tượng**: Console trả về mã lỗi `{ error: 'MISSING_MEDIA_SOURCE' }`.
-- **Nguyên nhân**: Trình phát trong iframe tạo sẵn thẻ `<video>` rỗng và chỉ nạp thuộc tính `src` sau khi người dùng bấm vào player lần đầu tiên.
-- **Cách khắc phục**: Hướng dẫn người dùng click vào iframe một lần để kích hoạt nạp media, hoặc dùng `@sremote/ready2use` để tự động hóa toàn bộ việc tải tài nguyên.
+### Sự cố 3: Lỗi `NO_MEDIA_FOUND`
+- **Hiện tượng**: Lệnh trả về `{ ok: false, error: { code: 'NO_MEDIA_FOUND', message: '...' } }`.
+- **Nguyên nhân**: Trình phát trong iframe tạo sẵn thẻ `<video>` rỗng và chỉ nạp `src` sau khi người dùng bấm vào player lần đầu tiên, hoặc chưa có thẻ `<video>`/`<audio>` nào được gắn vào DOM.
+- **Cách khắc phục**: Hướng dẫn người dùng click vào iframe một lần để kích hoạt nạp media, hoặc dùng `@sremote/ready2use` để tự động hóa việc khởi tạo nguồn phát.
 
 ---
 
-## 3. Bảng tra cứu mã lỗi chuẩn (Error Codes Reference)
+## 3. Bảng tra cứu mã lỗi chuẩn (`ERROR_CODE`)
+
+Mọi lệnh trên `SRemoteClient` và `rpc.call()` đều trả về `ActionResult<T>` (`{ ok, data, error }`). Khi `ok` là `false`, `error.code` sẽ thuộc bộ hằng số `ERROR_CODE` được export từ `@sremote/sdk` và `@sremote/shared/public`:
 
 | Mã lỗi | Ý nghĩa | Hướng xử lý |
 | :--- | :--- | :--- |
-| `NOT_FOUND` / `INSTANCE_NOT_FOUND` | Không tìm thấy media instance tương ứng với ID | Kiểm tra lại `instanceId` hoặc gọi lại `hello()` để quét lại |
-| `HANDSHAKE_TIMEOUT` / `TIMEOUT` | Iframe không phản hồi tín hiệu bắt tay | Kiểm tra lại Userscript và trạng thái nạp của iframe |
-| `SECURITY_RESTRICTED` | Bị trình duyệt chặn quyền phát hoặc CORS | Bổ sung các quyền `autoplay; encrypted-media` vào thuộc tính `allow` |
-| `ADAPTER_NOT_FOUND` | Tên adapter yêu cầu chưa được đăng ký | Đăng ký adapter qua `sremote.adapters.register()` |
+| `INVALID_ARGUMENT` | Tham số đầu vào không hợp lệ theo `ACTION_REGISTRY` | Kiểm tra kiểu dữ liệu và giới hạn tham số trong tài liệu API |
+| `UNKNOWN_ACTION` | Tên action chưa được đăng ký trong `ACTION_REGISTRY` | Kiểm tra lại tên action hoặc alias |
+| `UNSUPPORTED_ACTION` | Player/adapter mục tiêu không hỗ trợ hành động này | Kiểm tra `sremote.capabilities()` trước khi gọi |
+| `NO_MEDIA_FOUND` | Không tìm thấy thẻ `<video>`/`<audio>` hoặc nguồn phát | Đợi media mount hoặc dùng `@sremote/ready2use` |
+| `NOT_ALLOWED_ERROR` | Bị trình duyệt chặn quyền Autoplay hoặc quyền hệ thống | Thêm `allow="autoplay"` và gọi từ thao tác người dùng |
+| `METHOD_NOT_FOUND` | Không tìm thấy hàm RPC tương ứng trong iframe | Kiểm tra lại tên action truyền vào `sremote.rpc.call()` |
+| `RPC_ERROR` | Hàm RPC phía iframe gặp lỗi khi thực thi | Kiểm tra `error.message` trả về từ handler |
+| `TIMEOUT` | Quá thời gian chờ bắt tay hoặc phản hồi lệnh | Kiểm tra Userscript, `sremote.mode` và tùy chọn `timeout` |
+| `DISCONNECTED` | Kênh truyền đã ngắt kết nối hoặc bị hủy | Khởi tạo lại kết nối qua `sremote.ready()` / `hello()` |
+| `AUTH_FAILED` | Sai passkey hoặc bị khóa xác thực domain | Truyền đúng `key` qua `sremote.lock(key)` hoặc tùy chọn target |
+| `INSTANCE_NOT_FOUND` | Không tìm thấy instance tương ứng với target/tag | Kiểm tra selector, `data-sremote-tag` hoặc `sremote.instances.list()` |
+| `WHERE_IS_INSTANCE_ID` | Không thể xác định target duy nhất khi có nhiều instance | Truyền rõ selector, tag, phần tử DOM hoặc `instanceId` |
+| `COMMAND_FAILED` | Lỗi thực thi chung ở tầng driver/adapter | Bật `sremote.logLevel = 4` để xem chi tiết nguyên nhân |
 
 ---
 

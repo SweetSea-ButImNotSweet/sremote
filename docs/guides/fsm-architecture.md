@@ -160,7 +160,7 @@ history = [
 | Current FSM State | Allowed Commands | Blocked / Buffered in Auto-Queue |
 | :--- | :--- | :--- |
 | **`DISCONNECTED` / `CONNECTING`** | `hello`, `scan`, `on`, `off` | Media commands: `play`, `pause`, `seek`, `volume`... *(Buffered up to 2s in Auto-Queue)* |
-| **`CONNECTED` + `NO_MEDIA`** | `list`, `capabilities`, `assign`, `css`, `note` | Playback commands: `play`, `pause`, `seek`, `volume`, `speed`... *(Rejects or awaits media mount)* |
+| **`CONNECTED` + `NO_MEDIA`** | `list`, `capabilities`, `tag`, `css`, `note` | Playback commands: `play`, `pause`, `seek`, `volume`, `speed`... *(Rejects or awaits media mount)* |
 | **`CONNECTED` + `READY`** | All commands, `play`, `seek`, `volume`, `speed`... | None |
 | **`CONNECTED` + `PLAYING`** | All commands, `pause`, `seek`, `volume`, `speed`... | None |
 | **`CONNECTED` + `PAUSED`** | All commands, `play`, `seek`, `volume`, `speed`... | None |

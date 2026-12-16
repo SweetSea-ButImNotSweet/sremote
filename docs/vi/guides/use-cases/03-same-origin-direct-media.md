@@ -53,25 +53,21 @@ sremote.on('timeupdate', ({ state }) => {
 
 ---
 
-## 3. Tự động liên kết nhiều thẻ Media với `instances.assign()`
+## 3. Quản lý nhiều thẻ Media bằng Tag & Selector
 
-Nếu trang của bạn có nhiều video (ví dụ: video bài giảng và video giải trí góc phải màn hình):
+Nếu trang của bạn có nhiều video (ví dụ: video bài giảng và video phụ góc phải màn hình):
 
 ```html
-<video id="lecture-video" src="/lecture.mp4"></video>
-<video id="pip-video" src="/companion.mp4"></video>
+<video id="lecture-video" src="/lecture.mp4" data-sremote-tag="lecture"></video>
+<video id="pip-video" src="/companion.mp4" data-sremote-tag="companion"></video>
 ```
 
-Bạn có thể gán nhãn cho từng video để điều khiển độc lập:
+Bạn có thể gắn tag khai báo hoặc nhắm trực tiếp qua CSS selector:
 
 ```javascript
 import { sremote } from '@sremote/sdk';
 
-// Gán selector với một ID dễ nhớ
-sremote.instances.assign('#lecture-video', 'lecture');
-sremote.instances.assign('#pip-video', 'companion');
-
-// Điều khiển chính xác từng video theo ID hoặc selector trực tiếp (SRemote 4.0):
+// Điều khiển trực tiếp theo tag đã gắn trong HTML:
 await sremote('lecture').play();
 await sremote('companion').pause();
 

@@ -49,14 +49,19 @@ sremote.on('play', ({ instanceId }) => {
 
 ## 3. Gắn Tag khai báo qua `data-sremote-tag`
 
-Mặc định, các instance sẽ được cấp mã định danh ngẫu nhiên (ví dụ `sv_youtube_1a2b3c`). Để code dễ đọc và bảo trì, bạn có thể gán nhãn cố định cho phần tử DOM:
+Mặc định, các instance sẽ được cấp mã định danh ngẫu nhiên (ví dụ `sv_youtube_1a2b3c`). Để code dễ đọc và bảo trì, bạn có thể gắn tag trực tiếp trong HTML hoặc qua `sremote.instances.tag()`:
+
+```html
+<iframe src="..." data-sremote-tag="hero-player featured"></iframe>
+<audio src="..." data-sremote-tag="podcast-player"></audio>
+```
 
 ```javascript
-// Gán phần tử DOM với một tên định danh dễ nhớ:
-sremote.instances.assign('#video-header', 'hero-player');
-sremote.instances.assign('#sidebar-podcast', 'podcast-player');
+// Hoặc gắn tag động bằng JavaScript:
+sremote.instances.tag('#video-header', 'hero-player');
+sremote.instances.tag('#sidebar-podcast', 'podcast-player');
 
-// SRemote 4.0: Điều khiển trực tiếp bằng Fluent Selector hoặc ID gán nhãn:
+// Điều khiển trực tiếp bằng tag hoặc CSS selector:
 await sremote('hero-player').play();
 await sremote('podcast-player').volume(0.5);
 
@@ -112,7 +117,7 @@ const allStates = sremote.all().state; // Mảng SRemoteMediaState[]
 | Mô hình | Cú pháp | Khi nào nên dùng? |
 | :--- | :--- | :--- |
 | **Đích danh (Scoped)** | `sremote('#player-1').play()` | Điều khiển chính xác một player cụ thể. |
-| **Độc quyền (Exclusive)** | `sremote.instances.exclusive('auto')` | Tránh chồng chéo âm thanh: phát A thì tự động dừng B, C. |
+| **Độc quyền (Event-driven)** | `sremote.on('play', ...)` | Tránh chồng chéo âm thanh: phát A thì tự động dừng các player khác. |
 | **Phát sóng (Broadcasting)** | `sremote.all('.videos').pause()` | Tác động đồng loạt lên nhiều player trong 1 lệnh duy nhất. |
 
 ---

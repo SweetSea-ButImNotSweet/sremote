@@ -2,6 +2,9 @@
 
 Tất cả các hàm được cung cấp qua đối tượng toàn cục `window.sremote` (hoặc instance client từ `@sremote/sdk`).
 
+> [!NOTE]
+> **Chuẩn kết quả v5.0.0**: Mọi lệnh playback bất đồng bộ trên `SRemoteClient` và `rpc.call()` đều trả về `ActionResult<T>` (`{ ok, data, error }`). Xem [Chẩn đoán & Xử lý sự cố](/vi/guides/advanced/troubleshooting-and-debugging) để tra cứu bảng mã lỗi `ERROR_CODE`.
+
 ---
 
 ## 0. Gói mở rộng: SRemote Ready2use (`@sremote/ready2use`)
@@ -28,8 +31,10 @@ Khởi tạo bắt tay kết nối, quản lý lắng nghe sự kiện, đồng 
 | Hàm API | Cú pháp | Mô tả |
 | :--- | :--- | :--- |
 | **Phát lệnh chào** | `hello(options?, target?)` | Phát tín hiệu bắt tay tìm kiếm các frame con trong trang |
-| **Lắng nghe sự kiện** | `on(event, handler, key?)` | Đăng ký lắng nghe sự kiện từ iframe/adapter (hỗ trợ `'*'`) |
+| **Lắng nghe sự kiện** | `on(event, handler, keyOrOptions?)` | Đăng ký lắng nghe sự kiện từ iframe/adapter (hỗ trợ `'*'`, `{ dialect, signal }`) |
 | **Hủy lắng nghe** | `off(event, handler)` | Hủy đăng ký listener |
+| **Event Dialect** | `eventDialect(dialect?)` | Đọc hoặc đổi dialect sự kiện (`'html5' \| 'sremote' \| 'vivid'`) |
+| **Mức Log** | `logLevel` | Đọc hoặc đặt mức chi tiết log runtime (`0` = tắt .. `4` = debug) |
 | **Khóa Session** | `lock(passkey?)` | Khóa bảo vệ phiên điều khiển của trang |
 | **Metadata** | `bindMetadata(meta, instanceId?, key?)` | Cập nhật thông tin bài hát / video (Title, Artist, Artwork...) |
 
@@ -57,6 +62,10 @@ Các hàm điều khiển phát nhanh tác động lên instance đang active (h
 | **Bài kế tiếp / Next** | `next(instanceId?, key?)` | Chuyển sang bài hát / video tiếp theo trong playlist |
 | **Bài trước / Previous** | `previous(instanceId?, key?)` | Quay lại bài hát / video trước đó |
 | **Picture-in-Picture** | `pip(enable?, instanceId?, key?)` | Bật / tắt hoặc toggle chế độ PiP |
+| **Toàn màn hình** | `fullscreen(enable?, targetOrId?)`<br>`requestFullscreen(targetOrId?)` / `exitFullscreen(targetOrId?)`<br>`isFullscreen(targetOrId?)` | Bật, tắt, đảo hoặc kiểm tra trạng thái toàn màn hình |
+| **Livestream** | `isLive(targetOrId?)`<br>`seekToLive(targetOrId?, key?)` | Kiểm tra luồng trực tiếp hoặc tua tới điểm live mới nhất |
+| **Vùng đệm & Tua** | `bufferedRanges(targetOrId?)`<br>`seekableRanges(targetOrId?)` | Đọc các khoảng thời gian đã đệm và có thể tua (`{ start, end }[]`) |
+| **Hoán đổi nguồn** | `swap(source, targetOrId?, key?)` | Hoán đổi nóng nguồn phát hoặc provider đang chạy |
 | **Trạng thái media** | `status(instanceId?, key?)` | Lấy state hiện tại của media instance |
 | **Tính năng hỗ trợ** | `capabilities(instanceId?, key?)` | Lấy danh sách capabilities/tính năng hỗ trợ của player hoặc adapter |
 

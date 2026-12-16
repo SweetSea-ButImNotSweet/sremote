@@ -1,76 +1,96 @@
-# Architecture Design Document: Micro-Kernel Protocol Envelope & BridgeDriver - Userscript Communication
+# Architecture Design Document: Micro-Kernel Protocol Envelope & BridgeDriver Communication
 
-> **Status:** Architecture Design Document (Approved)  
-> **Applies to:** `@sremote/sdk` (BridgeDriver), `@sremote/shared` (Protocol Envelope), `@sremote/userscript` (Parent Transport & Iframe Controller)  
-> **Objective:** Replace legacy string postMessages (`sremote:${action}`) with an immutable **Micro-Kernel Protocol Envelope** standard; eliminate recursive DOM scanning (`root.querySelectorAll('iframe')`); and unify two-way driver dispatch (Parent Host ⇄ Iframe Sandbox).
-
----
-
-## 1. Problem Statement
-
-Cross-context communication between **BridgeDriver** (SDK / Top Window), **Parent Userscript Transport**, and **Iframe Userscript Controller** historically exhibited three architectural bottlenecks:
-
-1. **Ad-hoc String Messaging**:
-   - Message packets relied on arbitrary string prefixes like `sremote:${action}` (e.g. `sremote:play`, `sremote:rpc_request`, `sremote:pong`).
-   - Arguments and payloads were scattered inconsistently across `data.value`, `data.params`, or `data.payload`.
-   - No standardized boundary separated handshakes, RPC requests, and natural media event streams.
-
-2. **Recursive DOM Scanning Blocking Main Thread (`findIframeElementBySource`)**:
-   - Upon receiving a window message from a source frame, Parent Transport recursively traversed `root.querySelectorAll('iframe')` to locate the source iframe DOM node.
-   - On complex pages with dozens of tracking or ad iframes, continuous DOM traversal triggered layout thrashing, frame drops, and cross-origin security warnings when accessing `contentDocument`.
-
-3. **Monolithic Iframe Command Dispatch**:
-   - Inside the iframe's `mediaPort.onmessage`, monolithic nested `if-else` blocks handled `rpc_request`, `ping`, `resendBlobObject`, and `bridge_post` before calling `executeControl`.
-   - Lacked FSM integration and the unified `driver.execute(action, payload, context)` contract shared by the SDK.
+> **Status:** Implemented in SRemote v5.0.0  
+> **Applies to:** `@sremote/sdk` (`BridgeDriver`), `@sremote/shared` (`protocol/envelope.js`, `protocol/result.js`), `@sremote/userscript` (Parent Transport & Iframe Controller)  
+> **Objective:** Replace legacy string postMessages (`sremote:${action}`) with an immutable **Micro-Kernel Protocol Envelope** (`PACKET_TYPE`), enforce strict **`ActionResult<T>`** payloads, eliminate recursive DOM scanning, and unify two-way driver dispatch.
 
 ---
 
-## 2. Communication Standard: Micro-Kernel Protocol Envelope
+## 1. Architectural Motivation
 
-All packets transmitted across `MessagePort` or `window.postMessage` are packaged into an **Immutable Protocol Envelope** defined at `@sremote/shared`:
+Cross-context communication between **BridgeDriver** (SDK / Top Window), **Parent Userscript Transport**, and **Iframe Userscript Controller** previously suffered from:
+
+1. **Ad-hoc String Messaging**: Flat `sremote:${action}` string prefixes (`sremote:play`, `sremote:rpc_request`) with inconsistent argument shapes (`data.value`, `data.params`, `data.payload`).
+2. **Recursive DOM Scanning (`querySelectorAll('iframe')`)**: Traversing all iframes on every incoming message caused layout thrashing and cross-origin warnings.
+3. **Inconsistent Success/Failure Payloads**: Mixed `{ success, result }` objects, booleans, and raw exceptions across drivers.
+
+In **v5.0.0**, all legacy v4.x wire shims (`sremote:*` packets and `{ success, result }` coercion) are completely removed.
+
+---
+
+## 2. Communication Standard: `PACKET_TYPE` & Immutable Envelope
+
+All packets transmitted across `MessagePort` or `window.postMessage` use the immutable envelope defined in `packages/shared/src/protocol/envelope.js`:
 
 ```typescript
 export interface SRemoteEnvelope<T = any> {
-  /** Unique Packet ID (UUID or NanoID) for request / response correlation */
+  /** Unique Packet ID (e.g. pkt_<timestamp36>_<counter36>) for request/response correlation */
   id: string;
 
-  /** Packet classification */
-  type: 'HANDSHAKE' | 'RPC_REQ' | 'RPC_RES' | 'EVENT' | 'HEARTBEAT';
+  /** Canonical PACKET_TYPE member */
+  type:
+    | 'RPC_REQUEST'
+    | 'RPC_RESPONSE'
+    | 'COMMAND'
+    | 'COMMAND_ACK'
+    | 'EVENT'
+    | 'HANDSHAKE'
+    | 'HEARTBEAT'
+    | 'CONTROL';
 
-  /** Target action name (e.g. 'play', 'seek', 'volume', 'setCSS') */
+  /** Canonical action ID (resolved via ACTION_REGISTRY for COMMAND) or event name */
   action: string;
 
-  /** Standardized payload */
-  payload?: T;
+  /** Standardized payload (COMMAND_ACK & RPC_RESPONSE always carry ActionResult<T>) */
+  payload: T;
 
-  /** Contextual transmission metadata */
+  /** Frozen contextual metadata */
   meta: {
-    instanceId?: string;
-    source: 'sdk' | 'parent-userscript' | 'iframe';
     timestamp: number;
+    source: string;
+    instanceId: string | null;
     passkey?: string | null;
     isProgrammatic?: boolean;
-    error?: {
-      code: string;
-      message: string;
-    } | null;
   };
 }
 ```
 
-### Envelope Types:
+### Canonical `PACKET_TYPE` Classification:
 
-| Type | Purpose | Direction | Example Action |
+| `PACKET_TYPE` | Purpose | Builder Helper | Payload Contract |
 | :--- | :--- | :--- | :--- |
-| **`HANDSHAKE`** | 3-way handshake negotiation (SYN, SYN-ACK, ACK), `MessagePort` allocation | Iframe ⇄ Parent | `syn`, `syn_ack`, `ack` |
-| **`RPC_REQ`** | Command execution request from Host to Iframe | SDK / Parent ➔ Iframe | `play`, `seek`, `volume`, `getMediaInfo` |
-| **`RPC_RES`** | Execution result returned from Iframe to Parent/SDK | Iframe ➔ Parent / SDK | `play:res`, `getMediaInfo:res` |
-| **`EVENT`** | Natural media events or FSM state change notifications | Iframe ➔ Parent / SDK | `playing`, `pause`, `timeupdate`, `state_change` |
-| **`HEARTBEAT`** | Transport liveness probe | Bidirectional | `ping`, `pong` |
+| **`HANDSHAKE`** | 3-way handshake negotiation & `MessagePort` allocation | `packet.create(...)` | Handshake metadata & capabilities |
+| **`COMMAND`** | Playback/control command from Host/SDK to Iframe | `packet.cmd(action, value, meta)` | `{ value }` (action normalized via `resolveActionId`) |
+| **`COMMAND_ACK`** | Strict execution result for a `COMMAND` | `packet.ack(cmdId, result, meta)` | Strict `ActionResult<T>` (`{ ok, data, error }`) |
+| **`RPC_REQUEST`** | Custom RPC invocation from Host to Iframe | `packet.rpcReq(action, params, meta)` | Arbitrary `params` |
+| **`RPC_RESPONSE`** | Strict execution result for an `RPC_REQUEST` | `packet.rpcRes(rpcId, result, meta)` | Strict `ActionResult<T>` (`{ ok, data, error }`) |
+| **`EVENT`** | Normalized media or lifecycle event stream | `packet.event(eventName, payload, meta)` | Event snapshot / payload |
+| **`CONTROL`** | Control-plane signaling (e.g. CSS, metadata, sync) | `packet.control(action, payload, meta)` | Control payload |
+| **`HEARTBEAT`** | Transport liveness probe | `packet.create(...)` | `ping` / `pong` |
 
 ---
 
-## 3. End-to-End Dataflow Architecture
+## 3. Strict `ActionResult<T>` Contract (`protocol/result.js`)
+
+Every `COMMAND_ACK`, `RPC_RESPONSE`, and `SRemoteClient.execute()` call settles with a strict `ActionResult<T>`:
+
+```typescript
+export interface ActionResult<T = any> {
+  ok: boolean;
+  data: T | null;
+  error: {
+    code: ERROR_CODE;
+    message: string;
+  } | null;
+}
+```
+
+- Builders exported from `@sremote/shared/public`: `ok(data?, extra?)`, `fail(code, message, extra?)`, `isActionResult(value)`, and `ERROR_CODE`.
+- Internal boundary helper: `ensureActionResult(raw)` normalizes driver/handler outputs without legacy `{ success, result }` coercion.
+
+---
+
+## 4. End-to-End Dataflow Architecture
 
 ```mermaid
 sequenceDiagram
@@ -79,62 +99,38 @@ sequenceDiagram
     participant Bridge as BridgeDriver (@sremote/sdk)
     participant Parent as Parent Transport (@sremote/userscript)
     participant Port as Dedicated MessagePort (1-to-1)
-    participant Iframe as Iframe Router (@sremote/userscript)
+    participant Iframe as Iframe Dispatcher (@sremote/userscript)
     participant Player as Native Video / MediaSession
 
-    Client->>Bridge: execute('play', null, context)
-    Bridge->>Parent: parentApi.dispatchCommand(envelope)
-    Note over Parent: Look up portMap.get(instanceId)<br/>Zero querySelectorAll DOM scanning!
+    Client->>Bridge: execute('play', undefined, context)
+    Bridge->>Parent: dispatchCommand(packet.cmd('play', undefined, meta))
+    Note over Parent: O(1) lookup portMap.get(instanceId)<br/>Zero querySelectorAll DOM scanning
     Parent->>Port: port.postMessage(envelope)
     Port->>Iframe: onmessage(envelope)
-    Note over Iframe: Iframe Command Dispatcher<br/>FSM Check & Target Driver
+    Note over Iframe: packet.parse() + ACTION_REGISTRY + FSM check
     Iframe->>Player: video.play()
+    Iframe->>Port: port.postMessage(packet.ack(cmd.id, ok(...)))
+    Port-->>Parent: Correlate by packet.id
+    Parent-->>Bridge: Return strict ActionResult<T>
     Player-->>Iframe: Event 'playing'
-    Iframe->>Port: postMessage(envelope: EVENT 'playing')
+    Iframe->>Port: port.postMessage(packet.event('playing', snapshot))
     Port-->>Parent: Forward to instance listeners
-    Parent-->>Bridge: Trigger event callback
-    Bridge-->>Client: Update Client Mirror FSM
+    Parent-->>Bridge: Trigger canonical event callback
+    Bridge-->>Client: Update Client Mirror FSM & emit dialect event
 ```
 
 ---
 
-## 4. Architectural Highlights & Refactoring
+## 5. Key Implementation Details
 
-### 4.1. Standardized Envelope Module (`@sremote/shared/src/protocol/`)
-- `createEnvelope({ type, action, payload, meta })` builds immutable message frames.
-- `validateEnvelope(packet)` rejects malformed or unverified payloads.
+### 5.1. `packet` Namespace (`packages/shared/src/protocol/envelope.js`)
+- `packet.create({ type, action, payload, id, meta, freeze })`: Builds a frozen envelope and automatically resolves canonical action IDs for `PACKET_TYPE.COMMAND`.
+- `packet.parse(raw)`: Validates and decodes incoming envelopes or v4 handshake packets, rejecting malformed frames.
+- `packet.cmd`, `packet.ack`, `packet.rpcReq`, `packet.rpcRes`, `packet.control`, `packet.event`: Shorthand factories guaranteeing consistent schemas.
 
-### 4.2. Promise-Based BridgeDriver (`packages/sdk/src/drivers/bridge.js`)
-- Unifies all host dispatch via protocol envelopes:
-  ```javascript
-  async execute(actionName, payload, context = {}) {
-    const envelope = createEnvelope({
-      type: 'RPC_REQ',
-      action: actionName,
-      payload,
-      meta: {
-        instanceId: context.targetId,
-        passkey: context.passkey,
-        source: 'sdk',
-        timestamp: Date.now()
-      }
-    });
-    return this.sendToHost(envelope);
-  }
-  ```
-- Correlates asynchronous responses via `Map<packetId, { resolve, reject, timer }>`.
+### 5.2. `BridgeDriver` (`packages/sdk/src/drivers/bridge.js`)
+- Routes all playback commands through `SRemoteClient._interact()` → `execute()` without local action-mapping switches.
+- Normalizes all host responses through `ensureActionResult()`, ensuring `SRemoteClient` never leaks raw exceptions or legacy `{ success, result }` objects.
 
-### 4.3. Port-to-Instance Direct Indexing (Zero DOM Scanning)
-- Parent Transport maps instance IDs directly to source `MessagePort` channels upon `SYN` handshake.
-- Command dispatch operates with **O(1)** complexity directly over dedicated channels with 0ms CPU latency.
-
-### 4.4. Iframe Action Router
-- Replaces monolithic branching with clean table dispatch:
-  ```javascript
-  const ACTION_HANDLERS = {
-    RPC_REQ: handleRpcRequest,
-    HEARTBEAT: handleHeartbeat,
-    BRIDGE_POST: handleBridgePost,
-  };
-  ```
-- Verifies FSM guard constraints (`fsm.canExecute(envelope.action)`) before invoking underlying drivers.
+### 5.3. O(1) Port-to-Instance Indexing (`packages/userscript/src/parent/transport.js`)
+- Parent Transport maps each verified `instanceId` directly to its dedicated `MessagePort` upon handshake completion, eliminating recursive DOM scanning.

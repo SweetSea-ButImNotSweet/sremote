@@ -53,32 +53,28 @@ sremote.on('timeupdate', ({ state }) => {
 
 ---
 
-## 3. Managing Multiple Media Elements with `instances.assign()`
+## 3. Managing Multiple Media Elements with Tags & Selectors
 
 If your page contains multiple media streams (e.g., a primary course lecture video alongside an auxiliary sign-language or webcam video):
 
 ```html
-<video id="lecture-video" src="/lecture.mp4"></video>
-<video id="pip-video" src="/companion.mp4"></video>
+<video id="lecture-video" src="/lecture.mp4" data-sremote-tag="lecture"></video>
+<video id="pip-video" src="/companion.mp4" data-sremote-tag="companion"></video>
 ```
 
-Assign memorable aliases to each media element for targeted control:
+Tag elements or target them directly by CSS selector:
 
 ```javascript
 import { sremote } from '@sremote/sdk';
 
-// Assign selectors to clean instance identifiers
-sremote.instances.assign('#lecture-video', 'lecture');
-sremote.instances.assign('#pip-video', 'companion');
-
-// Target exact videos deterministically via assigned ID or selector (SRemote 4.0):
+// Target declaratively tagged elements directly:
 await sremote('lecture').play();
 await sremote('companion').pause();
 
 // Or target directly by CSS selector:
 await sremote('#lecture-video').play();
 
-// Or tag multiple players and control them as a group:
+// Or tag multiple players 1-to-N and control them as a group:
 sremote.instances.tag('.course-clip', 'clips');
 await sremote('clips').pause();
 ```

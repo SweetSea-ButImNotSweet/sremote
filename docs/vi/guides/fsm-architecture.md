@@ -168,7 +168,6 @@ history = [
   { from: 'READY', to: 'PLAYING', trigger: FSM_TRIGGERS.MEDIA_PLAYING_EVENT, timestamp: 1726750000500 }
 ];
 ```
-- Expose qua `sremote.debug.dumpFSM()` trên SDK để lập trình viên có thể dump ngay ra console khi cần tìm hiểu nguyên nhân xung đột hoặc trễ lệnh.
 
 ---
 
@@ -179,7 +178,7 @@ FSM bảo vệ tầng thực thi lệnh bằng cách chặn hoặc đưa vào mi
 | Trạng thái FSM hiện tại | Lệnh Hợp lệ (Cho phép thực thi) | Lệnh Bị Chặn / Đệm vào Auto-Queue |
 | :--- | :--- | :--- |
 | **`DISCONNECTED` / `CONNECTING`** | `hello`, `scan`, `on`, `off` | Toàn bộ lệnh media: `play`, `pause`, `seek`, `volume`... *(Đệm vào Auto-Queue tối đa 2s)* |
-| **`CONNECTED` + `NO_MEDIA`** | `list`, `capabilities`, `assign`, `css`, `note` | Các lệnh playback: `play`, `pause`, `seek`, `volume`, `speed`... *(Báo lỗi hoặc chờ video mount)* |
+| **`CONNECTED` + `NO_MEDIA`** | `list`, `capabilities`, `tag`, `css`, `note` | Các lệnh playback: `play`, `pause`, `seek`, `volume`, `speed`... *(Báo lỗi hoặc chờ video mount)* |
 | **`CONNECTED` + `READY`** | Mọi lệnh playback, `play`, `seek`, `volume`, `speed`... | Không có |
 | **`CONNECTED` + `PLAYING`** | Mọi lệnh, `pause`, `seek`, `volume`, `speed`... | Không có |
 | **`CONNECTED` + `PAUSED`** | Mọi lệnh, `play`, `seek`, `volume`, `speed`... | Không có |

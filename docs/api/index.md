@@ -2,6 +2,9 @@
 
 All methods are available on the global `window.sremote` object (or the client instance created from `@sremote/sdk`).
 
+> [!NOTE]
+> **v5.0.0 Return Contract**: All async `SRemoteClient` playback commands and `rpc.call()` settle with a strict `ActionResult<T>` (`{ ok, data, error }`). See [Troubleshooting & Debugging](/guides/advanced/troubleshooting-and-debugging) for the canonical `ERROR_CODE` reference.
+
 ---
 
 ## 0. Extended Preset Package: SRemote Ready2use (`@sremote/ready2use`)
@@ -28,8 +31,10 @@ Initiate handshake connection, manage event listeners, sync metadata, and enforc
 | API Method | Signature | Description |
 | :--- | :--- | :--- |
 | **Broadcast Hello** | `hello(options?, target?)` | Broadcasts handshake discovery to child frames |
-| **Listen to Events** | `on(event, handler, key?)` | Subscribes to events from frames/adapters (supports `'*'`) |
+| **Listen to Events** | `on(event, handler, keyOrOptions?)` | Subscribes to events from frames/adapters (supports `'*'`, `{ dialect, signal }`) |
 | **Unsubscribe** | `off(event, handler)` | Removes an event listener |
+| **Event Dialect** | `eventDialect(dialect?)` | Gets or sets the active event dialect (`'html5' \| 'sremote' \| 'vivid'`) |
+| **Log Level** | `logLevel` | Gets or sets runtime log verbosity (`0` = silent .. `4` = debug) |
 | **Session Lock** | `lock(passkey?)` | Locks SRemote execution on the current page |
 | **Metadata** | `bindMetadata(meta, instanceId?, key?)` | Sets track title, artist, album, and artwork |
 
@@ -57,6 +62,10 @@ Target the active instance or a specifically designated `instanceId`:
 | **Next Track** | `next(instanceId?, key?)` | Advances to the next track/video in playlist |
 | **Previous Track** | `previous(instanceId?, key?)` | Returns to the previous track/video in playlist |
 | **Picture-in-Picture** | `pip(enable?, instanceId?, key?)` | Requests or toggles Picture-in-Picture mode |
+| **Fullscreen** | `fullscreen(enable?, targetOrId?)`<br>`requestFullscreen(targetOrId?)` / `exitFullscreen(targetOrId?)`<br>`isFullscreen(targetOrId?)` | Enters, exits, toggles, or checks fullscreen state |
+| **Live Stream** | `isLive(targetOrId?)`<br>`seekToLive(targetOrId?, key?)` | Checks live stream status or catches up to live edge |
+| **Media Ranges** | `bufferedRanges(targetOrId?)`<br>`seekableRanges(targetOrId?)` | Reads buffered and seekable time ranges (`{ start, end }[]`) |
+| **Hot-Swap Source** | `swap(source, targetOrId?, key?)` | Hot-swaps the active media source or provider |
 | **Media Status** | `status(instanceId?, key?)` | Retrieves the current state snapshot of a media instance |
 | **Capabilities** | `capabilities(instanceId?, key?)` | Retrieves the supported capabilities map of a player or adapter |
 

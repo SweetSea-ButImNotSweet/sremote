@@ -46,6 +46,7 @@ v5.0.0 **drops all v4.x backward-compatibility shims**. Code migrated from v4.x 
   - Aligned provider APIs, standardized `setCurrentTime`, deduplicated core helpers, and required explicit source options with YouTube/Bilibili defaults.
 - **Docs & Roadmap**:
   - Modularized `RecipesPlayground` with Shiki highlighting, cleaned up home page, removed deprecated Polyfills docs, restored compatibility matrix markup, and shifted `FUTURE.md` milestones `+1` following v5.0.0.
+  - Overhauled EN/VI documentation for v5.0.0: removed `sremote.debug`, `instances.assign()`, and `instances.exclusive()` remnants; updated architecture, protocol envelope (`PACKET_TYPE`, `packet.*`, `ActionResult<T>`), FSM, troubleshooting (`sremote.logLevel`, `ERROR_CODE`), and `@sremote/shared` guides; and added 9 missing playback API docs (`seekToLive`, `isLive`, `fullscreen`, `requestFullscreen`, `exitFullscreen`, `isFullscreen`, `bufferedRanges`, `seekableRanges`, `swap`).
 
 ## [4.3.0] - 2026-12-05
 
