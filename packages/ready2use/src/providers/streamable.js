@@ -29,7 +29,6 @@ export const streamable = {
     });
     return {
       element: iframe,
-      iframe,
       adapter: {
         load(source) {
           iframe.src = buildStreamableEmbedUrl(source);

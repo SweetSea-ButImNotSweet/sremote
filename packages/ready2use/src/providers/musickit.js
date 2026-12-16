@@ -181,6 +181,6 @@ export const applemusickit = {
       } catch {}
     }
 
-    return { player: musicKitInstance, element: null, iframe: null, adapter, destroy };
+    return { player: musicKitInstance, element: null, adapter, destroy };
   },
 };

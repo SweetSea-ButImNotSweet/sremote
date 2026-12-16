@@ -161,6 +161,6 @@ export const soundcloud = {
       });
     }
 
-    return { player: widget, element: iframe, iframe, adapter, destroy };
+    return { player: widget, element: iframe, adapter, destroy };
   },
 };

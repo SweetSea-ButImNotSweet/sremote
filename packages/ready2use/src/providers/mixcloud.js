@@ -136,6 +136,6 @@ export const mixcloud = {
       });
     }
 
-    return { player: widget, element: iframe, iframe, adapter };
+    return { player: widget, element: iframe, adapter };
   },
 };

@@ -183,6 +183,6 @@ export const twitch = {
 
     adapter.capabilities = { seek: !isLive };
 
-    return { player, element: iframe, iframe: iframe?.tagName === 'IFRAME' ? iframe : null, adapter, destroy };
+    return { player, element: iframe, adapter, destroy };
   },
 };

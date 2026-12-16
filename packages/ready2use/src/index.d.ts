@@ -97,18 +97,20 @@ export interface PlayerRemoteControl extends PromiseLike<PlayerRemoteControl> {
 }
 
 /**
- * Result returned from provider.create()
+ * Result returned from create()
  */
 export interface ProviderCreateResult<TPlayer = any> {
   /**
-   * The generated player DOM Element (HTMLIFrameElement or HTMLVideoElement or HTMLElement).
+   * Root DOM element mounted into the container (either a wrapper element such as
+   * `<div>`/`<blockquote>`, or the `<iframe>` itself when no wrapper is used; `null` for headless providers).
    */
-  element: HTMLElement;
+  element: HTMLElement | null;
 
   /**
-   * The iframe element if the provider creates an iframe.
+   * The underlying `<iframe>` element if the provider renders an iframe (equals `element`
+   * when un-wrapped, or the inner `<iframe>` when `element` is a wrapper; `null` otherwise).
    */
-  iframe?: HTMLIFrameElement | null;
+  iframe: HTMLIFrameElement | null;
 
   /**
    * The SRemote-compatible custom adapter for this instance (null if provider has no JS SDK).
@@ -147,12 +149,14 @@ export interface ProviderCreateResult<TPlayer = any> {
 }
 
 /**
- * Result returned from provider.mount()
+ * Result returned from mount()
  */
 export interface ProviderMountResult<TPlayer = any> extends ProviderCreateResult<TPlayer> {}
 
 export interface ProviderSetupResult<TPlayer = any> {
+  /** Root DOM element to mount (wrapper or the `<iframe>` itself). */
   element?: HTMLElement | null;
+  /** Optional inner `<iframe>` when `element` is a wrapper container (omitted when `element` itself is the `<iframe>`). */
   iframe?: HTMLIFrameElement | null;
   player?: TPlayer;
   adapter?: SRemoteCustomAdapter | null;

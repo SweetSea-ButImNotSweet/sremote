@@ -79,6 +79,6 @@ export const bilibili = {
     applyElementAttributes(iframe, width, height, instanceId);
     await waitForIframeLoad(iframe, options.timeout || 4000);
 
-    return { player: { iframe, options }, element: iframe, iframe, adapter: null };
+    return { player: { iframe, options }, element: iframe, adapter: null };
   },
 };

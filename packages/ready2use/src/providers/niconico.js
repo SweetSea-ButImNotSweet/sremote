@@ -133,6 +133,6 @@ export const niconico = {
       window.addEventListener('message', messageHandler);
     }
 
-    return { player: { iframe, playerId }, element: iframe, iframe, adapter };
+    return { player: { iframe, playerId }, element: iframe, adapter };
   },
 };

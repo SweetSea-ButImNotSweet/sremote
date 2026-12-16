@@ -53,7 +53,6 @@ export const applemusic = {
     return {
       player: { iframe, src: embedSrc },
       element: iframe,
-      iframe,
       adapter: {
         load(newUrl) {
           iframe.src = buildAppleMusicEmbedUrl(newUrl);

@@ -235,6 +235,6 @@ export const vimeo = {
       });
     }
 
-    return { player, element: iframe, iframe, adapter, destroy };
+    return { player, element: iframe, adapter, destroy };
   },
 };

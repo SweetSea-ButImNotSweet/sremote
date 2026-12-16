@@ -184,6 +184,6 @@ export const peertube = {
       player.addEventListener('playbackStatusUpdate', onStatusUpdate);
     }
 
-    return { player, element: iframe, iframe, adapter, destroy };
+    return { player, element: iframe, adapter, destroy };
   },
 };
