@@ -330,7 +330,7 @@ onBeforeUnmount(() => {
         </header>
 
         <form class="sb-url-row" @submit.prevent="loadSlot(slot)">
-          <input v-model="slot.url" type="url" class="sb-input" :placeholder="t.urlPlaceholder" />
+          <input v-model="slot.url" type="text" class="sb-input" :placeholder="t.urlPlaceholder" />
           <button type="submit" class="sb-btn sb-btn-primary">{{ t.load }}</button>
           <button type="button" class="sb-btn" @click="removeSlot(slot, true)">{{ t.clear }}</button>
         </form>

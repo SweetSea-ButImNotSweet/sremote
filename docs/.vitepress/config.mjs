@@ -3,7 +3,7 @@ import path from 'node:path';
 import { defineConfig } from 'vitepress';
 import { withMermaid } from 'vitepress-plugin-mermaid';
 
-const rootDistDir = path.resolve(import.meta.dirname, '../../dist');
+const rootDistDir = path.resolve(import.meta.dirname, '../../packages/userscript/dist');
 
 function serveRootDistPlugin() {
   return {

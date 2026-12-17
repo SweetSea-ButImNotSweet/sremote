@@ -24,7 +24,9 @@ export function useSRemoteRuntime(currentPlatformId, playerMountRef, dict) {
   const getSRemote = () => sdkMod?.sremote || (typeof window !== 'undefined' ? window.sremote : null) || null;
 
   function handleAccept(data) {
-    if (activeSession && !activeSession.instanceId && data?.instanceId) {
+    if (!activeSession) return;
+    if (activeSession.instanceId && data?.instanceId && data.instanceId !== activeSession.instanceId) return;
+    if (!activeSession.instanceId && data?.instanceId) {
       activeSession.instanceId = data.instanceId;
     }
     statusText.value = `Connected: ${data?.instanceId || 'media'}`;
@@ -32,7 +34,8 @@ export function useSRemoteRuntime(currentPlatformId, playerMountRef, dict) {
   }
 
   function handleTimeUpdate(data) {
-    if (isSeeking.value) return;
+    if (isSeeking.value || !activeSession) return;
+    if (activeSession.instanceId && data?.instanceId && data.instanceId !== activeSession.instanceId) return;
     const state = data?.state || data;
     const cur = Number(state?.currentTime ?? 0);
     const dur = Number(state?.duration ?? 0);
@@ -141,8 +144,10 @@ export function useSRemoteRuntime(currentPlatformId, playerMountRef, dict) {
       }
     }
 
+    const rawId = `playground_${platformId}`;
     const iframe = document.createElement('iframe');
     iframe.id = `raw-player-frame-${platformId}`;
+    iframe.setAttribute('data-sremote-id', rawId);
     iframe.src = platformId === 'html5' ? withBase('/demo-frames/sample-player.html') : 'about:blank';
     iframe.allow = 'autoplay; fullscreen; picture-in-picture';
     iframe.style.width = '100%';
@@ -159,6 +164,7 @@ export function useSRemoteRuntime(currentPlatformId, playerMountRef, dict) {
 
     container.appendChild(iframe);
     activeSession = {
+      instanceId: rawId,
       element: iframe,
       iframe,
       remote: null,
