@@ -10,7 +10,7 @@ import { flushPendingCommands, pendingCmds, pendingRpcRequests } from './queue.j
 const TRANSPORT_STATE = Object.freeze({ DISCONNECTED: 'DISCONNECTED', CONNECTING: 'CONNECTING', CONNECTED: 'CONNECTED', TERMINATED: 'TERMINATED' });
 
 /**
- * Clean & Resilient Parent Transport Manager (SRemote Handshake v4).
+ * Clean & Resilient Parent Transport Manager (SRemote Handshake v5).
  * Handles:
  * 1. Dedicated MessagePort Lifecycle per Instance (Deterministic 3-Way Handshake)
  * 2. Idempotent connection negotiation & in-memory handshake config
@@ -163,7 +163,7 @@ export function createParentTransport({ instanceManager, isHelloInitiated = () =
       const rawData = e.data;
       if (!rawData || typeof rawData !== 'object') return;
 
-      // Micro-Kernel Protocol Envelope Parser (Supports Handshake v4 + Native Envelopes)
+      // Micro-Kernel Protocol Envelope Parser (Handshake v5)
       const envelope = packet.parse(rawData);
       if (!envelope) return;
 
@@ -238,7 +238,7 @@ export function createParentTransport({ instanceManager, isHelloInitiated = () =
         return;
       }
 
-      // 5. Handshake v4 ACK on Port
+      // 5. Handshake v5 ACK on Port
       if (lowerAction === 'ack' || lowerAction === 'accept') {
         item.authenticated = true;
         item.transportState = TRANSPORT_STATE.CONNECTED;

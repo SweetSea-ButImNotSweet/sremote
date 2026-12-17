@@ -21,7 +21,7 @@ export function createExportedApi({ instanceManager, dispatchCommand, validateDo
   let exportedApi;
 
   exportedApi = Object.freeze({
-    execute: (action, payload, ctx = {}) => dispatchCommand(action, payload, ctx?.targetId ?? null, ctx?.passkey ?? null),
+    execute: (action, payload, ctx = {}) => dispatchCommand(action, payload, ctx?.targetId ?? null, ctx?.passkey ?? null, ctx?.cmdId ?? null),
     status: instancesHandlers.getStatus,
     capabilities: instancesHandlers.getCapabilities,
 

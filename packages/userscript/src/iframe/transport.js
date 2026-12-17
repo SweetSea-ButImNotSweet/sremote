@@ -11,7 +11,7 @@ import { IframeStyleEngine } from './style-engine.js';
 export const IFRAME_TRANSPORT_STATE = Object.freeze({ DISCONNECTED: 'DISCONNECTED', CONNECTING: 'CONNECTING', CONNECTED: 'CONNECTED' });
 
 /**
- * Clean & Resilient Iframe Transport Manager (SRemote Handshake v4).
+ * Clean & Resilient Iframe Transport Manager (SRemote Handshake v5).
  * Implements deterministic 3-way handshake:
  * 1. sendSyn(): Generates unique sessionId, sends 'SYN' to window.top.
  * 2. handleSynAck(): Validates (event.source === window.top && sessionId match).
@@ -70,7 +70,7 @@ export function createIframeTransport(options) {
     });
 
     const log = logger.scope('handshake');
-    log.log(`Iframe sending SYN (Handshake v4) ->`, { sessionId: currentSessionId, instanceId: instanceIdGetter() });
+    log.log(`Iframe sending SYN (Handshake v5) ->`, { sessionId: currentSessionId, instanceId: instanceIdGetter() });
 
     try {
       window.top.postMessage(synPacket, '*');

@@ -1,4 +1,4 @@
-import { actions, dom, ERROR_CODE, fail, instance, ok, packet } from '@sremote/shared';
+import { actions, dom, ERROR_CODE, fail, instance, ok } from '@sremote/shared';
 import { logger } from '../config.js';
 import { NS, VERSION } from '../const.js';
 import { t } from '../core/i18n.js';
@@ -6,7 +6,7 @@ import { GM, Storage } from '../core/storage.js';
 import { normalizeOrigin } from '../core/utils.js';
 import { createExportedApi } from './api.js';
 import { registerMenuCommands } from './menu.js';
-import { pendingCommandQueue, trackCmd } from './queue.js';
+import { enqueuePendingCommand, trackCmd } from './queue.js';
 import { setupTopMediaTracker } from './top-media.js';
 import { createParentTransport } from './transport.js';
 
@@ -56,7 +56,7 @@ export function initParentController() {
   } catch {}
 
   const instanceManager = instance.createManager();
-  const { instances, assignedIframeIdMap, tagManager, broadcastToPorts } = instanceManager;
+  const { instances, assignedIframeIdMap, tagManager } = instanceManager;
 
   let hasInitiatedHello = false;
 
@@ -120,7 +120,7 @@ export function initParentController() {
     }
   }
 
-  async function executeSingleTarget(canonical, value, targetId, target) {
+  async function executeSingleTarget(canonical, value, targetId, target, cmdId = null) {
     // 1. FIRST PRIORITY: Direct execution on Top DOM Media Elements
     if (target?.isTopMedia && target.mediaElement) {
       const res = await executeTopMediaAction(target.mediaElement, canonical, value);
@@ -158,17 +158,15 @@ export function initParentController() {
     }
 
     if (target?.port) {
-      return trackCmd(canonical, value, targetId, target.port, target.iframeEl || assignedIframeIdMap.get(targetId));
+      return trackCmd(canonical, value, targetId, target.port, cmdId);
     }
 
     logger.log(`%c[SRemote:queue] Instance '${targetId || 'pending'}' is connecting or pending port. Queueing '${canonical}'...`, 'color: #f59e0b;');
     triggerPendingWakeup();
-    return new Promise(resolve => {
-      pendingCommandQueue.push({ action: canonical, value, targetInstanceId: targetId, timestamp: Date.now(), resolve });
-    });
+    return enqueuePendingCommand({ action: canonical, value, targetInstanceId: targetId, cmdId });
   }
 
-  async function dispatchCommand(action, value, targetInput = null, key = null) {
+  async function dispatchCommand(action, value, targetInput = null, key = null, cmdId = null) {
     const canonical = actions.resolve(action) || String(action || '');
     if (!validateDomainAccess(key)) {
       const errMsg = `[SRemote:auth] Blocked command '${canonical}'! Valid Passkey is required.`;
@@ -184,14 +182,16 @@ export function initParentController() {
     }
 
     if (targetInput === 'all') {
-      const allCmd = packet.cmd(canonical, value, { source: 'parent', instanceId: 'all' });
-      broadcastToPorts(allCmd);
-      for (const item of instances.values()) {
-        if (item.isTopMedia && item.mediaElement) {
-          executeTopMediaAction(item.mediaElement, canonical, value);
-        }
+      if (instances.size === 0) {
+        logger.log(`%c[SRemote:queue] No active instances yet. Queueing '${canonical}' for 'all'...`, 'color: #f59e0b;');
+        triggerPendingWakeup();
+        return enqueuePendingCommand({ action: canonical, value, targetInstanceId: null, cmdId });
       }
-      return Promise.resolve(ok(true, { instanceId: 'all', action: canonical }));
+      const entries = Array.from(instances.entries());
+      const results = await Promise.all(entries.map(([id, inst]) => executeSingleTarget(canonical, value, id, inst, cmdId)));
+      const firstError = results.find(r => r?.ok === false);
+      if (firstError && results.every(r => r?.ok === false)) return firstError;
+      return ok(true, { instanceId: 'all', count: entries.length, action: canonical, results });
     }
 
     // No target specified
@@ -199,13 +199,11 @@ export function initParentController() {
       if (instances.size === 0) {
         logger.log(`%c[SRemote:queue] No active instances yet. Queueing '${canonical}'...`, 'color: #f59e0b;');
         triggerPendingWakeup();
-        return new Promise(resolve => {
-          pendingCommandQueue.push({ action: canonical, value, targetInstanceId: null, timestamp: Date.now(), resolve });
-        });
+        return enqueuePendingCommand({ action: canonical, value, targetInstanceId: null, cmdId });
       }
       if (instances.size === 1) {
         const onlyId = Array.from(instances.keys())[0];
-        return executeSingleTarget(canonical, value, onlyId, instances.get(onlyId));
+        return executeSingleTarget(canonical, value, onlyId, instances.get(onlyId), cmdId);
       }
       emitWhereIsInstanceIdError(canonical);
       return Promise.resolve(
@@ -218,12 +216,12 @@ export function initParentController() {
 
     if (resolvedIds.length === 1) {
       const targetId = resolvedIds[0];
-      return executeSingleTarget(canonical, value, targetId, instances.get(targetId));
+      return executeSingleTarget(canonical, value, targetId, instances.get(targetId), cmdId);
     }
 
     if (resolvedIds.length > 1) {
       logger.scope('action').log(`(Userscript) Fan-out '${canonical}' to ${resolvedIds.length} targets`, { targetInput, resolvedIds });
-      const results = await Promise.all(resolvedIds.map(id => executeSingleTarget(canonical, value, id, instances.get(id))));
+      const results = await Promise.all(resolvedIds.map(id => executeSingleTarget(canonical, value, id, instances.get(id), cmdId)));
       const firstError = results.find(r => r?.ok === false);
       if (firstError && results.every(r => r?.ok === false)) return firstError;
       return ok(true, { count: resolvedIds.length, targets: resolvedIds, action: canonical, results });
@@ -233,16 +231,14 @@ export function initParentController() {
     if (instances.size === 0) {
       logger.log(`%c[SRemote:queue] Target pending handshake. Queueing '${canonical}'...`, 'color: #f59e0b;');
       triggerPendingWakeup();
-      return new Promise(resolve => {
-        pendingCommandQueue.push({ action: canonical, value, targetInstanceId: targetInput, timestamp: Date.now(), resolve });
-      });
+      return enqueuePendingCommand({ action: canonical, value, targetInstanceId: targetInput, cmdId });
     }
 
     logger.warn(`[sremote] Target '${String(targetInput)}' did not match any active media instance.`);
     return Promise.resolve(fail(ERROR_CODE.INSTANCE_NOT_FOUND, `Target '${String(targetInput)}' not found`, { instanceId: targetInput, action: canonical }));
   }
 
-  // Initialize Clean Transport Manager (Handshake v4, MessagePort, Heartbeat & Grace Period)
+  // Initialize Clean Transport Manager (Handshake v5, MessagePort, Heartbeat & Grace Period)
   const transportManager = createParentTransport({ instanceManager, isHelloInitiated: () => hasInitiatedHello });
 
   // Initialize and Export window.sremote

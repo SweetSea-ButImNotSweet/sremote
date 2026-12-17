@@ -93,10 +93,11 @@ export class BridgeDriver {
   async execute(actionName, payload, context = {}) {
     const instanceId = context?.targetId ?? null;
     const passkey = this.getPasskey(context?.passkey);
+    const cmdId = context?.cmdId ?? null;
     const canonical = actions.resolve(actionName) || String(actionName || '');
 
     try {
-      const rawResult = await this._callRequired('execute', canonical, payload, { targetId: instanceId, passkey });
+      const rawResult = await this._callRequired('execute', canonical, payload, { targetId: instanceId, passkey, cmdId });
 
       return ensureActionResult(
         rawResult,
@@ -132,10 +133,6 @@ export class BridgeDriver {
       return resolved.fn.call(resolved.context, this.getPasskey(key));
     }
     return false;
-  }
-
-  async emit(event, payload, key) {
-    return this._callOptional('emit', undefined, event, payload, this.getPasskey(key));
   }
 
   async call(action, params, instanceId, key) {

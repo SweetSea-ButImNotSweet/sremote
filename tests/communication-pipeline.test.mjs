@@ -1,0 +1,118 @@
+import assert from 'node:assert/strict';
+import { registerHooks } from 'node:module';
+import test from 'node:test';
+import { BridgeDriver } from '../packages/sdk/src/drivers/bridge.js';
+import { ERROR_CODE, ok } from '../packages/shared/src/index.js';
+
+globalThis.HTMLMediaElement ??= class {
+  play() {}
+  pause() {}
+};
+globalThis.window ??= globalThis;
+
+registerHooks({
+  resolve(specifier, context, nextResolve) {
+    if (specifier === '$') {
+      return { shortCircuit: true, url: 'sremote:monkey-stub' };
+    }
+    return nextResolve(specifier, context);
+  },
+  load(url, context, nextLoad) {
+    if (url === 'sremote:monkey-stub') {
+      return { shortCircuit: true, format: 'module', source: 'export const unsafeWindow = globalThis;' };
+    }
+    return nextLoad(url, context);
+  },
+});
+
+const { enqueuePendingCommand, flushPendingCommands, pendingCmds, pendingCommandQueue, trackCmd } = await import('../packages/userscript/src/parent/queue.js');
+
+test('enqueuePendingCommand resolves with TIMEOUT when no flush occurs', async () => {
+  pendingCommandQueue.length = 0;
+  const result = await enqueuePendingCommand({ action: 'play', value: undefined, targetInstanceId: 'inst_missing', cmdId: 'cmd_timeout_1' }, 25);
+
+  assert.equal(result.ok, false);
+  assert.equal(result.error.code, ERROR_CODE.TIMEOUT);
+  assert.equal(result.instanceId, 'inst_missing');
+  assert.equal(pendingCommandQueue.length, 0);
+});
+
+test('flushPendingCommands clears queued timer and preserves cmdId', async () => {
+  pendingCommandQueue.length = 0;
+  pendingCmds.clear();
+
+  const posted = [];
+  const mockPort = {
+    postMessage(env) {
+      posted.push(env);
+    },
+  };
+
+  const pendingPromise = enqueuePendingCommand({ action: 'volume', value: 0.5, targetInstanceId: 'inst_1', cmdId: 'cmd_custom_42' }, 5000);
+  flushPendingCommands('inst_1', mockPort);
+
+  assert.equal(posted.length, 1);
+  assert.equal(posted[0].id, 'cmd_custom_42');
+  assert.equal(posted[0].action, 'volume');
+  assert.equal(posted[0].payload.value, 0.5);
+
+  const tracked = pendingCmds.get('cmd_custom_42');
+  assert.ok(tracked, 'pendingCmds should track flushed command by cmdId');
+  clearTimeout(tracked.timer);
+  pendingCmds.delete('cmd_custom_42');
+  tracked.resolve(ok(true, { instanceId: 'inst_1', action: 'volume' }));
+
+  const res = await pendingPromise;
+  assert.equal(res.ok, true);
+});
+
+test('trackCmd fails with DISCONNECTED when port.postMessage throws', async () => {
+  pendingCmds.clear();
+  const brokenPort = {
+    postMessage() {
+      throw new Error('Port is closed');
+    },
+  };
+
+  const res = await trackCmd('play', undefined, 'inst_dead', brokenPort, 'cmd_dead_1', 1000);
+  assert.equal(res.ok, false);
+  assert.equal(res.error.code, ERROR_CODE.DISCONNECTED);
+  assert.equal(pendingCmds.size, 0);
+});
+
+test('BridgeDriver.execute forwards cmdId to host bridge and does not expose emit()', async () => {
+  let receivedCtx = null;
+  const symbolKey = Symbol.for('__sremote_native_driver__');
+  const prev = globalThis[symbolKey];
+
+  globalThis[symbolKey] = {
+    isSremoteNative: true,
+    [symbolKey]: true,
+    on() {
+      return () => {};
+    },
+    execute(action, payload, ctx) {
+      receivedCtx = { action, payload, ctx };
+      return ok(true, { action });
+    },
+  };
+
+  try {
+    const driver = new BridgeDriver({ passkey: 'secret' });
+    assert.equal(typeof driver.emit, 'undefined');
+
+    const res = await driver.execute('play', undefined, { targetId: 'inst_1', cmdId: 'cmd_bridge_99' });
+    assert.equal(res.ok, true);
+    assert.deepEqual(receivedCtx, {
+      action: 'play',
+      payload: undefined,
+      ctx: { targetId: 'inst_1', passkey: 'secret', cmdId: 'cmd_bridge_99' },
+    });
+  } finally {
+    if (prev === undefined) {
+      delete globalThis[symbolKey];
+    } else {
+      globalThis[symbolKey] = prev;
+    }
+  }
+});

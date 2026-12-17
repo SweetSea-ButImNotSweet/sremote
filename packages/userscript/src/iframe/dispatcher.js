@@ -1,6 +1,5 @@
 import { actions, ERROR_CODE, fail, HANDSHAKE_STEPS, isHandshakePacket, ok, PACKET_TYPE, packet } from '@sremote/shared';
 import { logger } from '../config.js';
-import { NS } from '../const.js';
 import { getIframeCapabilities, getVideoState } from './controller.js';
 import { IFRAME_TRANSPORT_STATE } from './transport.js';
 
@@ -143,7 +142,7 @@ export function createIframeDispatcher(options) {
   async function dispatchWindowMessage(event, mediaPort) {
     const data = event.data;
 
-    // 1. Standardized Handshake v4 Packets
+    // 1. Standardized Handshake v5 Packets
     if (isHandshakePacket(data)) {
       if (data.step === HANDSHAKE_STEPS.SYN_ACK || data.step === 'SYN_ACK') {
         handshake.handleSynAck(event, data);
@@ -165,41 +164,11 @@ export function createIframeDispatcher(options) {
       return;
     }
 
-    // Forward non-SRemote messages to parent over the MessagePort control channel
-    const isSRemote = data && typeof data === 'object' && typeof data.type === 'string' && data.type.startsWith(NS);
-    if (!isSRemote) {
-      if (mediaPort && event.source !== window.top) {
-        try {
-          mediaPort.postMessage(packet.control('bridge_message', { data, origin: event.origin }, { source: 'iframe', instanceId: instanceIdGetter() }));
-        } catch {}
-      }
-      return;
-    }
-
-    if (event.source === window || data.source === 'iframe') return;
-
-    const action = data.type.slice(NS.length);
-    const lowerAction = action.toLowerCase();
-    const callerOrigin = event.origin || 'unknown_parent';
-
-    logger.log(`%c[SRemote:command] Iframe received command/message (window) -> ${action}`, 'color: #ec4899; font-weight: bold;', { origin: callerOrigin, data });
-
-    switch (lowerAction) {
-      case 'syn_ack':
-      case 'synack':
-        handshake.handleSynAck(event, data);
-        return;
-
-      case 'hello':
-        if (handshake.transportState === IFRAME_TRANSPORT_STATE.DISCONNECTED) {
-          handshake.sendSyn(false);
-        }
-        return;
-
-      default:
-        if (actions.resolve(action)) {
-          await handleIncomingControl(action, data.value);
-        }
+    // Forward non-SRemote messages from nested child frames to parent over the MessagePort control channel
+    if (mediaPort && event.source !== window && event.source !== window.top && data && typeof data === 'object') {
+      try {
+        mediaPort.postMessage(packet.control('bridge_message', { data, origin: event.origin }, { source: 'iframe', instanceId: instanceIdGetter() }));
+      } catch {}
     }
   }
 
