@@ -107,6 +107,7 @@ v5.0.0 **drops all v4.x backward-compatibility shims** and moves to a **100% Flu
 - **Docs & Roadmap**:
   - Modularized `RecipesPlayground` with Shiki highlighting, cleaned up home page, removed deprecated Polyfills docs, restored compatibility matrix markup, and shifted `FUTURE.md` milestones `+1` following v5.0.0.
   - Overhauled EN/VI documentation for v5.0.0: removed `sremote.debug`, `instances.assign()`, `instances.exclusive()`, and `pip` remnants; migrated the 6-slot SDK-less Sandbox Demo into VitePress (`SdklessSandbox.vue`, `/sdkless-demo`, `/vi/sdkless-demo`) and removed the legacy static webpage (`assets/`, `demo/`, `scripts/dev.js`); added a VitePress navbar `Install Userscript` button (`showInstallModal()`); updated architecture, protocol envelope (`PACKET_TYPE`, `packet.*`, `ActionResult<T>`), FSM, troubleshooting (`sremote.logLevel`, `ERROR_CODE`), and `@sremote/shared` guides; and added missing playback API docs (`seekToLive`, `isLive`, `fullscreen`, `requestFullscreen`, `exitFullscreen`, `isFullscreen`, `bufferedRanges`, `seekableRanges`, `swap`).
+  - Fixed `SdklessSandbox.vue` relative URL input (`type="text"`), VitePress local userscript dist path (`packages/userscript/dist`), `useSRemoteRuntime.js` instance-scoped event filtering, and `transport.js` heartbeat `DEAD_TIMEOUT` handling on background-tab resume (`visibilitychange`) and top-DOM media.
 
 ## [4.3.0] - 2026-12-05
 
