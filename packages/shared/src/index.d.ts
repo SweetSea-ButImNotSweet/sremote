@@ -8,7 +8,6 @@ export interface SRemoteCapabilities {
   muted: boolean;
   speed: boolean;
   playbackRate?: boolean;
-  pip: boolean;
   fullscreen?: boolean;
   quality: boolean;
   subtitles: boolean;
@@ -69,7 +68,6 @@ export interface SRemoteMediaState {
   loop?: boolean;
   repeat?: 'off' | 'one' | 'all' | boolean;
   fullscreen?: boolean;
-  pictureInPicture?: boolean;
   quality?: string | number;
   subtitle?: string | null;
   shuffle?: boolean;
@@ -139,9 +137,6 @@ export declare const SREMOTE_ACTIONS: {
   readonly VOLUME: 'volume';
   readonly MUTE: 'mute';
   readonly SPEED: 'speed';
-  readonly ENTER_PIP: 'enterPip';
-  readonly EXIT_PIP: 'exitPip';
-  readonly PIP: 'pip';
   readonly ENTER_FULLSCREEN: 'enterFullscreen';
   readonly EXIT_FULLSCREEN: 'exitFullscreen';
   readonly FULLSCREEN: 'fullscreen';

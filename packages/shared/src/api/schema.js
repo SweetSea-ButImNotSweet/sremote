@@ -24,7 +24,6 @@ export const API_SPEC = Object.freeze({
     repeat: { action: 'repeat', type: 'command_value', args: ['mode'] },
     next: { action: 'next', type: 'command', args: [] },
     previous: { action: 'previous', type: 'command', args: [] },
-    pip: { type: 'pip', args: ['enable'] },
     fullscreen: { type: 'fullscreen', args: ['enable'] },
     requestFullscreen: { action: 'enterFullscreen', type: 'command', args: [] },
     exitFullscreen: { action: 'exitFullscreen', type: 'command', args: [] },

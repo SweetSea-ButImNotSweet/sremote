@@ -154,8 +154,6 @@ export interface SRemoteCustomAdapter {
   getPlaybackRate?: () => number | Promise<number>;
   setPlaybackRate?: (rate: number) => void | Promise<void>;
   paused?: boolean | (() => boolean);
-  pip?: (enable?: boolean) => void | Promise<void>;
-  requestPip?: (enable?: boolean) => void | Promise<void>;
   fullscreen?: (enable?: boolean) => void | Promise<void>;
   requestFullscreen?: () => void | Promise<void>;
   exitFullscreen?: () => void | Promise<void>;
@@ -361,7 +359,6 @@ export interface SRemoteFluentInstance extends PromiseLike<SRemoteFluentInstance
   volume(val: number): this;
   mute(val?: boolean): this;
   speed(rate: number): this;
-  pip(enable?: boolean): this;
   fullscreen(enable?: boolean): this;
   requestFullscreen(): this;
   exitFullscreen(): this;
@@ -428,7 +425,6 @@ export interface SRemoteFluentGroupInstance extends PromiseLike<SRemoteFluentGro
   volume(val: number): this;
   mute(val?: boolean): this;
   speed(rate: number): this;
-  pip(enable?: boolean): this;
   fullscreen(enable?: boolean): this;
   requestFullscreen(): this;
   exitFullscreen(): this;

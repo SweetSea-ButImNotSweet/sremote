@@ -19,7 +19,6 @@ test('actions.resolve maps SRemote aliases and HTML5 aliases to canonical IDs', 
   assert.equal(actions.resolve('muted'), 'mute');
   assert.equal(actions.resolve('playbackRate'), 'speed');
   assert.equal(actions.resolve('rate'), 'speed');
-  assert.equal(actions.resolve('requestPictureInPicture'), 'enterPip');
   assert.equal(actions.resolve('requestFullscreen'), 'enterFullscreen');
   assert.equal(actions.resolve('nexttrack'), 'next');
   assert.equal(actions.resolve('previoustrack'), 'previous');

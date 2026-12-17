@@ -59,7 +59,6 @@ This document provides a comprehensive breakdown of supported playback commands 
       <th><code>seek</code><br/><code>seekTo</code></th>
       <th><code>volume</code><br/><code>mute</code></th>
       <th><code>speed</code></th>
-      <th><code>pip</code></th>
       <th><code>stop</code></th>
       <th class="left">Technical Notes</th>
     </tr>
@@ -73,8 +72,7 @@ This document provides a comprehensive breakdown of supported playback commands 
       <td>✅</td>
       <td>✅</td>
       <td>✅</td>
-      <td>✅</td>
-      <td>✅</td>
+            <td>✅</td>
       <td>Direct access to native <code>HTMLMediaElement</code></td>
     </tr>
     <tr class="platform-end">
@@ -83,9 +81,8 @@ This document provides a comprehensive breakdown of supported playback commands 
       <td>✅</td>
       <td>❌</td>
       <td>❌</td>
-      <td>❌</td>
-      <td>✅</td>
-      <td>Browser MediaSession API lacks Volume / Rate / PiP handlers</td>
+            <td>✅</td>
+      <td>Browser MediaSession API lacks Volume / Rate handlers</td>
     </tr>
     <!-- Bilibili Embed -->
     <tr class="platform-start">
@@ -95,8 +92,7 @@ This document provides a comprehensive breakdown of supported playback commands 
       <td>✅</td>
       <td>✅</td>
       <td>✅</td>
-      <td>✅</td>
-      <td>✅</td>
+            <td>✅</td>
       <td>Identifies <code>&lt;video&gt;</code> element in bpx-player</td>
     </tr>
     <tr class="platform-end">
@@ -105,8 +101,7 @@ This document provides a comprehensive breakdown of supported playback commands 
       <td>✅</td>
       <td>❌</td>
       <td>❌</td>
-      <td>❌</td>
-      <td>✅</td>
+            <td>✅</td>
       <td>Compatible with standard browser media keys</td>
     </tr>
     <!-- YouTube Embed -->
@@ -117,8 +112,7 @@ This document provides a comprehensive breakdown of supported playback commands 
       <td>✅</td>
       <td>✅</td>
       <td>✅</td>
-      <td>✅</td>
-      <td>✅</td>
+            <td>✅</td>
       <td>Directly hooks <code>video.html5-main-video</code></td>
     </tr>
     <tr>
@@ -127,8 +121,7 @@ This document provides a comprehensive breakdown of supported playback commands 
       <td>✅</td>
       <td>❌</td>
       <td>❌</td>
-      <td>❌</td>
-      <td>✅</td>
+            <td>✅</td>
       <td>Controls play, pause, seek, stop</td>
     </tr>
     <tr class="platform-end">
@@ -137,9 +130,8 @@ This document provides a comprehensive breakdown of supported playback commands 
       <td>✅</td>
       <td>✅</td>
       <td>✅</td>
-      <td>⚠️</td>
-      <td>✅</td>
-      <td>Wrapped via <code>YT.Player</code> (PiP subject to iframe flags)</td>
+            <td>✅</td>
+      <td>Wrapped via <code>YT.Player</code></td>
     </tr>
     <!-- TikTok Embed -->
     <tr class="platform-start">
@@ -149,8 +141,7 @@ This document provides a comprehensive breakdown of supported playback commands 
       <td>⚠️</td>
       <td>⚠️</td>
       <td>⚠️</td>
-      <td>⚠️</td>
-      <td>⚠️</td>
+            <td>⚠️</td>
       <td>Controllable but UI overlay desynchronization may occur</td>
     </tr>
     <tr>
@@ -159,8 +150,7 @@ This document provides a comprehensive breakdown of supported playback commands 
       <td>✅</td>
       <td>❌</td>
       <td>❌</td>
-      <td>❌</td>
-      <td>✅</td>
+            <td>✅</td>
       <td>Receives browser MediaSession action commands</td>
     </tr>
     <tr class="platform-end">
@@ -245,8 +235,7 @@ This document provides a comprehensive breakdown of supported playback commands 
       <td>✅</td>
       <td>✅</td>
       <td>✅</td>
-      <td>✅</td>
-      <td>✅</td>
+            <td>✅</td>
       <td>Identifies standard video elements in player container</td>
     </tr>
     <tr>
@@ -255,8 +244,7 @@ This document provides a comprehensive breakdown of supported playback commands 
       <td>✅</td>
       <td>❌</td>
       <td>❌</td>
-      <td>❌</td>
-      <td>✅</td>
+            <td>✅</td>
       <td>Fully registers MediaSession actions (play, pause, seek, stop)</td>
     </tr>
     <tr class="platform-end">
@@ -265,8 +253,7 @@ This document provides a comprehensive breakdown of supported playback commands 
       <td>✅</td>
       <td>✅</td>
       <td>✅</td>
-      <td>⚠️</td>
-      <td>✅</td>
+            <td>✅</td>
       <td>Wrapped via Dailymotion Player SDK</td>
     </tr>
     <!-- Facebook Video Player -->
@@ -277,8 +264,7 @@ This document provides a comprehensive breakdown of supported playback commands 
       <td>⚠️</td>
       <td>⚠️</td>
       <td>❌</td>
-      <td>⚠️</td>
-      <td>⚠️</td>
+            <td>⚠️</td>
       <td>Video element enclosed in FB sandboxed shadow root</td>
     </tr>
     <tr>
@@ -287,8 +273,7 @@ This document provides a comprehensive breakdown of supported playback commands 
       <td>✅</td>
       <td>❌</td>
       <td>❌</td>
-      <td>❌</td>
-      <td>✅</td>
+            <td>✅</td>
       <td>Standard MediaSession action handler dispatch</td>
     </tr>
     <tr class="platform-end">
@@ -309,8 +294,7 @@ This document provides a comprehensive breakdown of supported playback commands 
       <td>✅</td>
       <td>✅</td>
       <td>✅</td>
-      <td>✅</td>
-      <td>✅</td>
+            <td>✅</td>
       <td>Auto-detects video element in NicoNico embed</td>
     </tr>
     <tr>
@@ -319,8 +303,7 @@ This document provides a comprehensive breakdown of supported playback commands 
       <td>✅</td>
       <td>❌</td>
       <td>❌</td>
-      <td>❌</td>
-      <td>✅</td>
+            <td>✅</td>
       <td>Standard OS media key dispatching</td>
     </tr>
     <tr class="platform-end">
@@ -329,8 +312,7 @@ This document provides a comprehensive breakdown of supported playback commands 
       <td>✅</td>
       <td>✅</td>
       <td>✅</td>
-      <td>✅</td>
-      <td>✅</td>
+            <td>✅</td>
       <td>Official NicoNico embed postMessage protocol (<code>playerMetadataChange</code>)</td>
     </tr>
     <!-- PeerTube Embed -->
@@ -341,8 +323,7 @@ This document provides a comprehensive breakdown of supported playback commands 
       <td>✅</td>
       <td>✅</td>
       <td>✅</td>
-      <td>✅</td>
-      <td>✅</td>
+            <td>✅</td>
       <td>100% compatible with native PeerTube instance video tag</td>
     </tr>
     <tr>
@@ -351,8 +332,7 @@ This document provides a comprehensive breakdown of supported playback commands 
       <td>✅</td>
       <td>❌</td>
       <td>❌</td>
-      <td>❌</td>
-      <td>✅</td>
+            <td>✅</td>
       <td>Standard MediaSession synchronization</td>
     </tr>
     <tr class="platform-end">
@@ -361,8 +341,7 @@ This document provides a comprehensive breakdown of supported playback commands 
       <td>✅</td>
       <td>✅</td>
       <td>✅</td>
-      <td>✅</td>
-      <td>✅</td>
+            <td>✅</td>
       <td>Two-way control bridge via <code>@peertube/embed-api</code></td>
     </tr>
     <!-- Twitter / X Tweet Embed -->
@@ -373,8 +352,7 @@ This document provides a comprehensive breakdown of supported playback commands 
       <td>✅</td>
       <td>✅</td>
       <td>✅</td>
-      <td>✅</td>
-      <td>✅</td>
+            <td>✅</td>
       <td>Auto-detects embedded tweet video in rendered DOM</td>
     </tr>
     <tr class="platform-end">
@@ -383,8 +361,7 @@ This document provides a comprehensive breakdown of supported playback commands 
       <td>✅</td>
       <td>✅</td>
       <td>❌</td>
-      <td>✅</td>
-      <td>✅</td>
+            <td>✅</td>
       <td>Mounted programmatically via Twitter Widgets JS SDK (<code>createTweet</code>)</td>
     </tr>
     <!-- HTML5 Discovery Platforms (Rumble, Kick, Streamable, Odysee) -->
@@ -395,8 +372,7 @@ This document provides a comprehensive breakdown of supported playback commands 
       <td>✅</td>
       <td>✅</td>
       <td>✅</td>
-      <td>✅</td>
-      <td>✅</td>
+            <td>✅</td>
       <td>Automatic HTML5 video discovery via SRemote Userscript (Zero-config)</td>
     </tr>
     <!-- Bandcamp Widget -->
@@ -443,8 +419,7 @@ This document provides a comprehensive breakdown of supported playback commands 
       <td>✅</td>
       <td>✅</td>
       <td>✅</td>
-      <td>✅</td>
-      <td>✅</td>
+            <td>✅</td>
       <td>Direct DOM event listening (Real-time)</td>
     </tr>
     <tr class="platform-end">
@@ -453,8 +428,7 @@ This document provides a comprehensive breakdown of supported playback commands 
       <td>❌</td>
       <td>❌</td>
       <td>⚠️</td>
-      <td>❌</td>
-      <td>❌</td>
+            <td>❌</td>
       <td>MediaSession only emits on user action handlers</td>
     </tr>
     <!-- Bilibili Embed -->
@@ -465,8 +439,7 @@ This document provides a comprehensive breakdown of supported playback commands 
       <td>✅</td>
       <td>✅</td>
       <td>✅</td>
-      <td>✅</td>
-      <td>✅</td>
+            <td>✅</td>
       <td>Full event stream from Bilibili HTML5 player</td>
     </tr>
     <tr class="platform-end">
@@ -475,8 +448,7 @@ This document provides a comprehensive breakdown of supported playback commands 
       <td>❌</td>
       <td>❌</td>
       <td>⚠️</td>
-      <td>❌</td>
-      <td>❌</td>
+            <td>❌</td>
       <td>Ended event might be delayed due to recommendations</td>
     </tr>
     <!-- YouTube Embed -->
@@ -487,8 +459,7 @@ This document provides a comprehensive breakdown of supported playback commands 
       <td>✅</td>
       <td>✅</td>
       <td>✅</td>
-      <td>✅</td>
-      <td>✅</td>
+            <td>✅</td>
       <td>Directly hooked to YouTube internal video element</td>
     </tr>
     <tr>
@@ -497,8 +468,7 @@ This document provides a comprehensive breakdown of supported playback commands 
       <td>❌</td>
       <td>❌</td>
       <td>⚠️</td>
-      <td>❌</td>
-      <td>❌</td>
+            <td>❌</td>
       <td>Emits play/pause based on OS media state</td>
     </tr>
     <tr class="platform-end">
@@ -507,8 +477,7 @@ This document provides a comprehensive breakdown of supported playback commands 
       <td>✅</td>
       <td>✅</td>
       <td>✅</td>
-      <td>✅</td>
-      <td>✅</td>
+            <td>✅</td>
       <td>Mapped to YouTube <code>onStateChange</code> events</td>
     </tr>
     <!-- TikTok Embed -->
@@ -519,8 +488,7 @@ This document provides a comprehensive breakdown of supported playback commands 
       <td>✅</td>
       <td>✅</td>
       <td>✅</td>
-      <td>✅</td>
-      <td>✅</td>
+            <td>✅</td>
       <td>Direct video DOM event listener</td>
     </tr>
     <tr>
@@ -529,8 +497,7 @@ This document provides a comprehensive breakdown of supported playback commands 
       <td>❌</td>
       <td>❌</td>
       <td>⚠️</td>
-      <td>❌</td>
-      <td>❌</td>
+            <td>❌</td>
       <td>Syncs playing state via MediaSession</td>
     </tr>
     <tr class="platform-end">
@@ -539,8 +506,7 @@ This document provides a comprehensive breakdown of supported playback commands 
       <td>✅</td>
       <td>✅</td>
       <td>✅</td>
-      <td>✅</td>
-      <td>❌</td>
+            <td>❌</td>
       <td>Hooks <code>onStateChange</code> from TikTok Player v1</td>
     </tr>
     <!-- Spotify Web Player -->
@@ -551,8 +517,7 @@ This document provides a comprehensive breakdown of supported playback commands 
       <td>❌</td>
       <td>❌</td>
       <td>❌</td>
-      <td>❌</td>
-      <td>❌</td>
+            <td>❌</td>
       <td>No raw HTML5 DOM access</td>
     </tr>
     <tr>
@@ -561,8 +526,7 @@ This document provides a comprehensive breakdown of supported playback commands 
       <td>❌</td>
       <td>❌</td>
       <td>⚠️</td>
-      <td>❌</td>
-      <td>❌</td>
+            <td>❌</td>
       <td>Track metadata updates via MediaSession</td>
     </tr>
     <tr class="platform-end">
@@ -571,8 +535,7 @@ This document provides a comprehensive breakdown of supported playback commands 
       <td>✅</td>
       <td>✅</td>
       <td>✅</td>
-      <td>✅</td>
-      <td>❌</td>
+            <td>❌</td>
       <td>Listens to <code>playback_update</code> via Spotify Embed SDK</td>
     </tr>
     <!-- SoundCloud Widget -->
@@ -593,8 +556,7 @@ This document provides a comprehensive breakdown of supported playback commands 
       <td>❌</td>
       <td>❌</td>
       <td>⚠️</td>
-      <td>❌</td>
-      <td>❌</td>
+            <td>❌</td>
       <td>Syncs playing state on mobile notification center</td>
     </tr>
     <tr class="platform-end">
@@ -615,8 +577,7 @@ This document provides a comprehensive breakdown of supported playback commands 
       <td>✅</td>
       <td>✅</td>
       <td>✅</td>
-      <td>✅</td>
-      <td>✅</td>
+            <td>✅</td>
       <td>Receives standard media element events</td>
     </tr>
     <tr>
@@ -625,8 +586,7 @@ This document provides a comprehensive breakdown of supported playback commands 
       <td>✅</td>
       <td>✅</td>
       <td>✅</td>
-      <td>❌</td>
-      <td>❌</td>
+            <td>❌</td>
       <td>Fully registers and emits events via MediaSession</td>
     </tr>
     <tr class="platform-end">
@@ -635,8 +595,7 @@ This document provides a comprehensive breakdown of supported playback commands 
       <td>✅</td>
       <td>✅</td>
       <td>✅</td>
-      <td>✅</td>
-      <td>✅</td>
+            <td>✅</td>
       <td>Wrapped via Dailymotion Player SDK</td>
     </tr>
     <!-- Facebook Video Player -->
@@ -647,8 +606,7 @@ This document provides a comprehensive breakdown of supported playback commands 
       <td>❌</td>
       <td>❌</td>
       <td>⚠️</td>
-      <td>❌</td>
-      <td>❌</td>
+            <td>❌</td>
       <td>Playback state sync via MediaSession</td>
     </tr>
     <tr class="platform-end">
@@ -657,8 +615,7 @@ This document provides a comprehensive breakdown of supported playback commands 
       <td>✅</td>
       <td>✅</td>
       <td>✅</td>
-      <td>✅</td>
-      <td>❌</td>
+            <td>❌</td>
       <td>Hooks <code>startedPlaying</code>, <code>paused</code>, <code>finishedPlaying</code> from FB SDK</td>
     </tr>
     <!-- NicoNico Player -->
@@ -669,8 +626,7 @@ This document provides a comprehensive breakdown of supported playback commands 
       <td>✅</td>
       <td>✅</td>
       <td>✅</td>
-      <td>✅</td>
-      <td>✅</td>
+            <td>✅</td>
       <td>Direct video DOM event listener</td>
     </tr>
     <tr>
@@ -679,8 +635,7 @@ This document provides a comprehensive breakdown of supported playback commands 
       <td>❌</td>
       <td>❌</td>
       <td>⚠️</td>
-      <td>❌</td>
-      <td>❌</td>
+            <td>❌</td>
       <td>Syncs playing state via MediaSession</td>
     </tr>
     <tr class="platform-end">
@@ -689,8 +644,7 @@ This document provides a comprehensive breakdown of supported playback commands 
       <td>✅</td>
       <td>✅</td>
       <td>✅</td>
-      <td>✅</td>
-      <td>✅</td>
+            <td>✅</td>
       <td>Listens to <code>loadComplete</code>, <code>playerMetadataChange</code>, <code>statusChange</code></td>
     </tr>
     <!-- PeerTube Embed -->
@@ -701,8 +655,7 @@ This document provides a comprehensive breakdown of supported playback commands 
       <td>✅</td>
       <td>✅</td>
       <td>✅</td>
-      <td>✅</td>
-      <td>✅</td>
+            <td>✅</td>
       <td>Direct listener on native HTML5 DOM events</td>
     </tr>
     <tr class="platform-end">
@@ -711,8 +664,7 @@ This document provides a comprehensive breakdown of supported playback commands 
       <td>✅</td>
       <td>✅</td>
       <td>✅</td>
-      <td>✅</td>
-      <td>✅</td>
+            <td>✅</td>
       <td>Two-way synchronization via <code>@peertube/embed-api</code> events</td>
     </tr>
     <!-- HTML5 Discovery Platforms (Rumble, Kick, Streamable, Odysee) -->
@@ -723,8 +675,7 @@ This document provides a comprehensive breakdown of supported playback commands 
       <td>✅</td>
       <td>✅</td>
       <td>✅</td>
-      <td>✅</td>
-      <td>✅</td>
+            <td>✅</td>
       <td>Real-time DOM event listening via Userscript discovery</td>
     </tr>
     <!-- Bandcamp Widget -->

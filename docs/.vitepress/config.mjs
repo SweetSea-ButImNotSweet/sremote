@@ -141,7 +141,6 @@ function buildApiSidebar(prefix, isVi) {
         { text: 'repeat', link: `${prefix}/api/playback/repeat` },
         { text: 'next', link: `${prefix}/api/playback/next` },
         { text: 'previous', link: `${prefix}/api/playback/previous` },
-        { text: 'pip', link: `${prefix}/api/playback/pip` },
         { text: 'fullscreen', link: `${prefix}/api/playback/fullscreen` },
         { text: 'requestFullscreen', link: `${prefix}/api/playback/requestFullscreen` },
         { text: 'exitFullscreen', link: `${prefix}/api/playback/exitFullscreen` },

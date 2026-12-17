@@ -51,7 +51,6 @@ Chọn target (`selector`, `HTMLElement`, `tag`, hoặc `instanceId`) qua `sremo
 | **Nạp / Hoán đổi nguồn** | `load(source)` / `swap(source)` | Nạp nguồn mới hoặc hoán đổi nóng provider (chainable) |
 | **Chất lượng / Phụ đề** | `quality(level)` / `subtitle(track)`<br>`getQualities()` / `getSubtitles()` | Thiết lập hoặc truy vấn danh sách chất lượng/phụ đề (chainable; đọc qua `await` hoặc `.tap((state, res) => ...)`) |
 | **Trộn / Lặp / Chuyển bài** | `shuffle(enable?)` / `repeat(mode?)` / `next()` / `previous()` | Điều khiển playlist (chainable) |
-| **Picture-in-Picture** | `pip(enable?)` | Bật/tắt hoặc toggle chế độ PiP (chainable) |
 | **Toàn màn hình** | `fullscreen(enable?)` / `requestFullscreen()` / `exitFullscreen()`<br>`isFullscreen()` | Bật, tắt, đảo hoặc kiểm tra trạng thái toàn màn hình |
 | **Livestream** | `isLive()` / `seekToLive()` | Kiểm tra luồng trực tiếp hoặc tua tới điểm live mới nhất |
 | **Vùng đệm & Tua** | `bufferedRanges()` / `seekableRanges()` | Đọc các khoảng thời gian đã đệm và có thể tua (`{ start, end }[]`) |
@@ -127,8 +126,6 @@ Các sự kiện được phát từ iframe/adapter và có thể đăng ký l�
 | | `abort` | Tiến trình nạp media bị hủy ngang trước khi tải xong hoàn toàn. |
 | | `error` | Xảy ra lỗi trong quá trình nạp hoặc giải mã media. |
 | | `encrypted` | Media được mã hóa bản quyền (DRM) và đang khởi tạo luồng giải mã. |
-| **Picture-in-Picture** | `enterpictureinpicture` | Video vừa chuyển sang chế độ cửa sổ nổi thu nhỏ (PiP). |
-| | `exitpictureinpicture` | Video vừa thoát khỏi chế độ Picture-in-Picture. |
 | **Chế độ đa Media & Cảnh báo** | `singleMediaDetected` | Phát hiện chỉ có đúng 1 media instance đang hoạt động. |
 | | `multipleMediaDetected` | Phát hiện có từ 2 media instance trở lên cùng xuất hiện trong trang. |
 | | `whereIsInstanceID` | Cảnh báo khi có nhiều media cùng hoạt động nhưng lệnh gọi lại không truyền `instanceId` chỉ định. |

@@ -33,8 +33,6 @@ export const MEDIA_EVENTS = [
   'loadstart',
   'suspend',
   'encrypted',
-  'enterpictureinpicture',
-  'exitpictureinpicture',
   'resize',
   'fullscreenchange',
   'webkitfullscreenchange',

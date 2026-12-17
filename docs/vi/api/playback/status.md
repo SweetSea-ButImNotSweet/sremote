@@ -26,6 +26,5 @@ Trả về một đối tượng `SRemoteMediaState` gồm các trường:
 - `quality` (`string | number`): Độ phân giải/chất lượng hiện tại.
 - `subtitle` (`string | null`): Ngôn ngữ hoặc mã track phụ đề đang chọn.
 - `fullscreen` (`boolean`): Trạng thái toàn màn hình.
-- `pictureInPicture` (`boolean`): Trạng thái hình-trong-hình (PiP).
 
 Trả về `null` nếu không tìm thấy instance hoặc bị chặn quyền truy cập.

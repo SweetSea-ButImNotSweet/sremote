@@ -24,7 +24,6 @@ interface SRemoteCapabilities {
   muted: boolean;
   speed: boolean;
   playbackRate?: boolean;
-  pip: boolean;
   quality: boolean;
   subtitles: boolean;
   shuffle: boolean;

@@ -26,6 +26,5 @@ Returns an `SRemoteMediaState` object containing:
 - `quality` (`string | number`): Current quality or resolution level.
 - `subtitle` (`string | null`): Active subtitle track ID or language code.
 - `fullscreen` (`boolean`): Fullscreen status.
-- `pictureInPicture` (`boolean`): Picture-in-Picture active status.
 
 Returns `null` if the instance is not found or permission is denied.

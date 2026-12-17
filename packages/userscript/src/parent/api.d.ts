@@ -48,8 +48,6 @@ export interface SRemoteCustomAdapter {
   getPlaybackRate?: () => number | Promise<number>;
   setPlaybackRate?: (rate: number) => void | Promise<void>;
   paused?: boolean | (() => boolean);
-  pip?: (enable?: boolean) => void | Promise<void>;
-  requestPip?: (enable?: boolean) => void | Promise<void>;
   setQuality?: (quality: string | number) => void | Promise<void>;
   getQualities?: () => string[] | Promise<string[]>;
   setSubtitle?: (sub: string | null) => void | Promise<void>;
@@ -232,7 +230,6 @@ export interface SRemoteParentApi {
   repeat(mode: 'off' | 'all' | 'one' | boolean, instanceId?: string, key?: string): Promise<SRemoteCommandResult>;
   next(instanceId?: string, key?: string): Promise<SRemoteCommandResult>;
   previous(instanceId?: string, key?: string): Promise<SRemoteCommandResult>;
-  pip(enable?: boolean | string, instanceId?: string, key?: string): Promise<SRemoteCommandResult>;
   fullscreen(enable?: boolean | string, instanceId?: string, key?: string): Promise<SRemoteCommandResult>;
   requestFullscreen(instanceId?: string, key?: string): Promise<SRemoteCommandResult>;
   exitFullscreen(instanceId?: string, key?: string): Promise<SRemoteCommandResult>;

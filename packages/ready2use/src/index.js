@@ -151,7 +151,6 @@ function evaluateCapabilities(adapter = null) {
     muted: hasFn('setMuted'),
     speed: hasFn('setPlaybackRate'),
     playbackRate: hasFn('setPlaybackRate'),
-    pip: hasFn('requestPip') || hasFn('pip'),
     fullscreen: true,
     quality: hasFn('setQuality'),
     subtitles: hasFn('setSubtitle') || hasFn('getSubtitles'),

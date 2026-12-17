@@ -123,7 +123,6 @@ export function createInstancesHandlers({ instanceManager, transportManager = nu
           muted: true,
           speed: true,
           playbackRate: true,
-          pip: inst.mediaType === 'video',
           fullscreen: true,
           quality: false,
           subtitles: false,

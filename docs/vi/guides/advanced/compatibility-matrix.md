@@ -59,7 +59,6 @@ Tài liệu này cung cấp bảng tra cứu chi tiết về khả năng thực 
       <th><code>seek</code><br/><code>seekTo</code></th>
       <th><code>volume</code><br/><code>mute</code></th>
       <th><code>speed</code></th>
-      <th><code>pip</code></th>
       <th><code>stop</code></th>
       <th class="left">Ghi chú kỹ thuật</th>
     </tr>
@@ -73,8 +72,7 @@ Tài liệu này cung cấp bảng tra cứu chi tiết về khả năng thực 
       <td>✅</td>
       <td>✅</td>
       <td>✅</td>
-      <td>✅</td>
-      <td>✅</td>
+            <td>✅</td>
       <td>Tự động can thiệp thuộc tính <code>HTMLMediaElement</code></td>
     </tr>
     <tr class="platform-end">
@@ -83,9 +81,8 @@ Tài liệu này cung cấp bảng tra cứu chi tiết về khả năng thực 
       <td>✅</td>
       <td>❌</td>
       <td>❌</td>
-      <td>❌</td>
-      <td>✅</td>
-      <td>MediaSession API không hỗ trợ chỉnh Volume / Tốc độ / PiP</td>
+            <td>✅</td>
+      <td>MediaSession API không hỗ trợ chỉnh Volume / Tốc độ</td>
     </tr>
     <!-- Bilibili Embed -->
     <tr class="platform-start">
@@ -95,8 +92,7 @@ Tài liệu này cung cấp bảng tra cứu chi tiết về khả năng thực 
       <td>✅</td>
       <td>✅</td>
       <td>✅</td>
-      <td>✅</td>
-      <td>✅</td>
+            <td>✅</td>
       <td>Nhận diện thẻ <code>&lt;video&gt;</code> trong bpx-player</td>
     </tr>
     <tr class="platform-end">
@@ -105,8 +101,7 @@ Tài liệu này cung cấp bảng tra cứu chi tiết về khả năng thực 
       <td>✅</td>
       <td>❌</td>
       <td>❌</td>
-      <td>❌</td>
-      <td>✅</td>
+            <td>✅</td>
       <td>Tương thích các phím media chuẩn của trình duyệt</td>
     </tr>
     <!-- YouTube Embed -->
@@ -117,8 +112,7 @@ Tài liệu này cung cấp bảng tra cứu chi tiết về khả năng thực 
       <td>✅</td>
       <td>✅</td>
       <td>✅</td>
-      <td>✅</td>
-      <td>✅</td>
+            <td>✅</td>
       <td>Bắt trực tiếp phần tử <code>video.html5-main-video</code></td>
     </tr>
     <tr>
@@ -127,8 +121,7 @@ Tài liệu này cung cấp bảng tra cứu chi tiết về khả năng thực 
       <td>✅</td>
       <td>❌</td>
       <td>❌</td>
-      <td>❌</td>
-      <td>✅</td>
+            <td>✅</td>
       <td>Chỉ điều khiển play, pause, seek, stop</td>
     </tr>
     <tr class="platform-end">
@@ -137,9 +130,8 @@ Tài liệu này cung cấp bảng tra cứu chi tiết về khả năng thực 
       <td>✅</td>
       <td>✅</td>
       <td>✅</td>
-      <td>⚠️</td>
-      <td>✅</td>
-      <td>Bọc qua <code>YT.Player</code> (PiP phụ thuộc cờ iframe)</td>
+            <td>✅</td>
+      <td>Bọc qua <code>YT.Player</code></td>
     </tr>
     <!-- TikTok Embed -->
     <tr class="platform-start">
@@ -149,8 +141,7 @@ Tài liệu này cung cấp bảng tra cứu chi tiết về khả năng thực 
       <td>⚠️</td>
       <td>⚠️</td>
       <td>⚠️</td>
-      <td>⚠️</td>
-      <td>⚠️</td>
+            <td>⚠️</td>
       <td>Điều khiển được nhưng UI overlay bị bug / không đồng bộ</td>
     </tr>
     <tr>
@@ -159,8 +150,7 @@ Tài liệu này cung cấp bảng tra cứu chi tiết về khả năng thực 
       <td>✅</td>
       <td>❌</td>
       <td>❌</td>
-      <td>❌</td>
-      <td>✅</td>
+            <td>✅</td>
       <td>Nhận lệnh qua MediaSession của trình duyệt</td>
     </tr>
     <tr class="platform-end">
@@ -245,8 +235,7 @@ Tài liệu này cung cấp bảng tra cứu chi tiết về khả năng thực 
       <td>✅</td>
       <td>✅</td>
       <td>✅</td>
-      <td>✅</td>
-      <td>✅</td>
+            <td>✅</td>
       <td>Nhận diện thẻ video tiêu chuẩn trong player</td>
     </tr>
     <tr>
@@ -255,8 +244,7 @@ Tài liệu này cung cấp bảng tra cứu chi tiết về khả năng thực 
       <td>✅</td>
       <td>❌</td>
       <td>❌</td>
-      <td>❌</td>
-      <td>✅</td>
+            <td>✅</td>
       <td>Đăng ký đầy đủ MediaSession actions (play, pause, seek, stop)</td>
     </tr>
     <tr class="platform-end">
@@ -265,8 +253,7 @@ Tài liệu này cung cấp bảng tra cứu chi tiết về khả năng thực 
       <td>✅</td>
       <td>✅</td>
       <td>✅</td>
-      <td>⚠️</td>
-      <td>✅</td>
+            <td>✅</td>
       <td>Bọc qua Dailymotion Player SDK</td>
     </tr>
     <!-- Facebook Video Player -->
@@ -277,8 +264,7 @@ Tài liệu này cung cấp bảng tra cứu chi tiết về khả năng thực 
       <td>⚠️</td>
       <td>⚠️</td>
       <td>❌</td>
-      <td>⚠️</td>
-      <td>⚠️</td>
+            <td>⚠️</td>
       <td>Thẻ video nằm sâu bên trong Shadow DOM / Sandbox của Facebook</td>
     </tr>
     <tr>
@@ -287,8 +273,7 @@ Tài liệu này cung cấp bảng tra cứu chi tiết về khả năng thực 
       <td>✅</td>
       <td>❌</td>
       <td>❌</td>
-      <td>❌</td>
-      <td>✅</td>
+            <td>✅</td>
       <td>Điều khiển play/pause/seek qua MediaSession</td>
     </tr>
     <tr class="platform-end">
@@ -309,8 +294,7 @@ Tài liệu này cung cấp bảng tra cứu chi tiết về khả năng thực 
       <td>✅</td>
       <td>✅</td>
       <td>✅</td>
-      <td>✅</td>
-      <td>✅</td>
+            <td>✅</td>
       <td>Tự động nhận diện thẻ video trong NicoNico embed</td>
     </tr>
     <tr>
@@ -319,8 +303,7 @@ Tài liệu này cung cấp bảng tra cứu chi tiết về khả năng thực 
       <td>✅</td>
       <td>❌</td>
       <td>❌</td>
-      <td>❌</td>
-      <td>✅</td>
+            <td>✅</td>
       <td>Hỗ trợ phím media chuẩn của hệ điều hành</td>
     </tr>
     <tr class="platform-end">
@@ -329,8 +312,7 @@ Tài liệu này cung cấp bảng tra cứu chi tiết về khả năng thực 
       <td>✅</td>
       <td>✅</td>
       <td>✅</td>
-      <td>✅</td>
-      <td>✅</td>
+            <td>✅</td>
       <td>Giao thức postMessage chính thức của NicoNico (<code>eventName</code> / <code>playerMetadataChange</code>)</td>
     </tr>
     <!-- PeerTube Embed -->
@@ -341,8 +323,7 @@ Tài liệu này cung cấp bảng tra cứu chi tiết về khả năng thực 
       <td>✅</td>
       <td>✅</td>
       <td>✅</td>
-      <td>✅</td>
-      <td>✅</td>
+            <td>✅</td>
       <td>Tương thích 100% với video HTML5 của PeerTube instance</td>
     </tr>
     <tr>
@@ -351,8 +332,7 @@ Tài liệu này cung cấp bảng tra cứu chi tiết về khả năng thực 
       <td>✅</td>
       <td>❌</td>
       <td>❌</td>
-      <td>❌</td>
-      <td>✅</td>
+            <td>✅</td>
       <td>Đồng bộ MediaSession chuẩn</td>
     </tr>
     <tr class="platform-end">
@@ -361,8 +341,7 @@ Tài liệu này cung cấp bảng tra cứu chi tiết về khả năng thực 
       <td>✅</td>
       <td>✅</td>
       <td>✅</td>
-      <td>✅</td>
-      <td>✅</td>
+            <td>✅</td>
       <td>Điều khiển 2 chiều qua <code>@peertube/embed-api</code></td>
     </tr>
     <!-- Twitter / X Tweet Embed -->
@@ -373,8 +352,7 @@ Tài liệu này cung cấp bảng tra cứu chi tiết về khả năng thực 
       <td>✅</td>
       <td>✅</td>
       <td>✅</td>
-      <td>✅</td>
-      <td>✅</td>
+            <td>✅</td>
       <td>Tự động nhận diện video trong tweet rendered</td>
     </tr>
     <tr class="platform-end">
@@ -383,8 +361,7 @@ Tài liệu này cung cấp bảng tra cứu chi tiết về khả năng thực 
       <td>✅</td>
       <td>✅</td>
       <td>❌</td>
-      <td>✅</td>
-      <td>✅</td>
+            <td>✅</td>
       <td>Khởi tạo qua Twitter Widgets JS SDK (<code>createTweet</code>)</td>
     </tr>
     <!-- HTML5 Discovery Platforms (Rumble, Kick, Streamable, Odysee) -->
@@ -395,8 +372,7 @@ Tài liệu này cung cấp bảng tra cứu chi tiết về khả năng thực 
       <td>✅</td>
       <td>✅</td>
       <td>✅</td>
-      <td>✅</td>
-      <td>✅</td>
+            <td>✅</td>
       <td>Tự động nhận diện HTML5 Video qua Userscript Discovery (Zero-config)</td>
     </tr>
     <!-- Bandcamp Widget -->
@@ -443,8 +419,7 @@ Tài liệu này cung cấp bảng tra cứu chi tiết về khả năng thực 
       <td>✅</td>
       <td>✅</td>
       <td>✅</td>
-      <td>✅</td>
-      <td>✅</td>
+            <td>✅</td>
       <td>Lắng nghe trực tiếp sự kiện DOM gốc (Real-time)</td>
     </tr>
     <tr class="platform-end">
@@ -453,8 +428,7 @@ Tài liệu này cung cấp bảng tra cứu chi tiết về khả năng thực 
       <td>❌</td>
       <td>❌</td>
       <td>⚠️</td>
-      <td>❌</td>
-      <td>❌</td>
+            <td>❌</td>
       <td>MediaSession chỉ phản hồi trigger qua action handler</td>
     </tr>
     <!-- Bilibili Embed -->
@@ -465,8 +439,7 @@ Tài liệu này cung cấp bảng tra cứu chi tiết về khả năng thực 
       <td>✅</td>
       <td>✅</td>
       <td>✅</td>
-      <td>✅</td>
-      <td>✅</td>
+            <td>✅</td>
       <td>Phản hồi đầy đủ từ trình phát web Bilibili</td>
     </tr>
     <tr class="platform-end">
@@ -475,8 +448,7 @@ Tài liệu này cung cấp bảng tra cứu chi tiết về khả năng thực 
       <td>❌</td>
       <td>❌</td>
       <td>⚠️</td>
-      <td>❌</td>
-      <td>❌</td>
+            <td>❌</td>
       <td>Sự kiện kết thúc có thể bị trễ do quảng cáo/gợi ý</td>
     </tr>
     <!-- YouTube Embed -->
@@ -487,8 +459,7 @@ Tài liệu này cung cấp bảng tra cứu chi tiết về khả năng thực 
       <td>✅</td>
       <td>✅</td>
       <td>✅</td>
-      <td>✅</td>
-      <td>✅</td>
+            <td>✅</td>
       <td>Bắt trực tiếp trên thẻ video nội bộ YouTube</td>
     </tr>
     <tr>
@@ -497,8 +468,7 @@ Tài liệu này cung cấp bảng tra cứu chi tiết về khả năng thực 
       <td>❌</td>
       <td>❌</td>
       <td>⚠️</td>
-      <td>❌</td>
-      <td>❌</td>
+            <td>❌</td>
       <td>Phản hồi play/pause theo trạng thái hệ điều hành</td>
     </tr>
     <tr class="platform-end">
@@ -507,8 +477,7 @@ Tài liệu này cung cấp bảng tra cứu chi tiết về khả năng thực 
       <td>✅</td>
       <td>✅</td>
       <td>✅</td>
-      <td>✅</td>
-      <td>✅</td>
+            <td>✅</td>
       <td>Map qua các hàm callback <code>onStateChange</code> của YouTube</td>
     </tr>
     <!-- TikTok Embed -->
@@ -519,8 +488,7 @@ Tài liệu này cung cấp bảng tra cứu chi tiết về khả năng thực 
       <td>✅</td>
       <td>✅</td>
       <td>✅</td>
-      <td>✅</td>
-      <td>✅</td>
+            <td>✅</td>
       <td>Lắng nghe đầy đủ sự kiện DOM trực tiếp từ thẻ video</td>
     </tr>
     <tr>
@@ -529,8 +497,7 @@ Tài liệu này cung cấp bảng tra cứu chi tiết về khả năng thực 
       <td>❌</td>
       <td>❌</td>
       <td>⚠️</td>
-      <td>❌</td>
-      <td>❌</td>
+            <td>❌</td>
       <td>Đồng bộ trạng thái phát qua MediaSession</td>
     </tr>
     <tr class="platform-end">
@@ -539,8 +506,7 @@ Tài liệu này cung cấp bảng tra cứu chi tiết về khả năng thực 
       <td>✅</td>
       <td>✅</td>
       <td>✅</td>
-      <td>✅</td>
-      <td>❌</td>
+            <td>❌</td>
       <td>Lắng nghe sự kiện <code>onStateChange</code> của TikTok Player v1</td>
     </tr>
     <!-- Spotify Web Player -->
@@ -551,8 +517,7 @@ Tài liệu này cung cấp bảng tra cứu chi tiết về khả năng thực 
       <td>❌</td>
       <td>❌</td>
       <td>❌</td>
-      <td>❌</td>
-      <td>❌</td>
+            <td>❌</td>
       <td>Không hỗ trợ bắt trực tiếp qua DOM HTML5</td>
     </tr>
     <tr>
@@ -561,8 +526,7 @@ Tài liệu này cung cấp bảng tra cứu chi tiết về khả năng thực 
       <td>❌</td>
       <td>❌</td>
       <td>⚠️</td>
-      <td>❌</td>
-      <td>❌</td>
+            <td>❌</td>
       <td>Cập nhật Metadata tên bài hát / ca sĩ qua MediaSession</td>
     </tr>
     <tr class="platform-end">
@@ -571,8 +535,7 @@ Tài liệu này cung cấp bảng tra cứu chi tiết về khả năng thực 
       <td>✅</td>
       <td>✅</td>
       <td>✅</td>
-      <td>✅</td>
-      <td>❌</td>
+            <td>❌</td>
       <td>Lắng nghe <code>playback_update</code> trong Spotify Embed SDK</td>
     </tr>
     <!-- SoundCloud Widget -->
@@ -593,8 +556,7 @@ Tài liệu này cung cấp bảng tra cứu chi tiết về khả năng thực 
       <td>❌</td>
       <td>❌</td>
       <td>⚠️</td>
-      <td>❌</td>
-      <td>❌</td>
+            <td>❌</td>
       <td>Đồng bộ trạng thái phát trên notification bar</td>
     </tr>
     <tr class="platform-end">
@@ -615,8 +577,7 @@ Tài liệu này cung cấp bảng tra cứu chi tiết về khả năng thực 
       <td>✅</td>
       <td>✅</td>
       <td>✅</td>
-      <td>✅</td>
-      <td>✅</td>
+            <td>✅</td>
       <td>Nhận trực tiếp sự kiện media element</td>
     </tr>
     <tr>
@@ -625,8 +586,7 @@ Tài liệu này cung cấp bảng tra cứu chi tiết về khả năng thực 
       <td>✅</td>
       <td>✅</td>
       <td>✅</td>
-      <td>❌</td>
-      <td>❌</td>
+            <td>❌</td>
       <td>Đăng ký và phản hồi đầy đủ sự kiện qua MediaSession</td>
     </tr>
     <tr class="platform-end">
@@ -635,8 +595,7 @@ Tài liệu này cung cấp bảng tra cứu chi tiết về khả năng thực 
       <td>✅</td>
       <td>✅</td>
       <td>✅</td>
-      <td>✅</td>
-      <td>✅</td>
+            <td>✅</td>
       <td>Bắt qua event listener của Dailymotion Player API</td>
     </tr>
     <!-- Facebook Video Player -->
@@ -647,8 +606,7 @@ Tài liệu này cung cấp bảng tra cứu chi tiết về khả năng thực 
       <td>❌</td>
       <td>❌</td>
       <td>⚠️</td>
-      <td>❌</td>
-      <td>❌</td>
+            <td>❌</td>
       <td>Đồng bộ trạng thái phát qua MediaSession</td>
     </tr>
     <tr class="platform-end">
@@ -657,8 +615,7 @@ Tài liệu này cung cấp bảng tra cứu chi tiết về khả năng thực 
       <td>✅</td>
       <td>✅</td>
       <td>✅</td>
-      <td>✅</td>
-      <td>❌</td>
+            <td>❌</td>
       <td>Lắng nghe sự kiện <code>startedPlaying</code>, <code>paused</code>, <code>finishedPlaying</code> từ FB SDK</td>
     </tr>
     <!-- NicoNico Player -->
@@ -669,8 +626,7 @@ Tài liệu này cung cấp bảng tra cứu chi tiết về khả năng thực 
       <td>✅</td>
       <td>✅</td>
       <td>✅</td>
-      <td>✅</td>
-      <td>✅</td>
+            <td>✅</td>
       <td>Bắt sự kiện trực tiếp từ thẻ video NicoNico</td>
     </tr>
     <tr>
@@ -679,8 +635,7 @@ Tài liệu này cung cấp bảng tra cứu chi tiết về khả năng thực 
       <td>❌</td>
       <td>❌</td>
       <td>⚠️</td>
-      <td>❌</td>
-      <td>❌</td>
+            <td>❌</td>
       <td>Đồng bộ trạng thái phát media session</td>
     </tr>
     <tr class="platform-end">
@@ -689,8 +644,7 @@ Tài liệu này cung cấp bảng tra cứu chi tiết về khả năng thực 
       <td>✅</td>
       <td>✅</td>
       <td>✅</td>
-      <td>✅</td>
-      <td>✅</td>
+            <td>✅</td>
       <td>Lắng nghe message <code>loadComplete</code>, <code>playerMetadataChange</code>, <code>statusChange</code></td>
     </tr>
     <!-- PeerTube Embed -->
@@ -701,8 +655,7 @@ Tài liệu này cung cấp bảng tra cứu chi tiết về khả năng thực 
       <td>✅</td>
       <td>✅</td>
       <td>✅</td>
-      <td>✅</td>
-      <td>✅</td>
+            <td>✅</td>
       <td>Lắng nghe trực tiếp mọi sự kiện DOM HTML5</td>
     </tr>
     <tr class="platform-end">
@@ -711,8 +664,7 @@ Tài liệu này cung cấp bảng tra cứu chi tiết về khả năng thực 
       <td>✅</td>
       <td>✅</td>
       <td>✅</td>
-      <td>✅</td>
-      <td>✅</td>
+            <td>✅</td>
       <td>Đồng bộ 2 chiều qua <code>@peertube/embed-api</code> events</td>
     </tr>
     <!-- HTML5 Discovery Platforms (Rumble, Kick, Streamable, Odysee) -->
@@ -723,8 +675,7 @@ Tài liệu này cung cấp bảng tra cứu chi tiết về khả năng thực 
       <td>✅</td>
       <td>✅</td>
       <td>✅</td>
-      <td>✅</td>
-      <td>✅</td>
+            <td>✅</td>
       <td>Tự động lắng nghe trực tiếp sự kiện DOM gốc (Real-time)</td>
     </tr>
     <!-- Bandcamp Widget -->

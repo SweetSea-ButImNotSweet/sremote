@@ -132,42 +132,6 @@ export const ACTION_REGISTRY = Object.freeze({
     validate: v => (isFiniteNum(v) && v > 0 && v <= 16 ? valid(v) : invalid('speed requires a finite number in (0, 16]')),
   }),
 
-  enterPip: Object.freeze({
-    id: 'enterPip',
-    aliases: ['enterpip'],
-    html5Aliases: ['requestPictureInPicture', 'enterpictureinpicture'],
-    kind: 'command',
-    category: 'viewport',
-    adapterMethods: ['requestPip', 'pip'],
-    polyfillRequires: [],
-    emits: ['enterpictureinpicture'],
-    validate: v => (isOptBool(v) ? valid(v) : invalid('enterPip requires a boolean or undefined')),
-  }),
-
-  exitPip: Object.freeze({
-    id: 'exitPip',
-    aliases: ['exitpip'],
-    html5Aliases: ['exitPictureInPicture', 'leavepictureinpicture'],
-    kind: 'command',
-    category: 'viewport',
-    adapterMethods: ['requestPip', 'pip'],
-    polyfillRequires: [],
-    emits: ['leavepictureinpicture'],
-    validate: v => (isOptBool(v) ? valid(v) : invalid('exitPip requires a boolean or undefined')),
-  }),
-
-  pip: Object.freeze({
-    id: 'pip',
-    aliases: [],
-    html5Aliases: [],
-    kind: 'toggle',
-    category: 'viewport',
-    adapterMethods: ['requestPip', 'pip'],
-    polyfillRequires: [],
-    emits: ['enterpictureinpicture', 'leavepictureinpicture'],
-    validate: v => (isOptBool(v) ? valid(v) : invalid('pip requires a boolean or undefined')),
-  }),
-
   enterFullscreen: Object.freeze({
     id: 'enterFullscreen',
     aliases: ['enterfullscreen', 'requestFullscreen', 'requestfullscreen'],

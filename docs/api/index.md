@@ -51,7 +51,6 @@ Select a target (`selector`, `HTMLElement`, `tag`, or `instanceId`) via `sremote
 | **Load / Swap** | `load(source)` / `swap(source)` | Loads or hot-swaps media source (chainable) |
 | **Quality / Subtitle** | `quality(level)` / `subtitle(track)`<br>`getQualities()` / `getSubtitles()` | Sets or queries available qualities/subtitles (chainable; read via `await` or `.tap((state, res) => ...)`) |
 | **Shuffle / Repeat / Track** | `shuffle(enable?)` / `repeat(mode?)` / `next()` / `previous()` | Playlist controls (chainable) |
-| **Picture-in-Picture** | `pip(enable?)` | Requests or toggles PiP mode (chainable) |
 | **Fullscreen** | `fullscreen(enable?)` / `requestFullscreen()` / `exitFullscreen()`<br>`isFullscreen()` | Enters, exits, toggles, or checks fullscreen state |
 | **Live Stream** | `isLive()` / `seekToLive()` | Checks live stream status or catches up to live edge |
 | **Media Ranges** | `bufferedRanges()` / `seekableRanges()` | Reads buffered and seekable time ranges (`{ start, end }[]`) |
@@ -127,8 +126,6 @@ Events emitted from child frames/adapters can be intercepted using `sremote.on(e
 | | `abort` | Media loading aborted. |
 | | `error` | Media decoding or network error encountered. |
 | | `encrypted` | Encrypted media stream (DRM) handshake. |
-| **Picture-in-Picture** | `enterpictureinpicture` | Media entered PiP mode. |
-| | `exitpictureinpicture` | Media exited PiP mode. |
 | **Multi-Media & Warning** | `singleMediaDetected` | Exactly 1 media instance detected. |
 | | `multipleMediaDetected` | Multiple media instances detected concurrently. |
 | | `whereIsInstanceID` | Command sent without target instanceId when multiple medias exist. |

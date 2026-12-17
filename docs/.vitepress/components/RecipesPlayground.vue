@@ -272,9 +272,6 @@ async function copySnippet(type) {
                 <div class="pg-extra-actions">
                   <button type="button" class="pg-btn" @click="triggerAction('shuffle')">🔀 Shuffle</button>
                   <button type="button" class="pg-btn" @click="triggerAction('repeat')">🔁 Repeat</button>
-                  <button type="button" class="pg-btn" @click="triggerAction('pip')">
-                    {{ dict.btnPip || '🖼️ PiP' }}
-                  </button>
                   <button type="button" class="pg-btn" @click="triggerAction('fullscreen')">
                     {{ dict.btnFullscreen || '⛶ Fullscreen' }}
                   </button>

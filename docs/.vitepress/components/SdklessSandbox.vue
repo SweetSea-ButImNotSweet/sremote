@@ -30,7 +30,6 @@ const t = computed(() =>
         unmute: '🔊 Unmute',
         seekBack: '⏪ -10s',
         seekFwd: '+10s ⏩',
-        pip: '📺 PiP',
         fullscreen: '⛶ Full',
         seekLabel: 'Tua:',
         volLabel: 'Âm lượng:',
@@ -70,7 +69,6 @@ const t = computed(() =>
         unmute: '🔊 Unmute',
         seekBack: '⏪ -10s',
         seekFwd: '+10s ⏩',
-        pip: '📺 PiP',
         fullscreen: '⛶ Full',
         seekLabel: 'Seek:',
         volLabel: 'Volume:',
@@ -351,7 +349,6 @@ onBeforeUnmount(() => {
             <button type="button" class="sb-btn" @click="sendSlotCommand(slot, 'mute', !slot.muted)">
               {{ slot.muted ? t.unmute : t.mute }}
             </button>
-            <button type="button" class="sb-btn" @click="sendSlotCommand(slot, 'pip')">{{ t.pip }}</button>
             <button type="button" class="sb-btn" @click="sendSlotCommand(slot, 'fullscreen')">{{ t.fullscreen }}</button>
           </div>
 
@@ -579,7 +576,7 @@ onBeforeUnmount(() => {
 
 .sb-ctrl-grid {
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 4px;
 }
 
