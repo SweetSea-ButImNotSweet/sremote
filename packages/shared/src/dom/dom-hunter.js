@@ -195,11 +195,63 @@ function ensureIframeFullscreenAllow(el) {
   } catch {}
 }
 
+function getFullscreenElement() {
+  if (typeof document === 'undefined') return null;
+  return document.fullscreenElement || document.webkitFullscreenElement || null;
+}
+
+function isElementFullscreen(el) {
+  const fsEl = getFullscreenElement();
+  if (!fsEl) return false;
+  if (!el) return true;
+  return fsEl === el || Boolean(fsEl.contains?.(el)) || Boolean(el.contains?.(fsEl));
+}
+
+async function requestElementFullscreen(el) {
+  if (!el) return false;
+  ensureIframeFullscreenAllow(el);
+  if (getFullscreenElement() === el) return true;
+  if (typeof el.requestFullscreen === 'function') {
+    await el.requestFullscreen();
+    return true;
+  }
+  if (typeof el.webkitRequestFullscreen === 'function') {
+    await el.webkitRequestFullscreen();
+    return true;
+  }
+  if (typeof el.webkitEnterFullscreen === 'function') {
+    await el.webkitEnterFullscreen();
+    return true;
+  }
+  return false;
+}
+
+async function exitDocumentFullscreen(mediaElement = null) {
+  if (typeof document !== 'undefined') {
+    if (document.fullscreenElement && typeof document.exitFullscreen === 'function') {
+      await document.exitFullscreen();
+      return true;
+    }
+    if (document.webkitFullscreenElement && typeof document.webkitExitFullscreen === 'function') {
+      await document.webkitExitFullscreen();
+      return true;
+    }
+  }
+  if (mediaElement && typeof mediaElement.webkitExitFullscreen === 'function') {
+    await mediaElement.webkitExitFullscreen();
+    return true;
+  }
+  return false;
+}
+
 export const dom = {
   resolve: resolveMediaElement,
   findAll: findAllMedia,
   watch: createMediaWatcher,
   isValid: isValidMedia,
   hasSource: hasMediaSource,
-  ensureFullscreenAllow: ensureIframeFullscreenAllow,
+  getFullscreenElement,
+  isElementFullscreen,
+  requestFullscreen: requestElementFullscreen,
+  exitFullscreen: exitDocumentFullscreen,
 };

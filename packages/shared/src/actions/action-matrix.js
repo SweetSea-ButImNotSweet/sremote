@@ -4,6 +4,7 @@
  * and event notifications for every media action.
  */
 
+import { dom } from '../dom/dom-hunter.js';
 import { callNative, getNativeMediaProp, setNativeMediaProp } from '../dom/native-media.js';
 import { setMediaDiagnostics } from '../events/snapshot.js';
 import { ERROR_CODE, fail } from '../protocol/result.js';
@@ -520,20 +521,8 @@ export const ACTION_MATRIX = {
     },
     polyfill: null,
     executeNative: async mediaElement => {
-      const targetEl = mediaElement;
-      if (targetEl) {
-        if (typeof targetEl.requestFullscreen === 'function') {
-          await targetEl.requestFullscreen();
-          return { handled: true, result: true };
-        }
-        if (typeof targetEl.webkitRequestFullscreen === 'function') {
-          await targetEl.webkitRequestFullscreen();
-          return { handled: true, result: true };
-        }
-        if (typeof targetEl.webkitEnterFullscreen === 'function') {
-          await targetEl.webkitEnterFullscreen();
-          return { handled: true, result: true };
-        }
+      if (await dom.requestFullscreen(mediaElement)) {
+        return { handled: true, result: true };
       }
       return { handled: false };
     },
@@ -555,20 +544,7 @@ export const ACTION_MATRIX = {
     },
     polyfill: null,
     executeNative: async mediaElement => {
-      if (typeof document !== 'undefined') {
-        if (document.fullscreenElement && typeof document.exitFullscreen === 'function') {
-          await document.exitFullscreen();
-          return { handled: true, result: true };
-        }
-        if (document.webkitFullscreenElement && typeof document.webkitExitFullscreen === 'function') {
-          await document.webkitExitFullscreen();
-          return { handled: true, result: true };
-        }
-      }
-      if (mediaElement && typeof mediaElement.webkitExitFullscreen === 'function') {
-        await mediaElement.webkitExitFullscreen();
-        return { handled: true, result: true };
-      }
+      await dom.exitFullscreen(mediaElement);
       return { handled: true, result: true };
     },
     mediaSessionAction: null,
@@ -577,13 +553,13 @@ export const ACTION_MATRIX = {
 
   fullscreen: {
     executeAdapter: async (targetAdapter, actionPayload) => {
-      const shouldEnter = typeof actionPayload === 'boolean' ? actionPayload : !(typeof document !== 'undefined' && Boolean(document.fullscreenElement));
+      const shouldEnter = typeof actionPayload === 'boolean' ? actionPayload : !dom.getFullscreenElement();
       const subAction = shouldEnter ? ACTION_MATRIX.enterFullscreen : ACTION_MATRIX.exitFullscreen;
       return subAction.executeAdapter(targetAdapter, actionPayload);
     },
     polyfill: null,
     executeNative: async (mediaElement, actionPayload) => {
-      const shouldEnter = typeof actionPayload === 'boolean' ? actionPayload : !(typeof document !== 'undefined' && Boolean(document.fullscreenElement));
+      const shouldEnter = typeof actionPayload === 'boolean' ? actionPayload : !dom.getFullscreenElement();
       const subAction = shouldEnter ? ACTION_MATRIX.enterFullscreen : ACTION_MATRIX.exitFullscreen;
       return subAction.executeNative(mediaElement, actionPayload);
     },

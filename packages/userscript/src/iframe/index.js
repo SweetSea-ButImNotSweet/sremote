@@ -1,8 +1,8 @@
-import { generateInstanceId, getActiveActionScope, isProgrammatic, packet } from '@sremote/shared';
-import { descriptors, logger } from '../config.js';
+import { generateInstanceId, getActiveActionScope, isProgrammatic, packet, setNativeMediaProp } from '@sremote/shared';
+import { logger } from '../config.js';
 import { VERSION } from '../const.js';
 import { Storage } from '../core/storage.js';
-import { checkPermission, normalizeOrigin, safeSetProp } from '../core/utils.js';
+import { checkPermission, normalizeOrigin } from '../core/utils.js';
 import { hideConnectedIndicator, showConnectedIndicator } from '../ui/indicator-badge.js';
 import { createMediaController, getVideoState } from './controller.js';
 import { createIframeDispatcher } from './dispatcher.js';
@@ -227,8 +227,8 @@ export function initIframeAgent() {
   function trackMediaElement(el) {
     if (!el) return;
     createdMediaPool.add(el);
-    if (configuredVolume !== null) safeSetProp(el, descriptors.volume, 'volume', configuredVolume);
-    if (configuredMuted !== null) safeSetProp(el, descriptors.muted, 'muted', configuredMuted);
+    if (configuredVolume !== null) setNativeMediaProp(el, 'volume', configuredVolume);
+    if (configuredMuted !== null) setNativeMediaProp(el, 'muted', configuredMuted);
     bindVideoEvents(el);
     if (!resolver.getActiveMedia()) {
       resolver.resolveActiveMedia();

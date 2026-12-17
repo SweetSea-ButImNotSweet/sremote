@@ -1,6 +1,5 @@
-import { getActiveActionScope, isProgrammatic, PROGRESS_THROTTLE_MS, setMediaDiagnostics, TIMEUPDATE_THROTTLE_MS } from '@sremote/shared';
-import { descriptors, MEDIA_EVENTS } from '../config.js';
-import { safeGetProp } from '../core/utils.js';
+import { getActiveActionScope, getNativeMediaProp, isProgrammatic, PROGRESS_THROTTLE_MS, setMediaDiagnostics, TIMEUPDATE_THROTTLE_MS } from '@sremote/shared';
+import { MEDIA_EVENTS } from '../config.js';
 import { getVideoState } from './controller.js';
 
 /**
@@ -46,7 +45,7 @@ export function createMediaEventEmitter(options) {
       const isProg = isProgrammatic({ eventName: 'timeupdate', instanceId: instanceIdGetter() });
       const causedBy = activeScope?.cmdId || null;
       const dur = currentState?.duration || (Number.isFinite(video.duration) ? video.duration : null);
-      const curTime = mediaTime ?? safeGetProp(video, descriptors.currentTime, 'currentTime') ?? video.currentTime ?? 0;
+      const curTime = mediaTime ?? getNativeMediaProp(video, 'currentTime', video.currentTime ?? 0);
 
       if (dur && dur > 3 && curTime >= dur - 0.8 && curTime <= dur) {
         if (!hasEmittedAlmostEnd) {
@@ -157,7 +156,7 @@ export function createMediaEventEmitter(options) {
         if (evtName === 'ended') {
           hasEmittedAlmostEnd = false;
           const dur = currentState?.duration || (Number.isFinite(video.duration) ? video.duration : null);
-          const curTime = safeGetProp(video, descriptors.currentTime, 'currentTime') ?? video.currentTime ?? 0;
+          const curTime = getNativeMediaProp(video, 'currentTime', video.currentTime ?? 0);
           if (dur && dur > 0 && Math.abs(dur - curTime) > 1.5) return;
         }
 

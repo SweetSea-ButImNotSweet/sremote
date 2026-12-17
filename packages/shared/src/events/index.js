@@ -12,7 +12,5 @@ export { evaluateCapabilities, hasMediaSource, isValidMedia } from './validator.
 
 import { MEDIA_EVENTS } from './constants.js';
 import { bindDomMedia } from './dom-binder.js';
-import { evaluateCapabilities } from './validator.js';
 
-export const capabilities = { get: evaluateCapabilities };
 export const events = { bind: bindDomMedia, MEDIA_EVENTS };

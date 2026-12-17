@@ -1,24 +1,3 @@
-export function safeGetProp(el, descriptor, fallbackProp) {
-  if (!el) return undefined;
-  try {
-    if (descriptor?.get) return descriptor.get.call(el);
-  } catch {}
-  return el[fallbackProp];
-}
-
-export function safeSetProp(el, descriptor, fallbackProp, val) {
-  if (!el) return;
-  try {
-    if (descriptor?.set) {
-      descriptor.set.call(el, val);
-      return;
-    }
-  } catch {}
-  try {
-    el[fallbackProp] = val;
-  } catch {}
-}
-
 export function normalizeOrigin(origin) {
   if (!origin || typeof origin !== 'string') return '';
   const trimmed = origin.trim();

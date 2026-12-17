@@ -156,7 +156,6 @@ export class SRemoteClient {
     this.adapters = {
       register: (adapter, instanceId, adapterOptions) => {
         const registeredId = adapterDriver.register(adapter, instanceId, adapterOptions);
-        this.#syncGlobalAdapters();
         if (this.mode === 'detecting' || !bridgeDriver.isAvailable()) {
           this.mode = 'dom-direct';
         }
@@ -176,8 +175,6 @@ export class SRemoteClient {
       },
     };
 
-    this.#syncGlobalAdapters();
-
     this.rpc = {
       postMessage: (msg, origin, from) =>
         bridgeDriver.request('window', 'postMessage', { message: msg, targetOrigin: origin, from }, { passkey: this.options.passkey }, false),
@@ -193,25 +190,6 @@ export class SRemoteClient {
     if (newLevel !== undefined) {
       setGlobalLogLevel(newLevel);
     }
-  }
-
-  #syncGlobalAdapters() {
-    try {
-      if (typeof window !== 'undefined') {
-        if (window.sremote && typeof window.sremote === 'object') {
-          try {
-            window.sremote.adapters = this.adapters;
-          } catch {
-            try {
-              Object.defineProperty(window.sremote, 'adapters', { value: this.adapters, writable: true, configurable: true });
-            } catch {}
-          }
-        }
-        if (typeof globalThis !== 'undefined') {
-          globalThis[Symbol.for('__sremote_client__')] = this;
-        }
-      }
-    } catch {}
   }
 
   isUserscriptAvailable() {
@@ -244,7 +222,6 @@ export class SRemoteClient {
       if (bridgeDriver.isAvailable()) {
         this.mode = 'userscript';
         this.#syncLogLevelFromUserscript();
-        this.#syncGlobalAdapters();
         this.#syncListenersToUserscript();
         try {
           bridgeDriver.request('lifecycle', 'hello', { trackParent: true }, { passkey: this.options.passkey });
@@ -467,23 +444,12 @@ export class SRemoteClient {
     const { logger } = this[SREMOTE_INTERNALS];
     const hostEl = this.#resolveHostFullscreenElement(targetOrId, key);
     if (hostEl) {
-      dom.ensureFullscreenAllow(hostEl);
-      if (hostEl.tagName === 'IFRAME' || typeof hostEl.requestFullscreen === 'function' || typeof hostEl.webkitRequestFullscreen === 'function') {
-        try {
-          if (typeof document !== 'undefined' && document.fullscreenElement === hostEl) {
-            return ok(true, { action: 'enterFullscreen', source: 'parent-dom' });
-          }
-          if (typeof hostEl.requestFullscreen === 'function') {
-            await hostEl.requestFullscreen();
-            return ok(true, { action: 'enterFullscreen', source: 'parent-dom' });
-          }
-          if (typeof hostEl.webkitRequestFullscreen === 'function') {
-            await hostEl.webkitRequestFullscreen();
-            return ok(true, { action: 'enterFullscreen', source: 'parent-dom' });
-          }
-        } catch (err) {
-          logger?.debug?.('Parent requestFullscreen failed, falling back to driver:', err);
+      try {
+        if (await dom.requestFullscreen(hostEl)) {
+          return ok(true, { action: 'enterFullscreen', source: 'parent-dom' });
         }
+      } catch (err) {
+        logger?.debug?.('Parent requestFullscreen failed, falling back to driver:', err);
       }
     }
     return this.#execute('enterFullscreen', true, { targetId: targetOrId, ...(key != null ? { passkey: key } : {}) });
@@ -491,17 +457,9 @@ export class SRemoteClient {
 
   async #exitFullscreen(targetOrId = null, key = null) {
     let exitedParent = false;
-    if (typeof document !== 'undefined') {
-      try {
-        if (document.fullscreenElement && typeof document.exitFullscreen === 'function') {
-          await document.exitFullscreen();
-          exitedParent = true;
-        } else if (document.webkitFullscreenElement && typeof document.webkitExitFullscreen === 'function') {
-          await document.webkitExitFullscreen();
-          exitedParent = true;
-        }
-      } catch {}
-    }
+    try {
+      exitedParent = await dom.exitFullscreen();
+    } catch {}
     try {
       const driverRes = await this.#execute('exitFullscreen', false, { targetId: targetOrId, ...(key != null ? { passkey: key } : {}) });
       return exitedParent ? ok(true, { action: 'exitFullscreen', source: 'parent-dom' }) : driverRes;
@@ -513,10 +471,9 @@ export class SRemoteClient {
   }
 
   #isFullscreen(targetOrId = null, key = null) {
-    if (typeof document !== 'undefined' && (document.fullscreenElement || document.webkitFullscreenElement)) {
-      const fsEl = document.fullscreenElement || document.webkitFullscreenElement;
+    if (dom.getFullscreenElement()) {
       const hostEl = this.#resolveHostFullscreenElement(targetOrId, key);
-      if (hostEl && (fsEl === hostEl || fsEl.contains?.(hostEl) || hostEl.contains?.(fsEl))) {
+      if (dom.isElementFullscreen(hostEl)) {
         return true;
       }
       if (!targetOrId) return true;

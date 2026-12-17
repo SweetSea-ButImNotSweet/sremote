@@ -1,4 +1,4 @@
-import { capabilities, dom, events, generateInstanceId, state, TIMEUPDATE_LOG_THROTTLE_MS, TIMEUPDATE_THROTTLE_MS } from '@sremote/shared';
+import { captureMediaSnapshot, dom, evaluateCapabilities, events, generateInstanceId, TIMEUPDATE_LOG_THROTTLE_MS, TIMEUPDATE_THROTTLE_MS } from '@sremote/shared';
 import { logger } from '../config.js';
 
 /**
@@ -37,8 +37,8 @@ export function setupTopMediaTracker(instanceManager, options = {}) {
     const mediaType = mediaEl.tagName ? mediaEl.tagName.toLowerCase() : 'video';
 
     // Build instance registration in instanceManager.instances
-    const initialCapabilities = capabilities.get(mediaEl);
-    const initialState = state.get(mediaEl);
+    const initialCapabilities = evaluateCapabilities(mediaEl);
+    const initialState = captureMediaSnapshot(mediaEl);
 
     const instanceInfo = {
       instanceId: customId,

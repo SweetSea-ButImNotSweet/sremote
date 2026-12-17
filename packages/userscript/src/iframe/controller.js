@@ -1,4 +1,4 @@
-import { actions, capabilities, ERROR_CODE, fail, ok, state } from '@sremote/shared';
+import { actions, captureMediaSnapshot, ERROR_CODE, evaluateCapabilities, fail, ok } from '@sremote/shared';
 import { logger } from '../config.js';
 import { mockMediaSessionInstance } from './media-session.js';
 
@@ -21,7 +21,7 @@ function resolveTarget(target, active, resolveFn) {
  */
 export function getVideoState(targetMedia, activeMedia, resolveActiveMedia) {
   const media = resolveTarget(targetMedia, activeMedia, resolveActiveMedia);
-  return media ? state.get(media) : null;
+  return media ? captureMediaSnapshot(media) : null;
 }
 
 /**
@@ -29,7 +29,7 @@ export function getVideoState(targetMedia, activeMedia, resolveActiveMedia) {
  */
 export function getIframeCapabilities(targetMedia, activeMedia, resolveActiveMedia) {
   const media = resolveTarget(targetMedia, activeMedia, resolveActiveMedia);
-  const caps = capabilities.get(media);
+  const caps = evaluateCapabilities(media);
   const msHandlers = mockMediaSessionInstance._handlers;
   const hasMs = action => msHandlers.has(action);
 
@@ -137,7 +137,7 @@ export function createMediaController(options = {}) {
       }
     }
     if (res.ok && isPureGet) {
-      notifyState?.(canonical, state.get(media));
+      notifyState?.(canonical, captureMediaSnapshot(media));
     }
     return res;
   }

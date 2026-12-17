@@ -1,4 +1,4 @@
-import { capabilities, state } from '@sremote/shared';
+import { captureMediaSnapshot, evaluateCapabilities } from '@sremote/shared';
 
 /**
  * Creates instances domain handlers for parent API.
@@ -94,7 +94,7 @@ export function createInstancesHandlers({ instanceManager, transportManager = nu
     if (targetId && instances.has(targetId)) {
       const inst = instances.get(targetId);
       if (inst.isTopMedia && inst.mediaElement) {
-        return state.get(inst.mediaElement);
+        return captureMediaSnapshot(inst.mediaElement);
       }
       return inst.state || null;
     }
@@ -110,7 +110,7 @@ export function createInstancesHandlers({ instanceManager, transportManager = nu
     if (targetId && instances.has(targetId)) {
       const inst = instances.get(targetId);
       if (inst.isTopMedia && inst.mediaElement) {
-        return capabilities.get(inst.mediaElement);
+        return evaluateCapabilities(inst.mediaElement);
       }
       return (
         inst.capabilities || {
@@ -172,51 +172,6 @@ export function createInstancesHandlers({ instanceManager, transportManager = nu
     }
   };
 
-  const queryInstances = key => {
-    if (!validateDomainAccess(key)) {
-      logger.scope('auth').error('Blocked query()! Valid Passkey is required.');
-      return [];
-    }
-    return listInstances(key);
-  };
-
-  const getQualities = instanceId => {
-    const inst = instanceId ? instances.get(instanceId) : null;
-    return inst?.capabilities?.qualities || [];
-  };
-
-  const getSubtitles = instanceId => {
-    const inst = instanceId ? instances.get(instanceId) : null;
-    return inst?.capabilities?.subtitles || [];
-  };
-
-  const isFullscreen = (instanceId, key) => {
-    if (!validateDomainAccess(key)) return false;
-    if (typeof document !== 'undefined' && (document.fullscreenElement || document.webkitFullscreenElement)) {
-      const fsEl = document.fullscreenElement || document.webkitFullscreenElement;
-      const iframeEl = instanceId ? getIframeElement(instanceId, key) : null;
-      if (iframeEl && (fsEl === iframeEl || fsEl.contains?.(iframeEl))) return true;
-      if (!instanceId) return true;
-    }
-    const st = getStatus(instanceId, key);
-    return Boolean(st?.fullscreen);
-  };
-
-  const bufferedRanges = (instanceId, key) => {
-    const st = getStatus(instanceId, key);
-    return Array.isArray(st?.bufferedRanges) ? st.bufferedRanges : [];
-  };
-
-  const seekableRanges = (instanceId, key) => {
-    const st = getStatus(instanceId, key);
-    return Array.isArray(st?.seekableRanges) ? st.seekableRanges : [];
-  };
-
-  const isLive = (instanceId, key) => {
-    const st = getStatus(instanceId, key);
-    return Boolean(st?.isLive);
-  };
-
   return {
     tagInstance,
     untagInstance,
@@ -226,13 +181,6 @@ export function createInstancesHandlers({ instanceManager, transportManager = nu
     getCapabilities,
     listInstances,
     annotateInstances,
-    queryInstances,
-    getQualities,
-    getSubtitles,
-    isFullscreen,
-    bufferedRanges,
-    seekableRanges,
-    isLive,
     removeInstance,
   };
 }

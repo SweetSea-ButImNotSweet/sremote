@@ -59,22 +59,3 @@ export function isHandshakePacket(data) {
       data.sessionId.length > 0,
   );
 }
-
-/**
- * Parses and returns normalized handshake packet, or null if invalid.
- *
- * @param {*} data
- * @returns {Object|null}
- */
-export function parseHandshakePacket(data) {
-  if (!isHandshakePacket(data)) return null;
-  return {
-    protocol: data.protocol,
-    version: data.version,
-    type: data.type,
-    step: data.step.toUpperCase(),
-    sessionId: data.sessionId,
-    instanceId: data.instanceId || null,
-    payload: data.payload || {},
-  };
-}

@@ -21,7 +21,6 @@ import {
   MediaState,
   PACKET_TYPE,
   parseEnvelope,
-  parseHandshakePacket,
   TransportState,
 } from '../packages/shared/src/index.js';
 

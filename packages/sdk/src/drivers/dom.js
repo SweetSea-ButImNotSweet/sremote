@@ -1,4 +1,4 @@
-import { capabilities, createCanonicalEventBus, dom, ERROR_CODE, events, instance, normalizeIngressEvent, state } from '@sremote/shared';
+import { captureMediaSnapshot, createCanonicalEventBus, dom, ERROR_CODE, evaluateCapabilities, events, instance, normalizeIngressEvent } from '@sremote/shared';
 import { executeResolvedTarget } from './exec-helper.js';
 
 export class DomDriver {
@@ -28,10 +28,6 @@ export class DomDriver {
     if (typeof document !== 'undefined') {
       this.initDomAutoTracking();
     }
-  }
-
-  getPasskey(key) {
-    return key || this.options.passkey || null;
   }
 
   get lastActiveInstanceId() {
@@ -95,12 +91,12 @@ export class DomDriver {
       const mediaElements = dom.findAll();
       for (const el of mediaElements) {
         const id = el.id || el.getAttribute('data-sremote-id') || 'dom-media';
-        const mediaState = state.get(el);
+        const mediaState = captureMediaSnapshot(el);
         list.push({
           instanceId: id,
           tags: this.instanceManager.tagManager?.getTags(id) || [],
           mediaType: el.tagName ? el.tagName.toLowerCase() : 'video',
-          capabilities: capabilities.get(el),
+          capabilities: evaluateCapabilities(el),
           status: 'ready',
           state: mediaState,
           source: 'dom',
@@ -108,10 +104,6 @@ export class DomDriver {
       }
     }
     return list;
-  }
-
-  resolveMediaElement(target) {
-    return dom.resolve(target);
   }
 
   resolveTarget(target) {
@@ -139,16 +131,16 @@ export class DomDriver {
     });
   }
 
-  async status(target) {
-    const el = this.resolveMediaElement(target);
+  status(target) {
+    const el = dom.resolve(target);
     if (!el) return null;
-    return state.get(el);
+    return captureMediaSnapshot(el);
   }
 
-  async capabilities(target) {
-    const el = this.resolveMediaElement(target);
+  capabilities(target) {
+    const el = dom.resolve(target);
     if (!el) return null;
-    return capabilities.get(el);
+    return evaluateCapabilities(el);
   }
 
   on(event, callback, keyOrOptions) {

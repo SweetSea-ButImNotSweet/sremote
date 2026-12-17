@@ -130,29 +130,23 @@ export function initParentController() {
     // 1b. Hybrid Parent-First Fullscreen Orchestration for Cross-Origin Iframes
     if (canonical === 'enterFullscreen' || canonical === 'exitFullscreen' || canonical === 'fullscreen') {
       const iframeEl = target?.iframeEl || (targetId ? assignedIframeIdMap.get(targetId) : null);
-      const shouldEnter =
-        canonical === 'enterFullscreen' || (canonical === 'fullscreen' && (typeof value === 'boolean' ? value : !(typeof document !== 'undefined' && document.fullscreenElement)));
+      const shouldEnter = canonical === 'enterFullscreen' || (canonical === 'fullscreen' && (typeof value === 'boolean' ? value : !dom.getFullscreenElement()));
 
       if (shouldEnter && iframeEl) {
         try {
-          dom.ensureFullscreenAllow(iframeEl);
-          if (typeof iframeEl.requestFullscreen === 'function') {
-            await iframeEl.requestFullscreen();
+          if (await dom.requestFullscreen(iframeEl)) {
             if (target?.state) target.state = { ...target.state, fullscreen: true };
             return ok(true, { instanceId: targetId, source: 'parent-iframe-fullscreen', action: canonical });
           }
         } catch (err) {
           logger.debug('[sremote:fullscreen] Parent iframe.requestFullscreen failed, forwarding to iframe port:', err);
         }
-      } else if (!shouldEnter && typeof document !== 'undefined' && (document.fullscreenElement || document.webkitFullscreenElement)) {
+      } else if (!shouldEnter && dom.getFullscreenElement()) {
         try {
-          if (document.fullscreenElement && typeof document.exitFullscreen === 'function') {
-            await document.exitFullscreen();
-          } else if (document.webkitFullscreenElement && typeof document.webkitExitFullscreen === 'function') {
-            await document.webkitExitFullscreen();
+          if (await dom.exitFullscreen()) {
+            if (target?.state) target.state = { ...target.state, fullscreen: false };
+            return ok(true, { instanceId: targetId, source: 'parent-iframe-fullscreen', action: canonical });
           }
-          if (target?.state) target.state = { ...target.state, fullscreen: false };
-          return ok(true, { instanceId: targetId, source: 'parent-iframe-fullscreen', action: canonical });
         } catch {}
       }
     }

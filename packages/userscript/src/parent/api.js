@@ -7,7 +7,7 @@ import { createRpcHandlers } from './handlers/rpc.js';
 export function createExportedApi({ instanceManager, dispatchCommand, validateDomainAccess, topMediaTracker = null, transportManager = null, onHelloInitiated = null }) {
   const instancesHandlers = createInstancesHandlers({ instanceManager, transportManager, validateDomainAccess, logger });
   const rpcHandlers = createRpcHandlers({ instanceManager, validateDomainAccess, getIframeElement: instancesHandlers.getIframeElement, logger });
-  const lifecycleHandlers = createLifecycleHandlers({ instanceManager, validateDomainAccess, dispatchCommand, topMediaTracker, transportManager, logger, NS });
+  const lifecycleHandlers = createLifecycleHandlers({ instanceManager, validateDomainAccess, topMediaTracker, transportManager, logger, NS });
 
   const helloWithInitiateTracking = (...args) => {
     try {
@@ -23,11 +23,10 @@ export function createExportedApi({ instanceManager, dispatchCommand, validateDo
     if (scope === 'instances') {
       switch (action) {
         case 'list':
+        case 'query':
           return instancesHandlers.listInstances(passkey);
         case 'getByTag':
           return instancesHandlers.getByTag(payload, passkey);
-        case 'query':
-          return instancesHandlers.queryInstances(passkey);
         case 'note':
           return instancesHandlers.annotateInstances(payload, passkey);
         case 'tag':
@@ -53,8 +52,6 @@ export function createExportedApi({ instanceManager, dispatchCommand, validateDo
           return helloWithInitiateTracking(payload, passkey);
         case 'lock':
           return lifecycleHandlers.lockSession(passkey);
-        case 'bindMetadata':
-          return lifecycleHandlers.bindMetadata(payload, targetId, passkey);
         default:
           return false;
       }

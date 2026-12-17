@@ -6,10 +6,10 @@
 export { installApiCommands } from './api/builder.js';
 export { ConnectionManager } from './connection/index.js';
 export { dom } from './dom/dom-hunter.js';
+export { getNativeMediaProp, setNativeMediaProp } from './dom/native-media.js';
 export {
   buildEventPayload,
   CANONICAL_EVENTS,
-  capabilities,
   captureMediaSnapshot,
   createCanonicalEventBus,
   EVENT_DIALECT_TABLE,
@@ -34,5 +34,5 @@ export {
 export { createInstanceManager, generateInstanceId, instance } from './instance-manager.js';
 export { getGlobalLogLevel, logger, setGlobalLogLevel } from './logger.js';
 export { ensureActionResult } from './protocol/result.js';
-export { createFSM, HierarchicalFSM, MediaState, state, TransportState } from './state/fsm.js';
+export { createFSM, HierarchicalFSM, MediaState, TransportState } from './state/fsm.js';
 export { createTagManager } from './tag-manager.js';

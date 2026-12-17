@@ -1,4 +1,4 @@
-import { actions, capabilities, ERROR_CODE, instance, state } from '@sremote/shared';
+import { actions, captureMediaSnapshot, ERROR_CODE, evaluateCapabilities, instance } from '@sremote/shared';
 import { executeResolvedTarget } from './exec-helper.js';
 
 export class AdapterDriver {
@@ -27,7 +27,7 @@ export class AdapterDriver {
   list() {
     const result = [];
     for (const [id, ad] of this.adaptersMap.entries()) {
-      const mediaState = state.get(ad);
+      const mediaState = captureMediaSnapshot(ad);
       result.push({
         instanceId: id,
         mediaType: 'adapter',
@@ -68,7 +68,7 @@ export class AdapterDriver {
 
     if (this.instanceManager?.registerInstance) {
       try {
-        this.instanceManager.registerInstance(targetId, wrapped, { isAdapter: true, capabilities: capabilities.get(wrapped) });
+        this.instanceManager.registerInstance(targetId, wrapped, { isAdapter: true, capabilities: evaluateCapabilities(wrapped) });
       } catch {}
     }
 
@@ -96,13 +96,13 @@ export class AdapterDriver {
   getCapabilities(instanceId) {
     const ad = this.get(instanceId);
     if (!ad) return null;
-    return capabilities.get(ad);
+    return evaluateCapabilities(ad);
   }
 
   getState(instanceId) {
     const ad = this.get(instanceId);
     if (!ad) return null;
-    return state.get(ad);
+    return captureMediaSnapshot(ad);
   }
 
   _findConnectedAdapter(preferredId = null) {
