@@ -69,7 +69,7 @@ flowchart TD
 ### Package Responsibilities:
 1. **Shared Core Contracts (`@sremote/shared`)**:
    - Split cleanly into **`@sremote/shared/public`** (stable contracts: `ACTION_REGISTRY`, `API_SPEC`, `PACKET_TYPE`, `packet`, `ERROR_CODE`, `ok`, `fail`, `isActionResult`, `SREMOTE_ACTIONS`, `SREMOTE_EVENTS`, `MEDIA_EVENTS`) and **`@sremote/shared/internal`** (monorepo internals: `actions`, `createCanonicalEventBus`, `EventNormalizer`, `createTagManager`, `InstanceManager`, `createFSM`).
-   - `API_SPEC` + `installApiCommands()` act as the single source of truth generating root playback methods across `SRemoteClient`, `FluentInstance`, and `FluentGroupInstance`.
+   - `API_SPEC` + `installApiCommands()` act as the single source of truth generating fluent playback methods across `FluentInstance` and `FluentGroupInstance`.
 2. **Universal Client SDK (`@sremote/sdk`)**:
    - Unified `_interact()` / `execute()` pipeline routing commands through `AdapterDriver`, `BridgeDriver`, `DomDriver`, and `MediaSessionDriver`.
    - Every command settles with a strict **`ActionResult<T>`** (`{ ok, data, error }`) instead of throwing or returning inconsistent shapes (only `FluentInstance` strict mode throws on `res.ok === false`).

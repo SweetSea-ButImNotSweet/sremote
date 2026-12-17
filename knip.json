@@ -3,19 +3,16 @@
   "workspaces": {
     ".": {
       "entry": [
-        "demo/sdkless-sandbox/script.js",
-        "demo/sdkless-sandbox/i18n.js",
-        "docs/.vitepress/config.mjs",
         "docs/.vitepress/theme/index.js",
         "docs/.vitepress/playground/useShikiHighlight.js",
         "docs/.vitepress/playground/useSRemoteRuntime.js"
       ],
-      "project": ["demo/**/*.{js,cjs,mjs}", "docs/.vitepress/**/*.{js,cjs,mjs}"]
+      "project": ["docs/.vitepress/**/*.{js,cjs,mjs}"]
     },
     "packages/userscript": { "entry": ["src/main.js"], "project": ["src/**/*.{js,cjs,mjs}"] },
     "packages/shared": { "project": ["src/**/*.{js,cjs,mjs}"] },
-    "packages/sdk": { "entry": ["src/index.js"], "project": ["src/**/*.{js,cjs,mjs}"] },
-    "packages/ready2use": { "entry": ["src/index.js"], "project": ["src/**/*.{js,cjs,mjs}"] }
+    "packages/sdk": { "project": ["src/**/*.{js,cjs,mjs}"] },
+    "packages/ready2use": { "project": ["src/**/*.{js,cjs,mjs}"] }
   },
   "ignoreExportsUsedInFile": true,
   "ignoreDependencies": ["vue", "shiki"],

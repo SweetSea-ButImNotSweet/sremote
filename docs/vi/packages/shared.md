@@ -10,7 +10,7 @@
 ## Các module chính
 
 - **Actions & Registry (`src/actions/`)**: `registry.js` (`ACTION_REGISTRY`), `action-engine.js`, `action-matrix.js` — danh mục action chuẩn, alias, quy tắc kiểm tra tham số và điều phối theo capability.
-- **API Builder & Schema (`src/api/`)**: `schema.js` (`API_SPEC`), `builder.js` (`installApiCommands()`) — nguồn chân lý duy nhất sinh các phương thức playback gốc và namespace.
+- **API Builder & Schema (`src/api/`)**: `schema.js` (`API_SPEC`), `builder.js` (`installApiCommands()`) — nguồn chân lý duy nhất sinh các phương thức playback fluent và namespace.
 - **Connection & Protocol (`src/connection/`, `src/protocol/`)**: `envelope.js` (`PACKET_TYPE`, `packet`), `result.js` (`ERROR_CODE`, `ok`, `fail`, `isActionResult`, `ensureActionResult`), `handshake-contract.js`.
 - **DOM & Media (`src/dom/`)**: `dom-hunter.js`, `native-media.js` — phát hiện `<video>` / `<audio>` HTML5 và truy cập thuộc tính/phương thức an toàn qua prototype gốc.
 - **Events & Normalization (`src/events/`)**: `event-bus.js`, `normalizer.js`, `dialect.js`, `snapshot.js`, `validator.js` — canonical event bus, snapshot trạng thái và chuẩn hóa 3 dialect (`'html5' | 'sremote' | 'vivid'`).

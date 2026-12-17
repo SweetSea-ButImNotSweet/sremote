@@ -88,7 +88,6 @@ export function showInstallModal(options = {}) {
       autoCloseTimer = null;
     }
     if (typeof window !== 'undefined') {
-      window.removeEventListener('sremote:ready', onUserscriptReady);
       window.removeEventListener('sremote:driver:ready', onUserscriptReady);
     }
     try {
@@ -297,7 +296,6 @@ export function showInstallModal(options = {}) {
       handleDetected();
     } else {
       window.addEventListener('sremote:driver:ready', onUserscriptReady, { once: true });
-      window.addEventListener('sremote:ready', onUserscriptReady, { once: true });
     }
   }
 

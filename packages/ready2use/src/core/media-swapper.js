@@ -12,7 +12,7 @@ import { resolveProviderFromUrl } from './url-resolver.js';
  *
  * @param {Object} mountContext
  * @param {HTMLElement} mountContext.container
- * @param {import('./base-provider.js').BaseProvider} mountContext.provider
+ * @param {import('../index.d.ts').ProviderDescriptor} mountContext.provider
  * @param {Object} mountContext.currentResult
  * @param {string} mountContext.instanceId
  * @param {any} [mountContext.sremoteClient]

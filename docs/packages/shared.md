@@ -10,7 +10,7 @@
 ## Core Modules
 
 - **Actions & Registry (`src/actions/`)**: `registry.js` (`ACTION_REGISTRY`), `action-engine.js`, `action-matrix.js` — canonical action IDs, aliases, validation rules, and capability-aware dispatch.
-- **API Builder & Schema (`src/api/`)**: `schema.js` (`API_SPEC`), `builder.js` (`installApiCommands()`) — single source of truth for root playback methods and namespaces.
+- **API Builder & Schema (`src/api/`)**: `schema.js` (`API_SPEC`), `builder.js` (`installApiCommands()`) — single source of truth for fluent playback methods and namespaces.
 - **Connection & Protocol (`src/connection/`, `src/protocol/`)**: `envelope.js` (`PACKET_TYPE`, `packet`), `result.js` (`ERROR_CODE`, `ok`, `fail`, `isActionResult`, `ensureActionResult`), `handshake-contract.js`.
 - **DOM & Media (`src/dom/`)**: `dom-hunter.js`, `native-media.js` — native HTML5 `<video>` / `<audio>` discovery and prototype-safe property/method access.
 - **Events & Normalization (`src/events/`)**: `event-bus.js`, `normalizer.js`, `dialect.js`, `snapshot.js`, `validator.js` — canonical event bus, state snapshots, and tri-dialect normalization (`'html5' | 'sremote' | 'vivid'`).

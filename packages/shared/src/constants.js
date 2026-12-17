@@ -5,7 +5,6 @@ function toUpperSnake(id) {
 }
 
 export const SREMOTE_EVENTS = Object.freeze({
-  READY: 'sremote:ready',
   STATE_CHANGE: 'sremote:state-change',
   DISCONNECT: 'sremote:disconnect',
   PERMISSION_DECISION: 'sremote:permission_decision',

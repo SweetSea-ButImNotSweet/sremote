@@ -781,7 +781,7 @@ if (typeof globalThis !== 'undefined') {
 
 if (typeof window !== 'undefined') {
   try {
-    clientSingleton[Symbol.for('__sremote_source__')] = 'wrapper';
+    clientSingleton[Symbol.for('__sremote_source__')] = 'sdk';
     if (!window.sremote) {
       window.sremote = sremote;
     }

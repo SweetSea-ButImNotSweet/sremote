@@ -56,8 +56,6 @@ export function createExportedApi({ instanceManager, dispatchCommand, validateDo
 
     isSremoteNative: true,
     [Symbol.for('__sremote_native_driver__')]: true,
-    [Symbol.for('__sremote_native__')]: true,
-    [Symbol.for('__sremote_driver__')]: true,
     get logLevel() {
       return logger.level;
     },

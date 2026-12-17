@@ -69,7 +69,7 @@ flowchart TD
 ### Phân chia vai trò các package:
 1. **Lõi hợp đồng dùng chung (`@sremote/shared`)**:
    - Tách bạch **`@sremote/shared/public`** (hợp đồng công khai ổn định: `ACTION_REGISTRY`, `API_SPEC`, `PACKET_TYPE`, `packet`, `ERROR_CODE`, `ok`, `fail`, `isActionResult`, `SREMOTE_ACTIONS`, `SREMOTE_EVENTS`, `MEDIA_EVENTS`) và **`@sremote/shared/internal`** (nội bộ monorepo: `actions`, `createCanonicalEventBus`, `EventNormalizer`, `createTagManager`, `InstanceManager`, `createFSM`).
-   - `API_SPEC` + `installApiCommands()` đóng vai trò nguồn chân lý duy nhất (Single Source of Truth) sinh các hàm playback trên `SRemoteClient`, `FluentInstance` và `FluentGroupInstance`.
+   - `API_SPEC` + `installApiCommands()` đóng vai trò nguồn chân lý duy nhất (Single Source of Truth) sinh các hàm playback fluent trên `FluentInstance` và `FluentGroupInstance`.
 2. **Universal Client SDK (`@sremote/sdk`)**:
    - Pipeline thống nhất `_interact()` / `execute()` điều phối lệnh qua `AdapterDriver`, `BridgeDriver`, `DomDriver` và `MediaSessionDriver`.
    - Mọi lệnh đều trả về chuẩn **`ActionResult<T>`** (`{ ok, data, error }`) thay vì ném lỗi hoặc trả kiểu không đồng nhất (chỉ `FluentInstance` chế độ strict mới ném lỗi khi `res.ok === false`).

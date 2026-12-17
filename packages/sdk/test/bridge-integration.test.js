@@ -47,7 +47,7 @@ async function runTests() {
   let helloOptions = null;
 
   const mockBridge = {
-    [Symbol.for('__sremote_native__')]: true,
+    [Symbol.for('__sremote_native_driver__')]: true,
     hello(opts) {
       helloCalled = true;
       helloOptions = opts;

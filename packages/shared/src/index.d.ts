@@ -117,7 +117,6 @@ export type SRemoteEventDialect = 'html5' | 'sremote' | 'vivid';
 export type SRemoteEventHandler = (data: any) => void;
 
 export declare const SREMOTE_EVENTS: {
-  readonly READY: 'sremote:ready';
   readonly STATE_CHANGE: 'sremote:state-change';
   readonly DISCONNECT: 'sremote:disconnect';
   readonly PERMISSION_DECISION: 'sremote:permission_decision';

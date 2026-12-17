@@ -82,7 +82,6 @@ export function evaluateCapabilities(target) {
   }
 
   const hasNative = typeof HTMLMediaElement !== 'undefined' && target instanceof HTMLMediaElement;
-  const isVideo = target.tagName === 'VIDEO';
   const hasFn = fn => typeof target[fn] === 'function';
 
   const isRaw = target.mode === 'raw' || target.strict === true;
