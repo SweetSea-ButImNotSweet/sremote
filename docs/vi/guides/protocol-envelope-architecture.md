@@ -29,19 +29,16 @@ export interface SRemoteEnvelope<T = any> {
 
   /** Thành viên của enum PACKET_TYPE */
   type:
-    | 'RPC_REQUEST'
-    | 'RPC_RESPONSE'
     | 'COMMAND'
-    | 'COMMAND_ACK'
+    | 'ACK'
     | 'EVENT'
-    | 'HANDSHAKE'
-    | 'HEARTBEAT'
-    | 'CONTROL';
+    | 'CONTROL'
+    | 'HANDSHAKE';
 
   /** ID action chuẩn hóa (qua ACTION_REGISTRY đối với COMMAND) hoặc tên sự kiện */
   action: string;
 
-  /** Payload chuẩn hóa (COMMAND_ACK & RPC_RESPONSE luôn mang ActionResult<T>) */
+  /** Payload chuẩn hóa (ACK luôn mang ActionResult<T>) */
   payload: T;
 
   /** Metadata đóng băng (Object.freeze) */

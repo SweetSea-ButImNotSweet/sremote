@@ -29,19 +29,16 @@ export interface SRemoteEnvelope<T = any> {
 
   /** Canonical PACKET_TYPE member */
   type:
-    | 'RPC_REQUEST'
-    | 'RPC_RESPONSE'
     | 'COMMAND'
-    | 'COMMAND_ACK'
+    | 'ACK'
     | 'EVENT'
-    | 'HANDSHAKE'
-    | 'HEARTBEAT'
-    | 'CONTROL';
+    | 'CONTROL'
+    | 'HANDSHAKE';
 
   /** Canonical action ID (resolved via ACTION_REGISTRY for COMMAND) or event name */
   action: string;
 
-  /** Standardized payload (COMMAND_ACK & RPC_RESPONSE always carry ActionResult<T>) */
+  /** Standardized payload (ACK always carries ActionResult<T>) */
   payload: T;
 
   /** Frozen contextual metadata */
