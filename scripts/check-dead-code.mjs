@@ -75,7 +75,7 @@ const namespaces = {
   capabilities: ['get'],
   actions: ['run', 'can', 'resolve', 'validate', 'wrapAdapter'],
   instance: ['createManager', 'generateId'],
-  packet: ['create', 'parse', 'cmd', 'ack', 'rpcReq', 'rpcRes', 'control', 'event'],
+  packet: ['parse', 'cmd', 'ack', 'control', 'event'],
 };
 
 const unusedNsProps = [];

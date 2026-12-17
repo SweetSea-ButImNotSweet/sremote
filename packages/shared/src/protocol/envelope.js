@@ -11,14 +11,11 @@ import { isHandshakePacket } from './handshake-contract.js';
 import { ensureActionResult } from './result.js';
 
 export const PACKET_TYPE = Object.freeze({
-  RPC_REQUEST: 'RPC_REQUEST',
-  RPC_RESPONSE: 'RPC_RESPONSE',
   COMMAND: 'COMMAND',
-  COMMAND_ACK: 'COMMAND_ACK',
+  ACK: 'ACK',
   EVENT: 'EVENT',
-  HANDSHAKE: 'HANDSHAKE',
-  HEARTBEAT: 'HEARTBEAT',
   CONTROL: 'CONTROL',
+  HANDSHAKE: 'HANDSHAKE',
 });
 
 let packetCounter = 0;
@@ -28,15 +25,18 @@ function nextPacketId() {
   return `pkt_${Date.now().toString(36)}_${packetCounter.toString(36)}`;
 }
 
-function normalizePayloadByType(type, payload) {
+function normalizePayloadByType(type, payload, action = '') {
   if (type === PACKET_TYPE.COMMAND) {
-    if (payload && typeof payload === 'object' && 'value' in payload) {
-      return payload;
+    if (resolveActionId(action)) {
+      if (payload && typeof payload === 'object' && 'value' in payload) {
+        return payload;
+      }
+      return { value: payload !== undefined ? payload : null };
     }
-    return { value: payload !== undefined ? payload : null };
+    return payload !== undefined ? payload : null;
   }
 
-  if (type === PACKET_TYPE.COMMAND_ACK || type === PACKET_TYPE.RPC_RESPONSE) {
+  if (type === PACKET_TYPE.ACK) {
     return ensureActionResult(payload);
   }
 
@@ -73,19 +73,12 @@ function createEnvelope({ type, action, payload = null, id = null, meta = {}, fr
 }
 
 function createCmd(action, value = undefined, meta = {}, id = null) {
-  return createEnvelope({ type: PACKET_TYPE.COMMAND, action, payload: { value }, meta, id });
+  const payload = resolveActionId(action) ? { value } : value !== undefined ? value : null;
+  return createEnvelope({ type: PACKET_TYPE.COMMAND, action, payload, meta, id });
 }
 
 function createAck(cmdId, result, meta = {}) {
-  return createEnvelope({ type: PACKET_TYPE.COMMAND_ACK, action: 'command_ack', id: cmdId, payload: ensureActionResult(result), meta });
-}
-
-function createRpcReq(action, params = null, meta = {}, id = null) {
-  return createEnvelope({ type: PACKET_TYPE.RPC_REQUEST, action, payload: params, meta, id });
-}
-
-function createRpcRes(rpcId, result, meta = {}) {
-  return createEnvelope({ type: PACKET_TYPE.RPC_RESPONSE, action: 'rpc_response', id: rpcId, payload: ensureActionResult(result), meta });
+  return createEnvelope({ type: PACKET_TYPE.ACK, action: 'ack', id: cmdId, payload: ensureActionResult(result), meta });
 }
 
 function createControl(action, payload = null, meta = {}) {
@@ -111,7 +104,7 @@ function parseEnvelope(raw) {
     if (PACKET_TYPE[rawType]) {
       const action =
         rawType === PACKET_TYPE.COMMAND ? resolveActionId(raw.action) || raw.action : rawType === PACKET_TYPE.EVENT ? raw.action.toLowerCase() : raw.action;
-      return { id: raw.id || nextPacketId(), type: rawType, action, payload: normalizePayloadByType(rawType, raw.payload), meta: raw.meta };
+      return { id: raw.id || nextPacketId(), type: rawType, action, payload: normalizePayloadByType(rawType, raw.payload, action), meta: raw.meta };
     }
   }
 
@@ -133,12 +126,9 @@ function parseEnvelope(raw) {
  * Unified protocol packet namespace.
  */
 export const packet = {
-  create: createEnvelope,
   parse: parseEnvelope,
   cmd: createCmd,
   ack: createAck,
-  rpcReq: createRpcReq,
-  rpcRes: createRpcRes,
   control: createControl,
   event: createEvent,
 };

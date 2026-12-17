@@ -187,39 +187,41 @@ export class FluentInstance extends FluentChainBase {
 
   async rpc(action, params = {}) {
     const target = this.resolveTarget();
-    return this.client[INTERNALS].bridgeDriver.call(action, params, target, this.options.key || this.client.options.passkey);
+    return this.client[INTERNALS].bridgeDriver.execute(action, params, { targetId: target, passkey: this.options.key || this.client.options.passkey });
   }
 
   css(cssString) {
     return this._enqueue(() => {
       const target = this.resolveTarget();
-      const key = this.options.key || this.client.options.passkey;
+      const passkey = this.options.key || this.client.options.passkey;
       const { bridgeDriver } = this.client[INTERNALS];
       if (cssString === null || cssString === undefined) {
-        return bridgeDriver.call('removeIframeCSS', {}, target, key);
+        return bridgeDriver.execute('removeIframeCSS', {}, { targetId: target, passkey });
       }
-      return bridgeDriver.call('setIframeCSS', { css: String(cssString) }, target, key);
+      return bridgeDriver.execute('setIframeCSS', { css: String(cssString) }, { targetId: target, passkey });
     });
   }
 
   getCss() {
     return this._enqueue(() => {
       const target = this.resolveTarget();
-      return this.client[INTERNALS].bridgeDriver.call('getIframeCSS', {}, target, this.options.key || this.client.options.passkey);
+      const passkey = this.options.key || this.client.options.passkey;
+      return this.client[INTERNALS].bridgeDriver.execute('getIframeCSS', {}, { targetId: target, passkey });
     });
   }
 
   removeCss() {
     return this._enqueue(() => {
       const target = this.resolveTarget();
-      return this.client[INTERNALS].bridgeDriver.call('removeIframeCSS', {}, target, this.options.key || this.client.options.passkey);
+      const passkey = this.options.key || this.client.options.passkey;
+      return this.client[INTERNALS].bridgeDriver.execute('removeIframeCSS', {}, { targetId: target, passkey });
     });
   }
 
   getIframe() {
     const { bridgeDriver } = this.client[INTERNALS];
     if (bridgeDriver.isAvailable()) {
-      return bridgeDriver.getIframe(this.resolveTarget(), this.options.key || this.client.options.passkey);
+      return bridgeDriver.request('instances', 'getIframe', null, { targetId: this.resolveTarget(), passkey: this.options.key || this.client.options.passkey }, null);
     }
     return null;
   }
@@ -235,7 +237,7 @@ export class FluentInstance extends FluentChainBase {
         domDriver.instanceManager?.removeInstance?.(target, 'eager_destroy');
       }
       if (bridgeDriver.isAvailable()) {
-        return bridgeDriver.remove(target, this.options.key || this.client.options.passkey);
+        return bridgeDriver.request('instances', 'remove', null, { targetId: target, passkey: this.options.key || this.client.options.passkey }, false);
       }
       return true;
     });

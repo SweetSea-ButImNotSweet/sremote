@@ -59,20 +59,17 @@ export interface SRemoteEnvelope<T = any> {
 
 | `PACKET_TYPE` | Mục đích | Hàm tạo (`packet.*`) | Quy chuẩn Payload |
 | :--- | :--- | :--- | :--- |
-| **`HANDSHAKE`** | Bắt tay 3 bước & cấp phát `MessagePort` | `packet.create(...)` | Thông tin handshake & capabilities |
-| **`COMMAND`** | Lệnh điều khiển playback từ Host/SDK sang Iframe | `packet.cmd(action, value, meta)` | `{ value }` (action chuẩn hóa qua `resolveActionId`) |
-| **`COMMAND_ACK`** | Kết quả thực thi nghiêm ngặt cho `COMMAND` | `packet.ack(cmdId, result, meta)` | `ActionResult<T>` (`{ ok, data, error }`) |
-| **`RPC_REQUEST`** | Lời gọi RPC tùy chỉnh từ Host sang Iframe | `packet.rpcReq(action, params, meta)` | Tham số `params` tùy ý |
-| **`RPC_RESPONSE`** | Kết quả thực thi nghiêm ngặt cho `RPC_REQUEST` | `packet.rpcRes(rpcId, result, meta)` | `ActionResult<T>` (`{ ok, data, error }`) |
+| **`HANDSHAKE`** | Bắt tay 3 bước & cấp phát `MessagePort` | `createHandshakePacket(...)` | Thông tin handshake & capabilities |
+| **`COMMAND`** | Lệnh điều khiển playback, CSS và inspection từ Host/SDK sang Iframe | `packet.cmd(action, payload, meta, id?)` | `{ value }` cho media action, hoặc `params` cho built-in iframe action |
+| **`ACK`** | Kết quả thực thi nghiêm ngặt cho `COMMAND` | `packet.ack(cmdId, result, meta)` | `ActionResult<T>` (`{ ok, data, error }`) |
 | **`EVENT`** | Luồng sự kiện media hoặc thay đổi trạng thái FSM | `packet.event(eventName, payload, meta)` | Snapshot / payload sự kiện |
-| **`CONTROL`** | Tín hiệu điều phối tầng điều khiển (CSS, metadata, sync) | `packet.control(action, payload, meta)` | Payload điều khiển |
-| **`HEARTBEAT`** | Kiểm tra trạng thái sống của kênh truyền | `packet.create(...)` | `ping` / `pong` |
+| **`CONTROL`** | Tín hiệu điều phối tầng kênh 1 chiều (`ping`, `pong`, `disconnect`, `bridge_post`, `bridge_message`) | `packet.control(action, payload, meta)` | Payload điều khiển |
 
 ---
 
 ## 3. Chuẩn kết quả `ActionResult<T>` (`protocol/result.js`)
 
-Mọi gói `COMMAND_ACK`, `RPC_RESPONSE` và lời gọi `SRemoteClient.execute()` đều trả về đúng cấu trúc `ActionResult<T>`:
+Mọi gói `ACK` và lời gọi `SRemoteClient.execute()` đều trả về đúng cấu trúc `ActionResult<T>`:
 
 ```typescript
 export interface ActionResult<T = any> {
@@ -124,9 +121,8 @@ sequenceDiagram
 ## 5. Điểm nhấn triển khai
 
 ### 5.1. Namespace `packet` (`packages/shared/src/protocol/envelope.js`)
-- `packet.create({ type, action, payload, id, meta, freeze })`: Tạo envelope đóng băng và tự động chuẩn hóa action ID cho `PACKET_TYPE.COMMAND`.
 - `packet.parse(raw)`: Xác thực và giải mã envelope đến, loại bỏ gói tin sai cấu trúc.
-- `packet.cmd`, `packet.ack`, `packet.rpcReq`, `packet.rpcRes`, `packet.control`, `packet.event`: Các hàm tạo nhanh đảm bảo schema đồng nhất.
+- `packet.cmd`, `packet.ack`, `packet.control`, `packet.event`: Các hàm tạo nhanh đảm bảo schema đồng nhất và tự động chuẩn hóa action ID cho `PACKET_TYPE.COMMAND`.
 
 ### 5.2. `BridgeDriver` (`packages/sdk/src/drivers/bridge.js`)
 - Điều phối toàn bộ lệnh playback qua `SRemoteClient._interact()` → `execute()` không còn bảng `switch` ánh xạ cục bộ.

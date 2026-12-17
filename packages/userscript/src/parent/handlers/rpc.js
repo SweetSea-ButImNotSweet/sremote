@@ -1,37 +1,10 @@
-import { ERROR_CODE, fail, generateInstanceId, packet } from '@sremote/shared';
-import { pendingRpcRequests } from '../queue.js';
+import { packet } from '@sremote/shared';
 
 /**
- * Creates RPC and cross-frame messaging handlers for parent API.
+ * Creates cross-frame window messaging handler for parent API.
  */
 export function createRpcHandlers({ instanceManager, validateDomainAccess, getIframeElement, logger }) {
   const { instances, getLatestActiveInstanceId } = instanceManager;
-
-  const rpcCall = (action, params, instanceId, key) => {
-    if (!validateDomainAccess(key)) {
-      return Promise.resolve(fail(ERROR_CODE.AUTH_FAILED, `Access denied. Valid Passkey is required for call('${action}')`, { action, instanceId: instanceId || null }));
-    }
-    const targetId = instanceId || getLatestActiveInstanceId();
-    const target = targetId ? instances.get(targetId) : null;
-    if (!target?.port) {
-      return Promise.resolve(fail(ERROR_CODE.INSTANCE_NOT_FOUND, `No active port for instance '${targetId || 'unknown'}'`, { action, instanceId: targetId || null }));
-    }
-    return new Promise(resolve => {
-      const rpcId = generateInstanceId('rpc');
-      const timer = setTimeout(() => {
-        pendingRpcRequests.delete(rpcId);
-        resolve(fail(ERROR_CODE.TIMEOUT, `RPC call '${action}' timed out after 5000ms`, { action, instanceId: targetId }));
-      }, 5000);
-      pendingRpcRequests.set(rpcId, { resolve, timer });
-      try {
-        target.port.postMessage(packet.rpcReq(action, params, { source: 'parent', instanceId: targetId }, rpcId));
-      } catch (err) {
-        clearTimeout(timer);
-        pendingRpcRequests.delete(rpcId);
-        resolve(fail(ERROR_CODE.DISCONNECTED, String(err), { action, instanceId: targetId }));
-      }
-    });
-  };
 
   const postWindowMessage = (message, targetOrigin = '*', instanceId = null, from = 'parent', key = null) => {
     if (!validateDomainAccess(key)) {
@@ -69,5 +42,5 @@ export function createRpcHandlers({ instanceManager, validateDomainAccess, getIf
     }
   };
 
-  return { rpcCall, postWindowMessage };
+  return { postWindowMessage };
 }

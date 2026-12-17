@@ -46,8 +46,8 @@ console.log('=== 🧪 [SRemote v4.0] Comprehensive Fuzzy & Stress Test Suite ===
 console.log('1. Micro-Kernel Protocol Envelope & Fuzzing:');
 
 // Normal creation & parsing
-const env1 = createEnvelope({ type: PACKET_TYPE.RPC_REQUEST, action: 'play', payload: { rate: 1.5 }, meta: { source: 'parent', instanceId: 'slot_1' } });
-assert(env1.type === 'RPC_REQUEST' && env1.action === 'play', 'Native envelope created with standard format');
+const env1 = createEnvelope({ type: PACKET_TYPE.COMMAND, action: 'play', payload: { rate: 1.5 }, meta: { source: 'parent', instanceId: 'slot_1' } });
+assert(env1.type === 'COMMAND' && env1.action === 'play', 'Native envelope created with standard format');
 assert(Object.isFrozen(env1), 'Envelope is strictly immutable (frozen)');
 
 const parsed1 = parseEnvelope(env1);
@@ -70,7 +70,7 @@ const fuzzInputs = [
   { type: 'random_noise' },
   { type: 'sremote:' },
   { type: 'sremote:unknown_action', payload: null },
-  { type: 'RPC_REQUEST' }, // missing action & meta
+  { type: 'COMMAND' }, // missing action & meta
   [],
   true,
 ];
@@ -223,7 +223,7 @@ let validDispatches = 0;
 const startTime = Date.now();
 
 for (let i = 0; i < NUM_PACKETS; i++) {
-  const pkt = createEnvelope({ type: PACKET_TYPE.RPC_REQUEST, action: 'seek', payload: { time: i * 0.1 }, meta: { source: 'parent', instanceId: `inst_${i % 10}` } });
+  const pkt = createEnvelope({ type: PACKET_TYPE.COMMAND, action: 'seek', payload: { time: i * 0.1 }, meta: { source: 'parent', instanceId: `inst_${i % 10}` } });
   const parsed = parseEnvelope(pkt);
   if (parsed && parsed.action === 'seek' && parsed.payload.time === i * 0.1) {
     validDispatches++;
@@ -289,14 +289,14 @@ assert(parsedCmd.meta.instanceId === 'inst_alpha', 'parseEnvelope extracts insta
 
 // 3. Command ACK envelope creation (Success)
 const ack1 = createCmdAck('cmd_test_001', true, { state: { paused: false, currentTime: 5.2 } }, null, { instanceId: 'inst_alpha' });
-assert(ack1.type === PACKET_TYPE.COMMAND_ACK, 'createCmdAck creates PACKET_TYPE.COMMAND_ACK envelope');
+assert(ack1.type === PACKET_TYPE.ACK, 'createCmdAck creates PACKET_TYPE.ACK envelope');
 assert(ack1.id === 'cmd_test_001', 'createCmdAck links to origin command ID');
 assert(ack1.payload.success === true, 'createCmdAck payload reports success === true');
 assert(ack1.payload.result.state.currentTime === 5.2, 'createCmdAck carries fresh state snapshot');
 
 // 4. Command ACK envelope parsing
 const parsedAck = parseEnvelope(ack1);
-assert(parsedAck && parsedAck.type === 'COMMAND_ACK', 'parseEnvelope recognizes COMMAND_ACK packet');
+assert(parsedAck && parsedAck.type === 'ACK', 'parseEnvelope recognizes ACK packet');
 
 // 5. Command NACK envelope creation (Failure / Autoplay blocked)
 const nack1 = createCmdAck('cmd_test_002', false, null, 'AUTOPLAY_BLOCKED', { instanceId: 'inst_alpha' });

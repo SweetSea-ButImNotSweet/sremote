@@ -2,7 +2,6 @@ import { ERROR_CODE, fail, generateInstanceId, ok, packet } from '@sremote/share
 import { logger } from '../config.js';
 
 export const pendingCommandQueue = []; // [{ action, value, targetInstanceId, timestamp, resolve }]
-export const pendingRpcRequests = new Map(); // rpcId -> { resolve, timer }
 export const pendingCmds = new Map(); // cmdId -> { resolve, timer, action, instanceId }
 
 /**

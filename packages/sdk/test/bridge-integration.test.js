@@ -48,19 +48,16 @@ async function runTests() {
 
   const mockBridge = {
     [Symbol.for('__sremote_native_driver__')]: true,
-    hello(opts) {
-      helloCalled = true;
-      helloOptions = opts;
-      return true;
-    },
-    list() {
-      return ['inst_1'];
-    },
-    status() {
-      return { paused: false, currentTime: 10 };
-    },
-    capabilities() {
-      return { canPlay: true, canPause: true };
+    request(scope, action, payload) {
+      if (scope === 'lifecycle' && action === 'hello') {
+        helloCalled = true;
+        helloOptions = payload;
+        return true;
+      }
+      if (scope === 'instances' && action === 'list') return ['inst_1'];
+      if (scope === 'instances' && action === 'status') return { paused: false, currentTime: 10 };
+      if (scope === 'instances' && action === 'capabilities') return { canPlay: true, canPause: true };
+      return null;
     },
     execute(action, payload, ctx) {
       const id = ctx?.targetId ?? null;

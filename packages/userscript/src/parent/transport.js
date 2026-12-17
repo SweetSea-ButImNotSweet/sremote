@@ -2,7 +2,7 @@ import { createFSM, createHandshakePacket, generateInstanceId, HANDSHAKE_STEPS, 
 import { logger } from '../config.js';
 import { NS } from '../const.js';
 import { createPermissionDialog } from '../ui/permission-dialog.js';
-import { flushPendingCommands, pendingCmds, pendingRpcRequests } from './queue.js';
+import { flushPendingCommands, pendingCmds } from './queue.js';
 
 /**
  * Transport Connection State Enum
@@ -178,20 +178,8 @@ export function createParentTransport({ instanceManager, isHelloInitiated = () =
         logger.scope('transport').debug(`Parent received (port envelope) -> [${envelopeType}] ${action}`, { instanceId, envelope });
       }
 
-      // 1. RPC Response Handling
-      if (envelopeType === PACKET_TYPE.RPC_RESPONSE || (lowerAction === 'rpc_response' && envelope.id)) {
-        const rpcId = envelope.id || data.rpcId;
-        const req = pendingRpcRequests.get(rpcId);
-        if (req) {
-          clearTimeout(req.timer);
-          pendingRpcRequests.delete(rpcId);
-          req.resolve?.({ ...data, instanceId });
-        }
-        return;
-      }
-
-      // 1.5. Command ACK Handling
-      if (envelopeType === PACKET_TYPE.COMMAND_ACK || (lowerAction === 'command_ack' && envelope.id)) {
+      // 1. Unified Command ACK Handling
+      if (envelopeType === PACKET_TYPE.ACK || (lowerAction === 'ack' && envelope.id)) {
         const cmdId = envelope.id || data.cmdId;
         const req = pendingCmds.get(cmdId);
         if (req) {
@@ -204,7 +192,7 @@ export function createParentTransport({ instanceManager, isHelloInitiated = () =
       }
 
       // 2. Heartbeat Pong
-      if (lowerAction === 'pong' || envelopeType === PACKET_TYPE.HEARTBEAT) {
+      if (lowerAction === 'pong' && envelopeType === PACKET_TYPE.CONTROL) {
         if (item.transportState === TRANSPORT_STATE.CONNECTING) {
           item.transportState = TRANSPORT_STATE.CONNECTED;
           item.status = 'ready';
@@ -420,7 +408,7 @@ export function createParentTransport({ instanceManager, isHelloInitiated = () =
 
         try {
           event.source.postMessage(synAckPacket, iframeOrigin && iframeOrigin !== 'null' ? iframeOrigin : '*', [channel.port2]);
-          channel.port1.postMessage(packet.create({ type: PACKET_TYPE.HEARTBEAT, action: 'ping', payload: { handshakeVerify: true }, meta: { source: 'parent', instanceId } }));
+          channel.port1.postMessage(packet.control('ping', { handshakeVerify: true }, { source: 'parent', instanceId }));
         } catch (err) {
           synLog.warn('Failed to transfer MessagePort in SYN_ACK:', err);
         }
@@ -610,7 +598,7 @@ export function createParentTransport({ instanceManager, isHelloInitiated = () =
         terminateInstance(id, 'timeout');
       } else if (elapsed > PING_THRESHOLD) {
         try {
-          item.port?.postMessage(packet.create({ type: PACKET_TYPE.HEARTBEAT, action: 'ping', meta: { source: 'parent', instanceId: id } }));
+          item.port?.postMessage(packet.control('ping', null, { source: 'parent', instanceId: id }));
         } catch {
           terminateInstance(id, 'port_error');
         }

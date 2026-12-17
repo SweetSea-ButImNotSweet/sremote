@@ -95,11 +95,15 @@ test('BridgeDriver.execute forwards cmdId to host bridge and does not expose emi
       receivedCtx = { action, payload, ctx };
       return ok(true, { action });
     },
+    request(scope, action, payload, ctx) {
+      return { scope, action, payload, ctx };
+    },
   };
 
   try {
     const driver = new BridgeDriver({ passkey: 'secret' });
     assert.equal(typeof driver.emit, 'undefined');
+    assert.equal(typeof driver.call, 'undefined');
 
     const res = await driver.execute('play', undefined, { targetId: 'inst_1', cmdId: 'cmd_bridge_99' });
     assert.equal(res.ok, true);
@@ -107,6 +111,14 @@ test('BridgeDriver.execute forwards cmdId to host bridge and does not expose emi
       action: 'play',
       payload: undefined,
       ctx: { targetId: 'inst_1', passkey: 'secret', cmdId: 'cmd_bridge_99' },
+    });
+
+    const reqRes = driver.request('instances', 'tag', 'hero', { targetId: 'inst_1' });
+    assert.deepEqual(reqRes, {
+      scope: 'instances',
+      action: 'tag',
+      payload: 'hero',
+      ctx: { targetId: 'inst_1', passkey: 'secret', cmdId: null },
     });
   } finally {
     if (prev === undefined) {

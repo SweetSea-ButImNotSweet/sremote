@@ -17,16 +17,22 @@ test('PACKET_TYPE includes CONTROL and all packet builders round-trip cleanly', 
 
   const ackOk = packet.ack('cmd_1', ok(true, { state: { paused: false } }), { source: 'iframe', instanceId: 'v1' });
   const parsedAckOk = packet.parse(ackOk);
-  assert.equal(parsedAckOk?.type, PACKET_TYPE.COMMAND_ACK);
+  assert.equal(parsedAckOk?.type, PACKET_TYPE.ACK);
   assert.equal(parsedAckOk?.payload.ok, true);
   assert.equal(parsedAckOk?.payload.error, null);
 
-  const rpcErr = packet.rpcRes('rpc_1', fail(ERROR_CODE.METHOD_NOT_FOUND, 'RPC method missing'), { source: 'iframe', instanceId: 'v1' });
-  const parsedRpcErr = packet.parse(rpcErr);
-  assert.equal(parsedRpcErr?.type, PACKET_TYPE.RPC_RESPONSE);
-  assert.equal(parsedRpcErr?.payload.ok, false);
-  assert.equal(parsedRpcErr?.payload.error?.code, ERROR_CODE.METHOD_NOT_FOUND);
-  assert.equal(parsedRpcErr?.payload.error?.message, 'RPC method missing');
+  const cmdCss = packet.cmd('setIframeCSS', { css: 'body { color: red; }' }, { source: 'parent', instanceId: 'v1' }, 'cmd_css_1');
+  const parsedCss = packet.parse(cmdCss);
+  assert.equal(parsedCss?.type, PACKET_TYPE.COMMAND);
+  assert.equal(parsedCss?.action, 'setIframeCSS');
+  assert.deepEqual(parsedCss?.payload, { css: 'body { color: red; }' });
+
+  const ackErr = packet.ack('cmd_css_1', fail(ERROR_CODE.METHOD_NOT_FOUND, 'Method missing'), { source: 'iframe', instanceId: 'v1' });
+  const parsedAckErr = packet.parse(ackErr);
+  assert.equal(parsedAckErr?.type, PACKET_TYPE.ACK);
+  assert.equal(parsedAckErr?.payload.ok, false);
+  assert.equal(parsedAckErr?.payload.error?.code, ERROR_CODE.METHOD_NOT_FOUND);
+  assert.equal(parsedAckErr?.payload.error?.message, 'Method missing');
 
   const ctrl = packet.control('disconnect', { reason: 'cleanup' }, { source: 'parent', instanceId: 'v1' });
   const parsedCtrl = packet.parse(ctrl);
@@ -38,8 +44,8 @@ test('PACKET_TYPE includes CONTROL and all packet builders round-trip cleanly', 
 test('packet.parse enforces strict ActionResult on ACK payloads and rejects bare non-envelope objects', () => {
   const strictAckEnvelope = {
     id: 'cmd_9',
-    type: PACKET_TYPE.COMMAND_ACK,
-    action: 'command_ack',
+    type: PACKET_TYPE.ACK,
+    action: 'ack',
     payload: fail(ERROR_CODE.NO_MEDIA_FOUND, 'Missing element'),
     meta: { source: 'iframe', timestamp: Date.now() },
   };

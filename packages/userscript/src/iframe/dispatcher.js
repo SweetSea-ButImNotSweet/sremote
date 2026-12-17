@@ -69,12 +69,11 @@ export function createIframeDispatcher(options) {
         const capabilities = getIframeCapabilities(null, resolver.getActiveMedia(), resolver.resolveActiveMedia);
         try {
           port.postMessage(
-            packet.create({
-              type: PACKET_TYPE.HEARTBEAT,
-              action: 'pong',
-              payload: { mediaType: resolver.getMediaType(), hasMedia: Boolean(resolver.getActiveMedia()), capabilities, state },
-              meta: { source: 'iframe', instanceId },
-            }),
+            packet.control(
+              'pong',
+              { mediaType: resolver.getMediaType(), hasMedia: Boolean(resolver.getActiveMedia()), capabilities, state },
+              { source: 'iframe', instanceId },
+            ),
           );
         } catch {}
         return;
@@ -92,46 +91,51 @@ export function createIframeDispatcher(options) {
       }
 
       default: {
-        // Handle RPC requests (with seamless media command fallback)
-        if (envelopeType === PACKET_TYPE.RPC_REQUEST || lowerAction === 'rpc_request') {
-          const rpcId = envelope.id || data.rpcId;
-          const targetAction = data.action || action;
-          const targetParams = data.params !== undefined ? data.params : envelope.payload;
-
-          if (actions.resolve(targetAction)) {
-            const val = targetParams?.value !== undefined ? targetParams.value : targetParams;
-            const res = await handleIncomingControl(targetAction, val, rpcId);
-            resolver.resolveActiveMedia();
-            const curState = getVideoState(null, resolver.getActiveMedia(), resolver.resolveActiveMedia);
-            port.postMessage(packet.rpcRes(rpcId, { ...res, state: curState }, { source: 'iframe', instanceId }));
+        // Unified COMMAND handler: built-in iframe actions (CSS/inspection) + media actions
+        if (envelopeType === PACKET_TYPE.COMMAND || rpcRegistry?.customRpcActions?.has(action) || actions.resolve(action)) {
+          if (rpcRegistry?.customRpcActions?.has(action)) {
+            try {
+              const res = await rpcRegistry.executeRpc(action, data);
+              const normalized = res && typeof res === 'object' && 'ok' in res ? res : ok(res, { action, instanceId });
+              if (envelope.id && port) {
+                port.postMessage(packet.ack(envelope.id, normalized, { source: 'iframe', instanceId }));
+              }
+            } catch (err) {
+              const isNotFound = String(err).includes('not found');
+              if (envelope.id && port) {
+                port.postMessage(
+                  packet.ack(envelope.id, fail(isNotFound ? ERROR_CODE.METHOD_NOT_FOUND : ERROR_CODE.RPC_ERROR, String(err?.message || err), { action, instanceId }), {
+                    source: 'iframe',
+                    instanceId,
+                  }),
+                );
+              }
+            }
             return;
           }
 
-          try {
-            const res = await rpcRegistry.executeRpc(targetAction, targetParams);
-            port.postMessage(packet.rpcRes(rpcId, ok(res, { action: targetAction, instanceId }), { source: 'iframe', instanceId }));
-          } catch (err) {
-            const isNotFound = String(err).includes('not found');
-            port.postMessage(
-              packet.rpcRes(rpcId, fail(isNotFound ? ERROR_CODE.METHOD_NOT_FOUND : ERROR_CODE.RPC_ERROR, String(err?.message || err), { action: targetAction, instanceId }), {
-                source: 'iframe',
-                instanceId,
-              }),
-            );
-          }
-          return;
-        }
+          if (actions.resolve(action)) {
+            const val = data.value !== undefined ? data.value : envelope.payload?.value;
+            const res = await handleIncomingControl(action, val, envelope.id);
 
-        // Handle media commands (explicit COMMAND envelope or known canonical/alias action)
-        if (envelopeType === PACKET_TYPE.COMMAND || actions.resolve(action)) {
-          const val = data.value !== undefined ? data.value : envelope.payload?.value;
-          const res = await handleIncomingControl(action, val, envelope.id);
+            if (envelope.id && port) {
+              resolver.resolveActiveMedia();
+              const curState = getVideoState(null, resolver.getActiveMedia(), resolver.resolveActiveMedia);
+              try {
+                port.postMessage(packet.ack(envelope.id, { ...res, state: curState }, { source: 'iframe', instanceId }));
+              } catch {}
+            }
+            return;
+          }
 
           if (envelope.id && port) {
-            resolver.resolveActiveMedia();
-            const curState = getVideoState(null, resolver.getActiveMedia(), resolver.resolveActiveMedia);
             try {
-              port.postMessage(packet.ack(envelope.id, { ...res, state: curState }, { source: 'iframe', instanceId }));
+              port.postMessage(
+                packet.ack(envelope.id, fail(ERROR_CODE.METHOD_NOT_FOUND, `Action '${action}' not found in iframe`, { action, instanceId }), {
+                  source: 'iframe',
+                  instanceId,
+                }),
+              );
             } catch {}
           }
         }

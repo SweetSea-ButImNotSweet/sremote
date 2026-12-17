@@ -380,14 +380,11 @@ export declare class ConnectionManager {
 }
 
 export declare const PACKET_TYPE: {
-  readonly RPC_REQUEST: 'RPC_REQUEST';
-  readonly RPC_RESPONSE: 'RPC_RESPONSE';
   readonly COMMAND: 'COMMAND';
-  readonly COMMAND_ACK: 'COMMAND_ACK';
+  readonly ACK: 'ACK';
   readonly EVENT: 'EVENT';
-  readonly HANDSHAKE: 'HANDSHAKE';
-  readonly HEARTBEAT: 'HEARTBEAT';
   readonly CONTROL: 'CONTROL';
+  readonly HANDSHAKE: 'HANDSHAKE';
 };
 
 export type SRemotePacketType = (typeof PACKET_TYPE)[keyof typeof PACKET_TYPE];
@@ -408,22 +405,16 @@ export interface SRemoteEnvelope<T = any, TType extends string = SRemotePacketTy
 }
 
 export type SRemoteTypedEnvelope =
-  | SRemoteEnvelope<{ value: any }, 'COMMAND'>
-  | SRemoteEnvelope<SRemoteActionResult, 'COMMAND_ACK'>
-  | SRemoteEnvelope<any, 'RPC_REQUEST'>
-  | SRemoteEnvelope<SRemoteActionResult, 'RPC_RESPONSE'>
+  | SRemoteEnvelope<{ value: any } | Record<string, any> | null, 'COMMAND'>
+  | SRemoteEnvelope<SRemoteActionResult, 'ACK'>
   | SRemoteEnvelope<SRemoteEventPayload | Record<string, any> | null, 'EVENT'>
   | SRemoteEnvelope<Record<string, any> | null, 'CONTROL'>
-  | SRemoteEnvelope<Record<string, any> | null, 'HEARTBEAT'>
   | SRemoteEnvelope<Record<string, any> | null, 'HANDSHAKE'>;
 
 export declare const packet: {
-  create<T = any>(options: { type: string; action: string; payload?: T; id?: string | null; meta?: any; freeze?: boolean }): SRemoteEnvelope<T>;
   parse(raw: any): SRemoteTypedEnvelope | null;
-  cmd(action: string, value?: any, meta?: any, id?: string | null): SRemoteEnvelope<{ value: any }, 'COMMAND'>;
-  ack(cmdId: string, result: SRemoteActionResult | any, meta?: any): SRemoteEnvelope<SRemoteActionResult, 'COMMAND_ACK'>;
-  rpcReq(action: string, params?: any, meta?: any, id?: string | null): SRemoteEnvelope<any, 'RPC_REQUEST'>;
-  rpcRes(rpcId: string, result: SRemoteActionResult | any, meta?: any): SRemoteEnvelope<SRemoteActionResult, 'RPC_RESPONSE'>;
+  cmd(action: string, value?: any, meta?: any, id?: string | null): SRemoteEnvelope<{ value: any } | any, 'COMMAND'>;
+  ack(cmdId: string, result: SRemoteActionResult | any, meta?: any): SRemoteEnvelope<SRemoteActionResult, 'ACK'>;
   control(action: string, payload?: any, meta?: any): SRemoteEnvelope<any, 'CONTROL'>;
   event(eventName: string, payload?: any, meta?: any): SRemoteEnvelope<any, 'EVENT'>;
 };

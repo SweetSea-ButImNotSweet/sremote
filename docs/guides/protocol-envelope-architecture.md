@@ -59,20 +59,17 @@ export interface SRemoteEnvelope<T = any> {
 
 | `PACKET_TYPE` | Purpose | Builder Helper | Payload Contract |
 | :--- | :--- | :--- | :--- |
-| **`HANDSHAKE`** | 3-way handshake negotiation & `MessagePort` allocation | `packet.create(...)` | Handshake metadata & capabilities |
-| **`COMMAND`** | Playback/control command from Host/SDK to Iframe | `packet.cmd(action, value, meta)` | `{ value }` (action normalized via `resolveActionId`) |
-| **`COMMAND_ACK`** | Strict execution result for a `COMMAND` | `packet.ack(cmdId, result, meta)` | Strict `ActionResult<T>` (`{ ok, data, error }`) |
-| **`RPC_REQUEST`** | Custom RPC invocation from Host to Iframe | `packet.rpcReq(action, params, meta)` | Arbitrary `params` |
-| **`RPC_RESPONSE`** | Strict execution result for an `RPC_REQUEST` | `packet.rpcRes(rpcId, result, meta)` | Strict `ActionResult<T>` (`{ ok, data, error }`) |
+| **`HANDSHAKE`** | 3-way handshake negotiation & `MessagePort` allocation | `createHandshakePacket(...)` | Handshake metadata & capabilities |
+| **`COMMAND`** | Playback, CSS, and iframe inspection requests from Host/SDK to Iframe | `packet.cmd(action, payload, meta, id?)` | `{ value }` for media actions, or raw `params` object for iframe actions |
+| **`ACK`** | Strict execution result for a `COMMAND` | `packet.ack(cmdId, result, meta)` | Strict `ActionResult<T>` (`{ ok, data, error }`) |
 | **`EVENT`** | Normalized media or lifecycle event stream | `packet.event(eventName, payload, meta)` | Event snapshot / payload |
-| **`CONTROL`** | Control-plane signaling (e.g. CSS, metadata, sync) | `packet.control(action, payload, meta)` | Control payload |
-| **`HEARTBEAT`** | Transport liveness probe | `packet.create(...)` | `ping` / `pong` |
+| **`CONTROL`** | Channel-level 1-way signaling (`ping`, `pong`, `disconnect`, `bridge_post`, `bridge_message`) | `packet.control(action, payload, meta)` | Control payload |
 
 ---
 
 ## 3. Strict `ActionResult<T>` Contract (`protocol/result.js`)
 
-Every `COMMAND_ACK`, `RPC_RESPONSE`, and `SRemoteClient.execute()` call settles with a strict `ActionResult<T>`:
+Every `ACK` and `SRemoteClient.execute()` call settles with a strict `ActionResult<T>`:
 
 ```typescript
 export interface ActionResult<T = any> {
@@ -124,9 +121,8 @@ sequenceDiagram
 ## 5. Key Implementation Details
 
 ### 5.1. `packet` Namespace (`packages/shared/src/protocol/envelope.js`)
-- `packet.create({ type, action, payload, id, meta, freeze })`: Builds a frozen envelope and automatically resolves canonical action IDs for `PACKET_TYPE.COMMAND`.
-- `packet.parse(raw)`: Validates and decodes incoming envelopes or v4 handshake packets, rejecting malformed frames.
-- `packet.cmd`, `packet.ack`, `packet.rpcReq`, `packet.rpcRes`, `packet.control`, `packet.event`: Shorthand factories guaranteeing consistent schemas.
+- `packet.parse(raw)`: Validates and decodes incoming envelopes or v5 handshake packets, rejecting malformed frames.
+- `packet.cmd`, `packet.ack`, `packet.control`, `packet.event`: Shorthand factories guaranteeing consistent schemas and automatic canonical action ID normalization for `PACKET_TYPE.COMMAND`.
 
 ### 5.2. `BridgeDriver` (`packages/sdk/src/drivers/bridge.js`)
 - Routes all playback commands through `SRemoteClient._interact()` → `execute()` without local action-mapping switches.
