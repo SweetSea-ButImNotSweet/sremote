@@ -1,5 +1,27 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { defineConfig } from 'vitepress';
 import { withMermaid } from 'vitepress-plugin-mermaid';
+
+const rootDistDir = path.resolve(import.meta.dirname, '../../dist');
+
+function serveRootDistPlugin() {
+  return {
+    name: 'sremote-serve-root-dist',
+    configureServer(server) {
+      server.middlewares.use((req, res, next) => {
+        const cleanUrl = (req.url || '').split('?')[0];
+        const match = cleanUrl.match(/^(?:\/sremote)?\/dist\/(sremote(?:\.min)?\.user\.js)$/);
+        if (!match) return next();
+        const filePath = path.join(rootDistDir, match[1]);
+        if (!fs.existsSync(filePath)) return next();
+        res.setHeader('Content-Type', 'application/javascript; charset=utf-8');
+        res.setHeader('Access-Control-Allow-Origin', '*');
+        fs.createReadStream(filePath).pipe(res);
+      });
+    },
+  };
+}
 
 function buildGuideSidebar(prefix, isVi) {
   return [
@@ -185,6 +207,7 @@ export default withMermaid(
       ['link', { rel: 'icon', type: 'image/svg+xml', href: 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><text y=".9em" font-size="90">🎛️</text></svg>' }],
     ],
     vite: {
+      plugins: [serveRootDistPlugin()],
       optimizeDeps: {
         include: ['fastdom', 'mermaid'],
       },

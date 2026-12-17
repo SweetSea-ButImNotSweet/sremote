@@ -8,12 +8,12 @@
     "packages/*"
   ],
   "scripts": {
-    "dev": "vite",
+    "dev": "node scripts/dev.js",
+    "dev:vite": "vite",
     "dev:sdk": "npm run dev --workspace=packages/sdk",
     "dev:ready2use": "npm run dev --workspace=packages/ready2use",
     "dev:userscript": "vite build --watch",
     "dev:all": "node scripts/watch-all.js",
-    "build:watch": "node scripts/watch-all.js",
     "build:userscript": "npm run build:unmin && npm run build:min",
     "build:sdk": "npm run build --workspace=packages/sdk",
     "build:ready2use": "npm run build --workspace=packages/ready2use",

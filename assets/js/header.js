@@ -148,7 +148,7 @@
           <div class="header-left">
             <a href="${homeHref}" class="header-brand" title="SRemote Home">
               <span class="header-title">${dict.brandTitle}</span>
-              <span class="header-version-badge">v4.3.0</span>
+              <span class="header-version-badge">v5.0.0</span>
             </a>
 
             <nav class="header-nav" aria-label="Main navigation">
@@ -291,6 +291,17 @@
       if (select) {
         select.addEventListener('change', e => {
           this.setLanguage(e.target.value);
+        });
+      }
+
+      // Install Userscript button: prefer sremote.showInstallModal() when SDK is loaded
+      const installBtn = this.querySelector('#header-btn-install');
+      if (installBtn) {
+        installBtn.addEventListener('click', e => {
+          if (typeof window.sremote?.showInstallModal === 'function') {
+            e.preventDefault();
+            window.sremote.showInstallModal({ userscriptUrl: installBtn.href });
+          }
         });
       }
 

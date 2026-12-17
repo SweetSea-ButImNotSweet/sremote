@@ -9,7 +9,6 @@
   "exports": {
     ".": { "types": "./src/index.d.ts", "import": "./dist/index.mjs", "default": "./dist/index.mjs" },
     "./providers/*": "./src/providers/*.js",
-    "./core/*": "./src/core/*.js",
     "./youtube": "./src/providers/youtube.js",
     "./vimeo": "./src/providers/vimeo.js",
     "./soundcloud": "./src/providers/soundcloud.js",
