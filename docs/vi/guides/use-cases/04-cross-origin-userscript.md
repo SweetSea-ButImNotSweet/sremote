@@ -25,7 +25,7 @@ Khi có Userscript của SRemote:
 - Script chạy ngầm ngay bên trong iframe của Bilibili.
 - Tự động bắt lấy thẻ `<video class="bpx-player-video-wrap">` nằm sâu trong DOM của Bilibili.
 - Mở một kênh truyền `MessagePort` về trang web của bạn.
-- Nhờ đó, bạn bấm nút `sremote.play()` trên trang cha là video Bilibili phát ngay lập tức!
+- Nhờ đó, bạn bấm nút `sremote().play()` trên trang cha là video Bilibili phát ngay lập tức!
 
 ---
 

@@ -112,42 +112,6 @@ body {
   padding: 3px 6px;
 }
 
-/* Exclusive Mode Segmented Button Group (Classic 2010 Tab / Segmented Control) */
-.exclusive-btn-group {
-  display: inline-flex;
-  border-radius: 3px;
-  overflow: hidden;
-}
-
-.btn-exclusive {
-  font-family: inherit;
-  font-size: 11px;
-  padding: 2px 7px;
-  border-radius: 0;
-  border-right: none;
-  background-color: #f6f8fa;
-  color: var(--text-primary);
-  min-width: 24px;
-}
-
-.btn-exclusive:first-child {
-  border-top-left-radius: 3px;
-  border-bottom-left-radius: 3px;
-}
-
-.btn-exclusive:last-child {
-  border-top-right-radius: 3px;
-  border-bottom-right-radius: 3px;
-  border-right: 1px solid var(--btn-border);
-}
-
-.btn-exclusive.active {
-  background-color: var(--btn-primary-bg);
-  color: #ffffff;
-  border-color: var(--btn-primary-hover);
-  font-weight: 700;
-}
-
 /* 6-Slots Grid */
 .slots-grid {
   display: grid;

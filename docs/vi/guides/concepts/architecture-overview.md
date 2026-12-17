@@ -73,12 +73,12 @@ flowchart TD
 2. **Universal Client SDK (`@sremote/sdk`)**:
    - Pipeline thống nhất `_interact()` / `execute()` điều phối lệnh qua `AdapterDriver`, `BridgeDriver`, `DomDriver` và `MediaSessionDriver`.
    - Mọi lệnh đều trả về chuẩn **`ActionResult<T>`** (`{ ok, data, error }`) thay vì ném lỗi hoặc trả kiểu không đồng nhất (chỉ `FluentInstance` chế độ strict mới ném lỗi khi `res.ok === false`).
-   - Hỗ trợ gắn thẻ 1-nhiều qua `TagManager` (`sremote.instances.tag()`, `data-sremote-tag`), fluent chaining (`sremote('#hero').play().volume(0.8)`) và phát lệnh nhóm (`sremote.all()`).
+   - Hỗ trợ gắn thẻ 1-nhiều qua `TagManager` (`sremote(target).tag()`, `data-sremote-tag`), fluent chaining (`sremote('#hero').play().volume(0.8)`) và phát lệnh nhóm (`sremote.all()`).
 3. **Userscript Engine (`@sremote/userscript`)**:
    - Cài trên trình duyệt người dùng (Tampermonkey, Violentmonkey...) và được SDK phát hiện qua `Symbol.for('__sremote_native_driver__')` cùng sự kiện `sremote:driver:ready` (không ghi đè `window.sremote`).
    - Làm cầu nối xuyên miền qua các kênh `MessagePort` 1-1 sử dụng gói tin `PACKET_TYPE` bất biến.
 4. **Ready2Use Presets (`@sremote/ready2use`)**:
-   - Các preset hỗ trợ tree-shaking theo subpath (`@sremote/ready2use/youtube`, `@sremote/ready2use/vimeo`...) xây dựng trên `BaseProvider` và `createSimpleIframeAdapter`.
+   - Các preset hỗ trợ tree-shaking theo subpath (`@sremote/ready2use/youtube`, `@sremote/ready2use/vimeo`...) dưới dạng plain `{ name, setup }` descriptor và khởi tạo qua `mount()` / `create()`.
 
 ---
 
@@ -115,7 +115,7 @@ await client.ready();
 Để giúp bạn áp dụng SRemote đúng nhu cầu, tài liệu hướng dẫn được chia thành 4 use-case từ đơn giản đến chuyên sâu:
 
 1. **Use-case 1 (Khuyên dùng cho hầu hết ứng dụng)**: Dùng **`@sremote/ready2use`** để nhúng 22 nền tảng phổ biến (YouTube, Vimeo, Spotify...). Chạy ngay qua SDK bên thứ 3 mà không cần Userscript.
-2. **Use-case 2**: Tự viết **Custom Adapter** cho một Player chuyên biệt bằng cách triển khai adapter interface hoặc kế thừa `BaseProvider`.
+2. **Use-case 2**: Tự viết **Custom Adapter** hoặc plain `{ name, setup }` provider descriptor cho một Player chuyên biệt.
 3. **Use-case 3**: Sử dụng SRemote để quản lý các thẻ `<video>` / `<audio>` ngay trên trang chính (**Same-Origin Direct Media**).
 4. **Use-case 4**: Điều khiển các Iframe phức tạp khác domain bằng cách kết hợp **Userscript Engine**.
 

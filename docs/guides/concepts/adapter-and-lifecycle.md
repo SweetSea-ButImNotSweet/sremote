@@ -10,7 +10,7 @@ That standard is the **`HTML5MediaElement`** specification.
 
 > [!IMPORTANT]
 > **Understanding SRemote's Two Architecture Layers:**
-> 1. **Public Client / Fluent API** *(For application developers)*: Designed with a **Clean Fluent Design philosophy (Zero `get*` / `set*`)**, e.g., `sremote.volume(0.8)`, `sremote.speed(1.25)`, `sremote.seekTo(30)`, `sremote.eventDialect('sremote')`, and `ActionResult<T>` responses (`{ ok, data, error }`).
+> 1. **Public Client / Fluent API** *(For application developers)*: Designed with a **Clean Fluent Design philosophy (Zero `get*` / `set*`)**, e.g., `sremote().volume(0.8)`, `sremote().speed(1.25)`, `sremote().seekTo(30)`, `sremote.eventDialect('sremote')`, and `ActionResult<T>` responses (`{ ok, data, error }`).
 > 2. **Adapter Contract** *(For authors writing Custom Adapters or integrating players)*: Conforms strictly to the traditional **`HTML5MediaElement`** specification (`setCurrentTime`, `setVolume`, `getVolume`, `getMuted`...) allowing the SRemote engine to accurately map commands directly into native media behaviors.
 
 Every Adapter in the SRemote ecosystem (whether for YouTube, Vimeo, Spotify, or an in-house custom video player) conforms to the following standardized interfaces:
@@ -62,10 +62,10 @@ stateDiagram-v2
     [*] --> Idle: Mount / Load player
     Idle --> Handshake: hello() or mount()
     Handshake --> Ready: 'accept' event
-    Ready --> Playing: sremote.play()
-    Playing --> Paused: sremote.pause()
-    Paused --> Playing: sremote.play()
-    Playing --> Seeking: sremote.seek() / seekTo()
+    Ready --> Playing: sremote().play()
+    Playing --> Paused: sremote().pause()
+    Paused --> Playing: sremote().play()
+    Playing --> Seeking: sremote().seek() / seekTo()
     Seeking --> Playing: timeupdate
     Playing --> Ended: Media completed (sremote.on('ended'))
     Ready --> Destroyed: destroy()
@@ -83,13 +83,13 @@ stateDiagram-v2
 ## 3. Lifecycle Management & Teardown (`destroy`)
 
 To prevent memory leaks in Single Page Applications (React, Vue, Svelte, Angular):
-- Every result returned by `provider.mount()` or `provider.create()` includes a **`destroy()`** function.
+- Every result returned by `mount()` or `create()` includes a **`destroy()`** function.
 - Clean up when your component unmounts:
   ```javascript
   // Example in React useEffect cleanup:
   useEffect(() => {
     let cleanupFn;
-    youtube.mount('#box', { videoId: '...' }).then(res => {
+    mount('#box', youtube, { videoId: '...' }).then(res => {
       cleanupFn = res.destroy;
     });
 

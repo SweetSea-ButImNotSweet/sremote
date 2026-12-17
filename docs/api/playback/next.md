@@ -1,18 +1,18 @@
-# sremote.next
+# next
 
-Skips to the next track or video in the playlist / queue.
+Skips to the next track or video in the playlist / queue (chainable).
 
 ## Signature
-`sremote.next(targetOrId?, key?)`
+`sremote(target?, options?).next()`
 
 ## Parameters
 | Parameter | Type | Default | Description |
 | :--- | :--- | :--- | :--- |
-| `targetOrId` | `string \| HTMLElement` | `null` | Identifier of the media instance or target element. |
-| `key` | `string` | `null` | Passkey authentication if domain lock is enabled. |
+| `target` | `string \| HTMLElement` | `null` | Identifier, selector, tag, or target element. |
+| `options.key` | `string` | `null` | Passkey authentication if domain lock is enabled. |
 
 ## Return Value
-Returns a Promise resolving to a command result object indicating success or failure.
+Returns `FluentInstance` (`this`) for chaining; awaiting resolves to `ActionResult`.
 
 ## Related Methods
-- [`sremote.previous`](./previous.md): Jumps to the previous track.
+- [`previous`](./previous.md): Jumps to the previous track.

@@ -1,15 +1,26 @@
-# sremote.getQualities
+# getQualities
 
-Retrieves the list of available quality levels / resolutions supported by the target media or adapter.
+Queries the list of available quality levels / resolutions supported by the target media or adapter (100% fluent & chainable).
 
 ## Signature
-`sremote.getQualities(targetOrId?, key?)`
+`sremote(target?, options?).getQualities()`
 
 ## Parameters
 | Parameter | Type | Default | Description |
 | :--- | :--- | :--- | :--- |
-| `targetOrId` | `string \| HTMLElement` | `null` | Identifier of the media instance or target element to query. |
-| `key` | `string` | `null` | Passkey authentication if domain lock is enabled. |
+| `target` | `string \| HTMLElement` | `null` | Identifier, selector, tag, or target element to query. |
+| `options.key` | `string` | `null` | Passkey authentication if domain lock is enabled. |
 
 ## Return Value
-Returns an array of string identifiers (or a Promise resolving to `string[]`), e.g. `['1080p', '720p', '480p', '360p', 'auto']`.
+Returns `FluentInstance` (`this`) for chaining. When awaited at the end of a chain, resolves to `ActionResult<QualityDTO[] | string[]>`, or inspect mid-chain via `.tap((state, res) => ...)`:
+
+```js
+// Read at the end of the chain
+const res = await sremote('#player').getQualities();
+
+// Or inspect mid-chain without breaking fluency
+await sremote('#player')
+  .getQualities()
+  .tap((_state, res) => console.log('Qualities:', res.data))
+  .play();
+```

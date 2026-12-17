@@ -44,9 +44,6 @@
   "badge": { "idle": "Chưa nạp", "loading": "Đang nạp", "ready": "Sẵn sàng", "error": "Lỗi", "disconnected": "Ngắt kết nối" },
   "toolbar": {
     "title": "Bảng điều khiển chung (Global Toolbar)",
-    "exclusive_mode": "Độc quyền (Exclusive):",
-    "exclusive_off": "Tắt",
-    "exclusive_auto": "Auto",
     "play_all": "Phát tất cả",
     "pause_all": "Dừng tất cả",
     "mute_all": "Tắt tiếng tất cả",

@@ -44,9 +44,6 @@
   "badge": { "idle": "Idle", "loading": "Loading", "ready": "Ready", "error": "Error", "disconnected": "Disconnected" },
   "toolbar": {
     "title": "Global Test Toolbar",
-    "exclusive_mode": "Exclusive:",
-    "exclusive_off": "Off",
-    "exclusive_auto": "Auto",
     "play_all": "Play All",
     "pause_all": "Pause All",
     "mute_all": "Mute All",

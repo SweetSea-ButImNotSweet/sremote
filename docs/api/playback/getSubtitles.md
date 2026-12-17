@@ -1,23 +1,26 @@
-# sremote.getSubtitles
+# getSubtitles
 
-Retrieves the list of available subtitle / caption tracks for the current media.
+Queries the list of available subtitle / caption tracks for the target media (100% fluent & chainable).
 
 ## Signature
-`sremote.getSubtitles(targetOrId?, key?)`
+`sremote(target?, options?).getSubtitles()`
 
 ## Parameters
 | Parameter | Type | Default | Description |
 | :--- | :--- | :--- | :--- |
-| `targetOrId` | `string \| HTMLElement` | `null` | Identifier of the media instance or target element to query. |
-| `key` | `string` | `null` | Passkey authentication if domain lock is enabled. |
+| `target` | `string \| HTMLElement` | `null` | Identifier, selector, tag, or target element to query. |
+| `options.key` | `string` | `null` | Passkey authentication if domain lock is enabled. |
 
 ## Return Value
-Returns an array (or a Promise resolving to an array) of subtitle descriptor objects:
-```typescript
-Array<{
-  id: string;
-  label?: string;
-  lang?: string;
-  src?: string;
-}>
+Returns `FluentInstance` (`this`) for chaining. When awaited at the end of a chain, resolves to `ActionResult<SubtitleDTO[]>`, or inspect mid-chain via `.tap((state, res) => ...)`:
+
+```js
+// Read at the end of the chain
+const res = await sremote('#player').getSubtitles();
+
+// Or inspect mid-chain
+await sremote('#player')
+  .getSubtitles()
+  .tap((_state, res) => console.log('Subtitles:', res.data))
+  .play();
 ```

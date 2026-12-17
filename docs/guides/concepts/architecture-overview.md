@@ -73,12 +73,12 @@ flowchart TD
 2. **Universal Client SDK (`@sremote/sdk`)**:
    - Unified `_interact()` / `execute()` pipeline routing commands through `AdapterDriver`, `BridgeDriver`, `DomDriver`, and `MediaSessionDriver`.
    - Every command settles with a strict **`ActionResult<T>`** (`{ ok, data, error }`) instead of throwing or returning inconsistent shapes (only `FluentInstance` strict mode throws on `res.ok === false`).
-   - Provides 1-to-N tagging via `TagManager` (`sremote.instances.tag()`, `data-sremote-tag`), fluent chaining (`sremote('#hero').play().volume(0.8)`), and group broadcasting (`sremote.all()`).
+   - Provides 1-to-N tagging via `TagManager` (`sremote(target).tag()`, `data-sremote-tag`), fluent chaining (`sremote('#hero').play().volume(0.8)`), and group broadcasting (`sremote.all()`).
 3. **Userscript Engine (`@sremote/userscript`)**:
    - Installed in the user's browser (Tampermonkey, Violentmonkey, etc.) and discovered via `Symbol.for('__sremote_native_driver__')` and `sremote:driver:ready` without overwriting `window.sremote`.
    - Bridges cross-origin iframes over dedicated 1-to-1 `MessagePort` channels using immutable `PACKET_TYPE` envelopes.
 4. **Ready2Use Presets (`@sremote/ready2use`)**:
-   - Tree-shakeable subpath presets (`@sremote/ready2use/youtube`, `@sremote/ready2use/vimeo`, etc.) built on `BaseProvider` and `createSimpleIframeAdapter`.
+   - Tree-shakeable subpath presets (`@sremote/ready2use/youtube`, `@sremote/ready2use/vimeo`, etc.) defined as plain `{ name, setup }` descriptors and mounted via `mount()` / `create()`.
 
 ---
 
@@ -115,7 +115,7 @@ await client.ready();
 To guide your implementation based on exact application needs, the guides are organized into 4 practical use cases:
 
 1. **Use-case 1 (Recommended for most apps)**: Use **`@sremote/ready2use`** to embed 22 popular platforms (YouTube, Vimeo, Spotify...). Runs immediately via third-party official SDKs without requiring a Userscript.
-2. **Use-case 2**: Write a **Custom Adapter** for an in-house or specialized player by implementing the adapter interface or subclassing `BaseProvider`.
+2. **Use-case 2**: Write a **Custom Adapter** or plain `{ name, setup }` provider descriptor for an in-house or specialized player.
 3. **Use-case 3**: Use SRemote to orchestrate native `<video>` / `<audio>` elements directly on your site (**Same-Origin Direct Media**).
 4. **Use-case 4**: Control complex, cross-origin iframes by combining with the **Userscript Engine**.
 

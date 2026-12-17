@@ -12,7 +12,7 @@ If your webpage already has a `<video src="...">` tag, why use SRemote instead o
 
 1. **Synchronous & Safe Promise Handling**: Automatically guards against unhandled Promise rejections triggered by browser Autoplay policies.
 2. **Multi-Instance Orchestration**: Coordinates multiple media players effortlessly using 1-to-N tags (`tag()`), CSS selectors, or DOM elements.
-3. **Unified Application Logic**: Whether your app mixes self-hosted video (MP4/HLS) with YouTube embeds, your UI components only need to invoke a single `sremote.play()` call.
+3. **Unified Application Logic**: Whether your app mixes self-hosted video (MP4/HLS) with YouTube embeds, your UI components only need to invoke a single `sremote().play()` call.
 
 ---
 
@@ -38,9 +38,7 @@ await sremote.ready();
 console.log('Operating mode:', sremote.mode); // Prints: 'dom-direct'
 
 // Control the native video element directly:
-await sremote.play();
-await sremote.seek(15);      // Seek forward 15s
-await sremote.volume(0.8);   // Set volume to 80%
+await sremote().play().seek(15).volume(0.8);
 
 // Listen to playback events:
 sremote.on('timeupdate', ({ state }) => {
@@ -75,8 +73,7 @@ await sremote('companion').pause();
 await sremote('#lecture-video').play();
 
 // Or tag multiple players 1-to-N and control them as a group:
-sremote.instances.tag('.course-clip', 'clips');
-await sremote('clips').pause();
+await sremote('.course-clip').tag('clips').pause();
 ```
 
 ---

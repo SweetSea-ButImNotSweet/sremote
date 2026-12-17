@@ -49,7 +49,7 @@ Chọn target (`selector`, `HTMLElement`, `tag`, hoặc `instanceId`) qua `sremo
 | **Tua thời gian** | `seek(offset)` / `seekTo(time)` | Tua tương đối hoặc tuyệt đối theo giây (chainable) |
 | **Âm lượng / Mute / Tốc độ** | `volume(vol)` / `mute(muted?)` / `speed(rate)` | Điều chỉnh âm lượng, mute và tốc độ phát (chainable) |
 | **Nạp / Hoán đổi nguồn** | `load(source)` / `swap(source)` | Nạp nguồn mới hoặc hoán đổi nóng provider (chainable) |
-| **Chất lượng / Phụ đề** | `quality(level)` / `subtitle(track)`<br>`getQualities()` / `getSubtitles()` | Thiết lập hoặc truy vấn danh sách chất lượng/phụ đề |
+| **Chất lượng / Phụ đề** | `quality(level)` / `subtitle(track)`<br>`getQualities()` / `getSubtitles()` | Thiết lập hoặc truy vấn danh sách chất lượng/phụ đề (chainable; đọc qua `await` hoặc `.tap((state, res) => ...)`) |
 | **Trộn / Lặp / Chuyển bài** | `shuffle(enable?)` / `repeat(mode?)` / `next()` / `previous()` | Điều khiển playlist (chainable) |
 | **Picture-in-Picture** | `pip(enable?)` | Bật/tắt hoặc toggle chế độ PiP (chainable) |
 | **Toàn màn hình** | `fullscreen(enable?)` / `requestFullscreen()` / `exitFullscreen()`<br>`isFullscreen()` | Bật, tắt, đảo hoặc kiểm tra trạng thái toàn màn hình |
@@ -57,7 +57,8 @@ Chọn target (`selector`, `HTMLElement`, `tag`, hoặc `instanceId`) qua `sremo
 | **Vùng đệm & Tua** | `bufferedRanges()` / `seekableRanges()` | Đọc các khoảng thời gian đã đệm và có thể tua (`{ start, end }[]`) |
 | **Trạng thái & Tính năng** | `status()` / `capabilities()` / `state` | Đọc snapshot trạng thái media hoặc capabilities |
 | **Metadata & Tag** | `bindMetadata(meta)` / `tag(tagName)` / `untag(tagName)` | Cập nhật metadata hoặc gắn/gỡ tag 1-N (chainable) |
-| **CSS Iframe động** | `css(cssText)` / `removeCss()` / `getCss()` | Inject, xóa CSS (chainable) hoặc đọc CSS hiện tại |
+| **CSS Iframe động** | `css(cssText)` / `removeCss()` / `getCss()` | Inject, xóa hoặc đọc CSS hiện tại (chainable; đọc qua `await` hoặc `.tap((state, res) => ...)`) |
+| **Kiểm tra & Lỗi** | `tap((state, lastResult) => ...)` / `lenient()` / `strict()` | Đọc state & kết quả bước trước giữa chuỗi hoặc đổi chế độ lỗi |
 | **RPC & Iframe** | `rpc(action, params?)` / `getIframe()` / `destroy()` | Gọi RPC tùy biến, lấy thẻ iframe hoặc hủy instance |
 
 ---

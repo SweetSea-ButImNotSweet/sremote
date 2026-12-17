@@ -135,13 +135,9 @@ function buildApiSidebar(prefix, isVi) {
       collapsed: true,
       items: [
         { text: 'tag / untag / getByTag', link: `${prefix}/api/instances/tag` },
-        { text: 'getIframe', link: `${prefix}/api/instances/getIframe` },
-        { text: 'get', link: `${prefix}/api/instances/get` },
-        { text: 'capabilities', link: `${prefix}/api/instances/capabilities` },
         { text: 'list', link: `${prefix}/api/instances/list` },
         { text: 'query', link: `${prefix}/api/instances/query` },
         { text: 'note', link: `${prefix}/api/instances/note` },
-        { text: 'remove', link: `${prefix}/api/instances/remove` },
       ],
     },
     {
@@ -157,18 +153,8 @@ function buildApiSidebar(prefix, isVi) {
       text: 'RPC',
       collapsed: true,
       items: [
-        { text: 'call', link: `${prefix}/api/rpc/call` },
         { text: 'postMessage', link: `${prefix}/api/rpc/postMessage` },
         { text: 'onMessage', link: `${prefix}/api/rpc/onMessage` },
-      ],
-    },
-    {
-      text: 'CSS',
-      collapsed: true,
-      items: [
-        { text: 'set', link: `${prefix}/api/css/set` },
-        { text: 'get', link: `${prefix}/api/css/get` },
-        { text: 'remove', link: `${prefix}/api/css/remove` },
       ],
     },
   ];

@@ -159,7 +159,8 @@ The `remote` object returned by `mount()` and `create()` supports SRemote's Clea
 | `mute()` | `remote.mute(muted?)` | Sets or toggles mute state. |
 | `speed()` | `remote.speed(rate)` | Changes playback speed. |
 | `swap()` | `remote.swap(urlOrOptions)` | Swaps media source/URL in-place while preserving instance ID and listeners. |
-| `tap()` | `remote.tap(state => ...)` | Inspects state snapshot midway through a fluent chain. |
+| `tap()` | `remote.tap((state, lastResult) => ...)` | Inspects state snapshot and previous step result midway through a fluent chain. |
+| `getQualities()` / `getSubtitles()` | `remote.getQualities()` / `remote.getSubtitles()` | Queries qualities/subtitles (chainable; read via `await` or `.tap((_s, res) => ...)`). |
 | `state` | `remote.state` | Synchronous getter for instant playback state snapshot. |
 | `next()` | `remote.next()` | Advances to next track/video in playlist. |
 | `previous()` | `remote.previous()` | Returns to previous track/video in playlist. |

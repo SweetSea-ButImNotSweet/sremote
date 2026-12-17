@@ -25,7 +25,7 @@ With the SRemote Userscript:
 - The script runs quietly inside the Bilibili iframe context.
 - It finds the internal `<video class="bpx-player-video-wrap">` DOM node.
 - It opens a dedicated `MessagePort` back to your parent webpage.
-- Calling `sremote.play()` from your parent page immediately plays the Bilibili video!
+- Calling `sremote().play()` from your parent page immediately plays the Bilibili video!
 
 ---
 

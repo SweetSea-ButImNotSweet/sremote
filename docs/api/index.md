@@ -49,7 +49,7 @@ Select a target (`selector`, `HTMLElement`, `tag`, or `instanceId`) via `sremote
 | **Seek** | `seek(offset)` / `seekTo(time)` | Relative or absolute seek in seconds (chainable) |
 | **Volume / Mute / Speed** | `volume(vol)` / `mute(muted?)` / `speed(rate)` | Audio & playback rate controls (chainable) |
 | **Load / Swap** | `load(source)` / `swap(source)` | Loads or hot-swaps media source (chainable) |
-| **Quality / Subtitle** | `quality(level)` / `subtitle(track)`<br>`getQualities()` / `getSubtitles()` | Sets or queries available qualities/subtitles |
+| **Quality / Subtitle** | `quality(level)` / `subtitle(track)`<br>`getQualities()` / `getSubtitles()` | Sets or queries available qualities/subtitles (chainable; read via `await` or `.tap((state, res) => ...)`) |
 | **Shuffle / Repeat / Track** | `shuffle(enable?)` / `repeat(mode?)` / `next()` / `previous()` | Playlist controls (chainable) |
 | **Picture-in-Picture** | `pip(enable?)` | Requests or toggles PiP mode (chainable) |
 | **Fullscreen** | `fullscreen(enable?)` / `requestFullscreen()` / `exitFullscreen()`<br>`isFullscreen()` | Enters, exits, toggles, or checks fullscreen state |
@@ -57,7 +57,8 @@ Select a target (`selector`, `HTMLElement`, `tag`, or `instanceId`) via `sremote
 | **Media Ranges** | `bufferedRanges()` / `seekableRanges()` | Reads buffered and seekable time ranges (`{ start, end }[]`) |
 | **Status & Capabilities** | `status()` / `capabilities()` / `state` | Reads current media state snapshot or capabilities |
 | **Metadata & Tags** | `bindMetadata(meta)` / `tag(tagName)` / `untag(tagName)` | Sets media metadata or manages 1-to-N tags (chainable) |
-| **Dynamic Iframe CSS** | `css(cssText)` / `removeCss()` / `getCss()` | Injects, removes (chainable), or reads custom CSS |
+| **Dynamic Iframe CSS** | `css(cssText)` / `removeCss()` / `getCss()` | Injects, removes, or reads custom CSS (chainable; read via `await` or `.tap((state, res) => ...)`) |
+| **Inspect & Error** | `tap((state, lastResult) => ...)` / `lenient()` / `strict()` | Inspects state & previous result mid-chain or toggles error handling |
 | **Scoped RPC & Iframe** | `rpc(action, params?)` / `getIframe()` / `destroy()` | Invokes custom RPC, retrieves iframe node, or destroys instance |
 
 ---

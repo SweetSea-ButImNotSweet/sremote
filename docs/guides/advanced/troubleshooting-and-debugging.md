@@ -19,11 +19,11 @@ const activeInstances = sremote.instances.list();
 console.table(activeInstances);
 
 // 3. Check a specific target's state or tags:
-console.log(sremote.instances.get('hero')?.state);
+console.log(sremote('hero').state);
 console.log(sremote.instances.getByTag('feed'));
 
 // 4. Inspect structured ActionResult responses from commands:
-const res = await sremote.play();
+const res = await sremote().lenient().play();
 if (!res.ok) {
   console.warn(`[${res.error.code}] ${res.error.message}`);
 }
@@ -37,11 +37,11 @@ if (!res.ok) {
 ## 2. Common Issues & Solutions
 
 ### Issue 1: Autoplay Policy Restriction (`NOT_ALLOWED_ERROR`)
-- **Symptom**: Calling `sremote.play()` returns `{ ok: false, error: { code: 'NOT_ALLOWED_ERROR', message: '...' } }` (or throws if using a strict `FluentInstance` chain).
+- **Symptom**: Calling `sremote().lenient().play()` returns `{ ok: false, error: { code: 'NOT_ALLOWED_ERROR', message: '...' } }` (or throws if using a strict `FluentInstance` chain).
 - **Cause**: Modern web browsers strictly restrict unmuted automatic playback until the user performs at least one physical gesture (click or tap) on the document.
 - **Remedy**:
   1. Ensure your `<iframe>` includes `allow="autoplay"`.
-  2. Avoid invoking `sremote.play()` immediately on page load. Instead, bind playback triggers to an interactive UI button clicked by the user, or start muted (`await sremote('#player').mute(true).play()`).
+  2. Avoid invoking `sremote().play()` immediately on page load. Instead, bind playback triggers to an interactive UI button clicked by the user, or start muted (`await sremote('#player').mute(true).play()`).
 
 ### Issue 2: Iframe Does Not Respond to `hello()`
 - **Symptom**: The `accept` event is never triggered and commands settle with `TIMEOUT` or `DISCONNECTED`.
@@ -66,10 +66,10 @@ All `SRemoteClient` commands and RPC calls settle with a strict `ActionResult<T>
 | :--- | :--- | :--- |
 | `INVALID_ARGUMENT` | Input failed `ACTION_REGISTRY` validation (e.g. non-finite `seek` offset) | Check argument types and ranges in the API reference |
 | `UNKNOWN_ACTION` | Action ID is not registered in `ACTION_REGISTRY` | Verify the action name or alias |
-| `UNSUPPORTED_ACTION` | Target player/adapter does not support this action | Check `sremote.capabilities()` before invoking |
+| `UNSUPPORTED_ACTION` | Target player/adapter does not support this action | Check `sremote().capabilities()` before invoking |
 | `NO_MEDIA_FOUND` | No `<video>`/`<audio>` or active source found in target | Wait for media mount or use `@sremote/ready2use` |
 | `NOT_ALLOWED_ERROR` | Blocked by browser autoplay or permission policy | Ensure `allow="autoplay"` and trigger from a user gesture |
-| `METHOD_NOT_FOUND` | Target RPC method does not exist in iframe handler | Verify the action name passed to `sremote.rpc.call()` |
+| `METHOD_NOT_FOUND` | Target RPC method does not exist in iframe handler | Verify the action name passed to `sremote().rpc()` |
 | `RPC_ERROR` | Custom RPC handler threw or returned a failure | Inspect `error.message` from the iframe handler |
 | `TIMEOUT` | Command or handshake timed out waiting for connection/response | Check userscript status, `sremote.mode`, and `timeout` option |
 | `DISCONNECTED` | Transport channel is disconnected or terminated | Re-establish connection via `sremote.ready()` / `hello()` |

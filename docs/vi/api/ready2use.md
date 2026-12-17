@@ -159,7 +159,8 @@ interface ProviderMountResult {
 | `mute()` | `remote.mute(muted?)` | Bật hoặc tắt tiếng. |
 | `speed()` | `remote.speed(rate)` | Thay đổi tốc độ phát. |
 | `swap()` | `remote.swap(urlOrOptions)` | Đổi nguồn/URL media in-place mà không làm mất instanceId hay event listener. |
-| `tap()` | `remote.tap(state => ...)` | Đọc snapshot trạng thái giữa chừng trong chuỗi lệnh fluent. |
+| `tap()` | `remote.tap((state, lastResult) => ...)` | Đọc snapshot trạng thái và kết quả bước trước giữa chừng trong chuỗi lệnh fluent. |
+| `getQualities()` / `getSubtitles()` | `remote.getQualities()` / `remote.getSubtitles()` | Truy vấn danh sách chất lượng/phụ đề (chainable; đọc qua `await` hoặc `.tap((_s, res) => ...)`). |
 | `state` | `remote.state` | Getter đồng bộ đọc tức thì snapshot trạng thái (`currentTime`, `paused`, `volume`...). |
 | `next()` | `remote.next()` | Chuyển sang bài tiếp theo trong danh sách. |
 | `previous()` | `remote.previous()` | Quay lại bài trước đó trong danh sách. |

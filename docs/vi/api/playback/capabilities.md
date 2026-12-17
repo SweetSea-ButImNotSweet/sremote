@@ -1,15 +1,15 @@
-# sremote.capabilities
+# capabilities
 
 Truy vấn ma trận tính năng (capabilities) mà player hoặc adapter mục tiêu hỗ trợ.
 
 ## Cú pháp
-`sremote.capabilities(targetOrId?, key?)`
+`sremote(target?, options?).capabilities()`
 
 ## Tham số
 | Tham số | Kiểu dữ liệu | Mặc định | Mô tả |
 | :--- | :--- | :--- | :--- |
-| `targetOrId` | `string \| HTMLElement` | `null` | Định danh instance hoặc thẻ DOM đích cần truy vấn. |
-| `key` | `string` | `null` | Passkey xác thực nếu đã bật domain lock. |
+| `target` | `string \| HTMLElement` | `null` | Định danh instance, selector, tag hoặc thẻ DOM đích cần truy vấn. |
+| `options.key` | `string` | `null` | Passkey xác thực nếu đã bật domain lock. |
 
 ## Giá trị trả về
 Trả về đối tượng ma trận tính năng `SRemoteCapabilities` (hoặc `null` nếu không tìm thấy instance):

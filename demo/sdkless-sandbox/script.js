@@ -14,8 +14,6 @@
   function getSRemoteApi() {
     if (typeof window === 'undefined') return null;
     if (window.sremote && !window.sremote.isDummy) return window.sremote;
-    if (window.SRemoteWrapper?.sremote && !window.SRemoteWrapper.sremote.isDummy) return window.SRemoteWrapper.sremote;
-    if (window.SRemote && !window.SRemote.isDummy) return window.SRemote;
     return window.sremote || null;
   }
 
@@ -253,14 +251,7 @@
       this.iframeEl = iframe;
       this.dom.iframeContainer.appendChild(iframe);
 
-      // 3. Pre-assign ID in SRemote Parent Controller
-      if (sremoteApi?.instances?.assign) {
-        sremoteApi.instances.assign(iframe, this.instanceId);
-      } else if (sremoteApi && typeof sremoteApi.assignId === 'function') {
-        sremoteApi.assignId(iframe, this.instanceId);
-      }
-
-      // 4. Multi-stage Handshake Discovery (Immediate + DOMContentLoaded + window.onload + Periodic Handshake Retries)
+      // 3. Multi-stage Handshake Discovery (Immediate + DOMContentLoaded + window.onload + Periodic Handshake Retries)
       // Attempt immediate handshake in case iframe is already evaluating
       this.triggerHandshake();
 
@@ -342,42 +333,39 @@
       }
 
       try {
+        const target = typeof api === 'function' ? api(this.instanceId) : null;
+        if (!target) {
+          console.warn(`[Slot ${this.slotNumber}] sremote callable fluent API not available.`);
+          return;
+        }
         switch (action) {
           case 'play':
-            api.play(this.instanceId);
+            target.play();
             break;
           case 'pause':
-            api.pause(this.instanceId);
+            target.pause();
             break;
           case 'toggle':
-            api.toggle(this.instanceId);
+            target.toggle();
             break;
           case 'seek':
-            api.seek(value, this.instanceId);
+            target.seek(value);
             break;
           case 'seekTo':
-            api.seekTo(value, this.instanceId);
+            target.seekTo(value);
             break;
           case 'volume':
-            api.volume(value, this.instanceId);
+            target.volume(value);
             break;
           case 'mute':
-            api.mute(value, this.instanceId);
+            target.mute(value);
             break;
           case 'playbackRate':
           case 'speed':
-            if (typeof api.speed === 'function') {
-              api.speed(value, this.instanceId);
-            } else if (typeof api.rate === 'function') {
-              api.rate(value, this.instanceId);
-            } else if (typeof api.playbackRate === 'function') {
-              api.playbackRate(value, this.instanceId);
-            }
+            target.speed(value);
             break;
           case 'pip':
-            if (typeof api.pip === 'function') {
-              api.pip(undefined, this.instanceId);
-            }
+            target.pip?.();
             break;
           default:
             console.warn(`[Slot ${this.slotNumber}] Unknown command action: ${action}`);
@@ -762,59 +750,36 @@
     console.log('%c[SRemote Demo] Connected to SRemote SDK client', 'color: #10b981; font-weight: bold;');
   }
 
-  // Setup Global Toolbar & Exclusive Mode Controller
+  // Setup Global Toolbar Controller
   function setupGlobalToolbar() {
-    const exclusiveBtnGroup = document.getElementById('exclusive-btn-group');
     const globalPlayAllBtn = document.getElementById('global-play-all');
     const globalPauseAllBtn = document.getElementById('global-pause-all');
     const globalMuteAllBtn = document.getElementById('global-mute-all');
     const globalUnmuteAllBtn = document.getElementById('global-unmute-all');
     const slotFilterSelect = document.getElementById('slot-filter-select');
 
-    // 1. Exclusive Mode Selection Handler (Tắt, Auto, Slot 1..6)
-    if (exclusiveBtnGroup) {
-      const buttons = exclusiveBtnGroup.querySelectorAll('.btn-exclusive');
-      buttons.forEach(btn => {
-        btn.addEventListener('click', () => {
-          buttons.forEach(b => b.classList.remove('active'));
-          btn.classList.add('active');
-
-          const rawMode = btn.dataset.mode;
-          let mode = null;
-          if (rawMode === 'auto') {
-            mode = 'auto';
-          } else if (rawMode && rawMode !== 'null') {
-            mode = rawMode; // e.g. 'slot_1', 'slot_2', ...
-          }
-
-          if (sremoteApi && typeof sremoteApi.setExclusive === 'function') {
-            try {
-              sremoteApi.setExclusive(mode);
-              console.log(`%c[SRemote Demo] Exclusive mode set to: ${mode}`, 'color: #0366d6; font-weight: bold;');
-            } catch (err) {
-              console.error('[SRemote Demo] Error setting exclusive mode:', err);
-            }
-          }
-        });
-      });
-    }
-
-    // 3. Global Play All
+    // 1. Global Play All
     if (globalPlayAllBtn) {
       globalPlayAllBtn.addEventListener('click', () => {
-        slots.forEach(slot => {
-          if (slot.connectionStatus === 'connected') {
-            slot.sendSRemoteCommand('play');
-          }
-        });
+        const api = getSRemoteApi();
+        if (api && typeof api.all === 'function') {
+          api.all().play();
+        } else {
+          slots.forEach(slot => {
+            if (slot.connectionStatus === 'connected') {
+              slot.sendSRemoteCommand('play');
+            }
+          });
+        }
       });
     }
 
-    // 4. Global Pause All
+    // 2. Global Pause All
     if (globalPauseAllBtn) {
       globalPauseAllBtn.addEventListener('click', () => {
-        if (sremoteApi && typeof sremoteApi.pauseAll === 'function') {
-          sremoteApi.pauseAll();
+        const api = getSRemoteApi();
+        if (api && typeof api.all === 'function') {
+          api.all().pause();
         } else {
           slots.forEach(slot => {
             if (slot.connectionStatus === 'connected') {
@@ -895,8 +860,7 @@
       const api = getSRemoteApi();
       if (api && typeof api.hello === 'function') {
         try {
-          api.setMultiMode?.(true);
-          api.hello({ multiMode: true });
+          api.hello();
           console.log('%c[SRemote Demo] Broadcasted standalone sremote.hello() successfully', 'color: #0366d6;');
         } catch (err) {
           console.warn('[SRemote Demo] Failed to broadcast sremote.hello():', err);
@@ -905,7 +869,7 @@
     };
 
     broadcastInitialHello();
-    window.addEventListener('sremote:ready', broadcastInitialHello, { once: true });
+    window.addEventListener('sremote:driver:ready', broadcastInitialHello, { once: true });
       // Also retry after 300ms in case userscript injects slightly after DOMContentLoaded
       setTimeout(broadcastInitialHello, 300);
     });

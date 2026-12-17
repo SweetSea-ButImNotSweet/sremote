@@ -1,15 +1,15 @@
-# sremote.capabilities
+# capabilities
 
 Retrieves the feature capability matrix supported by the target media element or custom adapter.
 
 ## Signature
-`sremote.capabilities(targetOrId?, key?)`
+`sremote(target?, options?).capabilities()`
 
 ## Parameters
 | Parameter | Type | Default | Description |
 | :--- | :--- | :--- | :--- |
-| `targetOrId` | `string \| HTMLElement` | `null` | Identifier of the media instance or target element to query. |
-| `key` | `string` | `null` | Passkey authentication if domain lock is enabled. |
+| `target` | `string \| HTMLElement` | `null` | Identifier, selector, tag, or target element to query. |
+| `options.key` | `string` | `null` | Passkey authentication if domain lock is enabled. |
 
 ## Return Value
 Returns an `SRemoteCapabilities` object (or `null` if instance not found):

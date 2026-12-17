@@ -26,11 +26,8 @@ console.log('Các player đang online:', activeInstances);
 Thay vì phải nhớ ID tự sinh, bạn có thể gắn tag cho bất kỳ selector, element hoặc nhóm player nào:
 
 ```javascript
-// Gắn tag 'feed' cho nhiều video cùng lúc:
-sremote.instances.tag('.feed-video', 'feed');
-
-// Pause toàn bộ video mang tag 'feed' chỉ với 1 lệnh:
-await sremote('feed').pause();
+// Gắn tag 'feed' và tạm dừng toàn bộ video mang tag đó:
+await sremote('.feed-video').tag('feed').pause();
 ```
 
 Nếu cần phát độc quyền (tự pause các player khác khi có 1 player phát), bạn có thể viết gọn trong vài dòng với `sremote.on('play', ...)`:
@@ -39,7 +36,7 @@ Nếu cần phát độc quyền (tự pause các player khác khi có 1 player 
 sremote.on('play', ({ instanceId }) => {
   for (const inst of sremote.instances.list()) {
     if (inst.instanceId !== instanceId) {
-      sremote.pause(inst.instanceId);
+      sremote(inst.instanceId).pause();
     }
   }
 });
@@ -49,7 +46,7 @@ sremote.on('play', ({ instanceId }) => {
 
 ## 3. Gắn Tag khai báo qua `data-sremote-tag`
 
-Mặc định, các instance sẽ được cấp mã định danh ngẫu nhiên (ví dụ `sv_youtube_1a2b3c`). Để code dễ đọc và bảo trì, bạn có thể gắn tag trực tiếp trong HTML hoặc qua `sremote.instances.tag()`:
+Mặc định, các instance sẽ được cấp mã định danh ngẫu nhiên (ví dụ `sv_youtube_1a2b3c`). Để code dễ đọc và bảo trì, bạn có thể gắn tag trực tiếp trong HTML hoặc qua `.tag()`:
 
 ```html
 <iframe src="..." data-sremote-tag="hero-player featured"></iframe>
@@ -58,8 +55,8 @@ Mặc định, các instance sẽ được cấp mã định danh ngẫu nhiên 
 
 ```javascript
 // Hoặc gắn tag động bằng JavaScript:
-sremote.instances.tag('#video-header', 'hero-player');
-sremote.instances.tag('#sidebar-podcast', 'podcast-player');
+sremote('#video-header').tag('hero-player');
+sremote('#sidebar-podcast').tag('podcast-player');
 
 // Điều khiển trực tiếp bằng tag hoặc CSS selector:
 await sremote('hero-player').play();
@@ -76,7 +73,7 @@ await sremote('#video-header').play().seek(10);
 Bạn có thể tra cứu nhanh trạng thái của một instance cụ thể:
 
 ```javascript
-const state = sremote.instances.get('hero-player')?.state;
+const state = sremote('hero-player').state;
 
 if (state) {
   console.log('Trạng thái player:', {

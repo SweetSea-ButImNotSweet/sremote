@@ -19,11 +19,11 @@ const activeInstances = sremote.instances.list();
 console.table(activeInstances);
 
 // 3. Kiểm tra trạng thái hoặc tag của một target cụ thể:
-console.log(sremote.instances.get('hero')?.state);
+console.log(sremote('hero').state);
 console.log(sremote.instances.getByTag('feed'));
 
 // 4. Kiểm tra kết quả ActionResult trả về từ các lệnh:
-const res = await sremote.play();
+const res = await sremote().lenient().play();
 if (!res.ok) {
   console.warn(`[${res.error.code}] ${res.error.message}`);
 }
@@ -37,11 +37,11 @@ if (!res.ok) {
 ## 2. Các sự cố phổ biến & Cách xử lý
 
 ### Sự cố 1: Lỗi chính sách Autoplay (`NOT_ALLOWED_ERROR`)
-- **Hiện tượng**: Gọi `sremote.play()` trả về `{ ok: false, error: { code: 'NOT_ALLOWED_ERROR', message: '...' } }` (hoặc ném lỗi nếu dùng chuỗi `FluentInstance` ở chế độ strict).
+- **Hiện tượng**: Gọi `sremote().lenient().play()` trả về `{ ok: false, error: { code: 'NOT_ALLOWED_ERROR', message: '...' } }` (hoặc ném lỗi nếu dùng chuỗi `FluentInstance` ở chế độ strict).
 - **Nguyên nhân**: Trình duyệt hiện đại (Chrome, Edge, Safari, Firefox) cấm phát âm thanh tự động nếu người dùng chưa có ít nhất 1 tương tác (click/tap) trên trang.
 - **Cách khắc phục**:
   1. Đảm bảo thẻ `<iframe>` đã có quyền `allow="autoplay"`.
-  2. Không gọi `sremote.play()` ngay khi nạp trang. Hãy gắn lệnh `play()` vào nút bấm do người dùng kích hoạt, hoặc phát ở chế độ tắt tiếng (`await sremote('#player').mute(true).play()`).
+  2. Không gọi `sremote().play()` ngay khi nạp trang. Hãy gắn lệnh `play()` vào nút bấm do người dùng kích hoạt, hoặc phát ở chế độ tắt tiếng (`await sremote('#player').mute(true).play()`).
 
 ### Sự cố 2: Iframe không phản hồi sau khi gọi `hello()`
 - **Hiện tượng**: Không nhận được sự kiện `accept` và lệnh trả về lỗi `TIMEOUT` hoặc `DISCONNECTED`.
@@ -60,16 +60,16 @@ if (!res.ok) {
 
 ## 3. Bảng tra cứu mã lỗi chuẩn (`ERROR_CODE`)
 
-Mọi lệnh trên `SRemoteClient` và `rpc.call()` đều trả về `ActionResult<T>` (`{ ok, data, error }`). Khi `ok` là `false`, `error.code` sẽ thuộc bộ hằng số `ERROR_CODE` được export từ `@sremote/sdk` và `@sremote/shared/public`:
+Mọi lệnh trên `FluentInstance` và `.rpc()` đều trả về `ActionResult<T>` (`{ ok, data, error }`). Khi `ok` là `false`, `error.code` sẽ thuộc bộ hằng số `ERROR_CODE` được export từ `@sremote/sdk` và `@sremote/shared/public`:
 
 | Mã lỗi | Ý nghĩa | Hướng xử lý |
 | :--- | :--- | :--- |
 | `INVALID_ARGUMENT` | Tham số đầu vào không hợp lệ theo `ACTION_REGISTRY` | Kiểm tra kiểu dữ liệu và giới hạn tham số trong tài liệu API |
 | `UNKNOWN_ACTION` | Tên action chưa được đăng ký trong `ACTION_REGISTRY` | Kiểm tra lại tên action hoặc alias |
-| `UNSUPPORTED_ACTION` | Player/adapter mục tiêu không hỗ trợ hành động này | Kiểm tra `sremote.capabilities()` trước khi gọi |
+| `UNSUPPORTED_ACTION` | Player/adapter mục tiêu không hỗ trợ hành động này | Kiểm tra `sremote().capabilities()` trước khi gọi |
 | `NO_MEDIA_FOUND` | Không tìm thấy thẻ `<video>`/`<audio>` hoặc nguồn phát | Đợi media mount hoặc dùng `@sremote/ready2use` |
 | `NOT_ALLOWED_ERROR` | Bị trình duyệt chặn quyền Autoplay hoặc quyền hệ thống | Thêm `allow="autoplay"` và gọi từ thao tác người dùng |
-| `METHOD_NOT_FOUND` | Không tìm thấy hàm RPC tương ứng trong iframe | Kiểm tra lại tên action truyền vào `sremote.rpc.call()` |
+| `METHOD_NOT_FOUND` | Không tìm thấy hàm RPC tương ứng trong iframe | Kiểm tra lại tên action truyền vào `sremote().rpc()` |
 | `RPC_ERROR` | Hàm RPC phía iframe gặp lỗi khi thực thi | Kiểm tra `error.message` trả về từ handler |
 | `TIMEOUT` | Quá thời gian chờ bắt tay hoặc phản hồi lệnh | Kiểm tra Userscript, `sremote.mode` và tùy chọn `timeout` |
 | `DISCONNECTED` | Kênh truyền đã ngắt kết nối hoặc bị hủy | Khởi tạo lại kết nối qua `sremote.ready()` / `hello()` |

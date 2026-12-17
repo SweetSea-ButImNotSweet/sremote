@@ -26,11 +26,8 @@ console.log('Connected players:', activeInstances);
 Instead of memorizing generated IDs, assign human-readable tags to any selector, element, or group of players:
 
 ```javascript
-// Tag multiple elements under one group name:
-sremote.instances.tag('.feed-video', 'feed');
-
-// Pause all players tagged 'feed' at once:
-await sremote('feed').pause();
+// Tag an element and pause all players matching that tag:
+await sremote('.feed-video').tag('feed').pause();
 ```
 
 If you need exclusive playback (pausing other players when one starts), you can implement it in a few lines with `sremote.on('play', ...)`:
@@ -39,7 +36,7 @@ If you need exclusive playback (pausing other players when one starts), you can 
 sremote.on('play', ({ instanceId }) => {
   for (const inst of sremote.instances.list()) {
     if (inst.instanceId !== instanceId) {
-      sremote.pause(inst.instanceId);
+      sremote(inst.instanceId).pause();
     }
   }
 });
@@ -49,7 +46,7 @@ sremote.on('play', ({ instanceId }) => {
 
 ## 3. Declarative Tagging via `data-sremote-tag`
 
-By default, players receive generated instance IDs (e.g. `sv_youtube_1a2b3c`). For cleaner application architecture and tests, attach semantic tags directly in HTML or via `sremote.instances.tag()`:
+By default, players receive generated instance IDs (e.g. `sv_youtube_1a2b3c`). For cleaner application architecture and tests, attach semantic tags directly in HTML or via `.tag()`:
 
 ```html
 <iframe src="..." data-sremote-tag="hero-player featured"></iframe>
@@ -58,8 +55,8 @@ By default, players receive generated instance IDs (e.g. `sv_youtube_1a2b3c`). F
 
 ```javascript
 // Or tag dynamically via JavaScript:
-sremote.instances.tag('#video-header', 'hero-player');
-sremote.instances.tag('#sidebar-podcast', 'podcast-player');
+sremote('#video-header').tag('hero-player');
+sremote('#sidebar-podcast').tag('podcast-player');
 
 // Target directly via tag or CSS selector:
 await sremote('hero-player').play();
@@ -76,7 +73,7 @@ await sremote('#video-header').play().seek(10);
 You can inspect the latest state snapshot of any specific instance:
 
 ```javascript
-const state = sremote.instances.get('hero-player')?.state;
+const state = sremote('hero-player').state;
 
 if (state) {
   console.log('Player state snapshot:', {

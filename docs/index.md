@@ -41,5 +41,5 @@ sremote.on('accept', ({ instanceId }) => {
 });
 
 await sremote.hello(document.querySelector('iframe'));
-await sremote.play();
+await sremote().play();
 ```
