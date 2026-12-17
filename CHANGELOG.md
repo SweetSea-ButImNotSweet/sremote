@@ -48,7 +48,7 @@ v5.0.0 **drops all v4.x backward-compatibility shims** and moves to a **100% Flu
 4. **Strict `ActionResult<T>`, Wire Handshake v5 & Removed v4.x APIs**:
    - **`res.success` / `res.result` or `try/catch` on commands**: All actions and RPCs strictly return `ActionResult<T>` (`{ ok, data, error }`); `FluentInstance` strict mode throws on `res.ok === false` unless `.lenient()` or `.catch()` is used.
    - **Wire Handshake v5 & Envelope**: `HANDSHAKE_VERSION` is bumped to `5` (`SRemote Handshake v5`), flat `sremote:*` `MessagePort` packets and `{ success, result }` ACK payloads are rejected/not coerced, and `ConnectionManager` listens solely to `sremote:driver:ready` (removing legacy `sremote:ready` / `sremote:bridge:announce`).
-   - **Other removed APIs**: `sremote.debug`, `instances.multiMode()`, `instances.exclusive()`, `instances.assign()`, `instances.getCapabilities()`, `getEventDialect()` / `setEventDialect()` (use `eventDialect(dialect?)`), and `SREMOTE_STORAGE_KEYS`.
+   - **Other removed APIs**: `sremote.debug`, `pip()` / `enterPip` / `exitPip` (Picture-in-Picture controls & capability), `instances.multiMode()`, `instances.exclusive()`, `instances.assign()`, `instances.getCapabilities()`, `getEventDialect()` / `setEventDialect()` (use `eventDialect(dialect?)`), and `SREMOTE_STORAGE_KEYS`.
 
 5. **`@sremote/ready2use` Plain Object Providers & `res.remote` Decoupling**:
    - **Removed `BaseProvider` & `defineProvider`**: Providers are now plain `{ name, setup(options, ctx) }` descriptor objects. `setup()` returns `{ adapter, element?, destroy? }`, and may return `adapter: null` (or omit methods) for SDK-less iframe embeds.
@@ -105,7 +105,7 @@ v5.0.0 **drops all v4.x backward-compatibility shims** and moves to a **100% Flu
   - Separated top-level `load(source)` from `adapter` for SDK-less iframe providers (`adapter: null` or load-only `adapter` is normalized to `null` while preserving in-place `swap()`), and updated the VitePress Playground runtime (`useSRemoteRuntime.js`) & navbar (`SDK-less Demo` link).
 - **Docs & Roadmap**:
   - Modularized `RecipesPlayground` with Shiki highlighting, cleaned up home page, removed deprecated Polyfills docs, restored compatibility matrix markup, and shifted `FUTURE.md` milestones `+1` following v5.0.0.
-  - Overhauled EN/VI documentation for v5.0.0: removed `sremote.debug`, `instances.assign()`, and `instances.exclusive()` remnants; updated architecture, protocol envelope (`PACKET_TYPE`, `packet.*`, `ActionResult<T>`), FSM, troubleshooting (`sremote.logLevel`, `ERROR_CODE`), and `@sremote/shared` guides; and added 9 missing playback API docs (`seekToLive`, `isLive`, `fullscreen`, `requestFullscreen`, `exitFullscreen`, `isFullscreen`, `bufferedRanges`, `seekableRanges`, `swap`).
+  - Overhauled EN/VI documentation for v5.0.0: removed `sremote.debug`, `instances.assign()`, `instances.exclusive()`, and `pip` remnants; migrated the 6-slot SDK-less Sandbox Demo into VitePress (`SdklessSandbox.vue`, `/sdkless-demo`, `/vi/sdkless-demo`) and removed the legacy static webpage (`assets/`, `demo/`, `scripts/dev.js`); added a VitePress navbar `Install Userscript` button (`showInstallModal()`); updated architecture, protocol envelope (`PACKET_TYPE`, `packet.*`, `ActionResult<T>`), FSM, troubleshooting (`sremote.logLevel`, `ERROR_CODE`), and `@sremote/shared` guides; and added missing playback API docs (`seekToLive`, `isLive`, `fullscreen`, `requestFullscreen`, `exitFullscreen`, `isFullscreen`, `bufferedRanges`, `seekableRanges`, `swap`).
 
 ## [4.3.0] - 2026-12-05
 

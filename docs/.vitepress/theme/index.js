@@ -1,5 +1,6 @@
 import DefaultTheme from 'vitepress/theme';
 import RecipesPlayground from '../components/RecipesPlayground.vue';
+import SdklessSandbox from '../components/SdklessSandbox.vue';
 import Layout from './Layout.vue';
 
 export default {
@@ -7,5 +8,6 @@ export default {
   Layout,
   enhanceApp({ app }) {
     app.component('RecipesPlayground', RecipesPlayground);
+    app.component('SdklessSandbox', SdklessSandbox);
   },
 };

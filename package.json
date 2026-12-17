@@ -8,8 +8,7 @@
     "packages/*"
   ],
   "scripts": {
-    "dev": "node scripts/dev.js",
-    "dev:vite": "vite",
+    "dev": "vitepress dev docs",
     "dev:sdk": "npm run dev --workspace=packages/sdk",
     "dev:ready2use": "npm run dev --workspace=packages/ready2use",
     "dev:userscript": "vite build --watch",

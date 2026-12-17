@@ -8,75 +8,17 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const rootDir = path.resolve(__dirname, '..');
 
-await import('../demo/sdkless-sandbox/script.js');
-const { TOTAL_SLOTS, formatTime, buildSlotPanelHtml, renderSlotPanels } = globalThis.__SREMOTE_SANDBOX__;
+import { formatTime } from '../docs/.vitepress/playground/recipesData.js';
 
-describe('sdkless-sandbox index.html & dynamic slot generation', () => {
-  it('index.html has empty #slots-grid container and no hardcoded slot panels', () => {
-    const html = fs.readFileSync(path.join(rootDir, 'demo/sdkless-sandbox/index.html'), 'utf-8');
-    assert.match(html, /<div class="slots-grid" id="slots-grid"><\/div>/);
-    assert.equal(html.includes('<section class="slot-panel"'), false);
-  });
-
-  it('renderSlotPanels(6) generates 6 unique slot panels with all expected IDs and attributes', () => {
-    const mockContainer = { innerHTML: '' };
-    const html = renderSlotPanels(TOTAL_SLOTS, mockContainer);
-
-    assert.equal(TOTAL_SLOTS, 6);
-    assert.equal(mockContainer.innerHTML, html);
-
-    const sectionMatches = html.match(/<section class="slot-panel"/g) ?? [];
-    assert.equal(sectionMatches.length, 6);
-
-    const idMatches = [...html.matchAll(/\bid="([^"]+)"/g)].map(m => m[1]);
-    const uniqueIds = new Set(idMatches);
-    assert.equal(uniqueIds.size, idMatches.length, 'All generated element IDs must be unique');
-
-    const expectedPrefixes = [
-      'slot-panel-',
-      'slot-heading-',
-      'badge-',
-      'form-',
-      'url-input-',
-      'load-btn-',
-      'iframe-container-',
-      'placeholder-',
-      'seek-range-',
-      'time-val-',
-      'controls-',
-      'toggle-btn-',
-      'seek-back-btn-',
-      'seek-fwd-btn-',
-      'mute-btn-',
-      'pip-btn-',
-      'fs-btn-',
-      'vol-range-',
-      'vol-val-',
-      'rate-select-',
-      'status-panel-',
-      'conn-state-',
-      'media-state-',
-    ];
-
-    for (let i = 1; i <= 6; i++) {
-      for (const prefix of expectedPrefixes) {
-        assert.equal(uniqueIds.has(`${prefix}${i}`), true, `Missing ID ${prefix}${i}`);
-      }
-      assert.equal(html.includes(`aria-labelledby="slot-heading-${i}"`), true);
-      assert.equal(html.includes(`data-i18n-params='{"number":${i}}'`), true);
-    }
-
-    assert.equal(html.includes('aria-live="polite"'), true);
-
-    const slot1 = buildSlotPanelHtml(1);
-    assert.equal(slot1.includes('value="../../docs/demo-frames/sample-player.html"'), true);
-    assert.equal(slot1.includes('data-i18n="slot.placeholder_slot1"'), true);
-
-    for (let i = 2; i <= 6; i++) {
-      const slotN = buildSlotPanelHtml(i);
-      assert.equal(slotN.includes('value=""'), true);
-      assert.equal(slotN.includes('data-i18n="slot.placeholder_empty"'), true);
-    }
+describe('VitePress SdklessSandbox component & pages', () => {
+  it('SdklessSandbox.vue, EN/VI pages, and sample-player.html exist with 6 slots', () => {
+    const vueSrc = fs.readFileSync(path.join(rootDir, 'docs/.vitepress/components/SdklessSandbox.vue'), 'utf-8');
+    assert.match(vueSrc, /const TOTAL_SLOTS = 6;/);
+    assert.match(vueSrc, /withBase\('\/demo-frames\/sample-player\.html'\)/);
+    assert.match(vueSrc, /sremote:driver:ready/);
+    assert.equal(fs.existsSync(path.join(rootDir, 'docs/sdkless-demo.md')), true);
+    assert.equal(fs.existsSync(path.join(rootDir, 'docs/vi/sdkless-demo.md')), true);
+    assert.equal(fs.existsSync(path.join(rootDir, 'docs/public/demo-frames/sample-player.html')), true);
   });
 });
 
@@ -89,23 +31,10 @@ describe('formatTime() edge cases', () => {
     assert.equal(formatTime(null), '0:00');
   });
 
-  it('formats under 10 minutes without leading zero on minutes', () => {
-    assert.equal(formatTime(70, 350), '1:10');
-    assert.equal(formatTime(599, 599), '9:59');
-  });
-
-  it('formats 10 minutes to under 1 hour with 2-digit minutes', () => {
-    assert.equal(formatTime(70, 650), '01:10');
-    assert.equal(formatTime(650, 650), '10:50');
-  });
-
-  it('formats 1 hour to under 10 hours with 1-digit hours', () => {
-    assert.equal(formatTime(70, 3600), '0:01:10');
-    assert.equal(formatTime(6650, 6650), '1:50:50');
-  });
-
-  it('pads multi-digit hours when duration >= 10h or >= 100h', () => {
-    assert.equal(formatTime(4200, 36000), '01:10:00');
-    assert.equal(formatTime(4200, 360000), '001:10:00');
+  it('formats mm:ss across seconds and minutes', () => {
+    assert.equal(formatTime(70), '1:10');
+    assert.equal(formatTime(599), '9:59');
+    assert.equal(formatTime(650), '10:50');
+    assert.equal(formatTime(4200), '70:00');
   });
 });
