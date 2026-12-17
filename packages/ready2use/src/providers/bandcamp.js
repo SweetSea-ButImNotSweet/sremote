@@ -35,11 +35,9 @@ export const bandcamp = {
     });
     return {
       element: iframe,
-      iframe,
-      adapter: {
-        load(source) {
-          iframe.src = buildBandcampEmbedUrl(source);
-        },
+      adapter: null,
+      load(source) {
+        iframe.src = buildBandcampEmbedUrl(source);
       },
     };
   },

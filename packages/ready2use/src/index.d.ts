@@ -160,6 +160,7 @@ export interface ProviderSetupResult<TPlayer = any> {
   iframe?: HTMLIFrameElement | null;
   player?: TPlayer;
   adapter?: SRemoteCustomAdapter | null;
+  load?: (source: string | object) => void | Promise<void>;
   destroy?: () => void;
 }
 

@@ -133,13 +133,16 @@ interface ProviderMountResult {
   element: HTMLElement;         // DOM element được tạo ra (thường là iframe hoặc div wrapper)
   iframe?: HTMLIFrameElement;   // Thẻ iframe (nếu provider tạo iframe)
   remote: RemoteController;     // Trình điều khiển trực tiếp độc lập (standalone Promise-based)
-  adapter: SRemoteCustomAdapter | null; // SRemote Custom Adapter chuẩn HTML5 Media Element
+  adapter: SRemoteCustomAdapter | null; // SRemote Custom Adapter (null với provider không có SDK hoặc chỉ có load)
   player: any;                  // Native Player instance từ SDK bên thứ 3 (YT.Player, Vimeo.Player...)
   instanceId: string;           // Mã định danh instance duy nhất
   capabilities: SRemoteCapabilities; // Ma trận tính năng hỗ trợ
   destroy: () => void;          // Hàm hủy player, gỡ listener và xóa DOM an toàn
 }
 ```
+
+> [!NOTE]
+> Với iframe không có JS SDK, `setup()` có thể trả về `{ element: iframe, adapter: null, load(source) { ... } }` (hoặc `adapter` chỉ chứa mỗi `load`). `mount()` sẽ giữ `adapter: null` để `@sremote/sdk` điều khiển playback qua Userscript, trong khi `res.swap()` vẫn nạp nguồn in-place qua `load()`.
 
 ---
 

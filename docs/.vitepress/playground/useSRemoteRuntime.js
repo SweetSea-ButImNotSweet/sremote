@@ -17,13 +17,16 @@ export function useSRemoteRuntime(currentPlatformId, playerMountRef, dict) {
   let sdkMod = null;
   let ready2useMod = null;
   let activeSession = null;
-  let liveTimeSyncTimer = null;
+  let unbindRemoteTime = null;
   let mountToken = 0;
   let listenersBound = false;
 
   const getSRemote = () => sdkMod?.sremote || (typeof window !== 'undefined' ? window.sremote : null) || null;
 
   function handleAccept(data) {
+    if (activeSession && !activeSession.instanceId && data?.instanceId) {
+      activeSession.instanceId = data.instanceId;
+    }
     statusText.value = `Connected: ${data?.instanceId || 'media'}`;
     statusConnected.value = true;
   }
@@ -69,9 +72,11 @@ export function useSRemoteRuntime(currentPlatformId, playerMountRef, dict) {
   }
 
   function cleanupRuntime() {
-    if (liveTimeSyncTimer) {
-      clearInterval(liveTimeSyncTimer);
-      liveTimeSyncTimer = null;
+    if (typeof unbindRemoteTime === 'function') {
+      try {
+        unbindRemoteTime();
+      } catch {}
+      unbindRemoteTime = null;
     }
     if (activeSession) {
       try {
@@ -81,22 +86,6 @@ export function useSRemoteRuntime(currentPlatformId, playerMountRef, dict) {
       }
       activeSession = null;
     }
-  }
-
-  function startLiveProgressSync(session) {
-    if (liveTimeSyncTimer) clearInterval(liveTimeSyncTimer);
-    liveTimeSyncTimer = setInterval(() => {
-      if (!activeSession || !session.adapter) return;
-      try {
-        const adapter = session.adapter;
-        const cur = typeof adapter.getCurrentTime === 'function' ? adapter.getCurrentTime() : 0;
-        const dur = typeof adapter.getDuration === 'function' ? adapter.getDuration() : 0;
-        const paused = typeof adapter.paused === 'function' ? adapter.paused() : Boolean(adapter.paused);
-        if (dur > 0 && typeof adapter.emit === 'function') {
-          adapter.emit('timeupdate', { state: { paused, currentTime: cur, duration: dur } });
-        }
-      } catch {}
-    }, 500);
   }
 
   async function mountPlatform(platformId) {
@@ -112,18 +101,17 @@ export function useSRemoteRuntime(currentPlatformId, playerMountRef, dict) {
     container.innerHTML = '';
 
     const sremoteClient = getSRemote();
-    sremoteClient?.adapters?.unregister?.();
-
     statusText.value = dict.value.statusReady || 'Ready';
     statusConnected.value = false;
     currentTime.value = 0;
     duration.value = 100;
 
-    if (ready2useMod?.[platformId]?.mount) {
+    const provider = ready2useMod?.[platformId];
+    if (provider && typeof ready2useMod?.mount === 'function') {
       try {
         const presets = getProviderPresets(window.location.hostname || 'localhost');
         const options = { ...(presets[platformId] || {}), sremote: sremoteClient };
-        const session = await ready2useMod[platformId].mount(container, options);
+        const session = await ready2useMod.mount(container, provider, options);
         if (token !== mountToken) {
           session?.destroy?.();
           return;
@@ -131,29 +119,21 @@ export function useSRemoteRuntime(currentPlatformId, playerMountRef, dict) {
         activeSession = session;
 
         if (session.adapter) {
-          const origEmit = session.adapter.emit?.bind(session.adapter);
-          session.adapter.emit = (event, payload) => {
-            try {
-              origEmit?.(event, payload);
-            } catch {}
-            sremoteClient?.emit?.(event, payload);
-          };
-        }
-
-        startLiveProgressSync(session);
-
-        const iframeEl =
-          session.iframe ||
-          (session.element?.tagName === 'IFRAME' ? session.element : session.element?.querySelector('iframe'));
-        try {
-          sremoteClient?.hello?.(iframeEl?.contentWindow ? { target: iframeEl.contentWindow } : undefined);
-        } catch {
-          sremoteClient?.hello?.();
-        }
-
-        if (session.instanceId) {
-          statusText.value = `Connected: ${session.instanceId}`;
-          statusConnected.value = true;
+          if (typeof session.remote?.on === 'function') {
+            unbindRemoteTime = session.remote.on('timeupdate', handleTimeUpdate);
+          }
+          if (session.instanceId) {
+            statusText.value = `Connected: ${session.instanceId}`;
+            statusConnected.value = true;
+          }
+        } else {
+          // SDK-less provider (e.g. bilibili): handshake with Userscript via @sremote/sdk
+          activeSession.remote = null;
+          try {
+            sremoteClient?.hello?.(session.iframe || session.element);
+          } catch {
+            sremoteClient?.hello?.();
+          }
         }
         return;
       } catch (err) {
@@ -171,7 +151,7 @@ export function useSRemoteRuntime(currentPlatformId, playerMountRef, dict) {
 
     iframe.addEventListener('load', () => {
       try {
-        sremoteClient?.hello?.({ target: iframe.contentWindow });
+        sremoteClient?.hello?.(iframe);
       } catch {
         sremoteClient?.hello?.();
       }
@@ -181,7 +161,7 @@ export function useSRemoteRuntime(currentPlatformId, playerMountRef, dict) {
     activeSession = {
       element: iframe,
       iframe,
-      remote: sremoteClient,
+      remote: null,
       destroy: () => {
         try {
           container.innerHTML = '';
@@ -190,11 +170,23 @@ export function useSRemoteRuntime(currentPlatformId, playerMountRef, dict) {
     };
   }
 
-  function triggerAction(action, arg) {
-    statusText.value = `${dict.value.statusCommand || 'Command'}: sremote.${action}(${arg !== undefined ? JSON.stringify(arg) : ''})`;
+  function dispatchCommand(action, arg) {
     const sremoteClient = getSRemote();
-    if (!sremoteClient) return;
-    sremoteClient[action]?.(arg);
+    const target = activeSession?.instanceId || activeSession?.iframe || activeSession?.element;
+    const controller = activeSession?.remote || (typeof sremoteClient === 'function' ? sremoteClient(target) : null);
+    if (!controller || typeof controller[action] !== 'function') return;
+
+    const chain = typeof controller.lenient === 'function' ? controller.lenient() : controller;
+    const promise = arg !== undefined ? chain[action](arg) : chain[action]();
+    promise?.catch?.(err => {
+      console.warn(`[RecipesPlayground] Command '${action}' failed:`, err);
+    });
+  }
+
+  function triggerAction(action, arg) {
+    const label = activeSession?.instanceId ? `remote.${action}` : `sremote().${action}`;
+    statusText.value = `${dict.value.statusCommand || 'Command'}: ${label}(${arg !== undefined ? JSON.stringify(arg) : ''})`;
+    dispatchCommand(action, arg);
   }
 
   function onSeekInput(e) {
@@ -205,8 +197,8 @@ export function useSRemoteRuntime(currentPlatformId, playerMountRef, dict) {
   function onSeekChange(e) {
     isSeeking.value = false;
     const sec = Number(e.target.value);
-    statusText.value = `${dict.value.statusCommand || 'Command'}: sremote.seekTo(${sec.toFixed(1)})`;
-    getSRemote()?.seekTo?.(sec);
+    statusText.value = `${dict.value.statusCommand || 'Command'}: seekTo(${sec.toFixed(1)})`;
+    dispatchCommand('seekTo', sec);
   }
 
   function onVolumeInput(e) {
@@ -216,15 +208,15 @@ export function useSRemoteRuntime(currentPlatformId, playerMountRef, dict) {
   function onVolumeChange(e) {
     const vol = Number(e.target.value);
     volume.value = vol;
-    statusText.value = `${dict.value.statusCommand || 'Command'}: sremote.volume(${vol.toFixed(2)})`;
-    getSRemote()?.volume?.(vol);
+    statusText.value = `${dict.value.statusCommand || 'Command'}: volume(${vol.toFixed(2)})`;
+    dispatchCommand('volume', vol);
   }
 
   function onRateChange(e) {
     const rate = Number(e.target.value);
     playbackRate.value = rate;
-    statusText.value = `${dict.value.statusCommand || 'Command'}: sremote.speed(${rate})`;
-    getSRemote()?.speed?.(rate);
+    statusText.value = `${dict.value.statusCommand || 'Command'}: speed(${rate})`;
+    dispatchCommand('speed', rate);
   }
 
   function reloadCurrentPlayer() {

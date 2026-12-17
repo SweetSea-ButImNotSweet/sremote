@@ -29,11 +29,9 @@ export const kick = {
     });
     return {
       element: iframe,
-      iframe,
-      adapter: {
-        load(source) {
-          iframe.src = buildKickEmbedUrl(source);
-        },
+      adapter: null,
+      load(source) {
+        iframe.src = buildKickEmbedUrl(source);
       },
     };
   },

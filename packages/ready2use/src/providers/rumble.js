@@ -30,11 +30,9 @@ export const rumble = {
     });
     return {
       element: iframe,
-      iframe,
-      adapter: {
-        load(source) {
-          iframe.src = buildRumbleEmbedUrl(source);
-        },
+      adapter: null,
+      load(source) {
+        iframe.src = buildRumbleEmbedUrl(source);
       },
     };
   },

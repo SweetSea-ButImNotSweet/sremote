@@ -126,6 +126,19 @@ const myVideo = await mount('#container', myCustomProvider, { videoId: '12345' }
 await myVideo.remote.play().seek(10);
 ```
 
+> [!TIP]
+> Nếu iframe nhúng **không có JS SDK**, trả về `adapter: null` kèm `load(source)` ở top-level (tuỳ chọn) để hỗ trợ `swap()` in-place:
+> ```javascript
+> const sdklessEmbed = {
+>   name: 'my-embed',
+>   async setup(options) {
+>     const iframe = document.createElement('iframe');
+>     iframe.src = `https://example.com/embed/${options.videoId}`;
+>     return { element: iframe, adapter: null, load(src) { iframe.src = `https://example.com/embed/${src}`; } };
+>   },
+> };
+> ```
+
 ---
 
 ## ⏭️ Bước tiếp theo

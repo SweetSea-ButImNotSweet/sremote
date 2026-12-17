@@ -133,13 +133,16 @@ interface ProviderMountResult {
   element: HTMLElement;         // Generated DOM element (wrapper div or iframe)
   iframe?: HTMLIFrameElement;   // The iframe element (if provider generates an iframe)
   remote: RemoteController;     // Direct standalone Promise-based player controller
-  adapter: SRemoteCustomAdapter | null; // SRemote Custom Adapter compliant with HTML5 Media Element
+  adapter: SRemoteCustomAdapter | null; // SRemote Custom Adapter (null for SDK-less or load-only iframe providers)
   player: any;                  // Native Player instance from third-party SDK (YT.Player, Vimeo.Player...)
   instanceId: string;           // Unique instance identifier
   capabilities: SRemoteCapabilities; // Feature support matrix
   destroy: () => void;          // Cleanup function to teardown player and remove DOM nodes
 }
 ```
+
+> [!NOTE]
+> For SDK-less iframe providers, `setup()` may return `{ element: iframe, adapter: null, load(source) { ... } }` (or an `adapter` containing only `load`). `mount()` keeps `adapter: null` so `@sremote/sdk` routes playback through Userscript while `res.swap()` still performs fast in-place `load()`.
 
 ---
 

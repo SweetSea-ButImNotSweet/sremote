@@ -26,11 +26,9 @@ export const odysee = {
     });
     return {
       element: iframe,
-      iframe,
-      adapter: {
-        load(source) {
-          iframe.src = buildOdyseeEmbedUrl(source);
-        },
+      adapter: null,
+      load(source) {
+        iframe.src = buildOdyseeEmbedUrl(source);
       },
     };
   },

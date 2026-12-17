@@ -3,6 +3,11 @@ import path from 'node:path';
 import { defineConfig } from 'vitepress';
 import { withMermaid } from 'vitepress-plugin-mermaid';
 
+const isProd = process.env.NODE_ENV === 'production';
+const sdklessDemoUrl = isProd
+  ? 'https://sweetsea-butimnotsweet.github.io/sremote/demo/sdkless-sandbox/index.html'
+  : 'http://127.0.0.1:5500/demo/sdkless-sandbox/index.html';
+
 const rootDistDir = path.resolve(import.meta.dirname, '../../dist');
 
 function serveRootDistPlugin() {
@@ -229,6 +234,7 @@ export default withMermaid(
             { text: 'Guides', link: '/guides/quickstart/5-minute-quickstart' },
             { text: 'API', link: '/api/' },
             { text: 'Playground', link: '/playground' },
+            { text: 'SDK-less Demo', link: sdklessDemoUrl },
             { text: 'Packages', link: '/packages/sdk' },
           ],
           sidebar: {
@@ -247,6 +253,7 @@ export default withMermaid(
             { text: 'Hướng dẫn', link: '/vi/guides/quickstart/5-minute-quickstart' },
             { text: 'API', link: '/vi/api/' },
             { text: 'Playground', link: '/vi/playground' },
+            { text: 'SDK-less Demo', link: sdklessDemoUrl },
             { text: 'Packages', link: '/vi/packages/sdk' },
           ],
           sidebar: {

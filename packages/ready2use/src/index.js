@@ -128,9 +128,14 @@ function attachEventBus(adapter) {
   return { emit };
 }
 
+function getAdapterMethodKeys(adapter) {
+  if (!adapter || typeof adapter !== 'object') return [];
+  return Object.keys(adapter).filter(k => typeof adapter[k] === 'function' && k !== 'on' && k !== 'off' && k !== 'emit');
+}
+
 function hasAdapterMethods(adapter) {
-  if (!adapter || typeof adapter !== 'object') return false;
-  return Object.keys(adapter).some(k => typeof adapter[k] === 'function' && k !== 'on' && k !== 'off' && k !== 'emit');
+  const keys = getAdapterMethodKeys(adapter);
+  return keys.length > 0 && !(keys.length === 1 && keys[0] === 'load');
 }
 
 function evaluateCapabilities(adapter = null) {
@@ -205,7 +210,11 @@ async function instantiate(descriptor, options = {}, container = null) {
   const element = setupRes?.element ?? setupRes?.iframe ?? null;
   const iframe = setupRes?.iframe ?? (element?.tagName === 'IFRAME' ? element : null);
   const customDestroy = setupRes?.destroy;
+  const customLoad = typeof setupRes?.load === 'function' ? setupRes.load : typeof setupRes?.adapter?.load === 'function' ? setupRes.adapter.load : null;
   const adapter = hasAdapterMethods(setupRes?.adapter) ? setupRes.adapter : null;
+  if (adapter && !adapter.load && customLoad) {
+    adapter.load = customLoad;
+  }
 
   if (container && element && element.parentNode !== container) {
     container.appendChild(element);
@@ -228,6 +237,7 @@ async function instantiate(descriptor, options = {}, container = null) {
     currentResult: null,
     instanceId,
     sremoteClient,
+    load: customLoad,
     commonOptions: opts,
     mountProvider: (nextContainer, nextDescriptor, nextOpts) => instantiate(nextDescriptor, nextOpts, nextContainer),
   };

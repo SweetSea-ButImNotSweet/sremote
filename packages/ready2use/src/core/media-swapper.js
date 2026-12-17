@@ -64,9 +64,10 @@ export function createMediaSwapper(mountContext) {
       const isSamePlatform = currentProvider && currentProvider.name === targetProviderName;
 
       // Strategy 1: Native In-Place Loading (Same platform with native load capability)
-      if (isSamePlatform && currentResult?.adapter && typeof currentResult.adapter.load === 'function') {
+      const loadFn = mountContext.load || currentResult?.load || currentResult?.adapter?.load;
+      if (isSamePlatform && typeof loadFn === 'function') {
         const source = targetOptions.videoId || targetOptions.trackUrl || targetOptions.url || targetOptions.id || targetOptions;
-        currentResult.adapter.load(source);
+        loadFn(source);
 
         if (targetOptions.startTime && typeof currentResult.adapter.setCurrentTime === 'function') {
           setTimeout(() => {

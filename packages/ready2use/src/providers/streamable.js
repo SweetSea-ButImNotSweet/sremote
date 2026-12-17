@@ -29,10 +29,9 @@ export const streamable = {
     });
     return {
       element: iframe,
-      adapter: {
-        load(source) {
-          iframe.src = buildStreamableEmbedUrl(source);
-        },
+      adapter: null,
+      load(source) {
+        iframe.src = buildStreamableEmbedUrl(source);
       },
     };
   },

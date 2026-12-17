@@ -126,6 +126,19 @@ const myVideo = await mount('#container', myCustomProvider, { videoId: '12345' }
 await myVideo.remote.play().seek(10);
 ```
 
+> [!TIP]
+> If your custom iframe has **no JS SDK**, return `adapter: null` and an optional top-level `load(source)` for in-place `swap()`:
+> ```javascript
+> const sdklessEmbed = {
+>   name: 'my-embed',
+>   async setup(options) {
+>     const iframe = document.createElement('iframe');
+>     iframe.src = `https://example.com/embed/${options.videoId}`;
+>     return { element: iframe, adapter: null, load(src) { iframe.src = `https://example.com/embed/${src}`; } };
+>   },
+> };
+> ```
+
 ---
 
 ## ⏭️ Next Steps

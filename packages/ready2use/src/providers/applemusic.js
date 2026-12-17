@@ -53,13 +53,9 @@ export const applemusic = {
     return {
       player: { iframe, src: embedSrc },
       element: iframe,
-      adapter: {
-        load(newUrl) {
-          iframe.src = buildAppleMusicEmbedUrl(newUrl);
-        },
-        getState() {
-          return { iframe, element: iframe, src: iframe?.src || embedSrc };
-        },
+      adapter: null,
+      load(newUrl) {
+        iframe.src = buildAppleMusicEmbedUrl(newUrl);
       },
     };
   },
