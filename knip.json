@@ -3,7 +3,6 @@
   "workspaces": {
     ".": {
       "entry": [
-        "docs/.vitepress/theme/index.js",
         "docs/.vitepress/playground/useShikiHighlight.js",
         "docs/.vitepress/playground/useSRemoteRuntime.js"
       ],

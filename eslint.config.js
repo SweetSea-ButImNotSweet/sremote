@@ -11,10 +11,6 @@ export default [
       'node_modules/**',
       'scripts/**',
       'docs/**',
-      'playwright-report/**',
-      'tests-results/**',
-      'songscript/**',
-      'scratch/**',
       '*.config.js',
       '*.config.mjs',
       '**/*.json',
@@ -23,7 +19,7 @@ export default [
   },
   // JS Config (ESLint 9+ Flat Config)
   {
-    files: ['packages/**/*.js', '.antigravity/**/*.js'],
+    files: ['packages/**/*.js'],
     languageOptions: {
       parser: tsParser,
       parserOptions: { ecmaVersion: 'latest', sourceType: 'module', project: './jsconfig.json' },
