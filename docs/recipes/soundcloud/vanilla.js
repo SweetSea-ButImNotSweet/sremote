@@ -47,7 +47,7 @@ widget.bind(SC.Widget.Events.READY, () => {
     },
   };
 
-  const adapterId = window.sremote.adapters.set(adapter, 'soundcloud_player');
+  const adapterId = window.sremote.adapters.register(adapter, 'soundcloud_player');
 
   widget.bind(SC.Widget.Events.PLAY, () => {
     isPlaying = true;

@@ -16,7 +16,7 @@
     "useEditorconfig": true,
     "includes": ["**"]
   },
-  "assist": { "actions": { "source": { "organizeImports": "off" } } },
+  "assist": { "actions": { "source": { "organizeImports": "on" } } },
   "linter": { "enabled": false, "rules": { "style": { "useNamingConvention": "off" } } },
   "javascript": {
     "formatter": {

@@ -1,4 +1,4 @@
-import { capabilities, dom, events, generateInstanceId, state, TIMEUPDATE_THROTTLE_MS, TIMEUPDATE_LOG_THROTTLE_MS } from '@sremote/shared';
+import { captureMediaSnapshot, dom, evaluateCapabilities, events, generateInstanceId, TIMEUPDATE_LOG_THROTTLE_MS, TIMEUPDATE_THROTTLE_MS } from '@sremote/shared';
 import { logger } from '../config.js';
 
 /**
@@ -14,7 +14,7 @@ export function setupTopMediaTracker(instanceManager, options = {}) {
     return { destroy: () => {}, topMediaElementsMap: new Map() };
   }
 
-  const { instances, emitGlobalEvent, notifyMediaCountChange, pauseOthersExcept } = instanceManager;
+  const { instances, emitGlobalEvent } = instanceManager;
   const trackedElements = new WeakSet();
   const unbindFns = new Map(); // instanceId -> unbindFunction
   const topMediaElementsMap = new Map(); // instanceId -> HTMLMediaElement
@@ -29,7 +29,7 @@ export function setupTopMediaTracker(instanceManager, options = {}) {
     return false;
   }
 
-  function trackElement(mediaEl, trackOpts = {}) {
+  function trackElement(mediaEl) {
     if (!dom.isValid(mediaEl) || trackedElements.has(mediaEl) || isElementClaimed(mediaEl)) return;
     trackedElements.add(mediaEl);
 
@@ -37,8 +37,8 @@ export function setupTopMediaTracker(instanceManager, options = {}) {
     const mediaType = mediaEl.tagName ? mediaEl.tagName.toLowerCase() : 'video';
 
     // Build instance registration in instanceManager.instances
-    const initialCapabilities = capabilities.get(mediaEl);
-    const initialState = state.get(mediaEl);
+    const initialCapabilities = evaluateCapabilities(mediaEl);
+    const initialState = captureMediaSnapshot(mediaEl);
 
     const instanceInfo = {
       instanceId: customId,
@@ -54,16 +54,16 @@ export function setupTopMediaTracker(instanceManager, options = {}) {
       mediaElement: mediaEl,
     };
 
-    if (!instanceManager.isMultiModeActive() && instances.size > 0) {
+    if (instances.size > 0) {
       for (const [oldId, oldInst] of Array.from(instances.entries())) {
         if (oldId !== customId) {
           const oldEl = oldInst?.mediaElement || oldInst?.iframeEl;
           if (mediaEl && oldEl && (oldEl === mediaEl || oldEl.contains?.(mediaEl) || mediaEl.contains?.(oldEl))) {
             continue;
           }
-          // Only replace if the old instance was a detached top-media DOM node
+          // Replace stale disconnected top-media DOM node
           if (oldInst?.isTopMedia && oldEl && !oldEl.isConnected) {
-            logger.log(`%c[SRemote:lifecycle] Replacing stale disconnected top-media in Single Mode: ${oldId} -> ${customId}`, 'color: #f59e0b;');
+            logger.log(`%c[SRemote:lifecycle] Replacing stale disconnected top-media: ${oldId} -> ${customId}`, 'color: #f59e0b;');
             instanceManager.removeInstance(oldId, 'replaced_by_new_instance');
           }
         }
@@ -72,7 +72,8 @@ export function setupTopMediaTracker(instanceManager, options = {}) {
 
     instances.set(customId, instanceInfo);
     topMediaElementsMap.set(customId, mediaEl);
-    if (!instanceManager.isMultiModeActive() || !instanceManager.currentActiveInstanceId) {
+    instanceManager.tagManager?.syncElement(customId, mediaEl);
+    if (!instanceManager.currentActiveInstanceId) {
       instanceManager.setCurrentActiveInstanceId(customId);
     }
 
@@ -107,9 +108,6 @@ export function setupTopMediaTracker(instanceManager, options = {}) {
         if (evtName === 'play' || evtName === 'playing') {
           if (dom.hasSource(mediaEl)) {
             instanceManager.setCurrentActiveInstanceId(customId);
-            if (instanceManager.exclusiveMode === 'auto') {
-              pauseOthersExcept(customId);
-            }
           }
         }
 
@@ -123,9 +121,6 @@ export function setupTopMediaTracker(instanceManager, options = {}) {
     );
 
     unbindFns.set(customId, unbind);
-    if (!trackOpts.silent) {
-      notifyMediaCountChange();
-    }
     emitGlobalEvent('accept', { source: 'top-dom', instanceId: customId, mediaType, location: location.href, origin: location.origin, event: 'accept' });
   }
 
@@ -168,20 +163,16 @@ export function setupTopMediaTracker(instanceManager, options = {}) {
     const mutations = pendingMutations;
     pendingMutations = [];
 
-    let hasAdded = false;
-
     for (const m of mutations) {
       // 1. Handle added nodes
       for (const node of m.addedNodes) {
         if (node.nodeType === 1) {
           if (node.tagName === 'VIDEO' || node.tagName === 'AUDIO') {
             trackElement(node);
-            hasAdded = true;
           } else if (node.childElementCount > 0 && node.querySelectorAll) {
             const nested = node.querySelectorAll('video, audio');
             for (const n of nested) {
               trackElement(n);
-              hasAdded = true;
             }
           }
         }
@@ -200,10 +191,6 @@ export function setupTopMediaTracker(instanceManager, options = {}) {
         }
       }
     }
-
-    if (hasAdded) {
-      notifyMediaCountChange();
-    }
   }
 
   function start() {
@@ -215,9 +202,8 @@ export function setupTopMediaTracker(instanceManager, options = {}) {
       const mediaEls = document.querySelectorAll('video, audio');
       if (mediaEls.length > 0) {
         for (const el of mediaEls) {
-          trackElement(el, { silent: true });
+          trackElement(el);
         }
-        notifyMediaCountChange();
       }
     } catch {}
 

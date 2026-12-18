@@ -1,5 +1,4 @@
-import { BaseProvider } from '../core/base-provider.js';
-import { applyElementAttributes, waitForIframeLoad } from '../core/dom-utils.js';
+import { createSimpleIframe } from '../core/dom-utils.js';
 
 /**
  * Normalizes Kick channel name or embed URL.
@@ -7,7 +6,9 @@ import { applyElementAttributes, waitForIframeLoad } from '../core/dom-utils.js'
  * @returns {string}
  */
 function buildKickEmbedUrl(input) {
-  if (!input) return 'https://player.kick.com/xqc';
+  if (!input) {
+    throw new Error('[sremote:kick] Missing required source option (channel, user, username, or url).');
+  }
   const str = String(input).trim();
   if (str.startsWith('http')) {
     if (str.includes('player.kick.com/')) return str;
@@ -18,50 +19,20 @@ function buildKickEmbedUrl(input) {
   return `https://player.kick.com/${str.replace(/^@/, '')}`;
 }
 
-/**
- * Provider for Kick Livestream Player
- * Note: Kick uses native video inside iframe (auto-discovered by SRemote userscript).
- */
-export class KickProvider extends BaseProvider {
-  constructor() {
-    super('kick');
-  }
-
-  async initPlayer(options, instanceId) {
-    const width = options.width || '100%';
-    const height = options.height || '100%';
-    const channel = options.channel || options.user || options.username || options.url || 'xqc';
-
-    const iframe = document.createElement('iframe');
-    iframe.id = `sremote-kick-${instanceId}`;
-    iframe.allow = 'autoplay; fullscreen; encrypted-media';
-    iframe.allowFullscreen = true;
-    iframe.src = buildKickEmbedUrl(channel);
-
-    applyElementAttributes(iframe, width, height, instanceId);
-
-    await waitForIframeLoad(iframe, options.timeout || 4000);
-
-    return { player: { iframe }, element: iframe, iframe, destroy: () => {} };
-  }
-
-  createAdapter(playerInfo, context) {
-    const iframe = context?.iframe || playerInfo?.iframe;
-
-    const adapter = {
-      load(channel) {
-        if (iframe) {
-          iframe.src = buildKickEmbedUrl(channel);
-        }
+export const kick = {
+  name: 'kick',
+  async setup(options, { instanceId }) {
+    const channel = options.channel || options.user || options.username || options.url;
+    const iframe = await createSimpleIframe('kick', options, instanceId, {
+      src: buildKickEmbedUrl(channel),
+      allow: 'autoplay; fullscreen; encrypted-media',
+    });
+    return {
+      element: iframe,
+      adapter: null,
+      load(source) {
+        iframe.src = buildKickEmbedUrl(source);
       },
     };
-
-    adapter.capabilities = { ...this.getCapabilities(adapter), seek: false };
-
-    return adapter;
-  }
-}
-
-export const kickProvider = new KickProvider();
-
-export const kick = { create: options => kickProvider.create(options), mount: (container, options) => kickProvider.mount(container, options), provider: kickProvider };
+  },
+};

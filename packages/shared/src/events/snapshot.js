@@ -21,7 +21,7 @@ export function setMediaDiagnostics(media, patch) {
  * @param {HTMLMediaElement|Object} media
  * @returns {{ isBuffering: boolean, isStalled: boolean, autoplayBlocked: boolean }}
  */
-export function getMediaDiagnostics(media) {
+function getMediaDiagnostics(media) {
   const defaults = { isBuffering: false, isStalled: false, autoplayBlocked: false };
   if (!media || typeof media !== 'object') return defaults;
   try {
@@ -153,7 +153,6 @@ export function captureMediaSnapshot(media) {
   const isLoop = Boolean(media.loop);
   const isFullscreen =
     typeof document !== 'undefined' && Boolean(document.fullscreenElement && (document.fullscreenElement === media || document.fullscreenElement.contains?.(media)));
-  const isPip = typeof document !== 'undefined' && document.pictureInPictureElement === media;
 
   const diag = getMediaDiagnostics(media);
   const isBuffering = Boolean(diag.isBuffering || (!isPaused && !isEnded && curReadyState > 0 && curReadyState < 3));
@@ -188,6 +187,5 @@ export function captureMediaSnapshot(media) {
     loop: isLoop,
     repeat: isLoop ? 'one' : 'off',
     fullscreen: isFullscreen,
-    pictureInPicture: isPip,
   };
 }

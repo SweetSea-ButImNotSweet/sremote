@@ -1,4 +1,8 @@
+import { installApiCommands } from '@sremote/shared';
+import { FluentChainBase } from './base.js';
 import { FluentInstance } from './instance.js';
+
+const INTERNALS = Symbol.for('__sremote_internals__');
 
 /**
  * FluentGroupInstance
@@ -9,18 +13,23 @@ import { FluentInstance } from './instance.js';
  * Example:
  *   await sremote.all('.video-player').play().volume(0.5);
  */
-export class FluentGroupInstance {
+export class FluentGroupInstance extends FluentChainBase {
   /**
    * @param {import('../client.js').SRemoteClient} client
    * @param {string|Array<string|HTMLElement>|null} [selector=null]
    * @param {Object} [options={}]
    */
   constructor(client, selector = null, options = {}) {
+    const isLenient =
+      typeof options?.lenient === 'boolean'
+        ? options.lenient
+        : typeof client?.options?.lenient === 'boolean'
+          ? client.options.lenient
+          : true;
+    super(isLenient); // Multi-instance broadcast defaults to resilient unless overridden
     this.client = client;
     this.selector = selector;
     this.options = options;
-    this._chain = Promise.resolve();
-    this._lenient = true; // Multi-instance broadcast is naturally resilient
   }
 
   /**
@@ -33,8 +42,9 @@ export class FluentGroupInstance {
 
     // 1. If no selector is provided: target all active registered adapter instances
     if (!s) {
-      if (this.client.adapterDriver?.adaptersMap) {
-        for (const id of this.client.adapterDriver.adaptersMap.keys()) {
+      const adapterDriver = this.client[INTERNALS]?.adapterDriver;
+      if (adapterDriver?.adaptersMap) {
+        for (const id of adapterDriver.adaptersMap.keys()) {
           instances.push(new FluentInstance(this.client, id, this.options));
         }
       }
@@ -131,127 +141,42 @@ export class FluentGroupInstance {
     return this;
   }
 
-  /**
-   * Inspect current reactive states across group between steps
-   * @param {(states: Array<import('@sremote/shared').SRemoteMediaState>) => void} fn
-   * @returns {this}
-   */
-  tap(fn) {
-    return this._enqueue(() => {
-      if (typeof fn === 'function') fn(this.state);
-    });
-  }
-
-  // --- Thenable Contract & Error Boundary ---
-  then(onFulfilled, onRejected) {
-    return this._chain.then(onFulfilled, onRejected);
-  }
-
-  catch(onRejected) {
-    const handler = typeof onRejected === 'function' ? onRejected : () => undefined;
-    this._chain = this._chain.catch(handler);
-    return this;
-  }
-
-  finally(onFinally) {
-    return this._chain.finally(onFinally);
-  }
-
-  // --- Broadcast Playback Controls ---
-  play() {
-    return this._enqueue('play');
-  }
-
-  pause() {
-    return this._enqueue('pause');
-  }
-
-  toggle() {
-    return this._enqueue('toggle');
-  }
-
-  stop() {
-    return this._enqueue('stop');
-  }
-
-  seek(offset) {
-    return this._enqueue('seek', offset);
-  }
-
-  seekTo(time) {
-    return this._enqueue('seekTo', time);
-  }
-
-  volume(val) {
-    return this._enqueue('volume', val);
-  }
-
-  mute(val = true) {
-    return this._enqueue('mute', val);
-  }
-
-  speed(rate) {
-    return this._enqueue('speed', rate);
-  }
-
-  pip(enable = true) {
-    return this._enqueue('pip', enable);
-  }
-
+  // --- Broadcast Playback Controls (Generated from API_SPEC below, except fullscreen/exitFullscreen/requestFullscreen/getQualities/getSubtitles) ---
   fullscreen(enable = true) {
     return this._enqueue('fullscreen', enable);
+  }
+
+  requestFullscreen() {
+    return this._enqueue('requestFullscreen');
   }
 
   exitFullscreen() {
     return this._enqueue('exitFullscreen');
   }
 
-  seekToLive() {
-    return this._enqueue('seekToLive');
+  css(cssString) {
+    return this._enqueue('css', cssString);
   }
 
-  load(source) {
-    return this._enqueue('load', source);
+  removeCss() {
+    return this._enqueue('removeCss');
   }
 
-  quality(level) {
-    return this._enqueue('quality', level);
-  }
-
-  subtitle(track) {
-    return this._enqueue('subtitle', track);
-  }
-
-  shuffle(enable = true) {
-    return this._enqueue('shuffle', enable);
-  }
-
-  repeat(mode = true) {
-    return this._enqueue('repeat', mode);
-  }
-
-  next() {
-    return this._enqueue('next');
-  }
-
-  previous() {
-    return this._enqueue('previous');
-  }
-
-  swap(urlOrOptions) {
-    return this._enqueue('swap', urlOrOptions);
+  bindMetadata(meta) {
+    return this._enqueue('bindMetadata', meta);
   }
 
   /**
    * Subscribes to events across all instances currently in the group.
    * @param {string} event
    * @param {Function} handler
+   * @param {Object} [options={}]
    * @returns {Function} Unbind callback
    */
-  on(event, handler) {
+  on(event, handler, options = {}) {
     if (typeof handler !== 'function') return () => {};
     const instances = this.resolveInstances();
-    const unbinders = instances.map(inst => inst.on(event, handler));
+    const unbinders = instances.map(inst => inst.on(event, handler, options));
     return () => {
       unbinders.forEach(u => {
         try {
@@ -265,21 +190,26 @@ export class FluentGroupInstance {
    * Unsubscribes from events across all instances in the group.
    * @param {string} event
    * @param {Function} [handler]
+   * @returns {this}
    */
   off(event, handler) {
     const instances = this.resolveInstances();
     instances.forEach(inst => inst.off(event, handler));
+    return this;
   }
 
   /**
    * Destroys all targets in the group: unregisters adapters and cleans up listeners.
    */
   destroy() {
-    return this._enqueue(inst => {
-      const target = inst.resolveTarget();
-      if (typeof target === 'string' && this.client.adapters) {
-        this.client.adapters.unregister(target);
-      }
-    });
+    return this._enqueue(inst => inst.destroy());
   }
 }
+
+installApiCommands(
+  FluentGroupInstance.prototype,
+  function (action, value) {
+    return this._enqueue(action, value);
+  },
+  { exclude: ['fullscreen', 'requestFullscreen', 'exitFullscreen', 'getQualities', 'getSubtitles'] },
+);

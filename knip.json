@@ -3,23 +3,18 @@
   "workspaces": {
     ".": {
       "entry": [
-        "assets/js/header.js",
-        "demo/sdkless-sandbox/script.js",
-        "demo/sdkless-sandbox/i18n.js",
-        "docs/assets/js/docs-viewer.js",
-        "docs/assets/js/recipes-data.js",
-        "docs/assets/js/recipes-runtime.js",
-        "docs/assets/js/recipes-ui.js"
+        "docs/.vitepress/playground/useShikiHighlight.js",
+        "docs/.vitepress/playground/useSRemoteRuntime.js"
       ],
-      "project": ["assets/**/*.{js,cjs,mjs}", "demo/**/*.{js,cjs,mjs}", "docs/**/*.{js,cjs,mjs}"],
-      "ignore": ["docs/recipes/**"]
+      "project": ["docs/.vitepress/**/*.{js,cjs,mjs}"]
     },
     "packages/userscript": { "entry": ["src/main.js"], "project": ["src/**/*.{js,cjs,mjs}"] },
     "packages/shared": { "project": ["src/**/*.{js,cjs,mjs}"] },
-    "packages/sdk": { "entry": ["src/index.js"], "project": ["src/**/*.{js,cjs,mjs}"] },
-    "packages/ready2use": { "entry": ["src/index.js"], "project": ["src/**/*.{js,cjs,mjs}"] }
+    "packages/sdk": { "project": ["src/**/*.{js,cjs,mjs}"] },
+    "packages/ready2use": { "project": ["src/**/*.{js,cjs,mjs}"] }
   },
   "ignoreExportsUsedInFile": true,
+  "ignoreDependencies": ["vue", "shiki"],
   "ignoreUnresolved": ["$"],
   "rules": { "duplicates": "off" }
 }

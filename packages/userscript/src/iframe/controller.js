@@ -1,6 +1,6 @@
+import { actions, captureMediaSnapshot, ERROR_CODE, evaluateCapabilities, fail, ok } from '@sremote/shared';
 import { logger } from '../config.js';
 import { mockMediaSessionInstance } from './media-session.js';
-import { actions, capabilities, state } from '@sremote/shared';
 
 /**
  * Resolves media target safely from parameters or resolver.
@@ -21,7 +21,7 @@ function resolveTarget(target, active, resolveFn) {
  */
 export function getVideoState(targetMedia, activeMedia, resolveActiveMedia) {
   const media = resolveTarget(targetMedia, activeMedia, resolveActiveMedia);
-  return media ? state.get(media) : null;
+  return media ? captureMediaSnapshot(media) : null;
 }
 
 /**
@@ -29,7 +29,7 @@ export function getVideoState(targetMedia, activeMedia, resolveActiveMedia) {
  */
 export function getIframeCapabilities(targetMedia, activeMedia, resolveActiveMedia) {
   const media = resolveTarget(targetMedia, activeMedia, resolveActiveMedia);
-  const caps = capabilities.get(media);
+  const caps = evaluateCapabilities(media);
   const msHandlers = mockMediaSessionInstance._handlers;
   const hasMs = action => msHandlers.has(action);
 
@@ -50,7 +50,7 @@ export function getIframeCapabilities(targetMedia, activeMedia, resolveActiveMed
 /**
  * Binds metadata to MediaSession and internal mocks.
  */
-export function handleBindMetadata({ metadata, sendMediaSessionState } = {}) {
+function handleBindMetadata({ metadata, sendMediaSessionState } = {}) {
   if (!metadata || typeof metadata !== 'object') return;
   const artwork = Array.isArray(metadata.artwork) ? metadata.artwork.filter(a => a?.src) : [];
   const metaObj = { title: metadata.title || '', artist: metadata.artist || '', album: metadata.album || '', artwork };
@@ -79,75 +79,78 @@ export function createMediaController(options = {}) {
   const sendMediaSessionState = ctx.sendMediaSessionState || options.sendMediaSessionState;
 
   // --- Strategy 1: Custom Ready2Use Adapter ---
-  async function execAdapter(media, action, norm, value, isPureGet, cmdId = null) {
+  async function execAdapter(media, action, canonical, value, isPureGet, cmdId = null) {
     if (!isPureGet) {
-      logger.scope('action').log(`(Userscript) Executing '${action}' via Adapter [${media.name || instanceId}]`, { action, value, instanceId, cmdId });
+      logger.scope('action').log(`(Userscript) Executing '${canonical}' via Adapter [${media.name || instanceId}]`, { action: canonical, value, instanceId, cmdId });
     }
-    const handled = await actions.execute(media, norm, value, { isPureGet, cmdId, isProgrammatic: true, instanceId, logger });
-    if (!handled) return false;
+    const res = await actions.run(media, canonical, value, { isPureGet, cmdId, isProgrammatic: true, instanceId, logger });
+    if (!res.ok) return res;
     if (isPureGet && typeof media.getState === 'function') {
       try {
-        notifyState?.(action, await media.getState());
+        notifyState?.(canonical, await media.getState());
       } catch {}
     }
-    return true;
+    return res;
   }
 
   // --- Strategy 2: Web MediaSession API ---
-  async function execMediaSession(action, norm, value, isPureGet) {
+  async function execMediaSession(action, canonical, value, isPureGet) {
+    const check = actions.validate(canonical, value);
+    if (!check.ok) {
+      return fail(check.code, check.message, { action: canonical });
+    }
     if (!isPureGet) {
-      logger.scope('action').log(`(Userscript) Executing '${action}' via MediaSession [${instanceId}]`, { action, value, instanceId });
-      if (norm === 'toggle') {
+      logger.scope('action').log(`(Userscript) Executing '${canonical}' via MediaSession [${instanceId}]`, { action: canonical, value, instanceId });
+      if (canonical === 'toggle') {
         const isPaused = navigator.mediaSession?.playbackState === 'paused' || mockMediaSessionInstance.playbackState === 'paused';
         await mockMediaSessionInstance.invoke(isPaused ? 'play' : 'pause');
+      } else if (canonical === 'seek') {
+        await mockMediaSessionInstance.invoke(value < 0 ? 'seekbackward' : 'seekforward', { seekOffset: Math.abs(value) });
       } else {
-        await mockMediaSessionInstance.invoke(norm, { seekOffset: Number(value) || undefined });
+        const msAction = canonical === 'next' ? 'nexttrack' : canonical === 'previous' ? 'previoustrack' : canonical === 'seekTo' ? 'seekto' : canonical;
+        await mockMediaSessionInstance.invoke(msAction, canonical === 'seekTo' ? { seekTime: value } : {});
       }
     }
-    sendMediaSessionState?.(action);
-    return true;
+    sendMediaSessionState?.(canonical);
+    return ok(true, { action: canonical });
   }
 
   // --- Strategy 3: HTML5 Native DOM Element (<video>/<audio>) ---
-  async function execDomMedia(media, action, norm, value, isPureGet, cmdId = null) {
+  async function execDomMedia(media, action, canonical, value, isPureGet, cmdId = null) {
     if (!isPureGet) {
       const tag = media.tagName ? media.tagName.toLowerCase() : 'media';
-      logger.scope('action').log(`(Userscript) Executing '${action}' via DOM <${tag}> [${instanceId}]`, { action, value, instanceId, cmdId });
+      logger.scope('action').log(`(Userscript) Executing '${canonical}' via DOM <${tag}> [${instanceId}]`, { action: canonical, value, instanceId, cmdId });
     }
 
-    if (norm === 'bindmetadata') {
+    if (String(action || '').toLowerCase() === 'bindmetadata') {
       handleBindMetadata({ metadata: value, sendMediaSessionState });
-      return true;
+      return ok(true, { action: 'bindMetadata' });
     }
 
-    // Volume & Mute normalization
-    if (!isPureGet) {
-      if (norm === 'volume' && value !== undefined && value !== null) {
-        const num = Number(value);
-        const normVol = Math.min(1, Math.max(0, num > 1 ? num / 100 : num));
-        if (ctx) {
-          ctx.configuredVolume = normVol;
-          ctx.configuredMuted = false;
-        }
-      } else if (norm === 'muted') {
-        const nextMuted = value !== undefined && value !== null ? Boolean(value) : !media.muted;
-        if (ctx) ctx.configuredMuted = nextMuted;
+    const res = await actions.run(media, canonical, value, { isPureGet, cmdId, isProgrammatic: true, instanceId, logger });
+    if (res.ok && !isPureGet && ctx) {
+      if (canonical === 'volume') {
+        ctx.configuredVolume = value;
+        ctx.configuredMuted = false;
+      } else if (canonical === 'mute') {
+        ctx.configuredMuted = typeof value === 'boolean' ? value : Boolean(media.muted);
       }
     }
-
-    const handled = await actions.execute(media, norm, value, { isPureGet, cmdId, isProgrammatic: true, instanceId, logger });
-    if (handled && typeof handled === 'object' && handled.autoplayBlocked) {
-      return handled;
+    if (res.ok && isPureGet) {
+      notifyState?.(canonical, captureMediaSnapshot(media));
     }
-    if (handled && isPureGet) {
-      notifyState?.(action, state.get(media));
-    }
-    return Boolean(handled);
+    return res;
   }
 
   return async function executeControl(action, value, isPureGet = false, controlOptions = {}) {
     const cmdId = controlOptions?.cmdId || null;
-    const norm = String(action || '').toLowerCase();
+    const rawNorm = String(action || '').toLowerCase();
+    const canonical = actions.resolve(action) || rawNorm;
+
+    if (rawNorm === 'bindmetadata') {
+      handleBindMetadata({ metadata: value, sendMediaSessionState });
+      return ok(true, { action: 'bindMetadata' });
+    }
 
     resolver?.resolveActiveMedia?.();
     let media = resolver?.getActiveMedia?.();
@@ -163,22 +166,26 @@ export function createMediaController(options = {}) {
 
     // 1. Adapter execution
     if (mediaType === 'adapter' && media && typeof media === 'object') {
-      return execAdapter(media, action, norm, value, isPureGet, cmdId);
+      return execAdapter(media, action, canonical, value, isPureGet, cmdId);
     }
 
     // 2. MediaSession execution
     const hasMockHandler = mockMediaSessionInstance._handlers.size > 0;
+    const msKey =
+      canonical === 'next' ? 'nexttrack' : canonical === 'previous' ? 'previoustrack' : canonical === 'seekTo' ? 'seekto' : canonical === 'seek' ? 'seekforward' : canonical;
     const canHandleMs =
-      mockMediaSessionInstance._handlers.has(norm) || (norm === 'toggle' && (mockMediaSessionInstance._handlers.has('play') || mockMediaSessionInstance._handlers.has('pause')));
+      mockMediaSessionInstance._handlers.has(msKey) ||
+      (canonical === 'seek' && mockMediaSessionInstance._handlers.has('seekbackward')) ||
+      (canonical === 'toggle' && (mockMediaSessionInstance._handlers.has('play') || mockMediaSessionInstance._handlers.has('pause')));
     if ((mediaType === 'mediasession' || hasMockHandler) && canHandleMs) {
-      return execMediaSession(action, norm, value, isPureGet);
+      return execMediaSession(action, canonical, value, isPureGet);
     }
 
     // 3. HTML5 Video/Audio DOM execution
     if ((mediaType === 'video' || mediaType === 'audio') && media) {
-      return execDomMedia(media, action, norm, value, isPureGet, cmdId);
+      return execDomMedia(media, action, canonical, value, isPureGet, cmdId);
     }
 
-    return false;
+    return fail(ERROR_CODE.NO_MEDIA_FOUND, `No media element or MediaSession handler found for action '${canonical}'`, { action: canonical });
   };
 }

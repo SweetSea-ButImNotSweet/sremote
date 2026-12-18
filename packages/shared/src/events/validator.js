@@ -63,7 +63,6 @@ export function evaluateCapabilities(target) {
       muted: false,
       speed: false,
       playbackRate: false,
-      pip: false,
       fullscreen: false,
       quality: false,
       subtitles: false,
@@ -83,7 +82,6 @@ export function evaluateCapabilities(target) {
   }
 
   const hasNative = typeof HTMLMediaElement !== 'undefined' && target instanceof HTMLMediaElement;
-  const isVideo = target.tagName === 'VIDEO';
   const hasFn = fn => typeof target[fn] === 'function';
 
   const isRaw = target.mode === 'raw' || target.strict === true;
@@ -99,7 +97,6 @@ export function evaluateCapabilities(target) {
     muted: hasNative || hasFn('mute') || hasFn('setMuted') || (allowPolyfill && (hasFn('volume') || hasFn('setVolume'))),
     speed: hasNative || hasFn('speed') || hasFn('setPlaybackRate'),
     playbackRate: hasNative || hasFn('setPlaybackRate'),
-    pip: (isVideo && typeof document !== 'undefined' && Boolean(document.pictureInPictureEnabled || target.requestPictureInPicture)) || hasFn('requestPip') || hasFn('pip'),
     fullscreen:
       (hasNative &&
         typeof document !== 'undefined' &&

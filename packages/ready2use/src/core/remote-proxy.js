@@ -1,51 +1,20 @@
 /**
- * Creates a standalone remote control interface that delegates commands
- * to the underlying SRemote custom adapter or the registered SRemote client instance.
+ * Creates a standalone fluent remote control interface that wraps the underlying SRemote custom adapter directly.
  *
  * @param {Object} adapter - The custom adapter instance
- * @param {Object} [sremoteClient] - Optional SRemote client instance
- * @param {string} [instanceId] - SRemote instance ID
- * @param {Function} [swapper] - Optional in-place media swapper callback
- * @returns {Object} Unified remote controller
+ * @param {string|null} [instanceId=null] - SRemote instance ID
+ * @param {Function|null} [swapper=null] - Optional in-place media swapper callback
+ * @param {Object} [options={}] - Proxy configuration options
+ * @param {boolean} [options.lenient=false] - Start proxy in lenient mode (failed commands log warnings instead of throwing)
+ * @returns {Object} Unified fluent remote controller
  */
-export function createRemoteProxy(adapter, sremoteClient = null, instanceId = null, swapper = null) {
-  // If SRemote client is provided and supports select() or get()
-  if (sremoteClient && instanceId) {
-    if (typeof sremoteClient.select === 'function') {
-      try {
-        const fluent = sremoteClient.select(instanceId);
-        if (fluent) {
-          if (adapter && !fluent.adapter) {
-            Object.defineProperty(fluent, 'adapter', { get: () => adapter, configurable: true });
-          }
-          if (instanceId && !fluent.instanceId) {
-            Object.defineProperty(fluent, 'instanceId', { get: () => instanceId, configurable: true });
-          }
-          if (swapper && !fluent.swap) {
-            fluent.swap = urlOrOptions => fluent._enqueue(() => swapper(urlOrOptions));
-          }
-          return fluent;
-        }
-      } catch {}
-    } else if (typeof sremoteClient.get === 'function') {
-      try {
-        const instanceRemote = sremoteClient.get(instanceId);
-        if (instanceRemote) {
-          if (swapper && !instanceRemote.swap) {
-            instanceRemote.swap = urlOrOptions => swapper(urlOrOptions);
-          }
-          return instanceRemote;
-        }
-      } catch {}
-    }
-  }
-
+export function createRemoteProxy(adapter, instanceId = null, swapper = null, options = {}) {
   const safeAdapter = adapter || {};
 
   class FluentRemoteProxy {
     constructor() {
       this._chain = Promise.resolve();
-      this._lenient = false;
+      this._lenient = Boolean(options?.lenient);
       this._swapper = swapper;
     }
 
@@ -88,6 +57,10 @@ export function createRemoteProxy(adapter, sremoteClient = null, instanceId = nu
       return this;
     }
 
+    key() {
+      return this;
+    }
+
     // --- Thenable Contract & Error Boundary ---
     then(onFulfilled, onRejected) {
       return this._chain.then(onFulfilled, onRejected);
@@ -117,10 +90,10 @@ export function createRemoteProxy(adapter, sremoteClient = null, instanceId = nu
     }
 
     /**
-     * Inspect current reactive state between steps without breaking the chain
+     * Inspect current reactive state and previous step result between steps without breaking the chain
      */
     tap(fn) {
-      return this._enqueue(async () => {
+      const runTap = async prevResult => {
         if (typeof fn === 'function') {
           let s = this.state;
           if (typeof safeAdapter.getState === 'function') {
@@ -128,9 +101,15 @@ export function createRemoteProxy(adapter, sremoteClient = null, instanceId = nu
               s = await safeAdapter.getState();
             } catch {}
           }
-          fn(s);
+          await fn(s, prevResult);
         }
+        return prevResult;
+      };
+      this._chain = this._chain.then(runTap, err => {
+        if (this._lenient) return runTap(undefined);
+        throw err;
       });
+      return this;
     }
 
     // --- Fluent Playback Methods ---
@@ -174,7 +153,9 @@ export function createRemoteProxy(adapter, sremoteClient = null, instanceId = nu
           cur = Number((await safeAdapter.getCurrentTime()) || 0);
         }
         const target = Math.max(0, cur + Number(offset));
-        return this.seekTo(target);
+        if (typeof safeAdapter.seekTo === 'function') return safeAdapter.seekTo(target);
+        if (typeof safeAdapter.setCurrentTime === 'function') return safeAdapter.setCurrentTime(target);
+        return Promise.resolve();
       });
     }
 
@@ -328,6 +309,32 @@ export function createRemoteProxy(adapter, sremoteClient = null, instanceId = nu
 
     isLive() {
       return Boolean(this.state?.isLive);
+    }
+
+    status() {
+      return this.state;
+    }
+
+    getQualities() {
+      return this._enqueue(() => (typeof safeAdapter.getQualities === 'function' ? safeAdapter.getQualities() : []));
+    }
+
+    getSubtitles() {
+      return this._enqueue(() => (typeof safeAdapter.getSubtitles === 'function' ? safeAdapter.getSubtitles() : []));
+    }
+
+    on(event, handler) {
+      if (typeof safeAdapter.on === 'function') {
+        return safeAdapter.on(event, handler);
+      }
+      return () => {};
+    }
+
+    off(event, handler) {
+      if (typeof safeAdapter.off === 'function') {
+        safeAdapter.off(event, handler);
+      }
+      return this;
     }
   }
 

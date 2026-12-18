@@ -1,24 +1,16 @@
-import { BaseProvider } from '../core/base-provider.js';
 import { applyElementAttributes } from '../core/dom-utils.js';
 import { loadMixcloudSdk } from '../utils/sdk-loader.js';
 
-/**
- * Provider for Mixcloud Widget API
- */
-export class MixcloudProvider extends BaseProvider {
-  constructor() {
-    super('mixcloud');
-  }
-
-  async loadSdk() {
-    return loadMixcloudSdk();
-  }
-
-  async initPlayer(options, instanceId) {
-    const Mixcloud = await this.loadSdk();
+export const mixcloud = {
+  name: 'mixcloud',
+  async setup(options, { instanceId }) {
+    const Mixcloud = await loadMixcloudSdk();
     const width = options.width || '100%';
     const height = options.height || (options.mini ? '60' : '120');
-    const feed = options.feed || options.url || '/spartacus/party-time/';
+    const feed = options.feed || options.url;
+    if (!feed) {
+      throw new Error('[sremote:mixcloud] Missing required source option (feed or url).');
+    }
     const autoPlay = options.autoplay ?? options.auto_play ?? false;
     const mini = options.mini ?? true;
     const hideCover = options.hideCover ?? true;
@@ -31,7 +23,6 @@ export class MixcloudProvider extends BaseProvider {
 
     applyElementAttributes(iframe, width, height, instanceId);
 
-    // Mixcloud PlayerWidget requires the iframe to be in the active DOM tree to receive postMessage
     if (options.container) {
       options.container.appendChild(iframe);
     }
@@ -42,10 +33,6 @@ export class MixcloudProvider extends BaseProvider {
       await Promise.race([widget.ready.catch?.(() => {}) || widget.ready, new Promise(resolve => setTimeout(resolve, options.timeout || 3000))]);
     }
 
-    return { player: widget, element: iframe, iframe, destroy: () => {} };
-  }
-
-  createAdapter(widget) {
     let isPlaying = false;
     let duration = 0;
     let currentTime = 0;
@@ -86,18 +73,10 @@ export class MixcloudProvider extends BaseProvider {
           return widget.seek(0);
         }
       },
-      seek(offset) {
-        if (widget && typeof widget.seek === 'function') {
-          return widget.seek(Math.max(0, currentTime + Number(offset)));
-        }
-      },
-      seekTo(seconds) {
+      setCurrentTime(seconds) {
         if (widget && typeof widget.seek === 'function') {
           return widget.seek(Number(seconds));
         }
-      },
-      setCurrentTime(seconds) {
-        return this.seekTo(seconds);
       },
       getCurrentTime() {
         return currentTime;
@@ -116,39 +95,47 @@ export class MixcloudProvider extends BaseProvider {
       getState() {
         return { paused: !isPlaying, currentTime, duration };
       },
+      destroy() {
+        for (const [evObj, fn] of boundHandlers) {
+          try {
+            evObj?.off?.(fn);
+          } catch {}
+        }
+        boundHandlers.length = 0;
+      },
+    };
+
+    const boundHandlers = [];
+    const bindEvent = (evObj, fn) => {
+      if (evObj && typeof evObj.on === 'function') {
+        evObj.on(fn);
+        boundHandlers.push([evObj, fn]);
+      }
     };
 
     if (widget?.events) {
-      widget.events.play?.on?.(() => {
+      bindEvent(widget.events.play, () => {
         isPlaying = true;
         adapter.emit?.('play', { state: { paused: false, currentTime, duration } });
       });
 
-      widget.events.pause?.on?.(() => {
+      bindEvent(widget.events.pause, () => {
         isPlaying = false;
         adapter.emit?.('pause', { state: { paused: true, currentTime, duration } });
       });
 
-      widget.events.progress?.on?.((pos, dur) => {
+      bindEvent(widget.events.progress, (pos, dur) => {
         currentTime = pos || 0;
         if (dur) duration = dur;
         adapter.emit?.('timeupdate', { state: { paused: !isPlaying, currentTime, duration } });
       });
 
-      widget.events.ended?.on?.(() => {
+      bindEvent(widget.events.ended, () => {
         isPlaying = false;
         adapter.emit?.('ended', { state: { paused: true, ended: true, currentTime: duration, duration } });
       });
     }
 
-    return adapter;
-  }
-}
-
-export const mixcloudProvider = new MixcloudProvider();
-
-export const mixcloud = {
-  create: options => mixcloudProvider.create(options),
-  mount: (container, options) => mixcloudProvider.mount(container, options),
-  provider: mixcloudProvider,
+    return { player: widget, element: iframe, adapter };
+  },
 };

@@ -1,7 +1,7 @@
+import THEME_CSS from '@sremote/shared/src/css/theme.css?raw';
+import { t } from '../core/i18n.js';
 import { Storage } from '../core/storage.js';
 import { createButton, normalizeOrigin } from '../core/utils.js';
-import { t } from '../core/i18n.js';
-import THEME_CSS from '@sremote/shared/src/css/theme.css?raw';
 import USERSCRIPT_CSS from './styles.css?raw';
 
 const BADGE_CSS = `${THEME_CSS}\n${USERSCRIPT_CSS}`;

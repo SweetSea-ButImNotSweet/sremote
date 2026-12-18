@@ -1,49 +1,10 @@
-import { generateInstanceId } from '@sremote/shared';
-import { pendingRpcRequests } from '../queue.js';
+import { packet } from '@sremote/shared';
 
 /**
- * Creates RPC and cross-frame messaging handlers for parent API.
+ * Creates cross-frame window messaging handler for parent API.
  */
-export function createRpcHandlers({ instanceManager, validateDomainAccess, getIframeElement, logger, NS }) {
+export function createRpcHandlers({ instanceManager, validateDomainAccess, getIframeElement, logger }) {
   const { instances, getLatestActiveInstanceId } = instanceManager;
-
-  const rpcCall = (action, params, instanceId, key) => {
-    if (!validateDomainAccess(key)) {
-      return Promise.resolve({
-        success: false,
-        error: 'AUTH_FAILED',
-        message: `Access denied. Valid Passkey is required for call('${action}')`,
-        action,
-        instanceId: instanceId || null,
-      });
-    }
-    const targetId = instanceId || getLatestActiveInstanceId();
-    const target = targetId ? instances.get(targetId) : null;
-    if (!target?.port) {
-      return Promise.resolve({
-        success: false,
-        error: 'INSTANCE_NOT_FOUND',
-        message: `No active port for instance '${targetId || 'unknown'}'`,
-        action,
-        instanceId: targetId || null,
-      });
-    }
-    return new Promise(resolve => {
-      const rpcId = generateInstanceId('rpc');
-      const timer = setTimeout(() => {
-        pendingRpcRequests.delete(rpcId);
-        resolve({ success: false, error: 'TIMEOUT', message: `RPC call '${action}' timed out after 5000ms`, action, instanceId: targetId });
-      }, 5000);
-      pendingRpcRequests.set(rpcId, { resolve, timer });
-      try {
-        target.port.postMessage({ type: `${NS}rpc_request`, source: 'parent', rpcId, action, params });
-      } catch (err) {
-        clearTimeout(timer);
-        pendingRpcRequests.delete(rpcId);
-        resolve({ success: false, error: 'PORT_ERROR', message: String(err), action, instanceId: targetId });
-      }
-    });
-  };
 
   const postWindowMessage = (message, targetOrigin = '*', instanceId = null, from = 'parent', key = null) => {
     if (!validateDomainAccess(key)) {
@@ -73,7 +34,7 @@ export function createRpcHandlers({ instanceManager, validateDomainAccess, getIf
       return false;
     }
     try {
-      target.port.postMessage({ type: `${NS}bridge_post`, source: 'parent', payload: message, targetOrigin: origin });
+      target.port.postMessage(packet.control('bridge_post', { payload: message, targetOrigin: origin }, { source: 'parent', instanceId: targetId }));
       return true;
     } catch (err) {
       logger.scope('rpc').warn('Error in postWindowMessage via MessagePort bridge:', err);
@@ -81,5 +42,5 @@ export function createRpcHandlers({ instanceManager, validateDomainAccess, getIf
     }
   };
 
-  return { rpcCall, postWindowMessage };
+  return { postWindowMessage };
 }

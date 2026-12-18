@@ -6,14 +6,13 @@
  */
 
 import { resolveProviderFromUrl } from './url-resolver.js';
-import { getProvider } from './provider-registry.js';
 
 /**
  * Creates an in-place media swapper bound to an active mount instance.
  *
  * @param {Object} mountContext
  * @param {HTMLElement} mountContext.container
- * @param {import('./base-provider.js').BaseProvider} mountContext.provider
+ * @param {import('../index.d.ts').ProviderDescriptor} mountContext.provider
  * @param {Object} mountContext.currentResult
  * @param {string} mountContext.instanceId
  * @param {any} [mountContext.sremoteClient]
@@ -65,14 +64,15 @@ export function createMediaSwapper(mountContext) {
       const isSamePlatform = currentProvider && currentProvider.name === targetProviderName;
 
       // Strategy 1: Native In-Place Loading (Same platform with native load capability)
-      if (isSamePlatform && currentResult?.adapter && typeof currentResult.adapter.load === 'function') {
+      const loadFn = mountContext.load || currentResult?.load || currentResult?.adapter?.load;
+      if (isSamePlatform && typeof loadFn === 'function') {
         const source = targetOptions.videoId || targetOptions.trackUrl || targetOptions.url || targetOptions.id || targetOptions;
-        currentResult.adapter.load(source);
+        loadFn(source);
 
-        if (targetOptions.startTime && typeof currentResult.adapter.seekTo === 'function') {
+        if (targetOptions.startTime && typeof currentResult.adapter.setCurrentTime === 'function') {
           setTimeout(() => {
             try {
-              currentResult.adapter.seekTo(targetOptions.startTime);
+              currentResult.adapter.setCurrentTime(targetOptions.startTime);
             } catch {}
           }, 150);
         }
@@ -98,10 +98,11 @@ export function createMediaSwapper(mountContext) {
       }
 
       // Fetch and mount new provider
+      const { getProvider } = await import('./provider-registry.js');
       const nextProvider = await getProvider(targetProviderName);
       const mergedOptions = { ...commonOptions, ...targetOptions, instanceId, container, register: true, sremote: sremoteClient };
 
-      const newResult = await nextProvider.mount(container, mergedOptions);
+      const newResult = await mountContext.mountProvider(container, nextProvider, mergedOptions);
 
       // Update mount context references
       mountContext.currentProvider = nextProvider;

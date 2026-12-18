@@ -32,7 +32,7 @@ window.onSpotifyIframeApiReady = IFrameAPI => {
       },
     };
 
-    const adapterId = window.sremote.adapters.set(adapter, 'spotify_player');
+    const adapterId = window.sremote.adapters.register(adapter, 'spotify_player');
 
     // [cmt_spotify_sync]
     EmbedController.addListener('playback_started', e => {

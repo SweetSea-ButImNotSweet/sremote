@@ -1,9 +1,5 @@
-export * from './client.js';
-export { default } from './client.js';
+// Public SDK Entrypoint
+
+export { ERROR_CODE, MEDIA_EVENTS, SREMOTE_ACTIONS, SREMOTE_EVENTS } from '@sremote/shared';
+export { createSRemote, default, SRemoteClient, sremote } from './client.js';
 export { showInstallModal } from './ui/install-modal.js';
-export * from './fluent/instance.js';
-export * from './fluent/group.js';
-export * from './drivers/adapter.js';
-export * from './drivers/mediasession.js';
-export * from './drivers/dom.js';
-export * from './drivers/bridge.js';

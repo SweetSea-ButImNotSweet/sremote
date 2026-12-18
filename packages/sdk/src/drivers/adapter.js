@@ -1,4 +1,5 @@
-import { state, capabilities, actions, instance } from '@sremote/shared';
+import { actions, captureMediaSnapshot, ERROR_CODE, evaluateCapabilities, instance } from '@sremote/shared';
+import { executeResolvedTarget } from './exec-helper.js';
 
 export class AdapterDriver {
   constructor(options = {}) {
@@ -26,7 +27,7 @@ export class AdapterDriver {
   list() {
     const result = [];
     for (const [id, ad] of this.adaptersMap.entries()) {
-      const mediaState = state.get(ad);
+      const mediaState = captureMediaSnapshot(ad);
       result.push({
         instanceId: id,
         mediaType: 'adapter',
@@ -67,7 +68,7 @@ export class AdapterDriver {
 
     if (this.instanceManager?.registerInstance) {
       try {
-        this.instanceManager.registerInstance(targetId, wrapped, { isAdapter: true, capabilities: capabilities.get(wrapped) });
+        this.instanceManager.registerInstance(targetId, wrapped, { isAdapter: true, capabilities: evaluateCapabilities(wrapped) });
       } catch {}
     }
 
@@ -95,13 +96,13 @@ export class AdapterDriver {
   getCapabilities(instanceId) {
     const ad = this.get(instanceId);
     if (!ad) return null;
-    return capabilities.get(ad);
+    return evaluateCapabilities(ad);
   }
 
   getState(instanceId) {
     const ad = this.get(instanceId);
     if (!ad) return null;
-    return state.get(ad);
+    return captureMediaSnapshot(ad);
   }
 
   _findConnectedAdapter(preferredId = null) {
@@ -118,8 +119,6 @@ export class AdapterDriver {
 
     if (map.size === 0) return null;
 
-    const isSingle = this.instanceManager ? !this.instanceManager.isMultiModeActive() : true;
-
     if (preferredId && map.has(preferredId)) {
       const ad = map.get(preferredId);
       const el = ad?.mediaElement || ad?.element;
@@ -129,11 +128,11 @@ export class AdapterDriver {
     }
 
     const entries = Array.from(map.entries());
-    if (isSingle && entries.length > 0) {
-      const [latestId, latestAd] = entries[entries.length - 1];
-      const el = latestAd?.mediaElement || latestAd?.element;
+    if (entries.length === 1) {
+      const [onlyId, onlyAd] = entries[0];
+      const el = onlyAd?.mediaElement || onlyAd?.element;
       if (typeof el?.isConnected === 'undefined' || el.isConnected) {
-        return { instance: latestAd, instanceId: latestId };
+        return { instance: onlyAd, instanceId: onlyId };
       }
     }
 
@@ -162,30 +161,17 @@ export class AdapterDriver {
 
   /**
    * Unified Driver Execution Contract
-   * @param {string} actionName - Action name (e.g. 'play', 'pause', 'seek', 'volume')
+   * @param {string} actionName - Canonical or alias action name
    * @param {*} payload - Parameter or payload for the action
    * @param {Object} context - Execution context { targetId, passkey, source, timestamp }
-   * @returns {Promise<any>}
+   * @returns {Promise<import('@sremote/shared').SRemoteActionResult>}
    */
   async execute(actionName, payload, context = {}) {
-    const target = context?.targetId ?? null;
-    const resolved = this.resolveTarget(target);
-    if (!resolved) return false;
-    const instId = resolved.instanceId || 'adapter';
-    const adapterName = resolved.instance?.name || instId;
-
-    if (this.logger?.scope) {
-      this.logger.scope('action').log(`(AdapterDriver) Executing '${actionName}' via Adapter [${adapterName}]`, { payload, instanceId: instId });
-    }
-
-    // Standardize internal action naming for actions.execute
-    let mappedAction = actionName;
-    if (actionName === 'seekTo') mappedAction = 'seekto';
-    if (actionName === 'mute') mappedAction = 'muted';
-    if (actionName === 'requestFullscreen') mappedAction = 'enterfullscreen';
-    if (actionName === 'exitFullscreen') mappedAction = 'exitfullscreen';
-
-    const cmdId = context?.cmdId || null;
-    return actions.execute(resolved.instance, mappedAction, payload, { cmdId, isProgrammatic: true, instanceId: instId, logger: this.logger });
+    return executeResolvedTarget(this, actionName, payload, context, {
+      notFoundCode: ERROR_CODE.INSTANCE_NOT_FOUND,
+      notFoundMessage: target => `Adapter target '${target || 'default'}' not found`,
+      getInstanceId: resolved => resolved.instanceId || 'adapter',
+      formatLog: (canonical, resolved, instId) => `(AdapterDriver) Executing '${canonical}' via Adapter [${resolved.instance?.name || instId}]`,
+    });
   }
 }

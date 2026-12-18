@@ -1,5 +1,5 @@
-import THEME_CSS from '@sremote/shared/src/css/theme.css?raw';
 import MODAL_CSS from '@sremote/shared/src/css/modal.css?raw';
+import THEME_CSS from '@sremote/shared/src/css/theme.css?raw';
 import INSTALL_CSS from './install-modal.css?raw';
 
 const COMBINED_INSTALL_CSS = `${THEME_CSS}\n${MODAL_CSS}\n${INSTALL_CSS}`;
@@ -88,7 +88,6 @@ export function showInstallModal(options = {}) {
       autoCloseTimer = null;
     }
     if (typeof window !== 'undefined') {
-      window.removeEventListener('sremote:ready', onUserscriptReady);
       window.removeEventListener('sremote:driver:ready', onUserscriptReady);
     }
     try {
@@ -297,7 +296,6 @@ export function showInstallModal(options = {}) {
       handleDetected();
     } else {
       window.addEventListener('sremote:driver:ready', onUserscriptReady, { once: true });
-      window.addEventListener('sremote:ready', onUserscriptReady, { once: true });
     }
   }
 

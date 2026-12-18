@@ -1,21 +1,11 @@
-import { BaseProvider } from '../core/base-provider.js';
-import { createTempNode, applyElementAttributes } from '../core/dom-utils.js';
+import { applyElementAttributes, createTempNode } from '../core/dom-utils.js';
 import { loadTwitchSdk } from '../utils/sdk-loader.js';
 
-/**
- * Provider for Twitch Interactive Player SDK
- */
-export class TwitchProvider extends BaseProvider {
-  constructor() {
-    super('twitch');
-  }
-
-  async loadSdk() {
-    return loadTwitchSdk();
-  }
-
-  async initPlayer(options, instanceId) {
-    const Twitch = await this.loadSdk();
+export const twitch = {
+  name: 'twitch',
+  async setup(options, context) {
+    const { instanceId } = context;
+    const Twitch = await loadTwitchSdk();
     const width = options.width || '100%';
     const height = options.height || '100%';
 
@@ -24,10 +14,14 @@ export class TwitchProvider extends BaseProvider {
     const currentHost = typeof window !== 'undefined' ? window.location.hostname || 'localhost' : 'localhost';
     const parentList = Array.isArray(options.parent) ? options.parent : [options.parent || currentHost];
 
+    if (!options.channel && !options.video && !options.videoId && !options.collection) {
+      throw new Error('[sremote:twitch] Missing required source option (channel, video, videoId, or collection).');
+    }
+
     const playerOptions = {
       width: '100%',
       height: '100%',
-      channel: options.channel || (!options.video && !options.videoId && !options.collection ? 'the8bitdrummer' : undefined),
+      channel: options.channel,
       video: options.video || options.videoId,
       collection: options.collection,
       parent: parentList,
@@ -53,23 +47,15 @@ export class TwitchProvider extends BaseProvider {
       applyElementAttributes(iframe, width, height, instanceId);
     }
 
-    return {
-      player,
-      element: iframe,
-      iframe: iframe?.tagName === 'IFRAME' ? iframe : null,
-      destroy: () => {
-        try {
-          if (player && typeof player.destroy === 'function') {
-            player.destroy();
-          }
-        } catch {}
-        cleanup();
-      },
+    const destroy = () => {
+      try {
+        if (player && typeof player.destroy === 'function') {
+          player.destroy();
+        }
+      } catch {}
+      cleanup();
     };
-  }
 
-  createAdapter(player, context) {
-    const Twitch = typeof window !== 'undefined' ? window.Twitch : null;
     const isLive = Boolean(
       context?.options?.isLive !== undefined
         ? context.options.isLive
@@ -154,54 +140,49 @@ export class TwitchProvider extends BaseProvider {
     };
 
     if (!isLive) {
-      adapter.seek = function (offset) {
-        if (player && typeof player.getCurrentTime === 'function' && typeof player.seek === 'function') {
-          const cur = player.getCurrentTime() || 0;
-          const target = Math.max(0, cur + Number(offset));
-          const state = { ...adapter.getState(), currentTime: target };
-          adapter.emit?.('seeking', { state });
-          player.seek(target);
-          adapter.emit?.('seeked', { state });
-        }
-      };
-      adapter.seekTo = function (seconds) {
+      adapter.setCurrentTime = function (seconds) {
         const target = Number(seconds);
         const state = { ...adapter.getState(), currentTime: target };
         adapter.emit?.('seeking', { state });
         player?.seek?.(target);
         adapter.emit?.('seeked', { state });
       };
-      adapter.setCurrentTime = function (seconds) {
-        this.seekTo(seconds);
-      };
     }
 
     if (Twitch && player && typeof player.addEventListener === 'function') {
-      player.addEventListener(Twitch.Player.PLAY, () => {
+      const onPlay = () => {
         adapter.emit?.('play', {
           state: { paused: false, currentTime: player.getCurrentTime ? player.getCurrentTime() : 0, duration: player.getDuration ? player.getDuration() : 0 },
         });
-      });
-
-      player.addEventListener(Twitch.Player.PAUSE, () => {
+      };
+      const onPause = () => {
         adapter.emit?.('pause', {
           state: { paused: true, currentTime: player.getCurrentTime ? player.getCurrentTime() : 0, duration: player.getDuration ? player.getDuration() : 0 },
         });
-      });
-
-      player.addEventListener(Twitch.Player.ENDED, () => {
+      };
+      const onEnded = () => {
         adapter.emit?.('ended', {
           state: { paused: true, ended: true, currentTime: player.getDuration ? player.getDuration() : 0, duration: player.getDuration ? player.getDuration() : 0 },
         });
-      });
+      };
+
+      player.addEventListener(Twitch.Player.PLAY, onPlay);
+      player.addEventListener(Twitch.Player.PAUSE, onPause);
+      player.addEventListener(Twitch.Player.ENDED, onEnded);
+
+      adapter.destroy = () => {
+        if (typeof player.removeEventListener === 'function') {
+          try {
+            player.removeEventListener(Twitch.Player.PLAY, onPlay);
+            player.removeEventListener(Twitch.Player.PAUSE, onPause);
+            player.removeEventListener(Twitch.Player.ENDED, onEnded);
+          } catch {}
+        }
+      };
     }
 
-    adapter.capabilities = { ...this.getCapabilities(adapter), seek: !isLive };
+    adapter.capabilities = { seek: !isLive };
 
-    return adapter;
-  }
-}
-
-export const twitchProvider = new TwitchProvider();
-
-export const twitch = { create: options => twitchProvider.create(options), mount: (container, options) => twitchProvider.mount(container, options), provider: twitchProvider };
+    return { player, element: iframe, adapter, destroy };
+  },
+};

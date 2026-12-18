@@ -40,7 +40,7 @@ const adapter = {
   },
 };
 
-const adapterId = window.sremote.adapters.set(adapter, 'niconico_player');
+const adapterId = window.sremote.adapters.register(adapter, 'niconico_player');
 
 // [cmt_nico_listen]
 window.addEventListener('message', e => {

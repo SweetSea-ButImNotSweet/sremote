@@ -1,44 +1,52 @@
+import { ERROR_CODE, fail, generateInstanceId, ok, packet } from '@sremote/shared';
 import { logger } from '../config.js';
-import { createCmd, generateInstanceId } from '@sremote/shared';
 
 export const pendingCommandQueue = []; // [{ action, value, targetInstanceId, timestamp, resolve }]
-export const pendingRpcRequests = new Map(); // rpcId -> { resolve, reject, timer }
 export const pendingCmds = new Map(); // cmdId -> { resolve, timer, action, instanceId }
+
+/**
+ * Enqueues a command waiting for an iframe port with a per-item timeout so callers never hang forever.
+ */
+export function enqueuePendingCommand(entry, timeoutMs = 10000) {
+  return new Promise(resolve => {
+    const item = { ...entry, timestamp: Date.now(), resolve, timer: null };
+    item.timer = setTimeout(() => {
+      const idx = pendingCommandQueue.indexOf(item);
+      if (idx !== -1) pendingCommandQueue.splice(idx, 1);
+      resolve(fail(ERROR_CODE.TIMEOUT, 'Command timed out waiting for iframe handshake', { instanceId: item.targetInstanceId, action: item.action }));
+    }, timeoutMs);
+    pendingCommandQueue.push(item);
+  });
+}
 
 /**
  * Tracks and dispatches a command with a deterministic Command-ACK promise.
  */
-export function trackCmd(action, value, targetId, port, iframeEl = null, timeoutMs = 3000) {
-  const cmdId = generateInstanceId('cmd');
-  const env = createCmd(action, value, { source: 'parent', instanceId: targetId }, cmdId);
+export function trackCmd(action, value, targetId, port, cmdId = null, timeoutMs = 3000) {
+  const resolvedCmdId = cmdId || generateInstanceId('cmd');
+  const env = packet.cmd(action, value, { source: 'parent', instanceId: targetId }, resolvedCmdId);
 
   return new Promise(resolve => {
     const timer = setTimeout(() => {
-      pendingCmds.delete(cmdId);
+      pendingCmds.delete(resolvedCmdId);
       logger.warn(`[sremote:cmd] Command '${action}' timed out waiting for ACK from '${targetId}' (${timeoutMs}ms)`);
-      resolve({ success: false, error: 'TIMEOUT', message: `Command '${action}' timed out after ${timeoutMs}ms`, instanceId: targetId, action });
+      resolve(fail(ERROR_CODE.TIMEOUT, `Command '${action}' timed out after ${timeoutMs}ms`, { instanceId: targetId, action }));
     }, timeoutMs);
 
-    pendingCmds.set(cmdId, { resolve, timer, action, instanceId: targetId });
+    pendingCmds.set(resolvedCmdId, { resolve, timer, action, instanceId: targetId });
 
     try {
       port.postMessage(env);
     } catch (err) {
       clearTimeout(timer);
-      pendingCmds.delete(cmdId);
+      pendingCmds.delete(resolvedCmdId);
       logger.warn(`[sremote] Error posting command '${action}' to port for '${targetId}':`, err);
-      if (iframeEl?.contentWindow && typeof iframeEl.contentWindow.postMessage === 'function') {
-        try {
-          iframeEl.contentWindow.postMessage(env, '*');
-          return resolve({ success: true, instanceId: targetId, action, fallback: 'window' });
-        } catch {}
-      }
-      resolve({ success: false, error: 'PORT_DISCONNECTED', message: String(err), instanceId: targetId });
+      resolve(fail(ERROR_CODE.DISCONNECTED, String(err), { instanceId: targetId, action }));
     }
   });
 }
 
-export function flushPendingCommands(forInstanceId, port, isMultiModeActive) {
+export function flushPendingCommands(forInstanceId, port, resolveTargets = null) {
   if (!port || pendingCommandQueue.length === 0) return;
   const now = Date.now();
   const MAX_AGE = 10000; // 10s TTL expiration for queued commands
@@ -47,15 +55,19 @@ export function flushPendingCommands(forInstanceId, port, isMultiModeActive) {
 
   for (const cmd of pendingCommandQueue) {
     if (now - cmd.timestamp > MAX_AGE) {
-      cmd.resolve?.({ success: false, error: 'TIMEOUT', message: 'Command timed out waiting for iframe handshake', instanceId: cmd.targetInstanceId, action: cmd.action });
-      continue; // Drop expired command
+      if (cmd.timer) clearTimeout(cmd.timer);
+      cmd.resolve?.(fail(ERROR_CODE.TIMEOUT, 'Command timed out waiting for iframe handshake', { instanceId: cmd.targetInstanceId, action: cmd.action }));
+      continue;
     }
-    if (!cmd.targetInstanceId || cmd.targetInstanceId === forInstanceId || !isMultiModeActive()) {
+    const matchesTarget =
+      !cmd.targetInstanceId || cmd.targetInstanceId === forInstanceId || (typeof resolveTargets === 'function' && resolveTargets(cmd.targetInstanceId).includes(forInstanceId));
+    if (matchesTarget) {
+      if (cmd.timer) clearTimeout(cmd.timer);
       const act = String(cmd.action || '').toLowerCase();
       // Mutually exclusive playback commands: latest decision wins, previous resolves
       if (act === 'play' || act === 'pause' || act === 'toggle' || act === 'stop') {
         const old = dedupedMap.get('playback');
-        if (old) old.resolve?.({ success: true, superseded: true, instanceId: forInstanceId });
+        if (old) old.resolve?.(ok(true, { superseded: true, instanceId: forInstanceId, action: old.action }));
         dedupedMap.set('playback', cmd);
       } else {
         dedupedMap.set(act, cmd);
@@ -73,13 +85,13 @@ export function flushPendingCommands(forInstanceId, port, isMultiModeActive) {
   });
 
   for (const cmd of sortedActions) {
-    trackCmd(cmd.action, cmd.value, forInstanceId, port)
+    trackCmd(cmd.action, cmd.value, forInstanceId, port, cmd.cmdId || null)
       .then(res => {
         cmd.resolve?.(res);
         logger.log(`%c[SRemote:queue] Flushed command ACK received -> ${cmd.action}`, 'color: #10b981; font-weight: bold;', res);
       })
       .catch(err => {
-        cmd.resolve?.({ success: false, error: 'COMMAND_ERROR', message: String(err), instanceId: forInstanceId });
+        cmd.resolve?.(fail(ERROR_CODE.COMMAND_FAILED, String(err), { instanceId: forInstanceId, action: cmd.action }));
       });
   }
 

@@ -2,27 +2,39 @@
 
 This document outlines the evolutionary ideas, architectural vision, and roadmap milestones for the SRemote monorepo ecosystem (`@sremote/sdk`, `@sremote/ready2use`, `@sremote/userscript`, and future packages).
 
-> 💡 **Core Philosophy**: Prioritize developer ergonomics (DX), bulletproof cross-origin security & UX clarity, rigorous end-to-end testing, and progressive desktop webview unification before stepping into competitive enterprise showcases.
+> 💡 **Core Philosophy**: Prioritize developer ergonomics (DX), bulletproof cross-origin security & UX clarity, broad B2B/B2C & social provider coverage, rigorous real-world end-to-end testing, and progressive desktop webview unification before stepping into competitive enterprise showcases.
 
 ---
 
-## 🧪 Version 5.x – 6.x — Real-World E2E Test Suite & Comprehensive Documentation Audit
+## 🌐 Version 6.0 — B2B / B2C Video Services & Full Social Media Sweep
 
-Ensure rock-solid stability and top-tier developer documentation before venturing onto desktop platforms.
+Expand `@sremote/ready2use` across B2B/B2C video hosting platforms and remaining media/social embeds before locking everything down with E2E testing.
+
+- [ ] **B2B / B2C Video Services**:
+  - **Free-Tier / Sandbox-Verified Providers**: Integrate and verify platforms with accessible dev sandboxes (e.g., **Mux**, **Gumlet**, **Wistia**, **api.video**, **Loom**, **Vidyard**).
+  - **Docs-Based (As-Is) Paid Providers**: Implement adapters strictly from official documentation for paid-only / enterprise platforms without a free tier (e.g., **Cloudflare Stream**, **Bunny Stream**, **SproutVideo**, **JW Player**, **Brightcove**, **Kaltura**), clearly labeled *"Written based on the given docs as-is"* until live verification is possible.
+- [ ] **Remaining Social & Media Platforms**:
+  - Sweep and integrate remaining niche streaming services, podcast networks, and regional video hosts.
+- [ ] **B2B & White-label Integration Tooling**:
+  - Enhanced compliance, enterprise custom branding hooks for permission prompts, and headless configurations for business embeds.
+
+---
+
+## 🧪 Version 6.x — Real-World E2E Test Suite & Comprehensive Documentation Audit
+
+Ensure rock-solid stability across core cross-origin bridging and live B2B/B2C embeds before venturing onto desktop platforms.
 
 - [ ] **Playwright Cross-Origin E2E Test Suite**:
-  - Real browser automation running distinct origins (e.g. `http://localhost:3000` parenting `http://127.0.0.1:8080`).
-  - Automated testing for `postMessage` handshakes, `MessagePort` lifecycle, disconnect recovery, and event emission without brittle mocks.
+  - **Core Offline E2E**: Real browser automation running distinct local origins (e.g. `http://localhost:3000` parenting `http://127.0.0.1:8080`) for `postMessage` handshakes, `MessagePort` lifecycle, disconnect recovery, permission persistence, and event emission without brittle mocks.
+  - **Real-Provider Smoke Suite**: Automated E2E verification against live B2B/B2C & public embeds (prioritizing embed-friendly services less prone to anti-bot/CAPTCHA gates).
 - [ ] **Provider Regression Suite**:
-  - Continuous smoke testing against third-party player embeds to catch DOM/API changes from platforms early.
+  - Periodic smoke testing against third-party player embeds to catch DOM/API changes from platforms early.
 - [ ] **Full Documentation Audit & Polish**:
   - Systematically review, update, and align all multilingual guides, API references, recipes, and live demo sandboxes.
-- [ ] **Revamp & Fix 11 Demo Showcase Apps (`demo/apps/`)**:
-  - Refactor all 11 existing showcase demo apps (`01-simple-player` through `11-gym-ducking`) to adopt the latest unified v4+ Fluent API (`sremote(...)`), remove legacy trailing arguments, and verify cross-origin reliability and polished UX.
 
 ---
 
-## 🖥️ Version 6.0 — Dedicated Desktop Environment (`@sremote/desktop`)
+## 🖥️ Version 7.0 — Dedicated Desktop Environment (`@sremote/desktop`)
 
 Expand SRemote beyond browser tabs into hybrid desktop applications.
 
@@ -35,18 +47,7 @@ Expand SRemote beyond browser tabs into hybrid desktop applications.
 
 ---
 
-## 🌐 Version 7.0 — B2B Expansion & Full Social Media Sweep
-
-Complete broad-spectrum platform coverage and prepare for enterprise integrations.
-
-- [ ] **Remaining Social & Media Platforms**:
-  - Sweep and integrate remaining media platforms and specialized video players (e.g. niche streaming services, podcast networks, enterprise video hosts).
-- [ ] **B2B & White-label Integration Tooling**:
-  - Enhanced compliance, enterprise custom branding hooks for permission prompts, and headless configurations for business embeds.
-
----
-
-## 🛠️ Version 7.1 — Real-Life Mock Use-Cases & Vertical Showcase Suite
+## 🛠️ Version 8.0 — Real-Life Mock Use-Cases & Vertical Showcase Suite
 
 Build a comprehensive suite of real-world end-user application mockups demonstrating SRemote as the core media coordination engine across distinct industries:
 
@@ -68,12 +69,12 @@ Build a comprehensive suite of real-world end-user application mockups demonstra
 
 ---
 
-## 🏆 Version 7.2 — Innovation Contests (Cuộc thi Sáng tạo KHCN), Commercial Outreach & Monetization
+## 🏆 Version 8.1 — Innovation Contests (Cuộc thi Sáng tạo KHCN), Commercial Outreach & Monetization
 
-Once the platform is battle-tested, fully documented, and backed by the real-world mock showcases in v7.1:
+Once the platform is battle-tested, fully documented, and backed by the real-world mock showcases in v8.0:
 
 - [ ] **Science & Tech Innovation Competitions (Cuộc thi Sáng tạo KHCN)**:
-  - Prepare technical solution dossier & live presentation leveraging the v7.1 vertical showcases as living proof of concept (SOP handling, FSM MessagePort transport, Selective Event Fallback, accessibility & educational impact).
+  - Prepare technical solution dossier & live presentation leveraging the v8.1 vertical showcases as living proof of concept (SOP handling, FSM MessagePort transport, Selective Event Fallback, accessibility & educational impact).
   - Submit SRemote to regional and national Science & Technology Innovation competitions.
 - [ ] **Outreach & Client Acquisition**:
   - Actively pitch and onboard prospective enterprise clients, e-learning platforms, and accessibility software creators.
@@ -83,7 +84,7 @@ Once the platform is battle-tested, fully documented, and backed by the real-wor
 
 ---
 
-## 🚀 Version 8.0 — Official Web Extension Companion
+## 🚀 Version 9.0 — Official Web Extension Companion
 
 Graduate from userscript-only bridging to an official, store-distributed browser extension.
 

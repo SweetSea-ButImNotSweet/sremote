@@ -1,7 +1,6 @@
-import { MEDIA_EVENTS, descriptors } from '../config.js';
-import { safeGetProp } from '../core/utils.js';
+import { getActiveActionScope, getNativeMediaProp, isProgrammatic, PROGRESS_THROTTLE_MS, setMediaDiagnostics, TIMEUPDATE_THROTTLE_MS } from '@sremote/shared';
+import { MEDIA_EVENTS } from '../config.js';
 import { getVideoState } from './controller.js';
-import { isProgrammatic, getActiveActionScope, setMediaDiagnostics, TIMEUPDATE_THROTTLE_MS, PROGRESS_THROTTLE_MS } from '@sremote/shared';
 
 /**
  * Creates the media event listener and rVFC frame-loop manager for video elements inside the iframe.
@@ -36,7 +35,8 @@ export function createMediaEventEmitter(options) {
       }
     };
 
-    const emitFrameUpdate = (now, mediaTime) => {
+    const emitFrameUpdate = (mediaTime = undefined) => {
+      const now = Date.now();
       if (now - lastTimeupdate < TIMEUPDATE_THROTTLE_MS) return;
       lastTimeupdate = now;
 
@@ -46,7 +46,7 @@ export function createMediaEventEmitter(options) {
       const isProg = isProgrammatic({ eventName: 'timeupdate', instanceId: instanceIdGetter() });
       const causedBy = activeScope?.cmdId || null;
       const dur = currentState?.duration || (Number.isFinite(video.duration) ? video.duration : null);
-      const curTime = mediaTime ?? safeGetProp(video, descriptors.currentTime, 'currentTime') ?? video.currentTime ?? 0;
+      const curTime = mediaTime ?? getNativeMediaProp(video, 'currentTime', video.currentTime ?? 0);
 
       if (dur && dur > 3 && curTime >= dur - 0.8 && curTime <= dur) {
         if (!hasEmittedAlmostEnd) {
@@ -62,10 +62,10 @@ export function createMediaEventEmitter(options) {
 
     const startRVFCLoop = () => {
       if (!hasRVFC || !(video instanceof HTMLVideoElement) || rvfcHandle !== null) return;
-      const onFrame = (now, metadata) => {
+      const onFrame = (_now, metadata) => {
         rvfcHandle = null;
         if (video.paused || video.ended || !video.isConnected) return;
-        emitFrameUpdate(now, metadata?.mediaTime);
+        emitFrameUpdate(metadata?.mediaTime);
         if (!video.paused && !video.ended) {
           try {
             rvfcHandle = video.requestVideoFrameCallback(onFrame);
@@ -143,7 +143,7 @@ export function createMediaEventEmitter(options) {
           if (hasRVFC && video instanceof HTMLVideoElement && !video.paused && rvfcHandle !== null) {
             return;
           }
-          emitFrameUpdate(now);
+          emitFrameUpdate();
           return;
         }
 
@@ -157,7 +157,7 @@ export function createMediaEventEmitter(options) {
         if (evtName === 'ended') {
           hasEmittedAlmostEnd = false;
           const dur = currentState?.duration || (Number.isFinite(video.duration) ? video.duration : null);
-          const curTime = safeGetProp(video, descriptors.currentTime, 'currentTime') ?? video.currentTime ?? 0;
+          const curTime = getNativeMediaProp(video, 'currentTime', video.currentTime ?? 0);
           if (dur && dur > 0 && Math.abs(dur - curTime) > 1.5) return;
         }
 

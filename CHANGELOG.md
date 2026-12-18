@@ -7,6 +7,79 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [5.0.0] - 2026-12-18
+
+### ⚠️ Migration Notice (v4.x → v5.0.0)
+v5.0.0 **drops all v4.x backward-compatibility shims** and moves to a **100% Fluent Public API** with strict Public/Internal encapsulation:
+
+1. **Root Playback, Inspection, CSS, RPC & Scoped Instance Methods Removed**:
+   - All root playback/inspection methods on `SRemoteClient` / `sremote` (`play`, `pause`, `toggle`, `stop`, `seek`, `seekTo`, `seekToLive`, `volume`, `mute`, `speed`, `quality`, `getQualities`, `subtitle`, `getSubtitles`, `shuffle`, `repeat`, `next`, `previous`, `pip`, `fullscreen`, `requestFullscreen`, `exitFullscreen`, `isFullscreen`, `bufferedRanges`, `seekableRanges`, `isLive`, `load`, `swap`, `status`, `capabilities`, `bindMetadata`), `sremote.css.*`, `sremote.rpc.call()`, `sremote.instances.{get, capabilities, getIframe, tag, untag, remove}`, and `sremote.instance(...)` are **removed** (use `sremote()`, `sremote(target)`, `sremote.select()`, or `sremote.all()`).
+   - **Migration mapping (`@sremote/sdk`)**:
+     | v4.x (Removed) | v5.0.0 (100% Fluent) |
+     | :--- | :--- |
+     | `await sremote.play(id, key)` | `await sremote(id, { key }).play()` (or `await sremote().play()`) |
+     | `sremote.status(id, key)` | `sremote(id, { key }).status()` (or `.state`) |
+     | `sremote.capabilities(id, key)` | `sremote(id, { key }).capabilities()` |
+     | `await sremote.getQualities()` | `await sremote().getQualities()` |
+     | `await sremote.css.set(css, id, key)` | `await sremote(id, { key }).css(css)` |
+     | `await sremote.css.get(id, key)` | `await sremote(id, { key }).getCss()` |
+     | `await sremote.css.remove(id, key)` | `await sremote(id, { key }).removeCss()` |
+     | `await sremote.rpc.call(act, p, id, key)` | `await sremote(id, { key }).rpc(act, p)` |
+     | `sremote.instances.tag(t, tag, key)` | `sremote(t, { key }).tag(tag)` |
+     | `sremote.instances.untag(tag, t, key)` | `sremote(t, { key }).untag(tag)` |
+     | `sremote.instances.getIframe(t, key)` | `sremote(t, { key }).getIframe()` |
+     | `sremote.instances.remove(id, key)` | `await sremote(id, { key }).destroy()` |
+     | `sremote.bindMetadata(meta, id, key)` | `await sremote(id, { key }).bindMetadata(meta)` |
+
+2. **`key` (Passkey) Removed from Method Signatures**:
+   - Trailing `key` parameters are removed from `hello(options)`, `lock()`, `on(event, handler, options)`, `instances.list()`, `instances.query()`, `instances.getByTag(tag)`, `instances.note(dict)`, and `rpc.postMessage(msg, origin, from)` / `rpc.onMessage(handler)`.
+   - Configure passkey via `createSRemote({ passkey })`, `sremote(target, { key })`, `sremote.all(selector, { key })`, or `.key(passkey)` on any fluent chain.
+   - `FluentInstance.off()`, `.bindMetadata()`, `.getQualities()`, `.getSubtitles()`, and `.getCss()` are 100% chainable (`return this`); `.tap(fn)` passes `(state, lastResult)` while preserving the previous step result.
+
+3. **Encapsulated Internals, Strict `ActionResult<T>` & Handshake v5**:
+   - `@sremote/sdk` root entrypoint exports only `sremote`, `createSRemote`, `SRemoteClient`, `showInstallModal`, and shared constants/types (`BaseDriver`, `BridgeDriver`, `DomDriver`, `AdapterDriver`, `MediaSessionDriver`, `FluentInstance`, `FluentGroupInstance`, and `DriverCache` are internal/removed).
+   - `SRemoteClient` internal drivers, `fsm`, `connectionManager`, `execute()`, and sync helpers live under `Symbol.for('__sremote_internals__')`.
+   - `@sremote/userscript` acts strictly as a headless internal bridge via `Symbol.for('__sremote_native_driver__')` (no `window.SRemote` global); `sremote:driver:ready` dispatches `{ version, isSremoteNative: true }`; `buildSRemoteApi` is removed from `@sremote/shared`.
+   - All actions and RPCs strictly return `ActionResult<T>` (`{ ok, data, error }`); `FluentInstance` strict mode throws on `res.ok === false` unless `.lenient()` or `.catch()` is used (and `lenient?: boolean` can now be configured directly in `createSRemote({ lenient })`, `sremote(target, { lenient })` / `select()` / `all()`, and `mount()` / `create()` / `createRemoteProxy()` options).
+   - `HANDSHAKE_VERSION` is bumped to `5`, flat `sremote:*` `MessagePort` packets and `{ success, result }` ACK payloads are rejected/not coerced, and `ConnectionManager` listens solely to `sremote:driver:ready` (removing `sremote:ready` / `sremote:bridge:announce`).
+   - **Other removed APIs**: `sremote.debug`, `pip()` / `enterPip` / `exitPip` / `enterpictureinpicture` / `exitpictureinpicture` (unreliable cross-origin), `instances.multiMode()`, `instances.exclusive()`, `instances.assign()`, `instances.getCapabilities()`, `getEventDialect()` / `setEventDialect()` (use `eventDialect(dialect?)`), `SREMOTE_STORAGE_KEYS`, legacy no-op signals (`singleMediaDetected`, `multipleMediaDetected`, `whereIsInstanceID`), and `ERROR_CODE.WHERE_IS_INSTANCE_ID` (merged into `ERROR_CODE.INVALID_ARGUMENT`).
+
+4. **`@sremote/ready2use` Plain Object Providers & `res.remote` Decoupling**:
+   - Removed `BaseProvider` and `defineProvider`: providers are plain `{ name, setup(options, ctx) }` descriptors passed to `mount(container, provider, opts)` / `create(provider, opts)` (supporting `adapter: null` for SDK-less iframe embeds).
+   - `res.remote` (`FluentRemoteProxy`) wraps `res.adapter` directly (with `.on()` / `.off()`) instead of delegating to `sremoteClient.select()`, while `res.adapter` still registers automatically with `@sremote/sdk`.
+   - **Migration mapping (`@sremote/ready2use`)**:
+     | v4.x (Removed) | v5.0.0 |
+     | :--- | :--- |
+     | `youtube.mount('#el', opts)` | `mount('#el', youtube, opts)` |
+     | `youtube.create(opts)` | `create(youtube, opts)` |
+     | `class Custom extends BaseProvider` / `defineProvider(...)` | `const custom = { name: 'custom', setup(opts, ctx) { ... } }` |
+     | `registerProvider('custom', CustomClass)` | `registerProvider(custom)` (or `registerProvider('custom', custom)`) |
+
+### 💥 Breaking Changes & Core Architecture
+- **Canonical Action Registry & `ActionResult<T>` (`@sremote/shared`, `@sremote/sdk`)**:
+  - Added `ACTION_REGISTRY` (`packages/shared/src/actions/registry.js`) as the Single Source of Truth for canonical SRemote action IDs (derived into `SREMOTE_ACTIONS`), aliases, `adapterMethods` / `polyfillRequires`, and strict `validate()` rules (`INVALID_ARGUMENT`).
+  - Introduced `ERROR_CODE`, `ok()`, `fail()`, `isActionResult()`, and `ensureActionResult()` (`packages/shared/src/protocol/result.js`), plus unified `_interact()` routing in `SRemoteClient` (fixing `BridgeDriver` `speed` routing) and `installApiCommands()` (`packages/shared/src/api/builder.js`) for `FluentInstance` & `FluentGroupInstance`.
+- **Unified Protocol Envelope & Minimal Host Bridge (`@sremote/shared`, `@sremote/userscript`, `@sremote/sdk`)**:
+  - Consolidated `envelope.js` onto 5 orthogonal `PACKET_TYPE` primitives (`COMMAND`, `ACK`, `EVENT`, `CONTROL`, `HANDSHAKE`) and `packet` (`{ parse, cmd, ack, control, event }`), merging `RPC_REQUEST`/`RPC_RESPONSE` into `COMMAND`/`ACK` and `HEARTBEAT` (`ping`/`pong`) into `CONTROL`.
+  - Replaced `exportedApi` (~20 hierarchical methods) and 13+ `BridgeDriver` wrappers with a minimal 6-member Host Bridge (`execute`, `request`, `on`, `off`, `destroy`, `logLevel`) on `Symbol.for('__sremote_native_driver__')`.
+  - Hardened `pendingCommandQueue` with per-item timeouts and `cmdId` propagation, removed the unacknowledged `window.postMessage` fallback in `trackCmd()`, and fixed `transport.js` heartbeat `DEAD_TIMEOUT` on background-tab resume (`visibilitychange`) and top-DOM media.
+- **Public/Internal Entrypoints, DRY Deduplication & 1-to-N `TagManager`**:
+  - Split `@sremote/shared/public` and `@sremote/shared/internal` (explicit named exports), enabled Biome `organizeImports` (`biome.json`), and added `npm run check:dead` (`scripts/check-dead-code.mjs`) to catch unused exports, namespace properties, and private functions.
+  - Extracted `FluentChainBase`, `executeResolvedTarget()`, unified `dom` fullscreen helpers (`requestFullscreen`, `exitFullscreen`, `getFullscreenElement`, `isElementFullscreen`), `tryAdapterMethods()`, and `parseRawEvent()`.
+  - Fixed `DomDriver.status()` and `DomDriver.capabilities()` to return synchronous values matching `SRemoteClient`, removed redundant wrappers (`state.get`, `capabilities.get`, `parseHandshakePacket`), and consolidated userscript native media access onto `getNativeMediaProp` / `setNativeMediaProp`.
+  - Added standalone `createTagManager()` (`packages/shared/src/tag-manager.js`) for 1-to-N tagging (`instances.tag/untag/getByTag`, `FluentInstance.tag/untag`, `data-sremote-tag`) across `0..N` instances without mode switches.
+
+### 🛠️ Providers, Docs & Fixes
+- **Ready2Use (`@sremote/ready2use`)**: Converted all 22 providers to plain `{ name, setup }` descriptors (replacing `initSimpleIframe()` with `createSimpleIframe()` / `annotateElement()`), required explicit source options with YouTube/Bilibili defaults, separated top-level `load(source)` from `adapter`, and synced `peerDependencies`/`devDependencies` to `@sremote/sdk` `^5.0.0`.
+- **VitePress Docs, Playground & Sandbox**:
+  - Overhauled EN/VI docs for v5.0.0 (`sremote.logLevel`, `ERROR_CODE`, `PACKET_TYPE`, `ActionResult<T>`, FSM, `@sremote/shared`, `seekToLive`, `isLive`, `fullscreen`, `bufferedRanges`, `seekableRanges`, `swap`), aligned `adapters.register`, `load`, `shuffle`, and `repeat` API docs with v5.0.0 Fluent signatures, modularized `RecipesPlayground` with Shiki + `useSRemoteRuntime.js`, migrated the 6-slot SDK-less Sandbox Demo into VitePress (`SdklessSandbox.vue`, `/sdkless-demo`, `/vi/sdkless-demo`), removed the legacy static webpage (`assets/`, `demo/`, `scripts/dev.js`), added navbar `Install Userscript` (`showInstallModal()`), and shifted `FUTURE.md` milestones `+1`.
+  - Fixed `SdklessSandbox.vue` relative URL input (`type="text"`), VitePress local userscript dist path (`../../dist`), and `useSRemoteRuntime.js` instance-scoped event filtering.
+- **Bilibili, Cross-Origin Iframe Routing & rVFC `timeupdate` Fixes**:
+  - Updated `url-resolver.js` and `bilibili.js` to parse numeric `/video/<aid>` and `?aid=` URLs without requiring an `av` prefix.
+  - Updated `SRemoteClient` (`#getDriverForTarget()` and `#execute()`) to skip `DomDriver` for cross-origin `<iframe>` targets and allow fallback to `BridgeDriver`.
+  - Fixed `Date.now()` vs `DOMHighResTimeStamp` mismatch in `@sremote/userscript` `event-emitter.js` (`emitFrameUpdate`) that caused `rVFC` and native `timeupdate` progress updates to be dropped.
+  - Removed legacy no-op `singleMediaDetected` / `multipleMediaDetected` / `whereIsInstanceID` signals (`notifyMediaCountChange()`, `emitWhereIsInstanceIdError()`) and merged `ERROR_CODE.WHERE_IS_INSTANCE_ID` into `ERROR_CODE.INVALID_ARGUMENT` (plus fixed `domDriver` destructuring in `SRemoteClient.#execute()`).
+
 ## [4.3.0] - 2026-12-05
 
 ### 🎨 Tri-Dialect Event System & Live Stream Synchronization

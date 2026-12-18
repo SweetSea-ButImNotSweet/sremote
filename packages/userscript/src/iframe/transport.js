@@ -1,9 +1,9 @@
-import { VERSION } from '../const.js';
+import { createHandshakePacket, generateInstanceId, HANDSHAKE_STEPS } from '@sremote/shared';
 import { logger } from '../config.js';
-import { generateInstanceId, createHandshakePacket, HANDSHAKE_STEPS } from '@sremote/shared';
+import { VERSION } from '../const.js';
 import { showConnectedIndicator } from '../ui/indicator-badge.js';
+import { getIframeCapabilities, getVideoState } from './controller.js';
 import { IframeStyleEngine } from './style-engine.js';
-import { getVideoState, getIframeCapabilities } from './controller.js';
 
 /**
  * Transport Connection State for Iframe
@@ -11,7 +11,7 @@ import { getVideoState, getIframeCapabilities } from './controller.js';
 export const IFRAME_TRANSPORT_STATE = Object.freeze({ DISCONNECTED: 'DISCONNECTED', CONNECTING: 'CONNECTING', CONNECTED: 'CONNECTED' });
 
 /**
- * Clean & Resilient Iframe Transport Manager (SRemote Handshake v4).
+ * Clean & Resilient Iframe Transport Manager (SRemote Handshake v5).
  * Implements deterministic 3-way handshake:
  * 1. sendSyn(): Generates unique sessionId, sends 'SYN' to window.top.
  * 2. handleSynAck(): Validates (event.source === window.top && sessionId match).
@@ -70,7 +70,7 @@ export function createIframeTransport(options) {
     });
 
     const log = logger.scope('handshake');
-    log.log(`Iframe sending SYN (Handshake v4) ->`, { sessionId: currentSessionId, instanceId: instanceIdGetter() });
+    log.log(`Iframe sending SYN (Handshake v5) ->`, { sessionId: currentSessionId, instanceId: instanceIdGetter() });
 
     try {
       window.top.postMessage(synPacket, '*');

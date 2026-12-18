@@ -1,19 +1,18 @@
-import { logger, descriptors } from '../config.js';
-import { VERSION, NS, ENABLE_DEBUG_API } from '../const.js';
+import { generateInstanceId, getActiveActionScope, isProgrammatic, packet, setNativeMediaProp } from '@sremote/shared';
+import { logger } from '../config.js';
+import { VERSION } from '../const.js';
 import { Storage } from '../core/storage.js';
-import { generateInstanceId, isProgrammatic, getActiveActionScope } from '@sremote/shared';
-import { checkPermission, safeSetProp, normalizeOrigin } from '../core/utils.js';
-import { showConnectedIndicator, hideConnectedIndicator } from '../ui/indicator-badge.js';
-import { IframeStyleEngine } from './style-engine.js';
-import { mockMediaSessionInstance, hookMediaSession } from './media-session.js';
-import { createMediaResolver, findAllMedia } from './media-hunter.js';
-import { setupMediaHooks } from './hooks.js';
-import { getVideoState, getIframeCapabilities, createMediaController } from './controller.js';
-import { createIframeDebugApi } from '../debug/iframe-debug.js';
-import { createRpcRegistry } from './rpc.js';
-import { createIframeTransport } from './transport.js';
-import { createMediaEventEmitter } from './event-emitter.js';
+import { checkPermission, normalizeOrigin } from '../core/utils.js';
+import { hideConnectedIndicator, showConnectedIndicator } from '../ui/indicator-badge.js';
+import { createMediaController, getVideoState } from './controller.js';
 import { createIframeDispatcher } from './dispatcher.js';
+import { createMediaEventEmitter } from './event-emitter.js';
+import { setupMediaHooks } from './hooks.js';
+import { createMediaResolver } from './media-hunter.js';
+import { hookMediaSession, mockMediaSessionInstance } from './media-session.js';
+import { createRpcRegistry } from './rpc.js';
+import { IframeStyleEngine } from './style-engine.js';
+import { createIframeTransport } from './transport.js';
 
 export function initIframeAgent() {
   // ==========================================
@@ -76,7 +75,6 @@ export function initIframeAgent() {
   const mediaWaiters = [];
   const createdMediaPool = new WeakSet();
   let treatAlmostEndAsEnd = false;
-  let originalMediaSrcBeforeDebug = null;
   let observer = null;
   let livenessScheduled = null;
 
@@ -100,12 +98,12 @@ export function initIframeAgent() {
       return;
     }
 
-    const msg = { type: `${NS}${eventOrAction}`, event: eventOrAction, source: 'iframe', instanceId, location: location.href, origin: location.origin, ...payload };
-    logger.debug(`%c[SRemote:signal] Iframe emit -> ${eventOrAction} (source: iframe)`, 'color: #10b981;', msg);
+    const envelope = packet.event(eventOrAction, { location: location.href, origin: location.origin, ...payload }, { source: 'iframe', instanceId });
+    logger.debug(`%c[SRemote:signal] Iframe emit -> ${eventOrAction} (source: iframe)`, 'color: #10b981;', envelope);
 
     if (mediaPort) {
       try {
-        mediaPort.postMessage(msg);
+        mediaPort.postMessage(envelope);
       } catch {}
     }
   }
@@ -181,12 +179,6 @@ export function initIframeAgent() {
     set treatAlmostEndAsEnd(v) {
       treatAlmostEndAsEnd = v;
     },
-    get originalMediaSrc() {
-      return originalMediaSrcBeforeDebug;
-    },
-    set originalMediaSrc(src) {
-      originalMediaSrcBeforeDebug = src;
-    },
     closeMediaPort,
     emitToParent,
     notifyState,
@@ -235,8 +227,8 @@ export function initIframeAgent() {
   function trackMediaElement(el) {
     if (!el) return;
     createdMediaPool.add(el);
-    if (configuredVolume !== null) safeSetProp(el, descriptors.volume, 'volume', configuredVolume);
-    if (configuredMuted !== null) safeSetProp(el, descriptors.muted, 'muted', configuredMuted);
+    if (configuredVolume !== null) setNativeMediaProp(el, 'volume', configuredVolume);
+    if (configuredMuted !== null) setNativeMediaProp(el, 'muted', configuredMuted);
     bindVideoEvents(el);
     if (!resolver.getActiveMedia()) {
       resolver.resolveActiveMedia();
@@ -325,27 +317,6 @@ export function initIframeAgent() {
 
     try {
       window.addEventListener('pagehide', handleTeardown, { capture: true });
-    } catch {}
-  }
-
-  if (ENABLE_DEBUG_API) {
-    const iframeDebugApi = createIframeDebugApi({
-      activeMediaGetter: resolver.getActiveMedia,
-      resolveActiveMedia: resolver.resolveActiveMedia,
-      findAllMedia,
-      getVideoState: () => getVideoState(null, resolver.getActiveMedia(), resolver.resolveActiveMedia),
-      getIframeCapabilities: () => getIframeCapabilities(null, resolver.getActiveMedia(), resolver.resolveActiveMedia),
-      mockMediaSessionInstance,
-      originalMediaSrcBeforeDebugGetter: () => originalMediaSrcBeforeDebug,
-      originalMediaSrcBeforeDebugSetter: src => {
-        originalMediaSrcBeforeDebug = src;
-      },
-    });
-
-    try {
-      if (typeof globalThis !== 'undefined') {
-        globalThis[Symbol.for('__sremote_iframe_debug__')] = iframeDebugApi;
-      }
     } catch {}
   }
 

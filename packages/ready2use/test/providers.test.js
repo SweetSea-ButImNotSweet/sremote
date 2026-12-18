@@ -1,6 +1,5 @@
-import * as ready2use from '../src/index.js';
-import { BaseProvider } from '../src/core/base-provider.js';
 import { createRemoteProxy } from '../src/core/remote-proxy.js';
+import * as ready2use from '../src/index.js';
 
 let passed = 0;
 let failed = 0;
@@ -41,9 +40,15 @@ const testAdapter = {
   getCurrentTime() {
     return currentOffset;
   },
+  getQualities() {
+    return ['1080p', '720p'];
+  },
+  getSubtitles() {
+    return [{ id: 'vi', label: 'Vietnamese' }];
+  },
   capabilities: { play: true, pause: true, volume: true, seek: true },
 };
-const remote = createRemoteProxy(testAdapter, null, 'audit-id');
+const remote = createRemoteProxy(testAdapter, 'audit-id');
 assert(remote.instanceId === 'audit-id', 'Remote instanceId matches');
 assert(remote.capabilities.play === true, 'Remote capabilities proxy matches');
 
@@ -53,6 +58,26 @@ assert(played === true, 'Fluent chained play() executed');
 assert(currentOffset === 15, 'Fluent chained seek(15) executed');
 assert(currentVolume === 0.6, 'Fluent chained volume(0.6) executed');
 assert(paused === true, 'Fluent chained pause() executed');
+
+// Test getQualities/getSubtitles fluent chaining + tap(state, lastResult)
+const directQualities = await remote.getQualities();
+assert(Array.isArray(directQualities) && directQualities[0] === '1080p', 'Direct awaited getQualities() returns qualities');
+let chainedQualities = null;
+let chainedSubs = null;
+paused = false;
+await remote
+  .getQualities()
+  .tap((_s, q) => {
+    chainedQualities = q;
+  })
+  .getSubtitles()
+  .tap((_s, s) => {
+    chainedSubs = s;
+  })
+  .pause();
+assert(Array.isArray(chainedQualities) && chainedQualities.length === 2, 'tap() receives getQualities() result mid-chain');
+assert(Array.isArray(chainedSubs) && chainedSubs[0]?.id === 'vi', 'tap() receives getSubtitles() result mid-chain');
+assert(paused === true, 'Chain continues after getQualities().tap().getSubtitles().tap()');
 
 // Test Clean Fluent Chaining with .tap() and synchronous .state
 let tappedState = null;
@@ -79,7 +104,7 @@ const failingAdapter = {
   },
   capabilities: { play: true, seek: true },
 };
-const errorRemote = createRemoteProxy(failingAdapter, null, 'err-id');
+const errorRemote = createRemoteProxy(failingAdapter, 'err-id');
 await errorRemote.seek(10).catch().play();
 assert(recoveredPlay === true, '.catch() swallowed error and recovered pipeline to play()');
 
@@ -94,31 +119,38 @@ const lenientAdapter = {
   },
   capabilities: { volume: true, seek: true },
 };
-const lenientRemote = createRemoteProxy(lenientAdapter, null, 'lenient-id');
+const lenientRemote = createRemoteProxy(lenientAdapter, 'lenient-id');
 await lenientRemote.lenient().seek(10).volume(0.5);
 assert(lenientVolumeExecuted === true, '.lenient() skipped failing seek and executed volume(0.5)');
 
-// Test client delegation if client.select is provided
-let clientSelectedTarget = null;
-let clientActionCalled = false;
-const mockClient = {
-  select(target) {
-    clientSelectedTarget = target;
-    return {
-      play() {
-        clientActionCalled = true;
-        return this;
-      },
-      then(cb) {
-        return Promise.resolve(cb ? cb() : undefined);
-      },
-    };
+let lenientOptVolumeExecuted = false;
+const lenientOptRemote = createRemoteProxy(
+  {
+    ...lenientAdapter,
+    setVolume() {
+      lenientOptVolumeExecuted = true;
+    },
   },
+  'lenient-id-opt',
+  null,
+  { lenient: true },
+);
+await lenientOptRemote.seek(10).volume(0.5);
+assert(lenientOptVolumeExecuted === true, 'createRemoteProxy(..., { lenient: true }) starts in lenient mode');
+
+// Test standalone FluentRemoteProxy wrapping adapter directly (never delegates to SDK client)
+let directAdapterPlayed = false;
+const directAdapter = {
+  play() {
+    directAdapterPlayed = true;
+  },
+  capabilities: { play: true },
 };
-const delegatedRemote = createRemoteProxy(testAdapter, mockClient, 'delegated-id');
-await delegatedRemote.play();
-assert(clientSelectedTarget === 'delegated-id', 'Delegated client.select(instanceId) called');
-assert(clientActionCalled === true, 'Delegated fluent action executed');
+const directRemote = createRemoteProxy(directAdapter, 'direct-id');
+await directRemote.play();
+assert(directRemote.instanceId === 'direct-id', 'FluentRemoteProxy exposes instanceId');
+assert(directRemote.adapter === directAdapter, 'FluentRemoteProxy exposes underlying adapter');
+assert(directAdapterPlayed === true, 'FluentRemoteProxy wraps adapter directly without SDK delegation');
 
 console.log(`  ✓ Remote Proxy & Fluent Chaining verified\n`);
 
@@ -157,29 +189,55 @@ for (const key of providerKeys) {
     continue;
   }
 
-  // Check helper object surface: { create, mount, provider }
-  assert(typeof item.create === 'function', `[${key}] has create() function`);
-  assert(typeof item.mount === 'function', `[${key}] has mount() function`);
-  assert(Boolean(item.provider), `[${key}] has underlying provider instance`);
+  assert(typeof item === 'object', `[${key}] is a plain object descriptor`);
+  assert(typeof item.name === 'string' && item.name.length > 0, `[${key}] has a valid name ('${item?.name}')`);
+  assert(typeof item.setup === 'function', `[${key}] implements setup(options, ctx)`);
+  assert(ready2use.hasProvider(item.name), `[${key}] is registered in provider-registry under '${item.name}'`);
+}
 
-  const p = item.provider;
-  if (p) {
-    // Check inheritance from BaseProvider
-    assert(p instanceof BaseProvider, `[${key}] provider inherits from BaseProvider`);
-    assert(typeof p.name === 'string' && p.name.length > 0, `[${key}] provider has a valid name ('${p?.name}')`);
-    assert(typeof p.loadSdk === 'function', `[${key}] provider has loadSdk() method`);
-    assert(typeof p.initPlayer === 'function', `[${key}] provider implements initPlayer()`);
-    assert(typeof p.createAdapter === 'function', `[${key}] provider implements createAdapter()`);
-    assert(typeof p.getCapabilities === 'function', `[${key}] provider has getCapabilities()`);
+console.log('\n3. Auditing SDK-less & Custom Plain Object Providers:');
 
-    // Verify default capabilities do not throw
-    try {
-      const caps = p.getCapabilities();
-      assert(typeof caps === 'object' && caps !== null, `[${key}] getCapabilities() returns an object`);
-    } catch (err) {
-      assert(false, `[${key}] getCapabilities() threw an error: ${err.message}`);
-    }
-  }
+// Custom plain object provider with adapter: null (no JS SDK)
+{
+  let registered = false;
+  const mockSdk = {
+    adapters: {
+      register() {
+        registered = true;
+      },
+      unregister() {},
+    },
+    emit() {},
+  };
+  const sdklessProvider = {
+    name: 'custom-sdkless',
+    async setup(_opts, { instanceId }) {
+      const attrs = new Map();
+      const el = {
+        tagName: 'IFRAME',
+        id: instanceId,
+        setAttribute(k, v) {
+          attrs.set(k, v);
+        },
+        getAttribute(k) {
+          return attrs.get(k);
+        },
+        hasAttribute(k) {
+          return attrs.has(k);
+        },
+      };
+      return { element: el, iframe: el, adapter: null };
+    },
+  };
+  ready2use.registerProvider(sdklessProvider);
+  assert(ready2use.hasProvider('custom-sdkless'), 'registerProvider(descriptor) registers by descriptor.name');
+
+  const res = await ready2use.create(sdklessProvider, { sremote: mockSdk, instanceId: 'sdkless-1' });
+  assert(res.name === 'custom-sdkless', 'create() returns descriptor name');
+  assert(res.adapter === null, 'SDK-less provider returns adapter: null');
+  assert(res.capabilities.hasAdapter === false, 'SDK-less provider sets capabilities.hasAdapter = false');
+  assert(registered === false, 'SDK-less provider skips sremoteClient.adapters.register()');
+  assert(typeof res.remote?.play === 'function', 'SDK-less provider still returns remote proxy');
 }
 
 console.log(`\n=== Summary ===`);

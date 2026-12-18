@@ -1,50 +1,28 @@
-import { BaseProvider } from '../core/base-provider.js';
-import { createTempNode, applyElementAttributes } from '../core/dom-utils.js';
+import { applyElementAttributes, createHiddenMountTarget } from '../core/dom-utils.js';
 import { loadDailymotionSdk } from '../utils/sdk-loader.js';
 
-/**
- * Provider for Dailymotion Player SDK
- */
-export class DailymotionProvider extends BaseProvider {
-  constructor() {
-    super('dailymotion');
-  }
-
-  async loadSdk() {
-    return loadDailymotionSdk();
-  }
-
-  async initPlayer(options, instanceId) {
-    const dailymotion = await this.loadSdk();
+export const dailymotion = {
+  name: 'dailymotion',
+  async setup(options, { instanceId }) {
+    const dailymotionSdk = await loadDailymotionSdk();
     const width = options.width || '100%';
     const height = options.height || '100%';
-    const video = options.video || options.videoId || 'x7tgad0';
-
-    let targetNode = null;
-    let cleanupTemp = () => {};
-
-    if (options.container) {
-      targetNode = document.createElement('div');
-      targetNode.id = `sremote-dailymotion-${instanceId}`;
-      applyElementAttributes(targetNode, width, height, instanceId);
-      options.container.appendChild(targetNode);
-    } else {
-      const temp = createTempNode(instanceId, width, height);
-      targetNode = temp.tempNode;
-      cleanupTemp = temp.cleanup;
+    const video = options.video || options.videoId;
+    if (!video) {
+      throw new Error('[sremote:dailymotion] Missing required source option (video or videoId).');
     }
+
+    const { targetNode, cleanup: cleanupTemp } = createHiddenMountTarget(options, instanceId, 'dailymotion', width, height);
 
     const playerOptions = { video, params: { autoplay: options.autoplay ?? false, mute: options.mute ?? options.muted ?? false, ...options.params }, ...options.playerOptions };
 
-    // Dailymotion createPlayer expects container ID string (e.g. "sremote-dailymotion-xxx") or target selector
     const targetId = targetNode.id || `sremote-dailymotion-${instanceId}`;
     targetNode.id = targetId;
 
-    const player = await dailymotion.createPlayer(targetId, playerOptions);
+    const player = await dailymotionSdk.createPlayer(targetId, playerOptions);
 
     const iframe = (targetNode && typeof targetNode.querySelector === 'function' ? targetNode.querySelector('iframe') : null) || document.querySelector(`#${targetId} iframe`);
-
-    const finalElement = options.container ? iframe || targetNode : iframe || targetNode;
+    const finalElement = iframe || targetNode;
 
     if (iframe) {
       applyElementAttributes(iframe, width, height, instanceId);
@@ -53,23 +31,16 @@ export class DailymotionProvider extends BaseProvider {
       applyElementAttributes(targetNode, width, height, instanceId);
     }
 
-    return {
-      player,
-      element: targetNode || finalElement,
-      iframe: iframe || (targetNode?.tagName === 'IFRAME' ? targetNode : null),
-      destroy: () => {
-        try {
-          if (player && typeof player.destroy === 'function') {
-            player.destroy();
-          }
-        } catch {}
-        cleanupTemp();
-      },
+    const destroy = () => {
+      try {
+        if (player && typeof player.destroy === 'function') {
+          player.destroy();
+        }
+      } catch {}
+      cleanupTemp();
     };
-  }
 
-  createAdapter(player) {
-    const dailymotion = typeof window !== 'undefined' ? window.dailymotion : null;
+    const dailymotionGlobal = dailymotionSdk || (typeof window !== 'undefined' ? window.dailymotion : null);
     let isPaused = true;
     let duration = 0;
     let currentTime = 0;
@@ -90,18 +61,10 @@ export class DailymotionProvider extends BaseProvider {
           player.seek(0);
         }
       },
-      seek(offset) {
-        const target = Math.max(0, currentTime + Number(offset));
-        adapter.emit?.('seeking', { state: { paused: isPaused, currentTime: target, duration } });
-        player?.seek?.(target);
-      },
-      seekTo(seconds) {
+      setCurrentTime(seconds) {
         const target = Number(seconds);
         adapter.emit?.('seeking', { state: { paused: isPaused, currentTime: target, duration } });
         player?.seek?.(target);
-      },
-      setCurrentTime(seconds) {
-        this.seekTo(seconds);
       },
       getCurrentTime() {
         return currentTime;
@@ -155,83 +118,83 @@ export class DailymotionProvider extends BaseProvider {
         return [];
       },
       load(video) {
-        player?.load?.(video);
+        if (!player) return;
+        if (typeof player.loadContent === 'function') {
+          const payload = typeof video === 'string' ? { video } : video;
+          player.loadContent(payload);
+        } else {
+          player.load?.(video);
+        }
       },
       getState() {
         return { paused: isPaused, currentTime, duration, volume, muted: isMuted };
       },
+      destroy() {
+        if (player && typeof player.off === 'function') {
+          for (const [ev, fn] of boundHandlers) {
+            try {
+              player.off(ev, fn);
+            } catch {}
+          }
+        }
+        boundHandlers.length = 0;
+      },
+    };
+
+    const boundHandlers = [];
+    const bindEvent = (eventName, handler) => {
+      if (eventName && player && typeof player.on === 'function') {
+        player.on(eventName, handler);
+        boundHandlers.push([eventName, handler]);
+      }
     };
 
     if (player && typeof player.on === 'function') {
-      const events = dailymotion?.events || {};
+      const events = dailymotionGlobal?.events || {};
 
-      if (events.PLAYER_PLAY) {
-        player.on(events.PLAYER_PLAY, () => {
-          isPaused = false;
-          adapter.emit?.('play', { state: { paused: false, currentTime, duration } });
-        });
-      }
+      bindEvent(events.PLAYER_PLAY, () => {
+        isPaused = false;
+        adapter.emit?.('play', { state: { paused: false, currentTime, duration } });
+      });
 
-      if (events.PLAYER_PAUSE) {
-        player.on(events.PLAYER_PAUSE, () => {
-          isPaused = true;
-          adapter.emit?.('pause', { state: { paused: true, currentTime, duration } });
-        });
-      }
+      bindEvent(events.PLAYER_PAUSE, () => {
+        isPaused = true;
+        adapter.emit?.('pause', { state: { paused: true, currentTime, duration } });
+      });
 
-      if (events.PLAYER_TIMEUPDATE) {
-        player.on(events.PLAYER_TIMEUPDATE, state => {
-          currentTime = state?.videoTime ?? state?.time ?? currentTime;
-          duration = state?.videoDuration ?? state?.duration ?? duration;
-          adapter.emit?.('timeupdate', { state: { paused: isPaused, currentTime, duration } });
-        });
-      }
+      bindEvent(events.PLAYER_TIMEUPDATE, state => {
+        currentTime = state?.videoTime ?? state?.time ?? currentTime;
+        duration = state?.videoDuration ?? state?.duration ?? duration;
+        adapter.emit?.('timeupdate', { state: { paused: isPaused, currentTime, duration } });
+      });
 
-      if (events.PLAYER_SEEKING) {
-        player.on(events.PLAYER_SEEKING, state => {
-          currentTime = state?.videoTime ?? state?.time ?? currentTime;
-          adapter.emit?.('seeking', { state: { paused: isPaused, currentTime, duration } });
-        });
-      }
+      bindEvent(events.PLAYER_SEEKING, state => {
+        currentTime = state?.videoTime ?? state?.time ?? currentTime;
+        adapter.emit?.('seeking', { state: { paused: isPaused, currentTime, duration } });
+      });
 
-      if (events.PLAYER_SEEKED) {
-        player.on(events.PLAYER_SEEKED, state => {
-          currentTime = state?.videoTime ?? state?.time ?? currentTime;
-          adapter.emit?.('seeked', { state: { paused: isPaused, currentTime, duration } });
-          adapter.emit?.('timeupdate', { state: { paused: isPaused, currentTime, duration } });
-        });
-      }
+      bindEvent(events.PLAYER_SEEKED, state => {
+        currentTime = state?.videoTime ?? state?.time ?? currentTime;
+        adapter.emit?.('seeked', { state: { paused: isPaused, currentTime, duration } });
+        adapter.emit?.('timeupdate', { state: { paused: isPaused, currentTime, duration } });
+      });
 
-      if (events.PLAYER_BUFFERING) {
-        player.on(events.PLAYER_BUFFERING, () => {
-          adapter.emit?.('buffering', { state: { paused: isPaused, currentTime, duration } });
-        });
-      }
+      bindEvent(events.PLAYER_BUFFERING, () => {
+        adapter.emit?.('buffering', { state: { paused: isPaused, currentTime, duration } });
+      });
 
-      if (events.PLAYER_END) {
-        player.on(events.PLAYER_END, () => {
-          isPaused = true;
-          adapter.emit?.('ended', { state: { paused: true, ended: true, currentTime: duration, duration } });
-        });
-      }
+      bindEvent(events.PLAYER_END, () => {
+        isPaused = true;
+        adapter.emit?.('ended', { state: { paused: true, ended: true, currentTime: duration, duration } });
+      });
 
-      if (events.PLAYER_VOLUMECHANGE) {
-        player.on(events.PLAYER_VOLUMECHANGE, state => {
-          if (state?.volume !== undefined) volume = state.volume;
-          if (state?.muted !== undefined) isMuted = state.muted;
-          adapter.emit?.('volumechange', { state: { volume, muted: isMuted } });
-        });
-      }
+      bindEvent(events.PLAYER_VOLUMECHANGE, state => {
+        if (state?.volume !== undefined) volume = state.volume;
+        if (state?.muted !== undefined) isMuted = state.muted;
+        adapter.emit?.('volumechange', { state: { volume, muted: isMuted } });
+      });
     }
 
-    return adapter;
-  }
-}
-
-export const dailymotionProvider = new DailymotionProvider();
-
-export const dailymotion = {
-  create: options => dailymotionProvider.create(options),
-  mount: (container, options) => dailymotionProvider.mount(container, options),
-  provider: dailymotionProvider,
+    return { player, element: targetNode || finalElement, iframe: iframe || (targetNode?.tagName === 'IFRAME' ? targetNode : null), adapter, destroy };
+  },
 };

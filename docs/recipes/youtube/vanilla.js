@@ -6,7 +6,7 @@ function onYouTubeIframeAPIReady() {
     events: {
       onReady: event => {
         // [cmt_register_adapter]
-        const adapterId = window.sremote.adapters.set(
+        const adapterId = window.sremote.adapters.register(
           {
             play() {
               ytPlayer.playVideo();

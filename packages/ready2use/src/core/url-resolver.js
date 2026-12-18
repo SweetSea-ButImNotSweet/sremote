@@ -20,7 +20,7 @@ function parseTimeParam(val) {
  * Platform matchers table.
  * Each entry specifies a matcher regex and an options parser function.
  */
-export const URL_RESOLVER_RULES = [
+const URL_RESOLVER_RULES = [
   // 1. YouTube
   {
     provider: 'youtube',
@@ -52,7 +52,7 @@ export const URL_RESOLVER_RULES = [
       let bvid = null;
       let aid = null;
       const bvMatch = url.match(/BV[a-zA-Z0-9]+/i);
-      const avMatch = url.match(/av(\d+)/i);
+      const avMatch = url.match(/\/video\/(?:av)?(\d+)/i) || url.match(/\bav(\d+)/i) || url.match(/[?&]aid=(\d+)/i);
       if (bvMatch) bvid = bvMatch[0];
       else if (avMatch) aid = avMatch[1];
       const p = u.searchParams.get('p');

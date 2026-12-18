@@ -1,5 +1,4 @@
-import { BaseProvider } from '../core/base-provider.js';
-import { applyElementAttributes, waitForIframeLoad } from '../core/dom-utils.js';
+import { createSimpleIframe } from '../core/dom-utils.js';
 
 /**
  * Builds Bandcamp embedded player iframe URL.
@@ -21,51 +20,25 @@ function buildBandcampEmbedUrl(options = {}) {
   if (trackId) {
     return `https://bandcamp.com/EmbeddedPlayer/track=${trackId}/size=${size}/bgcol=${bgcol}/linkcol=${linkcol}/artwork=${artwork}/transparent=true/`;
   }
-  return `https://bandcamp.com/EmbeddedPlayer/album=2747195448/size=${size}/bgcol=${bgcol}/linkcol=${linkcol}/artwork=${artwork}/transparent=true/`;
+  throw new Error('[sremote:bandcamp] Missing required source option (albumId/album or trackId/track).');
 }
-
-/**
- * Provider for Bandcamp Music Player Widget
- */
-export class BandcampProvider extends BaseProvider {
-  constructor() {
-    super('bandcamp');
-  }
-
-  async initPlayer(options, instanceId) {
-    const width = options.width || '100%';
-    const height = options.height || (options.size === 'small' ? '42px' : '120px');
-
-    const iframe = document.createElement('iframe');
-    iframe.id = `sremote-bandcamp-${instanceId}`;
-    iframe.allow = 'autoplay';
-    iframe.style.border = '0';
-    iframe.src = buildBandcampEmbedUrl(options);
-
-    applyElementAttributes(iframe, width, height, instanceId);
-
-    await waitForIframeLoad(iframe, options.timeout || 4000);
-
-    return { player: { iframe }, element: iframe, iframe, destroy: () => {} };
-  }
-
-  createAdapter(playerInfo, context) {
-    const iframe = context?.iframe || playerInfo?.iframe;
-
-    return {
-      load(options) {
-        if (iframe) {
-          iframe.src = buildBandcampEmbedUrl(options);
-        }
-      },
-    };
-  }
-}
-
-export const bandcampProvider = new BandcampProvider();
 
 export const bandcamp = {
-  create: options => bandcampProvider.create(options),
-  mount: (container, options) => bandcampProvider.mount(container, options),
-  provider: bandcampProvider,
+  name: 'bandcamp',
+  async setup(options, { instanceId }) {
+    const iframe = await createSimpleIframe('bandcamp', options, instanceId, {
+      src: buildBandcampEmbedUrl(options),
+      height: options.size === 'small' ? '42px' : '120px',
+      allow: 'autoplay',
+      allowFullscreen: false,
+      border: '0',
+    });
+    return {
+      element: iframe,
+      adapter: null,
+      load(source) {
+        iframe.src = buildBandcampEmbedUrl(source);
+      },
+    };
+  },
 };

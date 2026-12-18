@@ -1,8 +1,8 @@
-import { MEDIA_EVENTS, TIMEUPDATE_THROTTLE_MS, PROGRESS_THROTTLE_MS, ALMOST_END_THRESHOLD_SEC, ALMOST_END_MIN_DURATION_SEC, ALMOST_END_RESET_THRESHOLD_SEC } from './constants.js';
-import { captureMediaSnapshot, setMediaDiagnostics } from './snapshot.js';
-import { buildEventPayload } from './payload.js';
-import { isProgrammatic, getActiveActionScope } from './origin-detector.js';
+import { ALMOST_END_MIN_DURATION_SEC, ALMOST_END_RESET_THRESHOLD_SEC, ALMOST_END_THRESHOLD_SEC, MEDIA_EVENTS, PROGRESS_THROTTLE_MS, TIMEUPDATE_THROTTLE_MS } from './constants.js';
 import { normalizeIngressEvent } from './normalizer.js';
+import { getActiveActionScope, isProgrammatic } from './origin-detector.js';
+import { buildEventPayload } from './payload.js';
+import { captureMediaSnapshot, setMediaDiagnostics } from './snapshot.js';
 
 /**
  * Attaches standardized event listeners to an HTMLMediaElement with smart end/almostend handling and throttled progress/timeupdate.

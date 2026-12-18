@@ -1,38 +1,21 @@
-import { BaseProvider } from '../core/base-provider.js';
-import { applyElementAttributes, createTempNode } from '../core/dom-utils.js';
+import { applyElementAttributes, createTempNode, pollForElement } from '../core/dom-utils.js';
 import { loadInstagramSdk } from '../utils/sdk-loader.js';
 
-/**
- * Normalizes Instagram URL (post, reel, tv).
- * @param {string} input
- * @returns {string}
- */
 function normalizeInstagramUrl(input) {
-  if (!input) return 'https://www.instagram.com/p/CUb-r01P9zx/';
+  if (!input) {
+    throw new Error('[sremote:instagram] Missing required source option (postUrl, url, id, or videoId).');
+  }
   const str = String(input).trim();
   if (str.startsWith('http://') || str.startsWith('https://')) {
     return str;
   }
-  // If shortcode provided
   return `https://www.instagram.com/p/${str}/`;
 }
 
-/**
- * Provider for Instagram Post / Reel Embed.
- * Note: Instagram Embed does not offer a two-way JavaScript media playback controller API.
- * The adapter provides lifecycle helpers and container state.
- */
-export class InstagramProvider extends BaseProvider {
-  constructor() {
-    super('instagram');
-  }
-
-  async loadSdk() {
-    return loadInstagramSdk();
-  }
-
-  async initPlayer(options, instanceId) {
-    const instgrm = await this.loadSdk();
+export const instagram = {
+  name: 'instagram',
+  async setup(options, { instanceId }) {
+    const instgrm = await loadInstagramSdk();
     const width = options.width || '540px';
     const height = options.height || 'auto';
     const postUrl = normalizeInstagramUrl(options.postUrl || options.url || options.id || options.videoId);
@@ -66,67 +49,28 @@ export class InstagramProvider extends BaseProvider {
 
     tempNode.appendChild(blockquote);
 
-    return new Promise(resolve => {
-      let resolved = false;
-      let timer = null;
+    if (instgrm?.Embeds && typeof instgrm.Embeds.process === 'function') {
+      try {
+        instgrm.Embeds.process(tempNode);
+      } catch {}
+    }
 
-      const finishInit = () => {
-        if (resolved) return;
-        resolved = true;
-        if (timer) clearTimeout(timer);
+    const iframe = await pollForElement(tempNode, 'iframe', options.timeout || 4000);
+    const element = tempNode;
 
-        const iframe = tempNode.querySelector('iframe');
-        const element = tempNode;
+    if (element?.parentNode === hiddenWrapper) {
+      hiddenWrapper.removeChild(element);
+    }
+    cleanup();
 
-        if (element?.parentNode === hiddenWrapper) {
-          hiddenWrapper.removeChild(element);
-        }
-        cleanup();
+    applyElementAttributes(element, width, height, instanceId);
 
-        applyElementAttributes(element, width, height, instanceId);
-
-        resolve({
-          player: { postUrl, element, iframe },
-          element,
-          iframe: iframe || (element?.tagName === 'IFRAME' ? element : null),
-          destroy: () => {
-            cleanup();
-          },
-        });
-      };
-
-      if (instgrm?.Embeds && typeof instgrm.Embeds.process === 'function') {
-        try {
-          instgrm.Embeds.process(tempNode);
-        } catch {}
-      }
-
-      // Check for rendered iframe periodically or timeout
-      const pollInterval = setInterval(() => {
-        if (tempNode.querySelector('iframe')) {
-          clearInterval(pollInterval);
-          finishInit();
-        }
-      }, 100);
-
-      timer = setTimeout(() => {
-        clearInterval(pollInterval);
-        finishInit();
-      }, options.timeout || 4000);
-    });
-  }
-
-  createAdapter(_playerInfo, _context) {
-    // Instagram embeds do not support direct 2-way playback controller API.
-    // Returning null prevents SRemote from registering a non-functional media adapter.
-    return null;
-  }
-}
-
-export const instagramProvider = new InstagramProvider();
-
-export const instagram = {
-  create: options => instagramProvider.create(options),
-  mount: (container, options) => instagramProvider.mount(container, options),
-  provider: instagramProvider,
+    return {
+      player: { postUrl, element, iframe },
+      element,
+      iframe: iframe || (element?.tagName === 'IFRAME' ? element : null),
+      adapter: null,
+      destroy: () => cleanup(),
+    };
+  },
 };

@@ -42,7 +42,7 @@ vimeoPlayer.ready().then(async () => {
     },
   };
 
-  const adapterId = window.sremote.adapters.set(adapter, 'vimeo_player');
+  const adapterId = window.sremote.adapters.register(adapter, 'vimeo_player');
 
   // [cmt_vimeo_sync]
   vimeoPlayer.on('play', () => {

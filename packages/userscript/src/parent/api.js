@@ -1,23 +1,13 @@
-import { VERSION, NS, ENABLE_DEBUG_API } from '../const.js';
 import { logger, pageWindow } from '../config.js';
-import { createParentDebugApi } from '../debug/parent-debug.js';
-import { buildSRemoteApi } from '@sremote/shared';
+import { NS, VERSION } from '../const.js';
 import { createInstancesHandlers } from './handlers/instances.js';
-import { createRpcHandlers } from './handlers/rpc.js';
-import { createCssHandlers } from './handlers/css.js';
 import { createLifecycleHandlers } from './handlers/lifecycle.js';
+import { createRpcHandlers } from './handlers/rpc.js';
 
 export function createExportedApi({ instanceManager, dispatchCommand, validateDomainAccess, topMediaTracker = null, transportManager = null, onHelloInitiated = null }) {
-  const { instances, assignedIframeIdMap, iframeToAssignedIdMap } = instanceManager;
-
-  // 1. Initialize Domain Handlers
   const instancesHandlers = createInstancesHandlers({ instanceManager, transportManager, validateDomainAccess, logger });
-
-  const rpcHandlers = createRpcHandlers({ instanceManager, validateDomainAccess, getIframeElement: instancesHandlers.getIframeElement, logger, NS });
-
-  const cssHandlers = createCssHandlers({ rpcCall: rpcHandlers.rpcCall });
-
-  const lifecycleHandlers = createLifecycleHandlers({ instanceManager, validateDomainAccess, dispatchCommand, topMediaTracker, transportManager, logger, NS });
+  const rpcHandlers = createRpcHandlers({ instanceManager, validateDomainAccess, getIframeElement: instancesHandlers.getIframeElement, logger });
+  const lifecycleHandlers = createLifecycleHandlers({ instanceManager, validateDomainAccess, topMediaTracker, transportManager, logger, NS });
 
   const helloWithInitiateTracking = (...args) => {
     try {
@@ -26,57 +16,82 @@ export function createExportedApi({ instanceManager, dispatchCommand, validateDo
     return lifecycleHandlers.broadcastHello(...args);
   };
 
-  // 2. Build Unified API Object via buildSRemoteApi
-  let exportedApi;
+  const request = (scope, action, payload = null, ctx = {}) => {
+    const targetId = ctx?.targetId ?? null;
+    const passkey = ctx?.passkey ?? null;
 
-  const debugApi = ENABLE_DEBUG_API
-    ? createParentDebugApi({
-        instances,
-        currentActiveInstanceIdGetter: () => instanceManager.currentActiveInstanceId,
-        assignedIframeIdMap,
-        iframeToAssignedIdMap,
-        dispatchCommand,
-        get exportedApi() {
-          return exportedApi;
-        },
-      })
-    : null;
+    if (scope === 'instances') {
+      switch (action) {
+        case 'list':
+        case 'query':
+          return instancesHandlers.listInstances(passkey);
+        case 'getByTag':
+          return instancesHandlers.getByTag(payload, passkey);
+        case 'note':
+          return instancesHandlers.annotateInstances(payload, passkey);
+        case 'tag':
+          return instancesHandlers.tagInstance(targetId, payload, passkey);
+        case 'untag':
+          return instancesHandlers.untagInstance(payload, targetId, passkey);
+        case 'getIframe':
+          return instancesHandlers.getIframeElement(targetId, passkey);
+        case 'remove':
+          return instancesHandlers.removeInstance(targetId, passkey);
+        case 'status':
+          return instancesHandlers.getStatus(targetId, passkey);
+        case 'capabilities':
+          return instancesHandlers.getCapabilities(targetId, passkey);
+        default:
+          return null;
+      }
+    }
 
-  exportedApi = buildSRemoteApi({
-    dispatchCommand,
-    handlers: { ...instancesHandlers, ...rpcHandlers, ...cssHandlers, onRpcMessage: (handler, key) => exportedApi.on('iframe:message', handler, key) },
-    eventsManager: { on: lifecycleHandlers.onEvent, off: lifecycleHandlers.offEvent },
-    lifecycleHandlers: { hello: helloWithInitiateTracking, lock: lifecycleHandlers.lockSession, bindMetadata: lifecycleHandlers.bindMetadata },
-    debugApi,
-    customExtensions: {
-      isSremoteNative: true,
-      [Symbol.for('__sremote_native_driver__')]: true,
-      [Symbol.for('__sremote_native__')]: true,
-      [Symbol.for('__sremote_driver__')]: true,
-      get logLevel() {
-        return logger.level;
-      },
-      destroy() {
-        if (transportManager && typeof transportManager.destroy === 'function') {
-          transportManager.destroy();
-        }
-        if (topMediaTracker && typeof topMediaTracker.destroy === 'function') {
-          topMediaTracker.destroy();
-        }
-      },
+    if (scope === 'lifecycle') {
+      switch (action) {
+        case 'hello':
+          return helloWithInitiateTracking(payload, passkey);
+        case 'lock':
+          return lifecycleHandlers.lockSession(passkey);
+        default:
+          return false;
+      }
+    }
+
+    if (scope === 'window' && action === 'postMessage') {
+      return rpcHandlers.postWindowMessage(payload?.message, payload?.targetOrigin ?? '*', targetId, payload?.from ?? 'parent', passkey);
+    }
+
+    return null;
+  };
+
+  const nativeDriver = Object.freeze({
+    execute: (action, payload, ctx = {}) => dispatchCommand(action, payload, ctx?.targetId ?? null, ctx?.passkey ?? null, ctx?.cmdId ?? null),
+    request,
+    on: lifecycleHandlers.onEvent,
+    off: lifecycleHandlers.offEvent,
+    isSremoteNative: true,
+    [Symbol.for('__sremote_native_driver__')]: true,
+    get logLevel() {
+      return logger.level;
+    },
+    destroy() {
+      if (transportManager && typeof transportManager.destroy === 'function') {
+        transportManager.destroy();
+      }
+      if (topMediaTracker && typeof topMediaTracker.destroy === 'function') {
+        topMediaTracker.destroy();
+      }
     },
   });
 
-  // Register Native Driver to internal Symbols for 100% collision-free SDK discovery
+  // Register Native Driver to internal Symbol for collision-free SDK discovery (no window.SRemote exposure)
   const targetWin = typeof unsafeWindow !== 'undefined' ? unsafeWindow : pageWindow;
   try {
     if (targetWin) {
-      targetWin[Symbol.for('__sremote_native_driver__')] = exportedApi;
-      targetWin[Symbol.for('__sremote_internal_bridge__')] = exportedApi;
+      targetWin[Symbol.for('__sremote_native_driver__')] = nativeDriver;
     }
     if (typeof globalThis !== 'undefined' && globalThis !== targetWin) {
-      globalThis[Symbol.for('__sremote_native_driver__')] = exportedApi;
-      globalThis[Symbol.for('__sremote_internal_bridge__')] = exportedApi;
+      globalThis[Symbol.for('__sremote_native_driver__')] = nativeDriver;
     }
   } catch {}
 
@@ -84,7 +99,7 @@ export function createExportedApi({ instanceManager, dispatchCommand, validateDo
   const dispatchReady = () => {
     try {
       if (typeof targetWin?.dispatchEvent === 'function') {
-        const driverDetail = { version: VERSION, isSremoteNative: true, driver: exportedApi, api: exportedApi };
+        const driverDetail = { version: VERSION, isSremoteNative: true };
         const driverReadyEvent =
           typeof CustomEvent === 'function'
             ? new CustomEvent('sremote:driver:ready', { detail: driverDetail })
@@ -103,5 +118,5 @@ export function createExportedApi({ instanceManager, dispatchCommand, validateDo
   } catch {}
 
   logger.scope('bootstrap').log('SRemote Native Driver is ready');
-  return exportedApi;
+  return nativeDriver;
 }

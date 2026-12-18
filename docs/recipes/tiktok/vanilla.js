@@ -56,7 +56,7 @@ const adapter = {
   },
 };
 
-const adapterId = window.sremote.adapters.set(adapter, 'tiktok_player');
+const adapterId = window.sremote.adapters.register(adapter, 'tiktok_player');
 
 // [cmt_tiktok_listen]
 window.addEventListener('message', e => {

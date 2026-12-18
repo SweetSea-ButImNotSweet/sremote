@@ -1,4 +1,4 @@
-import { runInActionScope, getActiveActionScope, isProgrammatic, actions } from '@sremote/shared';
+import { actions, getActiveActionScope, isProgrammatic, runInActionScope } from '@sremote/shared';
 
 let passed = 0;
 let failed = 0;
@@ -78,7 +78,7 @@ async function runTests() {
     },
   };
 
-  await actions.execute(mockAdapter, 'volume', 0.5, { cmdId: 'rpc_req_555', instanceId: 'ad_1' });
+  await actions.run(mockAdapter, 'volume', 0.5, { cmdId: 'rpc_req_555', instanceId: 'ad_1' });
 
   assert(emittedEvents.length === 1, 'Adapter event was emitted');
   assert(emittedEvents[0].isProgrammatic === true, 'Adapter event marked isProgrammatic: true');

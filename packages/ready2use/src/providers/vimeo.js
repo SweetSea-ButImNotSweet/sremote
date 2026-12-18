@@ -1,26 +1,18 @@
-import { BaseProvider } from '../core/base-provider.js';
 import { applyElementAttributes } from '../core/dom-utils.js';
 import { loadVimeoSdk } from '../utils/sdk-loader.js';
 
-/**
- * Provider for Vimeo Player SDK
- */
-export class VimeoProvider extends BaseProvider {
-  constructor() {
-    super('vimeo');
-  }
-
-  async loadSdk() {
-    return loadVimeoSdk();
-  }
-
-  async initPlayer(options, instanceId) {
-    const Vimeo = await this.loadSdk();
+export const vimeo = {
+  name: 'vimeo',
+  async setup(options, { instanceId }) {
+    const Vimeo = await loadVimeoSdk();
     const width = options.width || '100%';
     const height = options.height || '100%';
-    const rawId = options.videoId || options.id || options.url || '76979871';
+    const rawId = options.videoId || options.id || options.url;
+    if (!rawId) {
+      throw new Error('[sremote:vimeo] Missing required source option (videoId, id, or url).');
+    }
 
-    let videoId = '76979871';
+    let videoId = null;
     if (typeof rawId === 'number') {
       videoId = String(rawId);
     } else if (typeof rawId === 'string') {
@@ -28,15 +20,17 @@ export class VimeoProvider extends BaseProvider {
       if (match) {
         videoId = match[1];
       } else {
-        videoId = rawId.replace(/^https?:\/\/[^/]+\//, '').replace(/[/?#].*$/, '') || '76979871';
+        videoId = rawId.replace(/^https?:\/\/[^/]+\//, '').replace(/[/?#].*$/, '');
       }
+    }
+    if (!videoId) {
+      throw new Error('[sremote:vimeo] Invalid Vimeo video identifier.');
     }
 
     const autoplay = options.autoplay ? 1 : 0;
     const muted = (options.muted ?? options.mute) ? 1 : 0;
     const loop = (options.loop ?? options.repeat) ? 1 : 0;
 
-    // Create iframe directly to bypass oEmbed restrictions and speed up mounting
     const iframe = document.createElement('iframe');
     iframe.id = `sremote-vimeo-${instanceId}`;
     iframe.src = `https://player.vimeo.com/video/${videoId}?autoplay=${autoplay}&muted=${muted}&loop=${loop}&api=1#sremote_id=${instanceId}`;
@@ -50,21 +44,14 @@ export class VimeoProvider extends BaseProvider {
 
     await Promise.race([player.ready().catch(() => {}), new Promise(resolve => setTimeout(resolve, options.timeout || 3000))]);
 
-    return {
-      player,
-      element: iframe,
-      iframe,
-      destroy: () => {
-        try {
-          if (player && typeof player.destroy === 'function') {
-            player.destroy();
-          }
-        } catch {}
-      },
+    const destroy = () => {
+      try {
+        if (player && typeof player.destroy === 'function') {
+          player.destroy();
+        }
+      } catch {}
     };
-  }
 
-  createAdapter(player) {
     let isPaused = true;
     let duration = 0;
     let currentTime = 0;
@@ -98,19 +85,8 @@ export class VimeoProvider extends BaseProvider {
             .catch(() => {});
         }
       },
-      seek(offset) {
-        if (player && typeof player.getCurrentTime === 'function' && typeof player.setCurrentTime === 'function') {
-          player
-            .getCurrentTime()
-            .then(t => player.setCurrentTime(Math.max(0, t + Number(offset))).catch(() => {}))
-            .catch(() => {});
-        }
-      },
       setCurrentTime(seconds) {
         player?.setCurrentTime?.(Number(seconds)).catch(() => {});
-      },
-      seekTo(seconds) {
-        this.setCurrentTime(seconds);
       },
       getCurrentTime() {
         return currentTime;
@@ -185,66 +161,80 @@ export class VimeoProvider extends BaseProvider {
       getState() {
         return { paused: isPaused, currentTime, duration, volume, muted: isMuted, playbackRate };
       },
+      destroy() {
+        if (player && typeof player.off === 'function') {
+          for (const [ev, fn] of boundHandlers) {
+            try {
+              player.off(ev, fn);
+            } catch {}
+          }
+        }
+        boundHandlers.length = 0;
+      },
+    };
+
+    const boundHandlers = [];
+    const bindEvent = (eventName, handler) => {
+      if (player && typeof player.on === 'function') {
+        player.on(eventName, handler);
+        boundHandlers.push([eventName, handler]);
+      }
     };
 
     if (player && typeof player.on === 'function') {
-      player.on('play', () => {
+      bindEvent('play', () => {
         isPaused = false;
         adapter.emit?.('play', { state: { paused: false, currentTime, duration } });
       });
 
-      player.on('pause', () => {
+      bindEvent('pause', () => {
         isPaused = true;
         adapter.emit?.('pause', { state: { paused: true, currentTime, duration } });
       });
 
-      player.on('timeupdate', data => {
+      bindEvent('timeupdate', data => {
         currentTime = data.seconds || 0;
         duration = data.duration || duration;
         adapter.emit?.('timeupdate', { state: { paused: isPaused, currentTime, duration } });
       });
 
-      player.on('seeking', data => {
+      bindEvent('seeking', data => {
         currentTime = data.seconds || 0;
         duration = data.duration || duration;
         adapter.emit?.('seeking', { state: { paused: isPaused, currentTime, duration } });
       });
 
-      player.on('seeked', data => {
+      bindEvent('seeked', data => {
         currentTime = data.seconds || 0;
         adapter.emit?.('seeked', { state: { paused: isPaused, currentTime, duration } });
         adapter.emit?.('timeupdate', { state: { paused: isPaused, currentTime, duration } });
       });
 
-      player.on('ended', () => {
+      bindEvent('ended', () => {
         isPaused = true;
         adapter.emit?.('ended', { state: { paused: true, ended: true, currentTime: duration, duration } });
       });
 
-      player.on('volumechange', data => {
+      bindEvent('volumechange', data => {
         if (typeof data.volume === 'number') volume = data.volume;
         if (typeof data.muted === 'boolean') isMuted = data.muted;
         adapter.emit?.('volumechange', { state: { volume, muted: isMuted } });
       });
 
-      player.on('playbackratechange', data => {
+      bindEvent('playbackratechange', data => {
         if (typeof data?.playbackRate === 'number') playbackRate = data.playbackRate;
         adapter.emit?.('ratechange', { state: { playbackRate } });
       });
 
-      player.on('bufferstart', () => {
+      bindEvent('bufferstart', () => {
         adapter.emit?.('buffering', { state: { paused: isPaused, currentTime, duration, isBuffering: true } });
       });
 
-      player.on('bufferend', () => {
+      bindEvent('bufferend', () => {
         adapter.emit?.('buffered', { state: { paused: isPaused, currentTime, duration, isBuffering: false } });
       });
     }
 
-    return adapter;
-  }
-}
-
-export const vimeoProvider = new VimeoProvider();
-
-export const vimeo = { create: options => vimeoProvider.create(options), mount: (container, options) => vimeoProvider.mount(container, options), provider: vimeoProvider };
+    return { player, element: iframe, adapter, destroy };
+  },
+};

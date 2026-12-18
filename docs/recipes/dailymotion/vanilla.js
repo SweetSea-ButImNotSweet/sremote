@@ -35,7 +35,7 @@ dailymotion.createPlayer(dmIframe, { video: 'x7tgad0' }).then(player => {
     },
   };
 
-  const adapterId = window.sremote.adapters.set(adapter, 'dailymotion_player');
+  const adapterId = window.sremote.adapters.register(adapter, 'dailymotion_player');
 
   // [cmt_dailymotion_sync]
   player.on(dailymotion.events.PLAYER_PLAY, () => {

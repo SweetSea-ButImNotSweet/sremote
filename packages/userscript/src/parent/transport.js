@@ -1,28 +1,16 @@
-import { NS } from '../const.js';
+import { createFSM, createHandshakePacket, generateInstanceId, HANDSHAKE_STEPS, isHandshakePacket, MediaState, PACKET_TYPE, packet, TransportState } from '@sremote/shared';
 import { logger } from '../config.js';
+import { NS } from '../const.js';
 import { createPermissionDialog } from '../ui/permission-dialog.js';
-import { flushPendingCommands, pendingRpcRequests, pendingCmds } from './queue.js';
-import {
-  createEnvelope,
-  createCmd,
-  parseEnvelope,
-  PACKET_TYPE,
-  createFSM,
-  TransportState,
-  MediaState,
-  generateInstanceId,
-  createHandshakePacket,
-  HANDSHAKE_STEPS,
-  isHandshakePacket,
-} from '@sremote/shared';
+import { flushPendingCommands, pendingCmds } from './queue.js';
 
 /**
  * Transport Connection State Enum
  */
-export const TRANSPORT_STATE = Object.freeze({ DISCONNECTED: 'DISCONNECTED', CONNECTING: 'CONNECTING', CONNECTED: 'CONNECTED', TERMINATED: 'TERMINATED' });
+const TRANSPORT_STATE = Object.freeze({ DISCONNECTED: 'DISCONNECTED', CONNECTING: 'CONNECTING', CONNECTED: 'CONNECTED', TERMINATED: 'TERMINATED' });
 
 /**
- * Clean & Resilient Parent Transport Manager (SRemote Handshake v4).
+ * Clean & Resilient Parent Transport Manager (SRemote Handshake v5).
  * Handles:
  * 1. Dedicated MessagePort Lifecycle per Instance (Deterministic 3-Way Handshake)
  * 2. Idempotent connection negotiation & in-memory handshake config
@@ -30,7 +18,7 @@ export const TRANSPORT_STATE = Object.freeze({ DISCONNECTED: 'DISCONNECTED', CON
  * 4. Ping/Pong Heartbeat Sweeper & Unified DOM Scanner
  */
 export function createParentTransport({ instanceManager, isHelloInitiated = () => false, onMediaMessage = () => {}, onMediaStateChange = () => {}, onBridgeMessage = () => {} }) {
-  const { instances, assignedIframeIdMap, iframeToAssignedIdMap, isMultiModeActive, removeInstance, notifyMediaCountChange, emitGlobalEvent, pauseOthersExcept } = instanceManager;
+  const { instances, assignedIframeIdMap, iframeToAssignedIdMap, tagManager, removeInstance, emitGlobalEvent } = instanceManager;
 
   const portToInstanceMap = new WeakMap(); // MessagePort -> instanceId (O(1) direct port lookup)
   const sourceWindowToInstanceMap = new WeakMap(); // Window -> instanceId
@@ -135,19 +123,6 @@ export function createParentTransport({ instanceManager, isHelloInitiated = () =
       }
     }
 
-    // Single Mode: only strictly evict older instances if explicitly forced by multiModeConfig === false
-    if (instanceManager.multiModeConfig === false && instances.size > 0) {
-      for (const [oldId, oldInst] of Array.from(instances.entries())) {
-        if (oldId !== instanceId) {
-          logger.scope('transport').log(`Forced single mode: replacing older instance ${oldId} -> ${instanceId}`);
-          try {
-            oldInst?.port?.close();
-          } catch {}
-          removeInstance(oldId, 'replaced_by_new_instance');
-        }
-      }
-    }
-
     instanceManager.setCurrentActiveInstanceId(instanceId);
 
     // O(1) Direct Port Mapping
@@ -176,17 +151,20 @@ export function createParentTransport({ instanceManager, isHelloInitiated = () =
       hasMedia: false,
     };
     instances.set(instanceId, item);
+    if (item.iframeEl) {
+      tagManager?.syncElement(instanceId, item.iframeEl);
+    }
 
     if (item.status === 'ready') {
-      flushPendingCommands(instanceId, port, isMultiModeActive);
+      flushPendingCommands(instanceId, port, tagManager?.resolve);
     }
 
     port.onmessage = e => {
       const rawData = e.data;
       if (!rawData || typeof rawData !== 'object') return;
 
-      // Micro-Kernel Protocol Envelope Parser (Supports Handshake v4 + Native Envelopes)
-      const envelope = parseEnvelope(rawData, NS);
+      // Micro-Kernel Protocol Envelope Parser (Handshake v5)
+      const envelope = packet.parse(rawData);
       if (!envelope) return;
 
       const action = envelope.action;
@@ -200,49 +178,26 @@ export function createParentTransport({ instanceManager, isHelloInitiated = () =
         logger.scope('transport').debug(`Parent received (port envelope) -> [${envelopeType}] ${action}`, { instanceId, envelope });
       }
 
-      // 1. RPC Response Handling
-      if (envelopeType === PACKET_TYPE.RPC_RESPONSE || (lowerAction === 'rpc_response' && envelope.id)) {
-        const rpcId = envelope.id || data.rpcId;
-        const req = pendingRpcRequests.get(rpcId);
-        if (req) {
-          clearTimeout(req.timer);
-          pendingRpcRequests.delete(rpcId);
-          const resPayload = data.result !== undefined ? data.result : data;
-          if (resPayload?.success === false && resPayload?.error) {
-            req.resolve?.({ success: false, error: resPayload.error, message: resPayload.message || 'RPC execution failed', instanceId });
-          } else {
-            req.resolve(typeof resPayload === 'object' && resPayload !== null ? { instanceId, ...resPayload } : { success: true, instanceId, data: resPayload });
-          }
-        }
-        return;
-      }
-
-      // 1.5. Command ACK Handling
-      if (envelopeType === PACKET_TYPE.COMMAND_ACK || (lowerAction === 'command_ack' && envelope.id)) {
+      // 1. Unified Command ACK Handling
+      if (envelopeType === PACKET_TYPE.ACK || (lowerAction === 'ack' && envelope.id)) {
         const cmdId = envelope.id || data.cmdId;
         const req = pendingCmds.get(cmdId);
         if (req) {
           clearTimeout(req.timer);
           pendingCmds.delete(cmdId);
-          const resPayload = data.result !== undefined ? data.result : data;
-          if (resPayload?.state) item.state = resPayload.state;
-          const isOk = data.success !== false && resPayload?.success !== false && !data.error;
-          if (!isOk) {
-            req.resolve?.({ success: false, error: data.error || 'COMMAND_FAILED', message: data.message || 'Command execution failed', instanceId, action: req.action });
-          } else {
-            req.resolve?.({ success: true, instanceId, action: req.action, data: resPayload, state: item.state });
-          }
+          if (data.state) item.state = data.state;
+          req.resolve?.({ ...data, instanceId, action: req.action, state: data.state ?? item.state });
         }
         return;
       }
 
       // 2. Heartbeat Pong
-      if (lowerAction === 'pong' || envelopeType === PACKET_TYPE.HEARTBEAT) {
+      if (lowerAction === 'pong' && envelopeType === PACKET_TYPE.CONTROL) {
         if (item.transportState === TRANSPORT_STATE.CONNECTING) {
           item.transportState = TRANSPORT_STATE.CONNECTED;
           item.status = 'ready';
           fsm.transitionTransport(TransportState.CONNECTED);
-          flushPendingCommands(instanceId, port, isMultiModeActive);
+          flushPendingCommands(instanceId, port, tagManager?.resolve);
         }
         if (data.state) item.state = data.state;
         if (data.mediaType) item.mediaType = data.mediaType;
@@ -267,11 +222,10 @@ export function createParentTransport({ instanceManager, isHelloInitiated = () =
         }
         onMediaStateChange({ instanceId, hasMedia: false, event: lowerAction });
         emitGlobalEvent('noMedia', { instanceId, hasMedia: false, reason: data.reason || 'detached', event: 'noMedia' });
-        notifyMediaCountChange();
         return;
       }
 
-      // 5. Handshake v4 ACK on Port
+      // 5. Handshake v5 ACK on Port
       if (lowerAction === 'ack' || lowerAction === 'accept') {
         item.authenticated = true;
         item.transportState = TRANSPORT_STATE.CONNECTED;
@@ -284,8 +238,7 @@ export function createParentTransport({ instanceManager, isHelloInitiated = () =
         if (data.state) item.state = data.state;
         if (data.mediaType) item.mediaType = data.mediaType;
         if (data.capabilities) item.capabilities = data.capabilities;
-        flushPendingCommands(instanceId, port, isMultiModeActive);
-        notifyMediaCountChange();
+        flushPendingCommands(instanceId, port, tagManager?.resolve);
         emitGlobalEvent('accept', { ...data, instanceId, event: 'accept' });
         return;
       }
@@ -304,13 +257,6 @@ export function createParentTransport({ instanceManager, isHelloInitiated = () =
       if (lowerAction === 'play' || lowerAction === 'playing') {
         fsm.transitionMedia(MediaState.PLAYING);
         instanceManager.setCurrentActiveInstanceId(instanceId);
-        const exclusiveMode = instanceManager.exclusiveMode;
-        if (exclusiveMode === 'auto' || exclusiveMode === true) {
-          pauseOthersExcept(instanceId);
-        } else if (exclusiveMode && exclusiveMode !== instanceId) {
-          port.postMessage(createCmd('pause', null, { source: 'parent', instanceId }));
-          return;
-        }
       } else if (lowerAction === 'pause') {
         fsm.transitionMedia(MediaState.PAUSED);
       } else if (lowerAction === 'ended') {
@@ -332,8 +278,6 @@ export function createParentTransport({ instanceManager, isHelloInitiated = () =
       emitGlobalEvent(action, forwardedPayload);
       onMediaMessage(action, forwardedPayload);
     };
-
-    notifyMediaCountChange();
   }
 
   // --- 2. Instance Termination with Cleanup ---
@@ -346,7 +290,7 @@ export function createParentTransport({ instanceManager, isHelloInitiated = () =
     if (!item) return;
     item.transportState = TRANSPORT_STATE.TERMINATED;
     try {
-      item.port?.postMessage(createEnvelope({ type: PACKET_TYPE.CONTROL, action: 'disconnect', payload: { reason, instanceId }, meta: { source: 'parent', instanceId } }));
+      item.port?.postMessage(packet.control('disconnect', { reason, instanceId }, { source: 'parent', instanceId }));
     } catch {}
     try {
       item.port?.close();
@@ -449,7 +393,6 @@ export function createParentTransport({ instanceManager, isHelloInitiated = () =
           if (payload.capabilities) inst.capabilities = payload.capabilities;
           inst.lastSeen = Date.now();
         }
-        notifyMediaCountChange();
 
         const synAckPacket = createHandshakePacket({
           step: HANDSHAKE_STEPS.SYN_ACK,
@@ -460,7 +403,7 @@ export function createParentTransport({ instanceManager, isHelloInitiated = () =
 
         try {
           event.source.postMessage(synAckPacket, iframeOrigin && iframeOrigin !== 'null' ? iframeOrigin : '*', [channel.port2]);
-          channel.port1.postMessage(createEnvelope({ type: PACKET_TYPE.HEARTBEAT, action: 'ping', payload: { handshakeVerify: true }, meta: { source: 'parent', instanceId } }));
+          channel.port1.postMessage(packet.control('ping', { handshakeVerify: true }, { source: 'parent', instanceId }));
         } catch (err) {
           synLog.warn('Failed to transfer MessagePort in SYN_ACK:', err);
         }
@@ -640,6 +583,12 @@ export function createParentTransport({ instanceManager, isHelloInitiated = () =
     const isHidden = typeof document !== 'undefined' && document.hidden;
 
     for (const [id, item] of instances.entries()) {
+      if (item.isTopMedia) {
+        if (item.mediaElement && !item.mediaElement.isConnected) {
+          removeInstance(id, 'dom_removed');
+        }
+        continue;
+      }
       if (item.iframeEl && !item.iframeEl.isConnected) {
         scheduleReapInstance(id);
         continue;
@@ -650,13 +599,31 @@ export function createParentTransport({ instanceManager, isHelloInitiated = () =
         terminateInstance(id, 'timeout');
       } else if (elapsed > PING_THRESHOLD) {
         try {
-          item.port?.postMessage({ type: `${NS}ping`, source: 'parent' });
+          item.port?.postMessage(packet.control('ping', null, { source: 'parent', instanceId: id }));
         } catch {
           terminateInstance(id, 'port_error');
         }
       }
     }
   }, 1500);
+
+  const onVisibilityChange = () => {
+    if (typeof document === 'undefined' || document.hidden) return;
+    const now = Date.now();
+    for (const [id, item] of instances.entries()) {
+      if (item.isTopMedia) continue;
+      item.lastSeen = now;
+      try {
+        item.port?.postMessage(packet.control('ping', null, { source: 'parent', instanceId: id }));
+      } catch {
+        terminateInstance(id, 'port_error');
+      }
+    }
+  };
+
+  if (typeof document !== 'undefined') {
+    document.addEventListener('visibilitychange', onVisibilityChange);
+  }
 
   window.addEventListener('message', onWindowMessage);
 
@@ -683,6 +650,9 @@ export function createParentTransport({ instanceManager, isHelloInitiated = () =
     terminateInstance,
     destroy: () => {
       window.removeEventListener('message', onWindowMessage);
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', onVisibilityChange);
+      }
       clearInterval(heartbeatInterval);
       if (scanDebounceTimer) clearTimeout(scanDebounceTimer);
       unifiedDomObserver.disconnect();

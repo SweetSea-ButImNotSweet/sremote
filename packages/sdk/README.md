@@ -53,39 +53,37 @@ await remote.ready();
 
 // Case A: Userscript is available (Controls cross-domain third-party iframes automatically)
 if (remote.isUserscriptAvailable()) {
-  await remote.play();
-  await remote.seek(10); // +10s
-  await remote.volume(0.8);
+  await remote().play().seek(10).volume(0.8);
 } else {
   // Case B: Standalone mode (Without userscript)
   // You can register custom adapters for official SDKs (YouTube, SoundCloud, Spotify, etc.)
-  remote.adapters.set({
+  remote.adapters.register({
     play() { myPlayer.playVideo(); },
     pause() { myPlayer.pauseVideo(); },
     seekTo(sec) { myPlayer.seekTo(sec); }
   }, 'my_slot');
 
-  // Control through the unified interface
-  await remote.play('my_slot');
+  // Control through the unified fluent interface
+  await remote('my_slot').play();
 }
 ```
 
 ### 2. Multi-Iframe Slots
 
-When managing multiple iframes on the same page, target specific instances by passing the slot/instance ID:
+When managing multiple iframes on the same page, target specific instances by passing the selector, DOM element, tag, or instance ID to `remote(target)`:
 
 ```html
-<iframe src="https://player.bilibili.com/..." name="sremote_id=slot_1" data-sremote-id="slot_1"></iframe>
-<iframe src="https://www.youtube.com/..." name="sremote_id=slot_2" data-sremote-id="slot_2"></iframe>
+<iframe id="slot-1" src="https://player.bilibili.com/..." data-sremote-id="slot_1"></iframe>
+<iframe id="slot-2" src="https://www.youtube.com/..." data-sremote-id="slot_2"></iframe>
 ```
 
 ```javascript
-// Pre-assign iframe element if needed
-remote.assignId('#my-iframe', 'slot_1');
+// Control specific slot via Fluent API
+await remote('#slot-1').play().volume(0.8);
+await remote('#slot-2').pause();
 
-// Control specific slot
-await remote.play('slot_1');
-await remote.pause('slot_2');
+// Or broadcast to multiple players at once
+await remote.all('iframe').pause();
 ```
 
 ### 3. Listening to Playback Events

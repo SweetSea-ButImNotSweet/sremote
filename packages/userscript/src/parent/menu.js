@@ -1,7 +1,7 @@
+import { logger } from '../config.js';
+import { t } from '../core/i18n.js';
 import { GM, Storage } from '../core/storage.js';
 import { normalizeOrigin } from '../core/utils.js';
-import { t } from '../core/i18n.js';
-import { logger } from '../config.js';
 import { showPasskeyDialog } from '../ui/key-dialog.js';
 
 export function registerMenuCommands() {

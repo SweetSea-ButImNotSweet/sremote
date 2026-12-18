@@ -2,7 +2,7 @@ import { spawn } from 'node:child_process';
 
 const isWindows = process.platform === 'win32';
 
-console.log('[SRemote] Starting watch mode for both Userscript and Wrapper...\n');
+console.log('[SRemote] Starting watch mode for Userscript, SDK, and Ready2Use...\n');
 
 const runNpm = args => {
   if (isWindows) {
@@ -13,7 +13,8 @@ const runNpm = args => {
 
 const processes = [
   { name: 'USERSCRIPT', proc: runNpm(['run', 'dev:userscript']) },
-  { name: 'WRAPPER', proc: runNpm(['run', 'dev:wrapper']) },
+  { name: 'SDK', proc: runNpm(['run', 'dev:sdk']) },
+  { name: 'READY2USE', proc: runNpm(['run', 'dev:ready2use']) },
 ];
 
 function cleanup() {

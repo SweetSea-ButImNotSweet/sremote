@@ -38,7 +38,7 @@ widget.ready.then(() => {
     },
   };
 
-  const adapterId = window.sremote.adapters.set(adapter, 'mixcloud_player');
+  const adapterId = window.sremote.adapters.register(adapter, 'mixcloud_player');
 
   widget.events.play.on(() => {
     isPlaying = true;

@@ -1,36 +1,41 @@
 import type {
-  SRemoteCapabilities,
-  SRemoteMediaState,
-  SRemoteInstanceData,
-  SRemoteEventPayload,
-  SRemoteEventHandler,
-  SRemoteActionName,
-  SRemoteEventName,
   LoadSourceDTO,
-  RepeatModeDTO,
   QualityDTO,
+  RepeatModeDTO,
+  SRemoteActionName,
+  SRemoteActionResult,
+  SRemoteCapabilities,
+  SRemoteError,
+  SRemoteErrorCode,
+  SRemoteEventDialect,
+  SRemoteEventHandler,
+  SRemoteEventName,
+  SRemoteEventPayload,
+  SRemoteInstanceData,
+  SRemoteMediaState,
   SubtitleDTO,
   TimeRangeSegmentDTO,
-  SRemoteEventDialect,
 } from '@sremote/shared';
 
+export { ERROR_CODE, MEDIA_EVENTS, SREMOTE_ACTIONS, SREMOTE_EVENTS } from '@sremote/shared';
 export type {
-  SRemoteCapabilities,
-  SRemoteMediaState,
-  SRemoteInstanceData,
-  SRemoteEventPayload,
-  SRemoteEventHandler,
-  SRemoteActionName,
-  SRemoteEventName,
   LoadSourceDTO,
-  RepeatModeDTO,
   QualityDTO,
+  RepeatModeDTO,
+  SRemoteActionName,
+  SRemoteActionResult,
+  SRemoteCapabilities,
+  SRemoteError,
+  SRemoteErrorCode,
+  SRemoteEventDialect,
+  SRemoteEventHandler,
+  SRemoteEventName,
+  SRemoteEventPayload,
+  SRemoteInstanceData,
+  SRemoteMediaState,
   SubtitleDTO,
   TimeRangeSegmentDTO,
-  SRemoteEventDialect,
 };
-
-export { SREMOTE_EVENTS, SREMOTE_ACTIONS, SREMOTE_STORAGE_KEYS, MEDIA_EVENTS } from '@sremote/shared';
 
 /**
  * Configuration options for initializing the SRemote client SDK.
@@ -66,6 +71,12 @@ export interface SRemoteClientOptions {
    * @default false
    */
   treatAlmostEndAsEnd?: boolean;
+
+  /**
+   * Default lenient mode for fluent chains (`select()` / `all()`). When `true`, failed commands log a warning instead of throwing.
+   * @default false
+   */
+  lenient?: boolean;
 
   /**
    * Logging verbosity level:
@@ -149,8 +160,6 @@ export interface SRemoteCustomAdapter {
   getPlaybackRate?: () => number | Promise<number>;
   setPlaybackRate?: (rate: number) => void | Promise<void>;
   paused?: boolean | (() => boolean);
-  pip?: (enable?: boolean) => void | Promise<void>;
-  requestPip?: (enable?: boolean) => void | Promise<void>;
   fullscreen?: (enable?: boolean) => void | Promise<void>;
   requestFullscreen?: () => void | Promise<void>;
   exitFullscreen?: () => void | Promise<void>;
@@ -175,7 +184,6 @@ export interface SRemoteCustomAdapter {
  * Options for `sremote.hello()` discovery broadcast.
  */
 export interface SRemoteHelloOptions {
-  multiMode?: boolean | null;
   treatAlmostEndAsEnd?: boolean;
   trackParent?: boolean;
   target?: Window;
@@ -209,55 +217,24 @@ export interface SRemoteInstallModalHandle {
  */
 export interface SRemoteInstancesNamespace {
   /**
-   * Pre-assign a custom instance ID to an `<iframe>` element before or during handshake.
+   * Get all connected instances matching a given tag.
    */
-  assign(iframeOrSelector: string | HTMLIFrameElement, customId: string): boolean;
-
-  /**
-   * Get the DOM `<iframe>` element corresponding to an instance ID.
-   */
-  getIframe(instanceId?: string, key?: string): HTMLIFrameElement | null;
-
-  /**
-   * Get the current snapshot state of an instance.
-   */
-  get(instanceId?: string, key?: string): SRemoteMediaState | null;
-
-  /**
-   * Get the evaluated capabilities of an instance.
-   */
-  capabilities(instanceId?: string, key?: string): SRemoteCapabilities | null;
-  getCapabilities(instanceId?: string, key?: string): SRemoteCapabilities | null;
+  getByTag(tagName: string): SRemoteInstanceInfo[];
 
   /**
    * Get a list of all currently connected media instances and adapters.
    */
-  list(key?: string): SRemoteInstanceInfo[];
-
-  /**
-   * Configure multi-media mode (`true` for forced multi, `false` for single, `null` for auto).
-   */
-  setMultiMode(mode: boolean | null, key?: string): void;
-
-  /**
-   * Check whether multi-media mode is currently active.
-   */
-  isMultiMode(key?: string): boolean;
-
-  /**
-   * Set exclusive playback mode (`'auto'` to pause others automatically, `instanceId`, or `null`).
-   */
-  setExclusive(mode: 'auto' | string | null, key?: string): void;
+  list(): SRemoteInstanceInfo[];
 
   /**
    * Actively poll GM Storage for hidden or background iframe media instances.
    */
-  query(key?: string): any[];
+  query(): SRemoteInstanceInfo[];
 
   /**
    * Annotate instances with friendly descriptive labels.
    */
-  note(dict: Record<string, string>, key?: string): void;
+  note(dict: Record<string, string>): void;
 }
 
 /**
@@ -267,17 +244,17 @@ export interface SRemoteAdaptersNamespace {
   /**
    * Register a custom adapter object for third-party player SDKs.
    */
-  register(adapter: SRemoteCustomAdapter, instanceId?: string, key?: string): string | null;
+  register(adapter: SRemoteCustomAdapter, instanceId?: string, options?: any): string | null;
 
   /**
    * Unregister and remove a custom adapter.
    */
-  unregister(instanceId: string, key?: string): boolean;
+  unregister(instanceId: string): boolean;
 
   /**
    * Retrieve an active custom adapter object.
    */
-  get(instanceId?: string, key?: string): SRemoteCustomAdapter | null;
+  get(instanceId?: string): SRemoteCustomAdapter | null;
 
   /**
    * Check if an adapter with the specified instance ID is currently registered.
@@ -296,123 +273,18 @@ export interface SRemoteAdaptersNamespace {
 }
 
 /**
- * RPC & Cross-Frame Messaging Subsystem (`sremote.rpc`).
+ * Global Cross-Frame Messaging Subsystem (`sremote.rpc`).
  */
 export interface SRemoteRpcNamespace {
   /**
-   * Call a custom RPC action inside the target iframe.
-   */
-  call(action: string, params?: any, instanceId?: string, key?: string): Promise<any>;
-
-  /**
    * Bridge arbitrary window `postMessage` directly into the iframe's window context.
    */
-  postMessage(message: any, targetOrigin?: string, instanceId?: string | null, from?: string, key?: string | null): boolean;
+  postMessage(message: any, targetOrigin?: string, from?: string): boolean;
 
   /**
    * Subscribe to messages bridged from child iframes.
    */
-  onMessage(handler: (data: any) => void, key?: string): () => void;
-}
-
-/**
- * Dynamic Iframe CSS Subsystem (`sremote.css`).
- */
-export interface SRemoteCssNamespace {
-  /**
-   * Inject dynamic CSS styles into the iframe document.
-   */
-  set(css: string, instanceId?: string, key?: string): Promise<any>;
-
-  /**
-   * Retrieve dynamic CSS styles currently active in the iframe.
-   */
-  get(instanceId?: string, key?: string): Promise<any>;
-
-  /**
-   * Remove custom dynamic CSS styles from the iframe.
-   */
-  remove(instanceId?: string, key?: string): Promise<any>;
-}
-
-/**
- * Base abstract strategy driver for SRemote client operations.
- */
-export declare abstract class BaseDriver {
-  options: Record<string, any>;
-  constructor(options?: Record<string, any>);
-  getPasskey(key?: string | null): string | null;
-
-  play(target?: string | HTMLElement, key?: string): Promise<any>;
-  pause(target?: string | HTMLElement, key?: string): Promise<any>;
-  toggle(target?: string | HTMLElement, key?: string): Promise<any>;
-  stop(target?: string | HTMLElement, key?: string): Promise<any>;
-  seek(offset: number, target?: string | HTMLElement, key?: string): Promise<any>;
-  seekTo(time: number, target?: string | HTMLElement, key?: string): Promise<any>;
-  volume(vol: number, target?: string | HTMLElement, key?: string): Promise<any>;
-  mute(muted?: boolean, target?: string | HTMLElement, key?: string): Promise<any>;
-  speed(rate: number, target?: string | HTMLElement, key?: string): Promise<any>;
-  pip(enable?: boolean, target?: string | HTMLElement, key?: string): Promise<any>;
-  load(source: any, target?: string | HTMLElement, key?: string): Promise<any>;
-  quality(level: string | number, target?: string | HTMLElement, key?: string): Promise<any>;
-  getQualities(target?: string | HTMLElement, key?: string): Promise<string[]>;
-  subtitle(track: string | null, target?: string | HTMLElement, key?: string): Promise<any>;
-  getSubtitles(target?: string | HTMLElement, key?: string): Promise<any[]>;
-  shuffle(enable?: boolean, target?: string | HTMLElement, key?: string): Promise<any>;
-  repeat(mode?: 'off' | 'all' | 'one' | boolean, target?: string | HTMLElement, key?: string): Promise<any>;
-  next(target?: string | HTMLElement, key?: string): Promise<any>;
-  previous(target?: string | HTMLElement, key?: string): Promise<any>;
-
-  useAdapter(adapter: SRemoteCustomAdapter, instanceId?: string, key?: string): string | null;
-  removeAdapter(instanceId: string, key?: string): boolean;
-  getCustomAdapter(instanceId?: string, key?: string): SRemoteCustomAdapter | null;
-
-  on(event: string, handler: (data: any) => void, keyOrOptions?: string | SRemoteSubscribeOptions | null): () => void;
-  off(event: string, handler?: (data: any) => void): void;
-}
-
-/**
- * Driver interfacing with the cross-domain userscript environment.
- */
-export declare class UserscriptDriver extends BaseDriver {
-  constructor(options?: SRemoteClientOptions);
-  isAvailable(): boolean;
-  getApi(required?: boolean): any;
-  call(action: string, params?: any, instanceId?: string, key?: string): Promise<any>;
-  postWindowMessage(message: any, targetOrigin?: string, instanceId?: string | null, from?: string, key?: string | null): boolean;
-  getIframe(instanceId?: string, key?: string): HTMLIFrameElement | null;
-  list(key?: string): SRemoteInstanceInfo[];
-  status(instanceId?: string, key?: string): SRemoteMediaState | null;
-  capabilities(instanceId?: string, key?: string): SRemoteCapabilities | null;
-  assignId(iframeOrSelector: string | HTMLIFrameElement, customId: string): boolean;
-  bindMetadata(meta: any, instanceId?: string, key?: string): void;
-  setMultiMode(mode: boolean | null, key?: string): void;
-  isMultiMode(key?: string): boolean;
-  setExclusive(mode: 'auto' | string | null, key?: string): void;
-  query(key?: string): any[];
-}
-
-/**
- * Driver operating via direct DOM access and local media tracking (same-origin fallback).
- */
-export declare class DomDriver extends BaseDriver {
-  adaptersMap: Map<string, SRemoteCustomAdapter>;
-  eventListeners: Map<string, Set<(data: any) => void>>;
-  trackedMediaElements: WeakSet<Element>;
-  multiMode: boolean;
-  exclusiveMode: 'auto' | boolean | string;
-
-  constructor(options?: SRemoteClientOptions);
-  initDomAutoTracking(): void;
-  trackMediaElement(mediaEl: HTMLMediaElement): void;
-  startAdapterStatePolling(instanceId: string, adapter: SRemoteCustomAdapter): void;
-  stopAdapterStatePolling(instanceId: string): void;
-  list(): SRemoteInstanceInfo[];
-  setMultiMode(mode: boolean | null): void;
-  isMultiMode(): boolean;
-  setExclusive(mode: 'auto' | boolean | string | null): void;
-  getCapabilities(targetOrId?: string | HTMLElement): SRemoteCapabilities | null;
-  emit(event: string, payload?: any): void;
+  onMessage(handler: (data: any) => void): () => void;
 }
 
 /**
@@ -427,9 +299,9 @@ export class SRemoteClient {
   mode: SRemoteClientMode;
 
   /**
-   * Active driver instance (UserscriptDriver or DomDriver).
+   * Runtime log verbosity level.
    */
-  readonly activeDriver: BaseDriver | null;
+  logLevel: number;
 
   /**
    * Check if the cross-domain SRemote userscript is active and connected on the page.
@@ -441,81 +313,28 @@ export class SRemoteClient {
    */
   ready(): Promise<this>;
 
-  /**
-   * Synchronize registered parent adapters into the userscript environment.
-   */
-  syncAdaptersToUserscript(): void;
-
   // --- Sub-Namespaces ---
   instances: SRemoteInstancesNamespace;
   adapters: SRemoteAdaptersNamespace;
   rpc: SRemoteRpcNamespace;
-  css: SRemoteCssNamespace;
-  debug: {
-    scan(): Promise<any[]>;
-    getMediaElement(instanceId?: string | null): HTMLElement | null;
-    inspect(instanceId?: string | null): HTMLElement | null;
-    getState(instanceId?: string | null): Promise<any>;
-    capabilities(instanceId?: string | null): SRemoteCapabilities | null;
-    getCapabilities(instanceId?: string | null): SRemoteCapabilities | null;
-    dump(instanceId?: string | null): Promise<any>;
-    setSource(sourceUrlOrBlob: string | Blob | File, instanceId?: string | null): Promise<any>;
-    logLevel(newLevel?: number): number;
-  };
-
-  /**
-   * Unified Driver Execution Pipeline
-   */
-  execute(actionName: string, payload?: any, context?: { targetId?: string | HTMLElement | null; passkey?: string | null; [key: string]: any }): Promise<any>;
 
   /**
    * Scopes a specific iframe, media element or instance for fluent chaining.
    */
-  select(target?: string | HTMLElement | null, options?: { key?: string | null }): SRemoteFluentInstance;
+  select(target?: string | HTMLElement | null, options?: { key?: string | null; lenient?: boolean }): SRemoteFluentInstance;
 
   /**
    * Scopes multiple iframes, media elements or broadcasts across all instances for fluent chaining.
    */
-  all(selector?: string | Array<string | HTMLElement> | null, options?: { key?: string | null }): SRemoteFluentGroupInstance;
+  all(selector?: string | Array<string | HTMLElement> | null, options?: { key?: string | null; lenient?: boolean }): SRemoteFluentGroupInstance;
 
-  // --- Quick Playback Controls (Root / Default Instance) ---
-  play(): Promise<any>;
-  pause(): Promise<any>;
-  toggle(): Promise<any>;
-  stop(): Promise<any>;
-  seek(offset: number): Promise<any>;
-  seekTo(time: number): Promise<any>;
-  volume(vol: number): Promise<any>;
-  mute(muted?: boolean): Promise<any>;
-  speed(rate: number): Promise<any>;
-  pip(enable?: boolean): Promise<any>;
-  fullscreen(enable?: boolean, targetOrId?: string | HTMLElement | null): Promise<any>;
-  requestFullscreen(targetOrId?: string | HTMLElement | null): Promise<any>;
-  exitFullscreen(targetOrId?: string | HTMLElement | null): Promise<any>;
-  isFullscreen(targetOrId?: string | HTMLElement | null): boolean;
-  bufferedRanges(targetOrId?: string | HTMLElement | null): TimeRangeSegmentDTO[];
-  seekableRanges(targetOrId?: string | HTMLElement | null): TimeRangeSegmentDTO[];
-  isLive(targetOrId?: string | HTMLElement | null): boolean;
-  seekToLive(targetOrId?: string | HTMLElement | null, key?: string | null): Promise<any>;
-  getEventDialect(): SRemoteEventDialect;
-  setEventDialect(dialect: SRemoteEventDialect): SRemoteEventDialect;
-  quality(level: string | number): Promise<any>;
-  getQualities(): Promise<string[]>;
-  subtitle(track: string | null): Promise<any>;
-  getSubtitles(): Promise<any[]>;
-  shuffle(enable?: boolean): Promise<any>;
-  repeat(mode?: RepeatModeDTO): Promise<any>;
-  next(): Promise<any>;
-  previous(): Promise<any>;
-  load(source: string | LoadSourceDTO): Promise<any>;
-  status(instanceId?: string, key?: string | null): SRemoteMediaState | null;
-  capabilities(targetOrId?: string | HTMLElement, key?: string | null): SRemoteCapabilities | null;
+  eventDialect(dialect?: SRemoteEventDialect): SRemoteEventDialect;
 
   // --- Global Lifecycle & Events ---
-  hello(options?: SRemoteHelloOptions, key?: string): Promise<boolean | void>;
-  bindMetadata(meta: any, instanceId?: string, key?: string): void;
+  hello(options?: SRemoteHelloOptions): Promise<boolean | void>;
+  lock(): boolean;
   emit(event: string, payload?: any): void;
-  on(event: string, handler: (data: any) => void, keyOrOptions?: string | SRemoteSubscribeOptions | null): () => void;
+  on(event: string, handler: (data: any) => void, options?: SRemoteSubscribeOptions): () => void;
   off(event: string, handler?: (data: any) => void): void;
   destroy(): void;
 
@@ -526,13 +345,14 @@ export class SRemoteClient {
  * Scoped, Promise-like (Thenable) fluent chain instance for an individual media/iframe target.
  */
 export interface SRemoteFluentInstance extends PromiseLike<SRemoteFluentInstance> {
-  // Flow Modifiers
+  // Flow Modifiers & Key
   lenient(): this;
   strict(): this;
+  key(passkey: string | null): this;
 
   // Reactive State & Tap
   readonly state: SRemoteMediaState;
-  tap(fn: (state: SRemoteMediaState) => void): this;
+  tap(fn: (state: SRemoteMediaState, lastResult?: any) => void | Promise<void>): this;
 
   // Pure Playback Chaining (Clean Verbs)
   play(): this;
@@ -545,11 +365,9 @@ export interface SRemoteFluentInstance extends PromiseLike<SRemoteFluentInstance
   volume(val: number): this;
   mute(val?: boolean): this;
   speed(rate: number): this;
-  pip(enable?: boolean): this;
   fullscreen(enable?: boolean): this;
   requestFullscreen(): this;
   exitFullscreen(): this;
-  seekToLive(): this;
   load(source: string | LoadSourceDTO): this;
   quality(level: string | number): this;
   subtitle(track: string | null): this;
@@ -559,16 +377,26 @@ export interface SRemoteFluentInstance extends PromiseLike<SRemoteFluentInstance
   previous(): this;
   swap(urlOrOptions: string | object): this;
 
-  // Scoped Inspection & Events
+  // Scoped Inspection, RPC, CSS, Lifecycle & Events
   status(): SRemoteMediaState | null;
   isFullscreen(): boolean;
   bufferedRanges(): TimeRangeSegmentDTO[];
   seekableRanges(): TimeRangeSegmentDTO[];
   isLive(): boolean;
   capabilities(): SRemoteCapabilities | null;
-  bindMetadata(meta: any): void;
+  getQualities(): this;
+  getSubtitles(): this;
+  rpc<T = any>(action: string, params?: any): Promise<SRemoteActionResult<T>>;
+  css(css: string | null): this;
+  getCss(): this;
+  removeCss(): this;
+  getIframe(): HTMLIFrameElement | null;
+  destroy(): this;
+  bindMetadata(meta: any): this;
+  tag(tagName: string): this;
+  untag(tagName: string): this;
   on(event: string, handler: (data: any) => void, options?: SRemoteSubscribeOptions): () => void;
-  off(event: string, handler?: (data: any) => void): void;
+  off(event: string, handler?: (data: any) => void): this;
 
   // Thenable Interface & Error Boundary
   then<TResult1 = SRemoteFluentInstance, TResult2 = never>(
@@ -583,13 +411,14 @@ export interface SRemoteFluentInstance extends PromiseLike<SRemoteFluentInstance
  * Scoped, Promise-like (Thenable) fluent chain instance for multi-instance broadcasting.
  */
 export interface SRemoteFluentGroupInstance extends PromiseLike<SRemoteFluentGroupInstance> {
-  // Flow Modifiers
+  // Flow Modifiers & Key
   lenient(): this;
   strict(): this;
+  key(passkey: string | null): this;
 
   // Reactive State & Tap (Group Snapshot Array)
   readonly state: SRemoteMediaState[];
-  tap(fn: (states: SRemoteMediaState[]) => void): this;
+  tap(fn: (states: SRemoteMediaState[], lastResult?: any) => void | Promise<void>): this;
 
   // Pure Playback Chaining (Clean Verbs)
   play(): this;
@@ -602,11 +431,9 @@ export interface SRemoteFluentGroupInstance extends PromiseLike<SRemoteFluentGro
   volume(val: number): this;
   mute(val?: boolean): this;
   speed(rate: number): this;
-  pip(enable?: boolean): this;
   fullscreen(enable?: boolean): this;
   requestFullscreen(): this;
   exitFullscreen(): this;
-  seekToLive(): this;
   load(source: string | LoadSourceDTO): this;
   quality(level: string | number): this;
   subtitle(track: string | null): this;
@@ -616,7 +443,12 @@ export interface SRemoteFluentGroupInstance extends PromiseLike<SRemoteFluentGro
   previous(): this;
   swap(urlOrOptions: string | object): this;
 
-  // Lifecycle
+  // Broadcast CSS, Metadata, Events & Lifecycle
+  css(css: string | null): this;
+  removeCss(): this;
+  bindMetadata(meta: any): this;
+  on(event: string, handler: (data: any) => void, options?: SRemoteSubscribeOptions): () => void;
+  off(event: string, handler?: (data: any) => void): this;
   destroy(): this;
 
   // Thenable Interface & Error Boundary
@@ -634,14 +466,14 @@ export interface SRemoteCallable {
    * @example
    * await sremote('#hero-video').play().seek(10).volume(0.8);
    */
-  (target?: string | HTMLElement | null, options?: { key?: string | null }): SRemoteFluentInstance;
+  (target?: string | HTMLElement | null, options?: { key?: string | null; lenient?: boolean }): SRemoteFluentInstance;
 
   /**
    * Selects multiple players or broadcasts across all instances.
    * @example
    * await sremote.all('.video-player').pause();
    */
-  all(selector?: string | Array<string | HTMLElement> | null, options?: { key?: string | null }): SRemoteFluentGroupInstance;
+  all(selector?: string | Array<string | HTMLElement> | null, options?: { key?: string | null; lenient?: boolean }): SRemoteFluentGroupInstance;
 }
 
 export declare function showInstallModal(options?: SRemoteInstallModalOptions): SRemoteInstallModalHandle;
@@ -650,37 +482,3 @@ export declare function createSRemote(options?: SRemoteClientOptions): SRemoteCl
 
 export declare const sremote: SRemoteClient & SRemoteCallable;
 export default sremote;
-
-export declare class AdapterDriver {
-  constructor(options?: any);
-  adaptersMap: Map<string, any>;
-  has(instanceId: string): boolean;
-  list(): SRemoteInstanceInfo[];
-  get(instanceId?: string): SRemoteCustomAdapter | null;
-  register(rawAdapter: SRemoteCustomAdapter, customInstanceId?: string | null): string | null;
-  unregister(instanceId?: string): boolean;
-  isAvailable(): boolean;
-  [key: string]: any;
-}
-
-export declare class MediaSessionDriver {
-  constructor(options?: any);
-  isAvailable(): boolean;
-  isEligible(): boolean;
-  [key: string]: any;
-}
-
-export declare class DomDriver {
-  constructor(options?: any);
-  list(): SRemoteInstanceInfo[];
-  resolveMediaElement(target: any): HTMLMediaElement | null;
-  [key: string]: any;
-}
-
-export declare class BridgeDriver {
-  constructor(options?: any);
-  isAvailable(): boolean;
-  [key: string]: any;
-}
-
-export { BridgeDriver as UserscriptDriver };

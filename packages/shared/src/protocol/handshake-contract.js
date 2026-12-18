@@ -1,5 +1,5 @@
 /**
- * Standardized Handshake Contract (SRemote Handshake v4)
+ * Standardized Handshake Contract (SRemote Handshake v5)
  *
  * Implements deterministic 3-way handshake packet structures for cross-origin
  * initialization:
@@ -8,8 +8,8 @@
  *   Iframe -> Parent: ACK (sent directly over the private MessagePort)
  */
 
-export const HANDSHAKE_PROTOCOL = 'sremote';
-export const HANDSHAKE_VERSION = 4;
+const HANDSHAKE_PROTOCOL = 'sremote';
+const HANDSHAKE_VERSION = 5;
 
 export const HANDSHAKE_STEPS = Object.freeze({ SYN: 'SYN', SYN_ACK: 'SYN_ACK', ACK: 'ACK', DISCOVER: 'DISCOVER', RESET: 'RESET' });
 
@@ -58,23 +58,4 @@ export function isHandshakePacket(data) {
       typeof data.sessionId === 'string' &&
       data.sessionId.length > 0,
   );
-}
-
-/**
- * Parses and returns normalized handshake packet, or null if invalid.
- *
- * @param {*} data
- * @returns {Object|null}
- */
-export function parseHandshakePacket(data) {
-  if (!isHandshakePacket(data)) return null;
-  return {
-    protocol: data.protocol,
-    version: data.version,
-    type: data.type,
-    step: data.step.toUpperCase(),
-    sessionId: data.sessionId,
-    instanceId: data.instanceId || null,
-    payload: data.payload || {},
-  };
 }

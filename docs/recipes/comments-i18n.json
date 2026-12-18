@@ -6,7 +6,7 @@
   "cmt_listen_realtime": { "vi": "// Lắng nghe sự kiện phát thời gian thực", "en": "// Listen for real-time playback events" },
   "cmt_progress_log": { "vi": "Tiến độ:", "en": "Progress:" },
   "cmt_register_adapter": { "vi": "// Đăng ký Custom Adapter vào SRemote Client", "en": "// Register Custom Adapter into SRemote Client" },
-  "cmt_register_adapter_wrapper": { "vi": "// Đăng ký Custom Adapter vào SRemote Wrapper", "en": "// Register Custom Adapter into SRemote Wrapper" },
+  "cmt_register_adapter_wrapper": { "vi": "// Đăng ký Custom Adapter vào @sremote/sdk", "en": "// Register Custom Adapter into @sremote/sdk" },
   "cmt_sync_events": { "vi": "// Đồng bộ sự kiện phát từ player sang SRemote", "en": "// Synchronize player playback events into SRemote" },
   "cmt_init_yt_adapter": { "vi": "// Khởi tạo YouTube IFrame API và kết nối Adapter vào SRemote", "en": "// Initialize YouTube IFrame API and bind Adapter into SRemote" },
   "cmt_vimeo_adapter": { "vi": "// Tạo SRemote Adapter kết nối Vimeo Player SDK", "en": "// Create SRemote Adapter connecting Vimeo Player SDK" },

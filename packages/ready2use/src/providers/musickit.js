@@ -1,21 +1,9 @@
-import { BaseProvider } from '../core/base-provider.js';
 import { loadMusicKitSdk } from '../utils/sdk-loader.js';
 
-/**
- * Provider for Apple MusicKit JS v3 (Full API Controller).
- * Requires Apple Developer Token.
- */
-export class AppleMusicKitProvider extends BaseProvider {
-  constructor() {
-    super('applemusickit');
-  }
-
-  async loadSdk() {
-    return loadMusicKitSdk();
-  }
-
-  async initPlayer(options = {}) {
-    const MusicKit = await this.loadSdk();
+export const applemusickit = {
+  name: 'applemusickit',
+  async setup(options = {}) {
+    const MusicKit = await loadMusicKitSdk();
 
     if (!options.developerToken) {
       console.warn('[sremote:applemusickit] developerToken is required to configure Apple MusicKit JS.');
@@ -38,7 +26,6 @@ export class AppleMusicKitProvider extends BaseProvider {
       musicKitInstance = MusicKit.getInstance() || MusicKit;
     }
 
-    // Auto load initial item/queue if provided
     if (options.song || options.album || options.playlist || options.url || options.id) {
       try {
         const item = options.song || options.album || options.playlist || options.url || options.id;
@@ -52,19 +39,12 @@ export class AppleMusicKitProvider extends BaseProvider {
       }
     }
 
-    return {
-      player: musicKitInstance,
-      element: null,
-      iframe: null,
-      destroy: () => {
-        try {
-          musicKitInstance?.stop?.();
-        } catch {}
-      },
+    const destroy = () => {
+      try {
+        musicKitInstance?.stop?.();
+      } catch {}
     };
-  }
 
-  createAdapter(musicKitInstance) {
     const mk = musicKitInstance;
     let isPlaying = false;
     let duration = 0;
@@ -100,25 +80,12 @@ export class AppleMusicKitProvider extends BaseProvider {
       async stop() {
         return mk?.stop?.();
       },
-      async seek(offset) {
-        if (mk) {
-          const cur = Number(mk.currentPlaybackTime) || 0;
-          const target = Math.max(0, cur + Number(offset));
-          adapter.emit?.('seeking', { state: { ...updateSnapshot(), currentTime: target } });
-          const res = await mk.seekToTime?.(target);
-          adapter.emit?.('seeked', { state: { ...updateSnapshot(), currentTime: target } });
-          return res;
-        }
-      },
-      async seekTo(seconds) {
+      async setCurrentTime(seconds) {
         const target = Number(seconds);
         adapter.emit?.('seeking', { state: { ...updateSnapshot(), currentTime: target } });
         const res = await mk?.seekToTime?.(target);
         adapter.emit?.('seeked', { state: { ...updateSnapshot(), currentTime: target } });
         return res;
-      },
-      setCurrentTime(seconds) {
-        return this.seekTo(seconds);
       },
       getCurrentTime() {
         return Number(mk?.currentPlaybackTime) || currentTime;
@@ -175,6 +142,8 @@ export class AppleMusicKitProvider extends BaseProvider {
           if (mk && typeof mk.removeEventListener === 'function') {
             mk.removeEventListener('playbackStateDidChange', onPlaybackStateDidChange);
             mk.removeEventListener('playbackTimeDidChange', onPlaybackTimeDidChange);
+            mk.removeEventListener('playbackDurationDidChange', onPlaybackDurationDidChange);
+            mk.removeEventListener('queueItemDidChange', onQueueItemDidChange);
           }
         } catch {}
       },
@@ -195,23 +164,23 @@ export class AppleMusicKitProvider extends BaseProvider {
       adapter.emit?.('timeupdate', { state });
     };
 
+    const onPlaybackDurationDidChange = () => {
+      adapter.emit?.('durationchange', { state: updateSnapshot() });
+    };
+
+    const onQueueItemDidChange = event => {
+      adapter.emit?.('trackchange', { item: event.item, state: updateSnapshot() });
+    };
+
     if (mk && typeof mk.addEventListener === 'function') {
       try {
         mk.addEventListener('playbackStateDidChange', onPlaybackStateDidChange);
         mk.addEventListener('playbackTimeDidChange', onPlaybackTimeDidChange);
-        mk.addEventListener('playbackDurationDidChange', () => adapter.emit?.('durationchange', { state: updateSnapshot() }));
-        mk.addEventListener('queueItemDidChange', event => adapter.emit?.('trackchange', { item: event.item, state: updateSnapshot() }));
+        mk.addEventListener('playbackDurationDidChange', onPlaybackDurationDidChange);
+        mk.addEventListener('queueItemDidChange', onQueueItemDidChange);
       } catch {}
     }
 
-    return adapter;
-  }
-}
-
-export const appleMusicKitProvider = new AppleMusicKitProvider();
-
-export const applemusickit = {
-  create: options => appleMusicKitProvider.create(options),
-  mount: (container, options) => appleMusicKitProvider.mount(container, options),
-  provider: appleMusicKitProvider,
+    return { player: musicKitInstance, element: null, adapter, destroy };
+  },
 };

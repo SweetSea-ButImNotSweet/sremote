@@ -1,3 +1,8 @@
+import { installApiCommands } from '@sremote/shared';
+import { FluentChainBase } from './base.js';
+
+const INTERNALS = Symbol.for('__sremote_internals__');
+
 /**
  * FluentInstance
  *
@@ -6,39 +11,22 @@
  *   await sremote('#hero-video', { key: 'secret' }).play().seek(10).volume(0.8);
  */
 
-export class FluentInstance {
+export class FluentInstance extends FluentChainBase {
   /**
    * @param {import('../client.js').SRemoteClient} client
    * @param {string|HTMLElement|null} [target=null]
    * @param {Object} [options={}]
    * @param {string|null} [options.key=null]
+   * @param {boolean} [options.lenient]
    */
   constructor(client, target = null, options = {}) {
+    const isLenient = typeof options?.lenient === 'boolean' ? options.lenient : Boolean(client?.options?.lenient);
+    super(isLenient);
     this.client = client;
     this.target = target;
     this.options = options;
     this._resolvedInstanceId = null;
-    this._chain = Promise.resolve();
-    this._lenient = false;
     this._scopedListeners = new Map(); // originalHandler -> wrappedHandler
-  }
-
-  /**
-   * Enables Lenient Mode: errors in chained actions are swallowed/logged and the pipeline continues.
-   * @returns {this}
-   */
-  lenient() {
-    this._lenient = true;
-    return this;
-  }
-
-  /**
-   * Enables Strict Mode: failures reject the pipeline (Fail-Fast default).
-   * @returns {this}
-   */
-  strict() {
-    this._lenient = false;
-    return this;
   }
 
   /**
@@ -47,7 +35,7 @@ export class FluentInstance {
    */
   get state() {
     const target = this.resolveTarget();
-    return this.client.status(typeof target === 'string' ? target : null) || {};
+    return this.client[INTERNALS].resolveStatus(typeof target === 'string' ? target : null, this.options.key) || {};
   }
 
   /**
@@ -63,7 +51,7 @@ export class FluentInstance {
     if (!t) return null;
 
     // Direct DOM element
-    if (typeof t === 'object' && t !== null && t.nodeType === 1) {
+    if (typeof t === 'object' && t?.nodeType === 1) {
       const existingId = t.getAttribute?.('data-sremote-id') || t.id;
       if (existingId) {
         this._resolvedInstanceId = existingId;
@@ -74,7 +62,7 @@ export class FluentInstance {
 
     if (typeof t === 'string') {
       // 1. Check if it's already an active instanceId in AdapterDriver
-      if (this.client.adapterDriver?.has(t)) {
+      if (this.client[INTERNALS].adapterDriver?.has(t)) {
         this._resolvedInstanceId = t;
         return t;
       }
@@ -109,10 +97,12 @@ export class FluentInstance {
    */
   async _exec(action, payload) {
     const target = this.resolveTarget();
-    const res = await this.client.execute(action, payload, { targetId: target, passkey: this.options.key || this.client.options.passkey });
-    if (!this._lenient && res && typeof res === 'object' && res.success === false) {
-      const err = new Error(res.message || `[SRemote:Fluent] Command '${action}' failed with code '${res.error || 'COMMAND_FAILED'}'`);
-      err.code = res.error || 'COMMAND_FAILED';
+    const res = await this.client[INTERNALS].execute(action, payload, { targetId: target, passkey: this.options.key || this.client.options.passkey });
+    if (!this._lenient && res && typeof res === 'object' && res.ok === false) {
+      const code = res.error?.code || 'COMMAND_FAILED';
+      const msg = res.error?.message || `[SRemote:Fluent] Command '${action}' failed with code '${code}'`;
+      const err = new Error(msg);
+      err.code = code;
       err.response = res;
       throw err;
     }
@@ -136,8 +126,9 @@ export class FluentInstance {
       },
       err => {
         if (this._lenient) {
-          if (this.client?.logger?.warn) {
-            this.client.logger.warn(`[sremote:lenient] Skipped failed action '${typeof actionOrFn === 'string' ? actionOrFn : 'fn'}':`, err);
+          const logger = this.client?.[INTERNALS]?.logger;
+          if (logger?.warn) {
+            logger.warn(`[sremote:lenient] Skipped failed action '${typeof actionOrFn === 'string' ? actionOrFn : 'fn'}':`, err);
           }
           return typeof actionOrFn === 'function' ? actionOrFn() : this._exec(actionOrFn, payload);
         }
@@ -147,129 +138,26 @@ export class FluentInstance {
     return this;
   }
 
-  /**
-   * Inspect current reactive state between steps without breaking the chain
-   * @param {(state: import('@sremote/shared').SRemoteMediaState) => void} fn
-   * @returns {this}
-   */
-  tap(fn) {
-    return this._enqueue(() => {
-      if (typeof fn === 'function') fn(this.state);
-    });
-  }
-
-  // --- Thenable Contract & Error Boundary ---
-  then(onFulfilled, onRejected) {
-    return this._chain.then(onFulfilled, onRejected);
-  }
-
-  catch(onRejected) {
-    // If called with no arguments or undefined, swallow error and recover chain to resolved
-    const handler = typeof onRejected === 'function' ? onRejected : () => undefined;
-    this._chain = this._chain.catch(handler);
-    return this;
-  }
-
-  finally(onFinally) {
-    return this._chain.finally(onFinally);
-  }
-
-  // --- Pure Playback Methods (0 or 1 functional arguments only) ---
-  play() {
-    return this._enqueue('play');
-  }
-
-  pause() {
-    return this._enqueue('pause');
-  }
-
-  toggle() {
-    return this._enqueue('toggle');
-  }
-
-  stop() {
-    return this._enqueue('stop');
-  }
-
-  seek(offset) {
-    return this._enqueue('seek', offset);
-  }
-
-  seekTo(time) {
-    return this._enqueue('seekTo', time);
-  }
-
-  seekToLive() {
-    return this._enqueue('seekToLive');
-  }
-
-  volume(val) {
-    return this._enqueue('volume', val);
-  }
-
-  mute(val = true) {
-    return this._enqueue('mute', val);
-  }
-
-  speed(rate) {
-    return this._enqueue('speed', rate);
-  }
-
-  pip(enable = true) {
-    return this._enqueue('pip', enable);
-  }
-
+  // --- Pure Playback Methods (Generated from API_SPEC below, except custom fullscreen orchestration & async queries) ---
   fullscreen(enable = true) {
-    return this._enqueue(() => this.client.fullscreen(enable, this.resolveTarget() ?? this.target));
+    return this._enqueue(() => this.client[INTERNALS].fullscreen(enable, this.resolveTarget() ?? this.target, this.options.key));
   }
 
   requestFullscreen() {
-    return this._enqueue(() => this.client.requestFullscreen(this.resolveTarget() ?? this.target));
+    return this._enqueue(() => this.client[INTERNALS].requestFullscreen(this.resolveTarget() ?? this.target, this.options.key));
   }
 
   exitFullscreen() {
-    return this._enqueue(() => this.client.exitFullscreen(this.resolveTarget() ?? this.target));
+    return this._enqueue(() => this.client[INTERNALS].exitFullscreen(this.resolveTarget() ?? this.target, this.options.key));
   }
 
-  load(source) {
-    return this._enqueue('load', source);
-  }
-
-  quality(level) {
-    return this._enqueue('quality', level);
-  }
-
-  subtitle(track) {
-    return this._enqueue('subtitle', track);
-  }
-
-  shuffle(enable = true) {
-    return this._enqueue('shuffle', enable);
-  }
-
-  repeat(mode = true) {
-    return this._enqueue('repeat', mode);
-  }
-
-  next() {
-    return this._enqueue('next');
-  }
-
-  previous() {
-    return this._enqueue('previous');
-  }
-
-  swap(urlOrOptions) {
-    return this._enqueue('swap', urlOrOptions);
-  }
-
-  // --- Scoped Inspection & Events ---
+  // --- Scoped Inspection, RPC, CSS & Events ---
   status() {
     return this.state;
   }
 
   isFullscreen() {
-    return this.client.isFullscreen(this.resolveTarget() ?? this.target);
+    return this.client[INTERNALS].isFullscreen(this.resolveTarget() ?? this.target, this.options.key);
   }
 
   bufferedRanges() {
@@ -288,12 +176,97 @@ export class FluentInstance {
 
   capabilities() {
     const target = this.resolveTarget();
-    return this.client.capabilities(target);
+    return this.client[INTERNALS].resolveCapabilities(target, this.options.key);
+  }
+
+  getQualities() {
+    return this._enqueue('getQualities');
+  }
+
+  getSubtitles() {
+    return this._enqueue('getSubtitles');
+  }
+
+  async rpc(action, params = {}) {
+    const target = this.resolveTarget();
+    return this.client[INTERNALS].bridgeDriver.execute(action, params, { targetId: target, passkey: this.options.key || this.client.options.passkey });
+  }
+
+  css(cssString) {
+    return this._enqueue(() => {
+      const target = this.resolveTarget();
+      const passkey = this.options.key || this.client.options.passkey;
+      const { bridgeDriver } = this.client[INTERNALS];
+      if (cssString === null || cssString === undefined) {
+        return bridgeDriver.execute('removeIframeCSS', {}, { targetId: target, passkey });
+      }
+      return bridgeDriver.execute('setIframeCSS', { css: String(cssString) }, { targetId: target, passkey });
+    });
+  }
+
+  getCss() {
+    return this._enqueue(() => {
+      const target = this.resolveTarget();
+      const passkey = this.options.key || this.client.options.passkey;
+      return this.client[INTERNALS].bridgeDriver.execute('getIframeCSS', {}, { targetId: target, passkey });
+    });
+  }
+
+  removeCss() {
+    return this._enqueue(() => {
+      const target = this.resolveTarget();
+      const passkey = this.options.key || this.client.options.passkey;
+      return this.client[INTERNALS].bridgeDriver.execute('removeIframeCSS', {}, { targetId: target, passkey });
+    });
+  }
+
+  getIframe() {
+    const { bridgeDriver } = this.client[INTERNALS];
+    if (bridgeDriver.isAvailable()) {
+      return bridgeDriver.request('instances', 'getIframe', null, { targetId: this.resolveTarget(), passkey: this.options.key || this.client.options.passkey }, null);
+    }
+    return null;
+  }
+
+  destroy() {
+    return this._enqueue(() => {
+      const target = this.resolveTarget();
+      const { adapterDriver, domDriver, bridgeDriver } = this.client[INTERNALS];
+      if (adapterDriver) {
+        adapterDriver.unregister(target);
+      }
+      if (domDriver) {
+        domDriver.instanceManager?.removeInstance?.(target, 'eager_destroy');
+      }
+      if (bridgeDriver.isAvailable()) {
+        return bridgeDriver.request('instances', 'remove', null, { targetId: target, passkey: this.options.key || this.client.options.passkey }, false);
+      }
+      return true;
+    });
   }
 
   bindMetadata(meta) {
-    const target = this.resolveTarget();
-    return this.client.bindMetadata(meta, typeof target === 'string' ? target : null, this.options.key);
+    return this._enqueue('bindMetadata', meta);
+  }
+
+  /**
+   * Assign a 1-to-N tag to this target.
+   * @param {string} tagName
+   * @returns {this}
+   */
+  tag(tagName) {
+    this.client[INTERNALS].tag(this.target ?? this.resolveTarget(), tagName, this.options.key);
+    return this;
+  }
+
+  /**
+   * Remove a tag from this target.
+   * @param {string} tagName
+   * @returns {this}
+   */
+  untag(tagName) {
+    this.client[INTERNALS].untag(tagName, this.target ?? this.resolveTarget(), this.options.key);
+    return this;
   }
 
   _matchesTarget(payload) {
@@ -307,6 +280,13 @@ export class FluentInstance {
     if (typeof this.target === 'string') {
       if (this.target === instId) {
         this._resolvedInstanceId = instId;
+        return true;
+      }
+      if (Array.isArray(payload?.tags) && payload.tags.includes(this.target)) {
+        return true;
+      }
+      const tagged = this.client.instances?.getByTag?.(this.target);
+      if (Array.isArray(tagged) && tagged.some(item => item.instanceId === instId)) {
         return true;
       }
       // Late-bind: check if target is a CSS selector pointing to the DOM element with this instanceId
@@ -388,5 +368,14 @@ export class FluentInstance {
     } else {
       this.client.off(evKey, handler);
     }
+    return this;
   }
 }
+
+installApiCommands(
+  FluentInstance.prototype,
+  function (action, value) {
+    return this._enqueue(action, value);
+  },
+  { exclude: ['fullscreen', 'requestFullscreen', 'exitFullscreen', 'getQualities', 'getSubtitles'] },
+);

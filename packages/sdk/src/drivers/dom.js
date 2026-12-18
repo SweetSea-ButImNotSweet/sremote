@@ -1,4 +1,5 @@
-import { dom, state, capabilities, actions, events, instance, createCanonicalEventBus, normalizeIngressEvent } from '@sremote/shared';
+import { captureMediaSnapshot, createCanonicalEventBus, dom, ERROR_CODE, evaluateCapabilities, events, instance, normalizeIngressEvent } from '@sremote/shared';
+import { executeResolvedTarget } from './exec-helper.js';
 
 export class DomDriver {
   constructor(options = {}) {
@@ -29,18 +30,6 @@ export class DomDriver {
     }
   }
 
-  getPasskey(key) {
-    return key || this.options.passkey || null;
-  }
-
-  get multiMode() {
-    return this.instanceManager.isMultiModeActive();
-  }
-
-  get exclusiveMode() {
-    return this.instanceManager.exclusiveMode;
-  }
-
   get lastActiveInstanceId() {
     return this.instanceManager.currentActiveInstanceId;
   }
@@ -69,6 +58,7 @@ export class DomDriver {
 
     this.trackedMediaElements.add(mediaEl);
     const instId = mediaEl.id || mediaEl.getAttribute('data-sremote-id') || 'dom-media';
+    this.instanceManager.tagManager?.syncElement(instId, mediaEl);
     if (this.logger?.debug) {
       this.logger.debug(`DOM auto-tracking attached to media element:`, mediaEl, `(id: ${instId})`);
     }
@@ -82,16 +72,17 @@ export class DomDriver {
     );
   }
 
-  setMultiMode(mode) {
-    this.instanceManager.setMultiModeConfig(mode);
+  tag(target, tagName) {
+    return Boolean(this.instanceManager.tagManager?.tag(target, tagName));
   }
 
-  isMultiMode() {
-    return this.instanceManager.isMultiModeActive();
+  untag(tagName, target = null) {
+    return Boolean(this.instanceManager.tagManager?.untag(tagName, target));
   }
 
-  setExclusive(mode) {
-    this.instanceManager.setExclusiveMode(mode);
+  getByTag(tagName) {
+    const ids = this.instanceManager.tagManager?.getByTag(tagName) || [];
+    return this.list().filter(item => ids.includes(item.instanceId));
   }
 
   list() {
@@ -100,11 +91,12 @@ export class DomDriver {
       const mediaElements = dom.findAll();
       for (const el of mediaElements) {
         const id = el.id || el.getAttribute('data-sremote-id') || 'dom-media';
-        const mediaState = state.get(el);
+        const mediaState = captureMediaSnapshot(el);
         list.push({
           instanceId: id,
+          tags: this.instanceManager.tagManager?.getTags(id) || [],
           mediaType: el.tagName ? el.tagName.toLowerCase() : 'video',
-          capabilities: capabilities.get(el),
+          capabilities: evaluateCapabilities(el),
           status: 'ready',
           state: mediaState,
           source: 'dom',
@@ -112,10 +104,6 @@ export class DomDriver {
       }
     }
     return list;
-  }
-
-  resolveMediaElement(target) {
-    return dom.resolve(target);
   }
 
   resolveTarget(target) {
@@ -126,45 +114,33 @@ export class DomDriver {
 
   /**
    * Unified Driver Execution Contract
-   * @param {string} actionName - Action name
+   * @param {string} actionName - Canonical or alias action name
    * @param {*} payload - Action parameter/payload
    * @param {Object} context - Execution context { targetId, passkey, source, timestamp }
-   * @returns {Promise<any>}
+   * @returns {Promise<import('@sremote/shared').SRemoteActionResult>}
    */
   async execute(actionName, payload, context = {}) {
-    const target = context?.targetId ?? null;
-    const resolved = this.resolveTarget(target);
-    if (!resolved) return false;
-    const instId = resolved.instance?.id || 'dom-media';
-    const tagName = resolved.instance?.tagName ? resolved.instance.tagName.toLowerCase() : 'element';
-
-    if (this.logger?.scope) {
-      this.logger.scope('action').log(`(DomDriver) Executing '${actionName}' via In-Page DOM <${tagName}> [${instId}]`, { payload, instanceId: instId });
-    }
-
-    let mappedAction = actionName;
-    if (actionName === 'seekTo') mappedAction = 'currenttime';
-    if (actionName === 'speed' || actionName === 'playbackRate') mappedAction = 'rate';
-    if (actionName === 'mute') mappedAction = 'muted';
-    if (actionName === 'pip') mappedAction = payload ? 'pip' : 'exitpip';
-    if (actionName === 'fullscreen') mappedAction = payload === false ? 'exitfullscreen' : 'enterfullscreen';
-    if (actionName === 'requestFullscreen') mappedAction = 'enterfullscreen';
-    if (actionName === 'exitFullscreen') mappedAction = 'exitfullscreen';
-
-    const cmdId = context?.cmdId || null;
-    return actions.execute(resolved.instance, mappedAction, payload, { cmdId, isProgrammatic: true, instanceId: instId, logger: this.logger });
+    return executeResolvedTarget(this, actionName, payload, context, {
+      notFoundCode: ERROR_CODE.NO_MEDIA_FOUND,
+      notFoundMessage: target => `No DOM media element found for target '${target || 'default'}'`,
+      getInstanceId: resolved => resolved.instance?.id || 'dom-media',
+      formatLog: (canonical, resolved, instId) => {
+        const tagName = resolved.instance?.tagName ? resolved.instance.tagName.toLowerCase() : 'element';
+        return `(DomDriver) Executing '${canonical}' via In-Page DOM <${tagName}> [${instId}]`;
+      },
+    });
   }
 
-  async status(target) {
-    const el = this.resolveMediaElement(target);
+  status(target) {
+    const el = dom.resolve(target);
     if (!el) return null;
-    return state.get(el);
+    return captureMediaSnapshot(el);
   }
 
-  async capabilities(target) {
-    const el = this.resolveMediaElement(target);
+  capabilities(target) {
+    const el = dom.resolve(target);
     if (!el) return null;
-    return capabilities.get(el);
+    return evaluateCapabilities(el);
   }
 
   on(event, callback, keyOrOptions) {

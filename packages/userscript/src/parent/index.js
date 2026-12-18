@@ -1,14 +1,14 @@
-import { VERSION, NS, ENABLE_DEBUG_API } from '../const.js';
+import { actions, dom, ERROR_CODE, fail, instance, ok } from '@sremote/shared';
 import { logger } from '../config.js';
-import { Storage, GM } from '../core/storage.js';
-import { normalizeOrigin } from '../core/utils.js';
+import { VERSION } from '../const.js';
 import { t } from '../core/i18n.js';
-import { registerMenuCommands } from './menu.js';
-import { pendingCommandQueue, trackCmd } from './queue.js';
+import { GM, Storage } from '../core/storage.js';
+import { normalizeOrigin } from '../core/utils.js';
 import { createExportedApi } from './api.js';
-import { createParentTransport } from './transport.js';
+import { registerMenuCommands } from './menu.js';
+import { enqueuePendingCommand, trackCmd } from './queue.js';
 import { setupTopMediaTracker } from './top-media.js';
-import { actions, dom, instance, createCmd } from '@sremote/shared';
+import { createParentTransport } from './transport.js';
 
 export function initParentController() {
   const currentOrigin = location.origin;
@@ -56,7 +56,7 @@ export function initParentController() {
   } catch {}
 
   const instanceManager = instance.createManager();
-  const { instances, assignedIframeIdMap, iframeToAssignedIdMap, isMultiModeActive, getLatestActiveInstanceId, broadcastToPorts } = instanceManager;
+  const { instances, assignedIframeIdMap, tagManager } = instanceManager;
 
   let hasInitiatedHello = false;
 
@@ -73,7 +73,6 @@ export function initParentController() {
   const topMediaTracker = setupTopMediaTracker(instanceManager);
 
   function validateDomainAccess(providedKey = null) {
-    if (ENABLE_DEBUG_API && providedKey === '__DEBUG_BYPASS__') return true;
     const hostDomain = location.hostname || 'this_domain';
     const authConfig = Storage.auth.get(hostDomain);
 
@@ -94,188 +93,138 @@ export function initParentController() {
   // Register Menu Commands
   registerMenuCommands();
 
-  function emitWhereIsInstanceIdError(cmd) {
-    const msg = `[sremote] Multiple medias detected but no instanceId was specified for command '${cmd}'. Pass an instanceId or 'all'.`;
-    logger.error(msg);
-    const payload = { type: `${NS}whereIsInstanceID`, source: 'parent', command: cmd, message: msg };
-    logger.log(`%c[SRemote:signal] Emit -> whereIsInstanceID (source: parent)`, 'color: #ef4444;', payload);
-    window.postMessage(payload, '*');
-  }
-
   async function executeTopMediaAction(mediaEl, action, value) {
-    if (!mediaEl) return false;
+    if (!mediaEl) {
+      return fail(ERROR_CODE.NO_MEDIA_FOUND, 'No top-level media element found', { action });
+    }
     const hasSource = dom.hasSource(mediaEl);
-    const norm = String(action || '').toLowerCase();
-    if (['play', 'seek', 'stop'].includes(norm) && !hasSource) return false;
+    const canonical = actions.resolve(action) || String(action || '');
+    if (['play', 'seek', 'stop'].includes(canonical) && !hasSource) {
+      return fail(ERROR_CODE.NO_MEDIA_FOUND, `Top DOM media has no source for '${canonical}'`, { action: canonical });
+    }
 
-    logger.scope('action').log(`Top DOM executing -> ${action}`, { action, value });
+    logger.scope('action').log(`Top DOM executing -> ${canonical}`, { action: canonical, value });
     try {
-      return actions.execute(mediaEl, action, value, { instanceId: mediaEl.id || 'top-media', isProgrammatic: true, logger });
+      return await actions.run(mediaEl, canonical, value, { instanceId: mediaEl.id || 'top-media', isProgrammatic: true, logger });
     } catch (e) {
-      logger.warn(`[sremote] Error executing top media action '${action}':`, e);
-      return false;
+      logger.warn(`[sremote] Error executing top media action '${canonical}':`, e);
+      return fail(ERROR_CODE.COMMAND_FAILED, String(e?.message || e), { action: canonical });
     }
   }
 
-  async function dispatchCommand(action, value, targetInstanceId = null, key = null) {
-    if (!validateDomainAccess(key)) {
-      const errMsg = `[SRemote:auth] Blocked command '${action}'! Valid Passkey is required.`;
-      logger.error(`%c${errMsg}`, 'color: #ef4444; font-weight: bold;');
-      return Promise.resolve({
-        success: false,
-        error: 'AUTH_FAILED',
-        message: `Access denied. Valid Passkey is required for command '${action}'`,
-        action,
-        instanceId: targetInstanceId,
-      });
-    }
-
-    let targetId = typeof targetInstanceId === 'string' ? targetInstanceId : null;
-    if (!targetId && targetInstanceId && typeof targetInstanceId === 'object') {
-      const mappedId = iframeToAssignedIdMap.get(targetInstanceId) || targetInstanceId.getAttribute?.('data-sremote-id') || targetInstanceId.id || null;
-      if (mappedId) targetId = mappedId;
-    }
-    if (!targetId) targetId = getLatestActiveInstanceId();
-
-    let target = targetId ? instances.get(targetId) : null;
-
-    // Smart fallback if target was not found by targetId:
-    if (!target && targetInstanceId) {
-      // 1. If targetInstanceId is a DOM Element (iframe or media node)
-      if (typeof targetInstanceId === 'object' && targetInstanceId !== null) {
-        const liveId = iframeToAssignedIdMap.get(targetInstanceId) || targetInstanceId.getAttribute?.('data-sremote-id') || targetInstanceId.id;
-        if (liveId && instances.has(liveId)) {
-          targetId = liveId;
-          target = instances.get(liveId);
-          logger.scope('action').log(`Smart-routed command '${action}' from element -> live id '${liveId}'`);
-        }
-      }
-      // 2. Check if the targetInstanceId string was associated with an iframe element
-      if (!target && typeof targetInstanceId === 'string') {
-        const mappedIframe = assignedIframeIdMap.get(targetInstanceId);
-        if (mappedIframe) {
-          const liveId = iframeToAssignedIdMap.get(mappedIframe);
-          if (liveId && instances.has(liveId)) {
-            targetId = liveId;
-            target = instances.get(liveId);
-            logger.scope('action').log(`Smart-routed command '${action}' from stale id '${targetInstanceId}' -> live id '${liveId}'`);
-          }
-        }
-        // Check if string is a DOM selector (e.g. #player, iframe.video)
-        if (!target && typeof document !== 'undefined') {
-          try {
-            const foundEl = document.querySelector(targetInstanceId);
-            if (foundEl) {
-              const liveId = iframeToAssignedIdMap.get(foundEl) || foundEl.getAttribute?.('data-sremote-id') || foundEl.id;
-              if (liveId && instances.has(liveId)) {
-                targetId = liveId;
-                target = instances.get(liveId);
-                logger.scope('action').log(`Smart-routed command '${action}' from selector '${targetInstanceId}' -> live id '${liveId}'`);
-              }
-            }
-          } catch {}
-        }
-      }
-      // 3. In single-mode or if exactly 1 instance is registered, route to the only active instance
-      if (!target && (!isMultiModeActive() || instances.size === 1)) {
-        const onlyId = Array.from(instances.keys())[0];
-        if (onlyId && instances.has(onlyId)) {
-          targetId = onlyId;
-          target = instances.get(onlyId);
-          logger.scope('action').log(`Single-mode smart-routed command '${action}' from '${targetInstanceId}' -> active '${onlyId}'`);
-        }
-      }
-    }
-
-    if (!target && !targetInstanceId && !isMultiModeActive() && instances.size === 1) {
-      targetId = Array.from(instances.keys())[0];
-      target = instances.get(targetId);
-    }
-
-    logger.scope('action').log(`(Userscript) Dispatching -> ${action}`, { action, value, targetInstanceId: targetId || targetInstanceId || 'auto' });
-
+  async function executeSingleTarget(canonical, value, targetId, target, cmdId = null) {
     // 1. FIRST PRIORITY: Direct execution on Top DOM Media Elements
     if (target?.isTopMedia && target.mediaElement) {
-      return executeTopMediaAction(target.mediaElement, action, value).then(ok => ({ success: ok, instanceId: targetId, source: 'top-dom', action }));
+      const res = await executeTopMediaAction(target.mediaElement, canonical, value);
+      return { ...res, instanceId: targetId, source: 'top-dom' };
     }
 
     // 1b. Hybrid Parent-First Fullscreen Orchestration for Cross-Origin Iframes
-    const normAction = String(action || '').toLowerCase();
-    if (normAction === 'enterfullscreen' || normAction === 'exitfullscreen' || normAction === 'fullscreen') {
+    if (canonical === 'enterFullscreen' || canonical === 'exitFullscreen' || canonical === 'fullscreen') {
       const iframeEl = target?.iframeEl || (targetId ? assignedIframeIdMap.get(targetId) : null);
-      const shouldEnter =
-        normAction === 'enterfullscreen' ||
-        (normAction === 'fullscreen' && (typeof value === 'boolean' ? value : !(typeof document !== 'undefined' && document.fullscreenElement)));
+      const shouldEnter = canonical === 'enterFullscreen' || (canonical === 'fullscreen' && (typeof value === 'boolean' ? value : !dom.getFullscreenElement()));
 
       if (shouldEnter && iframeEl) {
         try {
-          if (!iframeEl.hasAttribute('allowfullscreen')) iframeEl.setAttribute('allowfullscreen', '');
-          const curAllow = iframeEl.getAttribute('allow') || '';
-          const tokens = curAllow
-            .split(';')
-            .map(s => s.trim())
-            .filter(Boolean);
-          if (!tokens.some(t => t === 'fullscreen' || t.startsWith('fullscreen '))) {
-            tokens.push('fullscreen');
-            iframeEl.setAttribute('allow', tokens.join('; '));
-          }
-          if (typeof iframeEl.requestFullscreen === 'function') {
-            await iframeEl.requestFullscreen();
+          if (await dom.requestFullscreen(iframeEl)) {
             if (target?.state) target.state = { ...target.state, fullscreen: true };
-            return { success: true, instanceId: targetId, source: 'parent-iframe-fullscreen', action };
+            return ok(true, { instanceId: targetId, source: 'parent-iframe-fullscreen', action: canonical });
           }
         } catch (err) {
           logger.debug('[sremote:fullscreen] Parent iframe.requestFullscreen failed, forwarding to iframe port:', err);
         }
-      } else if (!shouldEnter && typeof document !== 'undefined' && (document.fullscreenElement || document.webkitFullscreenElement)) {
+      } else if (!shouldEnter && dom.getFullscreenElement()) {
         try {
-          if (document.fullscreenElement && typeof document.exitFullscreen === 'function') {
-            await document.exitFullscreen();
-          } else if (document.webkitFullscreenElement && typeof document.webkitExitFullscreen === 'function') {
-            await document.webkitExitFullscreen();
+          if (await dom.exitFullscreen()) {
+            if (target?.state) target.state = { ...target.state, fullscreen: false };
+            return ok(true, { instanceId: targetId, source: 'parent-iframe-fullscreen', action: canonical });
           }
-          if (target?.state) target.state = { ...target.state, fullscreen: false };
-          return { success: true, instanceId: targetId, source: 'parent-iframe-fullscreen', action };
         } catch {}
       }
     }
 
-    const multi = isMultiModeActive();
-    if (multi && instances.size > 1 && !targetInstanceId) {
-      emitWhereIsInstanceIdError(action);
-      return Promise.resolve({ success: false, error: 'WHERE_IS_INSTANCE_ID', message: `Multiple medias detected; instanceId is required for command '${action}'`, action });
-    }
-
-    if (targetInstanceId === 'all') {
-      const allCmd = createCmd(action, value, { source: 'parent', instanceId: 'all' });
-      broadcastToPorts(allCmd);
-      for (const item of instances.values()) {
-        if (item.isTopMedia && item.mediaElement) {
-          executeTopMediaAction(item.mediaElement, action, value);
-        }
-      }
-      return Promise.resolve({ success: true, instanceId: 'all', action });
-    }
-
-    const isAssignedPending = targetId && (assignedIframeIdMap.has(targetId) || target?.status === 'connecting');
-
     if (target?.port) {
-      return trackCmd(action, value, targetId, target.port, target.iframeEl || assignedIframeIdMap.get(targetId));
+      return trackCmd(canonical, value, targetId, target.port, cmdId);
     }
 
-    if (targetInstanceId && !target && !isAssignedPending) {
-      logger.warn(`[sremote] Target instance '${targetInstanceId}' does not exist.`);
-      return Promise.resolve({ success: false, error: 'INSTANCE_NOT_FOUND', message: `Instance '${targetInstanceId}' not found`, instanceId: targetInstanceId });
-    }
-
-    logger.log(`%c[SRemote:queue] Instance '${targetId || 'pending'}' is connecting or pending port. Queueing '${action}'...`, 'color: #f59e0b;');
+    logger.log(`%c[SRemote:queue] Instance '${targetId || 'pending'}' is connecting or pending port. Queueing '${canonical}'...`, 'color: #f59e0b;');
     triggerPendingWakeup();
-    return new Promise(resolve => {
-      pendingCommandQueue.push({ action, value, targetInstanceId: targetId, timestamp: Date.now(), resolve });
-    });
+    return enqueuePendingCommand({ action: canonical, value, targetInstanceId: targetId, cmdId });
   }
 
-  // Initialize Clean Transport Manager (Handshake v4, MessagePort, Heartbeat & Grace Period)
+  async function dispatchCommand(action, value, targetInput = null, key = null, cmdId = null) {
+    const canonical = actions.resolve(action) || String(action || '');
+    if (!validateDomainAccess(key)) {
+      const errMsg = `[SRemote:auth] Blocked command '${canonical}'! Valid Passkey is required.`;
+      logger.error(`%c${errMsg}`, 'color: #ef4444; font-weight: bold;');
+      return Promise.resolve(fail(ERROR_CODE.AUTH_FAILED, `Access denied. Valid Passkey is required for command '${canonical}'`, { action: canonical, instanceId: targetInput }));
+    }
+
+    if (canonical && actions.resolve(action)) {
+      const check = actions.validate(canonical, value);
+      if (!check.ok) {
+        return Promise.resolve(fail(check.code, check.message, { action: canonical, instanceId: targetInput }));
+      }
+    }
+
+    if (targetInput === 'all') {
+      if (instances.size === 0) {
+        logger.log(`%c[SRemote:queue] No active instances yet. Queueing '${canonical}' for 'all'...`, 'color: #f59e0b;');
+        triggerPendingWakeup();
+        return enqueuePendingCommand({ action: canonical, value, targetInstanceId: null, cmdId });
+      }
+      const entries = Array.from(instances.entries());
+      const results = await Promise.all(entries.map(([id, inst]) => executeSingleTarget(canonical, value, id, inst, cmdId)));
+      const firstError = results.find(r => r?.ok === false);
+      if (firstError && results.every(r => r?.ok === false)) return firstError;
+      return ok(true, { instanceId: 'all', count: entries.length, action: canonical, results });
+    }
+
+    // No target specified
+    if (!targetInput) {
+      if (instances.size === 0) {
+        logger.log(`%c[SRemote:queue] No active instances yet. Queueing '${canonical}'...`, 'color: #f59e0b;');
+        triggerPendingWakeup();
+        return enqueuePendingCommand({ action: canonical, value, targetInstanceId: null, cmdId });
+      }
+      if (instances.size === 1) {
+        const onlyId = Array.from(instances.keys())[0];
+        return executeSingleTarget(canonical, value, onlyId, instances.get(onlyId), cmdId);
+      }
+      logger.error(`[sremote] Multiple medias detected; target (tag, selector, element, or 'all') is required for command '${canonical}'.`);
+      return Promise.resolve(
+        fail(ERROR_CODE.INVALID_ARGUMENT, `Multiple medias detected; target (tag, selector, element, or 'all') is required for command '${canonical}'`, { action: canonical }),
+      );
+    }
+
+    // Resolve 1-N targets via TagManager (instanceId, tag, CSS selector, or DOM element)
+    const resolvedIds = tagManager ? tagManager.resolve(targetInput) : [];
+
+    if (resolvedIds.length === 1) {
+      const targetId = resolvedIds[0];
+      return executeSingleTarget(canonical, value, targetId, instances.get(targetId), cmdId);
+    }
+
+    if (resolvedIds.length > 1) {
+      logger.scope('action').log(`(Userscript) Fan-out '${canonical}' to ${resolvedIds.length} targets`, { targetInput, resolvedIds });
+      const results = await Promise.all(resolvedIds.map(id => executeSingleTarget(canonical, value, id, instances.get(id), cmdId)));
+      const firstError = results.find(r => r?.ok === false);
+      if (firstError && results.every(r => r?.ok === false)) return firstError;
+      return ok(true, { count: resolvedIds.length, targets: resolvedIds, action: canonical, results });
+    }
+
+    // Target not found yet: if no instances are connected yet, queue with raw targetInput so flush can match later
+    if (instances.size === 0) {
+      logger.log(`%c[SRemote:queue] Target pending handshake. Queueing '${canonical}'...`, 'color: #f59e0b;');
+      triggerPendingWakeup();
+      return enqueuePendingCommand({ action: canonical, value, targetInstanceId: targetInput, cmdId });
+    }
+
+    logger.warn(`[sremote] Target '${String(targetInput)}' did not match any active media instance.`);
+    return Promise.resolve(fail(ERROR_CODE.INSTANCE_NOT_FOUND, `Target '${String(targetInput)}' not found`, { instanceId: targetInput, action: canonical }));
+  }
+
+  // Initialize Clean Transport Manager (Handshake v5, MessagePort, Heartbeat & Grace Period)
   const transportManager = createParentTransport({ instanceManager, isHelloInitiated: () => hasInitiatedHello });
 
   // Initialize and Export window.sremote

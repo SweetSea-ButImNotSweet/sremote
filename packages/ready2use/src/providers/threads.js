@@ -1,40 +1,31 @@
-import { BaseProvider } from '../core/base-provider.js';
-import { applyElementAttributes, createTempNode } from '../core/dom-utils.js';
+import { applyElementAttributes, createTempNode, pollForElement } from '../core/dom-utils.js';
 import { loadThreadsSdk } from '../utils/sdk-loader.js';
 
-/**
- * Normalizes Threads URL (post).
- * @param {string} input
- * @returns {string}
- */
-function normalizeThreadsUrl(input) {
-  if (!input) return 'https://www.threads.net/@zuck/post/CuUs5G5rB8P';
+function normalizeThreadsUrl(input, options = {}) {
+  if (!input) {
+    throw new Error('[sremote:threads] Missing required source option (postUrl, url, id, or videoId).');
+  }
   const str = String(input).trim();
   if (str.startsWith('http://') || str.startsWith('https://')) {
     return str;
   }
+  if (str.includes('/post/')) {
+    return `https://www.threads.net/${str.replace(/^\//, '')}`;
+  }
+  if (options.username) {
+    const user = String(options.username).replace(/^@/, '');
+    return `https://www.threads.net/@${user}/post/${str}`;
+  }
   return `https://www.threads.net/post/${str}`;
 }
 
-/**
- * Provider for Threads Post / Video Embed.
- * Note: Threads Embed does not offer a two-way JavaScript media playback controller API.
- * The adapter provides lifecycle helpers and container state.
- */
-export class ThreadsProvider extends BaseProvider {
-  constructor() {
-    super('threads');
-  }
-
-  async loadSdk() {
-    return loadThreadsSdk();
-  }
-
-  async initPlayer(options, instanceId) {
-    await this.loadSdk();
+export const threads = {
+  name: 'threads',
+  async setup(options, { instanceId }) {
+    await loadThreadsSdk();
     const width = options.width || '540px';
     const height = options.height || 'auto';
-    const postUrl = normalizeThreadsUrl(options.postUrl || options.url || options.id || options.videoId);
+    const postUrl = normalizeThreadsUrl(options.postUrl || options.url || options.id || options.videoId, options);
 
     const { hiddenWrapper, tempNode, cleanup } = createTempNode(instanceId, width, height);
 
@@ -61,57 +52,29 @@ export class ThreadsProvider extends BaseProvider {
 
     tempNode.appendChild(blockquote);
 
-    return new Promise(resolve => {
-      let resolved = false;
-      let timer = null;
+    if (typeof window !== 'undefined') {
+      try {
+        window.threads?.Embeds?.process?.(tempNode);
+        window.instgrm?.Embeds?.process?.(tempNode);
+      } catch {}
+    }
 
-      const finishInit = () => {
-        if (resolved) return;
-        resolved = true;
-        if (timer) clearTimeout(timer);
+    const iframe = await pollForElement(tempNode, 'iframe', options.timeout || 4000);
+    const element = tempNode;
 
-        const iframe = tempNode.querySelector('iframe');
-        const element = tempNode;
+    if (element?.parentNode === hiddenWrapper) {
+      hiddenWrapper.removeChild(element);
+    }
+    cleanup();
 
-        if (element?.parentNode === hiddenWrapper) {
-          hiddenWrapper.removeChild(element);
-        }
-        cleanup();
+    applyElementAttributes(element, width, height, instanceId);
 
-        applyElementAttributes(element, width, height, instanceId);
-
-        resolve({
-          player: { postUrl, element, iframe },
-          element,
-          iframe: iframe || (element?.tagName === 'IFRAME' ? element : null),
-          destroy: () => {
-            cleanup();
-          },
-        });
-      };
-
-      // Check for rendered iframe or timeout
-      const pollInterval = setInterval(() => {
-        if (tempNode.querySelector('iframe')) {
-          clearInterval(pollInterval);
-          finishInit();
-        }
-      }, 100);
-
-      timer = setTimeout(() => {
-        clearInterval(pollInterval);
-        finishInit();
-      }, options.timeout || 4000);
-    });
-  }
-
-  createAdapter(_playerInfo, _context) {
-    // Threads embeds do not offer a 2-way JavaScript playback controller API.
-    // Returning null prevents SRemote from registering a non-functional media adapter.
-    return null;
-  }
-}
-
-export const threadsProvider = new ThreadsProvider();
-
-export const threads = { create: options => threadsProvider.create(options), mount: (container, options) => threadsProvider.mount(container, options), provider: threadsProvider };
+    return {
+      player: { postUrl, element, iframe },
+      element,
+      iframe: iframe || (element?.tagName === 'IFRAME' ? element : null),
+      adapter: null,
+      destroy: () => cleanup(),
+    };
+  },
+};

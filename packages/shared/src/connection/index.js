@@ -1,4 +1,4 @@
-import { HierarchicalFSM, TransportState, MediaState } from '../state/fsm.js';
+import { HierarchicalFSM, MediaState, TransportState } from '../state/fsm.js';
 
 /**
  * ConnectionManager
@@ -57,8 +57,6 @@ export class ConnectionManager {
         this._completeConnection = null;
         if (typeof window !== 'undefined' && typeof window.removeEventListener === 'function') {
           window.removeEventListener('sremote:driver:ready', onReadyEvent);
-          window.removeEventListener('sremote:ready', onReadyEvent);
-          window.removeEventListener('sremote:bridge:announce', onReadyEvent);
         }
       };
 
@@ -89,8 +87,6 @@ export class ConnectionManager {
       // 2. Event-driven handshake with active ping
       if (typeof window !== 'undefined') {
         window.addEventListener('sremote:driver:ready', onReadyEvent, { once: true });
-        window.addEventListener('sremote:ready', onReadyEvent, { once: true });
-        window.addEventListener('sremote:bridge:announce', onReadyEvent, { once: true });
 
         // Ping Userscript if it loaded before SDK
         try {
@@ -156,8 +152,4 @@ export class ConnectionManager {
     this._completeConnection = null;
     this.fsm.transitionTransport(TransportState.TERMINATED);
   }
-}
-
-export function createConnectionManager(options) {
-  return new ConnectionManager(options);
 }

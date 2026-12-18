@@ -1,7 +1,7 @@
 /**
  * Creates lifecycle, event and metadata handlers for parent API (SRemote Handshake v4).
  */
-export function createLifecycleHandlers({ instanceManager, validateDomainAccess, dispatchCommand, topMediaTracker, transportManager, logger }) {
+export function createLifecycleHandlers({ instanceManager, validateDomainAccess, topMediaTracker, transportManager, logger }) {
   const onEvent = (event, handler, keyOrOptions) => {
     const key = typeof keyOrOptions === 'object' && keyOrOptions !== null ? keyOrOptions.key : keyOrOptions;
     if (!validateDomainAccess(key)) {
@@ -26,9 +26,6 @@ export function createLifecycleHandlers({ instanceManager, validateDomainAccess,
     let treatAlmostEndAsEnd = null;
 
     if (options && typeof options === 'object') {
-      if (typeof options.multiMode === 'boolean' || options.multiMode === null) {
-        instanceManager.setMultiModeConfig(options.multiMode);
-      }
       if (typeof options.treatAlmostEndAsEnd === 'boolean') {
         treatAlmostEndAsEnd = options.treatAlmostEndAsEnd;
       }
@@ -70,7 +67,5 @@ export function createLifecycleHandlers({ instanceManager, validateDomainAccess,
     return true;
   };
 
-  const bindMetadata = (meta, instanceId, key) => dispatchCommand('bindMetadata', meta, instanceId, key);
-
-  return { onEvent, offEvent, lockSession, broadcastHello, bindMetadata };
+  return { onEvent, offEvent, lockSession, broadcastHello };
 }

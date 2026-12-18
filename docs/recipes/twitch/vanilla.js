@@ -33,7 +33,7 @@ player.addEventListener(Twitch.Player.READY, () => {
     },
   };
 
-  const adapterId = window.sremote.adapters.set(adapter, 'twitch_player');
+  const adapterId = window.sremote.adapters.register(adapter, 'twitch_player');
 
   player.addEventListener(Twitch.Player.PLAY, () => {
     adapter.emit('play', { state: { paused: false, currentTime: player.getCurrentTime(), duration: player.getDuration() } });

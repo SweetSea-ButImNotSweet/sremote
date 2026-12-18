@@ -1,11 +1,11 @@
-import { MEDIA_EVENTS, SAFE_FALLBACK_EVENTS, STATE_CHANGING_EVENTS, ACTION_METHODS, TIMEUPDATE_LOG_THROTTLE_MS } from './constants.js';
-import { captureMediaSnapshot } from './snapshot.js';
-import { buildEventPayload } from './payload.js';
-import { isProgrammatic, runInActionScope, getActiveActionScope } from './origin-detector.js';
-import { bindDomMedia } from './dom-binder.js';
-import { evaluateCapabilities } from './validator.js';
-import { normalizeIngressEvent } from './normalizer.js';
 import { defaultLogger } from '../logger.js';
+import { ACTION_METHODS, MEDIA_EVENTS, SAFE_FALLBACK_EVENTS, STATE_CHANGING_EVENTS, TIMEUPDATE_LOG_THROTTLE_MS } from './constants.js';
+import { bindDomMedia } from './dom-binder.js';
+import { normalizeIngressEvent } from './normalizer.js';
+import { getActiveActionScope, isProgrammatic, runInActionScope } from './origin-detector.js';
+import { buildEventPayload } from './payload.js';
+import { captureMediaSnapshot } from './snapshot.js';
+import { evaluateCapabilities } from './validator.js';
 
 /**
  * Decorates a user-provided custom adapter without mutating the original object.

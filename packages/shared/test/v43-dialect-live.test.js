@@ -1,19 +1,19 @@
+import { createSRemote } from '../../sdk/dist/index.mjs';
+import { createLifecycleHandlers } from '../../userscript/src/parent/handlers/lifecycle.js';
 import {
+  actions,
   CANONICAL_EVENTS,
+  captureMediaSnapshot,
+  createCanonicalEventBus,
   EVENT_DIALECT_TABLE,
+  instance,
   normalizeDialect,
+  normalizeIngressEvent,
+  normalizeMediaSnapshot,
   resolveCanonicalEvents,
   resolvePrimaryCanonical,
   toDialectEvent,
-  normalizeIngressEvent,
-  createCanonicalEventBus,
-  captureMediaSnapshot,
-  normalizeMediaSnapshot,
-  actions,
-  instance,
 } from '../src/index.js';
-import { createLifecycleHandlers } from '../../userscript/src/parent/handlers/lifecycle.js';
-import { createSRemote } from '../../sdk/dist/index.mjs';
 
 let passed = 0;
 let failed = 0;
@@ -83,31 +83,34 @@ async function runTests() {
     lastDropPayload = payload;
   };
   defaultClient.on('drop', dropHandler);
-  defaultClient._dispatchClientEvent('play', { instanceId: 'yt_1', state: { paused: false } });
-  defaultClient._dispatchClientEvent('playing', { instanceId: 'yt_1', state: { paused: false } });
+  const defaultInternals = defaultClient[Symbol.for('__sremote_internals__')];
+  defaultInternals.dispatchClientEvent('play', { instanceId: 'yt_1', state: { paused: false } });
+  defaultInternals.dispatchClientEvent('playing', { instanceId: 'yt_1', state: { paused: false } });
   assert(dropCount === 2, 'Zero-config "drop" listener fired on both play and playing');
   assert(lastDropPayload?.event === 'drop' && lastDropPayload?.canonicalEvent === 'playing', 'Payload carries dialect event and canonicalEvent');
 
   defaultClient.off('drop', dropHandler);
-  defaultClient._dispatchClientEvent('play', { instanceId: 'yt_1', state: { paused: false } });
+  defaultInternals.dispatchClientEvent('play', { instanceId: 'yt_1', state: { paused: false } });
   assert(dropCount === 2, 'off("drop", handler) cleanly removes all underlying canonical bindings');
 
   // 4. Configurable eventDialect ('vivid' and 'sremote') + wildcard
   console.log('\nTest 4: Configured eventDialect & wildcard emission');
   const vividClient = createSRemote({ fallbackToDom: false, eventDialect: 'vivid' });
+  const vividInternals = vividClient[Symbol.for('__sremote_internals__')];
   let starEvents = [];
   vividClient.on('*', payload => starEvents.push(payload));
-  vividClient._dispatchClientEvent('timeupdate', { instanceId: 'v1' });
-  vividClient._dispatchClientEvent('waiting', { instanceId: 'v1' });
+  vividInternals.dispatchClientEvent('timeupdate', { instanceId: 'v1' });
+  vividInternals.dispatchClientEvent('waiting', { instanceId: 'v1' });
   assert(starEvents[0]?.event === 'beat' && starEvents[0]?.canonicalEvent === 'timeupdate', 'Vivid wildcard translates timeupdate -> beat');
   assert(starEvents[1]?.event === 'catch-breath' && starEvents[1]?.canonicalEvent === 'waiting', 'Vivid wildcard translates waiting -> catch-breath');
 
   const sremoteClient = createSRemote({ fallbackToDom: false, eventDialect: 'sremote' });
+  const sremoteInternals = sremoteClient[Symbol.for('__sremote_internals__')];
   let semanticProgressCount = 0;
   sremoteClient.on('progress', () => semanticProgressCount++);
-  sremoteClient._dispatchClientEvent('progress', { instanceId: 's1', sourceDialect: 'html5' }); // HTML5 network buffer progress -> buffer:progress
+  sremoteInternals.dispatchClientEvent('progress', { instanceId: 's1', sourceDialect: 'html5' }); // HTML5 network buffer progress -> buffer:progress
   assert(semanticProgressCount === 0, "sremote dialect ignores HTML5 network 'progress' on 'progress' listener");
-  sremoteClient._dispatchClientEvent('timeupdate', { instanceId: 's1' });
+  sremoteInternals.dispatchClientEvent('timeupdate', { instanceId: 's1' });
   assert(semanticProgressCount === 1, "sremote dialect triggers 'progress' listener on 'timeupdate'");
 
   // 5. InstanceManager zero-config dialect support
@@ -147,11 +150,11 @@ async function runTests() {
 
   // 7. Live-Edge Catchup (seekToLive) via ACTION_MATRIX
   console.log('\nTest 7: seekToLive via ACTION_MATRIX (native & adapter)');
-  const nativeRes = await actions.execute(liveMediaEl, 'seekToLive');
-  assert(nativeRes === true && liveMediaEl.currentTime === 138.5, 'Native seekToLive jumps to end of seekable ranges (138.5)');
+  const nativeRes = await actions.run(liveMediaEl, 'seekToLive');
+  assert(nativeRes.ok === true && liveMediaEl.currentTime === 138.5, 'Native seekToLive jumps to end of seekable ranges (138.5)');
 
   const bufferedOnlyEl = { currentTime: 10, duration: Infinity, seekable: createMockTimeRanges([]), buffered: createMockTimeRanges([[0, 88.25]]) };
-  await actions.execute(bufferedOnlyEl, 'seekToLive');
+  await actions.run(bufferedOnlyEl, 'seekToLive');
   assert(bufferedOnlyEl.currentTime === 88.25, 'Native seekToLive falls back to buffered end when seekable is empty');
 
   let adapterSeekedLive = false;
@@ -163,8 +166,8 @@ async function runTests() {
     },
     getState: () => ({ paused: false, currentTime: 40, duration: Infinity, isLive: true }),
   };
-  const adapterRes = await actions.execute(liveAdapter, 'seekToLive');
-  assert(adapterRes === true && adapterSeekedLive === true, 'Adapter seekToLive() is invoked via ACTION_MATRIX');
+  const adapterRes = await actions.run(liveAdapter, 'seekToLive');
+  assert(adapterRes.ok === true && adapterSeekedLive === true, 'Adapter seekToLive() is invoked via ACTION_MATRIX');
 
   // 8. FluentInstance.isLive() & FluentInstance.seekToLive()
   console.log('\nTest 8: FluentInstance.isLive() & FluentInstance.seekToLive()');
