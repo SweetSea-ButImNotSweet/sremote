@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-## [5.0.0] - 2026-12-16
+## [5.0.0] - 2026-12-18
 
 ### ⚠️ Migration Notice (v4.x → v5.0.0)
 v5.0.0 **drops all v4.x backward-compatibility shims** and moves to a **100% Fluent Public API** with strict Public/Internal encapsulation:
@@ -40,7 +40,7 @@ v5.0.0 **drops all v4.x backward-compatibility shims** and moves to a **100% Flu
    - `@sremote/sdk` root entrypoint exports only `sremote`, `createSRemote`, `SRemoteClient`, `showInstallModal`, and shared constants/types (`BaseDriver`, `BridgeDriver`, `DomDriver`, `AdapterDriver`, `MediaSessionDriver`, `FluentInstance`, `FluentGroupInstance`, and `DriverCache` are internal/removed).
    - `SRemoteClient` internal drivers, `fsm`, `connectionManager`, `execute()`, and sync helpers live under `Symbol.for('__sremote_internals__')`.
    - `@sremote/userscript` acts strictly as a headless internal bridge via `Symbol.for('__sremote_native_driver__')` (no `window.SRemote` global); `sremote:driver:ready` dispatches `{ version, isSremoteNative: true }`; `buildSRemoteApi` is removed from `@sremote/shared`.
-   - All actions and RPCs strictly return `ActionResult<T>` (`{ ok, data, error }`); `FluentInstance` strict mode throws on `res.ok === false` unless `.lenient()` or `.catch()` is used.
+   - All actions and RPCs strictly return `ActionResult<T>` (`{ ok, data, error }`); `FluentInstance` strict mode throws on `res.ok === false` unless `.lenient()` or `.catch()` is used (and `lenient?: boolean` can now be configured directly in `createSRemote({ lenient })`, `sremote(target, { lenient })` / `select()` / `all()`, and `mount()` / `create()` / `createRemoteProxy()` options).
    - `HANDSHAKE_VERSION` is bumped to `5`, flat `sremote:*` `MessagePort` packets and `{ success, result }` ACK payloads are rejected/not coerced, and `ConnectionManager` listens solely to `sremote:driver:ready` (removing `sremote:ready` / `sremote:bridge:announce`).
    - **Other removed APIs**: `sremote.debug`, `pip()` / `enterPip` / `exitPip` / `enterpictureinpicture` / `exitpictureinpicture` (unreliable cross-origin), `instances.multiMode()`, `instances.exclusive()`, `instances.assign()`, `instances.getCapabilities()`, `getEventDialect()` / `setEventDialect()` (use `eventDialect(dialect?)`), `SREMOTE_STORAGE_KEYS`, legacy no-op signals (`singleMediaDetected`, `multipleMediaDetected`, `whereIsInstanceID`), and `ERROR_CODE.WHERE_IS_INSTANCE_ID` (merged into `ERROR_CODE.INVALID_ARGUMENT`).
 
