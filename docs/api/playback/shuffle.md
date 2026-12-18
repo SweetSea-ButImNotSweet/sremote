@@ -3,23 +3,21 @@
 Enables, disables, or toggles playlist shuffle playback on supported players (Spotify, SoundCloud, etc.).
 
 ## Signature
-`sremote.shuffle(enable?, targetOrId?, key?)`
+`sremote(target?, options?).shuffle(enable?)`
 
 ## Parameters
 | Parameter | Type | Default | Description |
 | :--- | :--- | :--- | :--- |
 | `enable` | `boolean` | `undefined` | `true` to turn on shuffle, `false` to turn off. If omitted, toggles the current shuffle state. |
-| `targetOrId` | `string \| HTMLElement` | `null` | Identifier of the media instance or target element. |
-| `key` | `string` | `null` | Passkey authentication if domain lock is enabled. |
 
 ## Return Value
-Returns a Promise resolving to a command result object indicating success or failure.
+Returns a Promise resolving to an `ActionResult` object (`{ ok, data, error }`).
 
 ## Example
 ```javascript
 // Toggle shuffle
-await sremote.shuffle();
+await sremote().shuffle();
 
 // Explicitly enable shuffle
-await sremote.shuffle(true, 'spotify-instance');
+await sremote('spotify-instance').shuffle(true);
 ```

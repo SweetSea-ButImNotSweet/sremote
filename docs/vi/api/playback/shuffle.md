@@ -3,23 +3,21 @@
 Bật, tắt hoặc đảo trạng thái phát ngẫu nhiên (shuffle) playlist trên các trình phát có hỗ trợ (Spotify, SoundCloud,...).
 
 ## Cú pháp
-`sremote.shuffle(enable?, targetOrId?, key?)`
+`sremote(target?, options?).shuffle(enable?)`
 
 ## Tham số
 | Tham số | Kiểu dữ liệu | Mặc định | Mô tả |
 | :--- | :--- | :--- | :--- |
 | `enable` | `boolean` | `undefined` | `true` để bật shuffle, `false` để tắt. Nếu bỏ qua, sẽ tự động đảo trạng thái hiện tại. |
-| `targetOrId` | `string \| HTMLElement` | `null` | Định danh instance hoặc thẻ DOM đích. |
-| `key` | `string` | `null` | Passkey xác thực nếu đã bật domain lock. |
 
 ## Giá trị trả về
-Trả về một Promise chứa kết quả thực thi lệnh (`success: true/false`).
+Trả về một Promise chứa đối tượng `ActionResult` (`{ ok, data, error }`).
 
 ## Ví dụ
 ```javascript
 // Đảo trạng thái trộn bài
-await sremote.shuffle();
+await sremote().shuffle();
 
 // Bật phát ngẫu nhiên cho instance Spotify
-await sremote.shuffle(true, 'spotify-instance');
+await sremote('spotify-instance').shuffle(true);
 ```

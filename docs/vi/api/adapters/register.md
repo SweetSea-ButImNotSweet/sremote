@@ -7,12 +7,7 @@
 ## Cú pháp
 
 ```javascript
-// Chuẩn namespace mới:
-sremote.adapters.register(adapter, instanceId?, key?);
-
-// Các alias tương đương:
-sremote.adapters.use(adapter, instanceId?, key?);
-sremote.adapters.register(adapter, instanceId?, key?);
+sremote.adapters.register(adapter, instanceId?, options?);
 ```
 
 ---
@@ -23,7 +18,7 @@ sremote.adapters.register(adapter, instanceId?, key?);
 | :--- | :--- | :--- | :--- |
 | `adapter` | `object` | **Bắt buộc** | Đối tượng chứa các hàm triển khai: `play()`, `pause()`, `toggle()`, `seek(offset)`, `seekTo(sec)`, `volume(vol)`, `mute(bool)`, `getCurrentTime()`, `getDuration()`, `paused()`. |
 | `instanceId` | `string` | Tự sinh | Tên định danh cho adapter (ví dụ: `'youtube_player'`). |
-| `key` | `string` | `null` | Passkey xác thực nếu trang đang bật chế độ khóa. |
+| `options` | `object` | `{}` | Tùy chọn cấu hình bổ sung cho adapter (như `source` hoặc metadata tùy chỉnh). |
 
 ---
 

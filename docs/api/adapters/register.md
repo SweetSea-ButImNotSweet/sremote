@@ -7,12 +7,7 @@ Registers a Custom Adapter for proprietary embedded players or custom media engi
 ## Syntax
 
 ```javascript
-// New namespaced syntax:
-sremote.adapters.register(adapter, instanceId?, key?);
-
-// Equivalent aliases:
-sremote.adapters.use(adapter, instanceId?, key?);
-sremote.adapters.register(adapter, instanceId?, key?);
+sremote.adapters.register(adapter, instanceId?, options?);
 ```
 
 ---
@@ -23,7 +18,7 @@ sremote.adapters.register(adapter, instanceId?, key?);
 | :--- | :--- | :--- | :--- |
 | `adapter` | `object` | **Required** | Object implementing control methods: `play()`, `pause()`, `toggle()`, `seek(offset)`, `seekTo(sec)`, `volume(vol)`, `mute(bool)`, `getCurrentTime()`, `getDuration()`, `paused()`. |
 | `instanceId` | `string` | Auto-generated | Target instance identifier for the adapter (e.g. `'youtube_player'`). |
-| `key` | `string` | `null` | Authentication passkey if the domain is locked. |
+| `options` | `object` | `{}` | Optional adapter configuration (such as `source` or custom metadata). |
 
 ---
 
