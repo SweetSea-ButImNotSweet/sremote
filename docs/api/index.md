@@ -126,6 +126,3 @@ Events emitted from child frames/adapters can be intercepted using `sremote.on(e
 | | `abort` | Media loading aborted. |
 | | `error` | Media decoding or network error encountered. |
 | | `encrypted` | Encrypted media stream (DRM) handshake. |
-| **Multi-Media & Warning** | `singleMediaDetected` | Exactly 1 media instance detected. |
-| | `multipleMediaDetected` | Multiple media instances detected concurrently. |
-| | `whereIsInstanceID` | Command sent without target instanceId when multiple medias exist. |

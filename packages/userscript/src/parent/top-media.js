@@ -14,7 +14,7 @@ export function setupTopMediaTracker(instanceManager, options = {}) {
     return { destroy: () => {}, topMediaElementsMap: new Map() };
   }
 
-  const { instances, emitGlobalEvent, notifyMediaCountChange } = instanceManager;
+  const { instances, emitGlobalEvent } = instanceManager;
   const trackedElements = new WeakSet();
   const unbindFns = new Map(); // instanceId -> unbindFunction
   const topMediaElementsMap = new Map(); // instanceId -> HTMLMediaElement
@@ -29,7 +29,7 @@ export function setupTopMediaTracker(instanceManager, options = {}) {
     return false;
   }
 
-  function trackElement(mediaEl, trackOpts = {}) {
+  function trackElement(mediaEl) {
     if (!dom.isValid(mediaEl) || trackedElements.has(mediaEl) || isElementClaimed(mediaEl)) return;
     trackedElements.add(mediaEl);
 
@@ -121,9 +121,6 @@ export function setupTopMediaTracker(instanceManager, options = {}) {
     );
 
     unbindFns.set(customId, unbind);
-    if (!trackOpts.silent) {
-      notifyMediaCountChange();
-    }
     emitGlobalEvent('accept', { source: 'top-dom', instanceId: customId, mediaType, location: location.href, origin: location.origin, event: 'accept' });
   }
 
@@ -166,20 +163,16 @@ export function setupTopMediaTracker(instanceManager, options = {}) {
     const mutations = pendingMutations;
     pendingMutations = [];
 
-    let hasAdded = false;
-
     for (const m of mutations) {
       // 1. Handle added nodes
       for (const node of m.addedNodes) {
         if (node.nodeType === 1) {
           if (node.tagName === 'VIDEO' || node.tagName === 'AUDIO') {
             trackElement(node);
-            hasAdded = true;
           } else if (node.childElementCount > 0 && node.querySelectorAll) {
             const nested = node.querySelectorAll('video, audio');
             for (const n of nested) {
               trackElement(n);
-              hasAdded = true;
             }
           }
         }
@@ -198,10 +191,6 @@ export function setupTopMediaTracker(instanceManager, options = {}) {
         }
       }
     }
-
-    if (hasAdded) {
-      notifyMediaCountChange();
-    }
   }
 
   function start() {
@@ -213,9 +202,8 @@ export function setupTopMediaTracker(instanceManager, options = {}) {
       const mediaEls = document.querySelectorAll('video, audio');
       if (mediaEls.length > 0) {
         for (const el of mediaEls) {
-          trackElement(el, { silent: true });
+          trackElement(el);
         }
-        notifyMediaCountChange();
       }
     } catch {}
 

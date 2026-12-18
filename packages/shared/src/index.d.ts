@@ -165,7 +165,6 @@ export declare const ERROR_CODE: {
   readonly DISCONNECTED: 'DISCONNECTED';
   readonly AUTH_FAILED: 'AUTH_FAILED';
   readonly INSTANCE_NOT_FOUND: 'INSTANCE_NOT_FOUND';
-  readonly WHERE_IS_INSTANCE_ID: 'WHERE_IS_INSTANCE_ID';
   readonly COMMAND_FAILED: 'COMMAND_FAILED';
 };
 
@@ -277,7 +276,6 @@ export declare const constants: { readonly ACTIONS: typeof SREMOTE_ACTIONS; read
 export interface InstanceManagerOptions {
   ns?: string;
   logger?: { log?: (...args: any[]) => void; debug?: (...args: any[]) => void; warn?: (...args: any[]) => void; error?: (...args: any[]) => void };
-  onSignal?: (payload: any) => void;
   getIframeCount?: () => number;
 }
 
@@ -302,7 +300,6 @@ export interface InstanceManager {
   getLatestActiveInstanceId: () => string | null;
   tagManager: TagManager;
   broadcastToPorts: (payload: any, excludeInstanceId?: string | null) => void;
-  notifyMediaCountChange: () => void;
   emitGlobalEvent: (event: string, payload?: any) => void;
   on: (event: string, handler: (payload: any) => void) => () => void;
   off: (event: string, handler?: (payload: any) => void) => void;

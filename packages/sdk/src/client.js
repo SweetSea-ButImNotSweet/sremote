@@ -336,7 +336,7 @@ export class SRemoteClient {
 
   async #execute(actionName, payload, context = {}) {
     const internals = this[SREMOTE_INTERNALS];
-    const { logger, connectionManager, adapterDriver, bridgeDriver, commandQueue } = internals;
+    const { logger, connectionManager, adapterDriver, domDriver, bridgeDriver, commandQueue } = internals;
 
     const canonical = actions.resolve(actionName);
     if (!canonical && actionName !== 'bindMetadata') {

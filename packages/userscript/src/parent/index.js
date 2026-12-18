@@ -1,6 +1,6 @@
 import { actions, dom, ERROR_CODE, fail, instance, ok } from '@sremote/shared';
 import { logger } from '../config.js';
-import { NS, VERSION } from '../const.js';
+import { VERSION } from '../const.js';
 import { t } from '../core/i18n.js';
 import { GM, Storage } from '../core/storage.js';
 import { normalizeOrigin } from '../core/utils.js';
@@ -92,14 +92,6 @@ export function initParentController() {
 
   // Register Menu Commands
   registerMenuCommands();
-
-  function emitWhereIsInstanceIdError(cmd) {
-    const msg = `[sremote] Multiple medias detected but no instanceId was specified for command '${cmd}'. Pass an instanceId or 'all'.`;
-    logger.error(msg);
-    const payload = { type: `${NS}whereIsInstanceID`, source: 'parent', command: cmd, message: msg };
-    logger.log(`%c[SRemote:signal] Emit -> whereIsInstanceID (source: parent)`, 'color: #ef4444;', payload);
-    window.postMessage(payload, '*');
-  }
 
   async function executeTopMediaAction(mediaEl, action, value) {
     if (!mediaEl) {
@@ -199,9 +191,9 @@ export function initParentController() {
         const onlyId = Array.from(instances.keys())[0];
         return executeSingleTarget(canonical, value, onlyId, instances.get(onlyId), cmdId);
       }
-      emitWhereIsInstanceIdError(canonical);
+      logger.error(`[sremote] Multiple medias detected; target (tag, selector, element, or 'all') is required for command '${canonical}'.`);
       return Promise.resolve(
-        fail(ERROR_CODE.WHERE_IS_INSTANCE_ID, `Multiple medias detected; target (tag, selector, element, or 'all') is required for command '${canonical}'`, { action: canonical }),
+        fail(ERROR_CODE.INVALID_ARGUMENT, `Multiple medias detected; target (tag, selector, element, or 'all') is required for command '${canonical}'`, { action: canonical }),
       );
     }
 

@@ -18,7 +18,7 @@ const TRANSPORT_STATE = Object.freeze({ DISCONNECTED: 'DISCONNECTED', CONNECTING
  * 4. Ping/Pong Heartbeat Sweeper & Unified DOM Scanner
  */
 export function createParentTransport({ instanceManager, isHelloInitiated = () => false, onMediaMessage = () => {}, onMediaStateChange = () => {}, onBridgeMessage = () => {} }) {
-  const { instances, assignedIframeIdMap, iframeToAssignedIdMap, tagManager, removeInstance, notifyMediaCountChange, emitGlobalEvent } = instanceManager;
+  const { instances, assignedIframeIdMap, iframeToAssignedIdMap, tagManager, removeInstance, emitGlobalEvent } = instanceManager;
 
   const portToInstanceMap = new WeakMap(); // MessagePort -> instanceId (O(1) direct port lookup)
   const sourceWindowToInstanceMap = new WeakMap(); // Window -> instanceId
@@ -222,7 +222,6 @@ export function createParentTransport({ instanceManager, isHelloInitiated = () =
         }
         onMediaStateChange({ instanceId, hasMedia: false, event: lowerAction });
         emitGlobalEvent('noMedia', { instanceId, hasMedia: false, reason: data.reason || 'detached', event: 'noMedia' });
-        notifyMediaCountChange();
         return;
       }
 
@@ -240,7 +239,6 @@ export function createParentTransport({ instanceManager, isHelloInitiated = () =
         if (data.mediaType) item.mediaType = data.mediaType;
         if (data.capabilities) item.capabilities = data.capabilities;
         flushPendingCommands(instanceId, port, tagManager?.resolve);
-        notifyMediaCountChange();
         emitGlobalEvent('accept', { ...data, instanceId, event: 'accept' });
         return;
       }
@@ -280,8 +278,6 @@ export function createParentTransport({ instanceManager, isHelloInitiated = () =
       emitGlobalEvent(action, forwardedPayload);
       onMediaMessage(action, forwardedPayload);
     };
-
-    notifyMediaCountChange();
   }
 
   // --- 2. Instance Termination with Cleanup ---
@@ -397,7 +393,6 @@ export function createParentTransport({ instanceManager, isHelloInitiated = () =
           if (payload.capabilities) inst.capabilities = payload.capabilities;
           inst.lastSeen = Date.now();
         }
-        notifyMediaCountChange();
 
         const synAckPacket = createHandshakePacket({
           step: HANDSHAKE_STEPS.SYN_ACK,

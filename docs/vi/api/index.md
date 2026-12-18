@@ -126,6 +126,3 @@ Các sự kiện được phát từ iframe/adapter và có thể đăng ký l�
 | | `abort` | Tiến trình nạp media bị hủy ngang trước khi tải xong hoàn toàn. |
 | | `error` | Xảy ra lỗi trong quá trình nạp hoặc giải mã media. |
 | | `encrypted` | Media được mã hóa bản quyền (DRM) và đang khởi tạo luồng giải mã. |
-| **Chế độ đa Media & Cảnh báo** | `singleMediaDetected` | Phát hiện chỉ có đúng 1 media instance đang hoạt động. |
-| | `multipleMediaDetected` | Phát hiện có từ 2 media instance trở lên cùng xuất hiện trong trang. |
-| | `whereIsInstanceID` | Cảnh báo khi có nhiều media cùng hoạt động nhưng lệnh gọi lại không truyền `instanceId` chỉ định. |

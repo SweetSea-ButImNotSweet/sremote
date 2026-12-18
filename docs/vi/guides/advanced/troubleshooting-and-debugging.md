@@ -75,7 +75,7 @@ Mọi lệnh trên `FluentInstance` và `.rpc()` đều trả về `ActionResult
 | `DISCONNECTED` | Kênh truyền đã ngắt kết nối hoặc bị hủy | Khởi tạo lại kết nối qua `sremote.ready()` / `hello()` |
 | `AUTH_FAILED` | Sai passkey hoặc bị khóa xác thực domain | Truyền đúng `key` qua `sremote.lock(key)` hoặc tùy chọn target |
 | `INSTANCE_NOT_FOUND` | Không tìm thấy instance tương ứng với target/tag | Kiểm tra selector, `data-sremote-tag` hoặc `sremote.instances.list()` |
-| `WHERE_IS_INSTANCE_ID` | Không thể xác định target duy nhất khi có nhiều instance | Truyền rõ selector, tag, phần tử DOM hoặc `instanceId` |
+| `INVALID_ARGUMENT` | Tham số không hợp lệ hoặc không xác định được target duy nhất khi có nhiều instance | Kiểm tra tham số hoặc truyền rõ selector, tag, phần tử DOM hoặc `instanceId` |
 | `COMMAND_FAILED` | Lỗi thực thi chung ở tầng driver/adapter | Bật `sremote.logLevel = 4` để xem chi tiết nguyên nhân |
 
 ---

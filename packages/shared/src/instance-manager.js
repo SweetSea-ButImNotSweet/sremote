@@ -17,17 +17,15 @@ export function generateInstanceId(prefix = 'sv') {
  * Creates an InstanceManager to manage media instances, adapters, exclusivity, and events.
  *
  * @param {Object} [options={}]
- * @param {string} [options.ns='sremote:'] - Namespace prefix for signal event types
+ * @param {string} [options.ns='sremote:'] - Namespace prefix for event stripping
  * @param {Object} [options.logger] - Custom logger methods: { log, debug, warn, error }
- * @param {Function} [options.onSignal] - Callback when media count signals are emitted: (payload) => void
  * @param {Function} [options.getIframeCount] - Function returning current live iframe count
  * @returns {Object} InstanceManager
  */
 export function createInstanceManager(options = {}) {
-  const { ns = 'sremote:', logger = {}, onSignal = null } = options;
+  const { ns = 'sremote:', logger = {} } = options;
 
   const log = typeof logger.log === 'function' ? logger.log : () => {};
-  const debug = typeof logger.debug === 'function' ? logger.debug : () => {};
   const warn = typeof logger.warn === 'function' ? logger.warn : typeof console !== 'undefined' ? console.warn.bind(console) : () => {};
 
   const eventLogger = createLogger({
@@ -112,38 +110,6 @@ export function createInstanceManager(options = {}) {
     }
   }
 
-  function notifyMediaCountChange() {
-    const activeInstances = Array.from(instances.entries()).map(([id, item]) => ({
-      instanceId: id,
-      location: item.location,
-      note: item.note,
-      tags: tagManager.getTags(id),
-      mediaType: item.mediaType,
-    }));
-    const count = activeInstances.length;
-
-    let payload = null;
-    if (count > 1) {
-      payload = { type: `${ns}multipleMediaDetected`, source: 'parent', count, instances: activeInstances };
-      debug(`%c[SRemote:signal] Emit -> multipleMediaDetected (source: parent)`, 'color: #06b6d4;', payload);
-    } else if (count === 1) {
-      payload = { type: `${ns}singleMediaDetected`, source: 'parent', count: 1, instance: activeInstances[0] };
-      debug(`%c[SRemote:signal] Emit -> singleMediaDetected (source: parent)`, 'color: #06b6d4;', payload);
-    }
-
-    if (payload) {
-      if (typeof onSignal === 'function') {
-        try {
-          onSignal(payload);
-        } catch (e) {
-          warn('[sremote] Error in onSignal callback:', e);
-        }
-      } else if (typeof window !== 'undefined' && typeof window.postMessage === 'function') {
-        window.postMessage(payload, '*');
-      }
-    }
-  }
-
   let lastTimeupdateLogTime = 0;
 
   function emitGlobalEvent(event, payload = {}) {
@@ -202,7 +168,6 @@ export function createInstanceManager(options = {}) {
     if (currentActiveInstanceId === instanceId) {
       currentActiveInstanceId = null;
     }
-    notifyMediaCountChange();
     emitGlobalEvent('disconnect', { instanceId, reason, event: 'disconnect' });
   }
 
@@ -259,7 +224,6 @@ export function createInstanceManager(options = {}) {
     tagManager,
     getLatestActiveInstanceId,
     broadcastToPorts,
-    notifyMediaCountChange,
     emitGlobalEvent,
     on,
     off,

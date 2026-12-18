@@ -42,7 +42,7 @@ v5.0.0 **drops all v4.x backward-compatibility shims** and moves to a **100% Flu
    - `@sremote/userscript` acts strictly as a headless internal bridge via `Symbol.for('__sremote_native_driver__')` (no `window.SRemote` global); `sremote:driver:ready` dispatches `{ version, isSremoteNative: true }`; `buildSRemoteApi` is removed from `@sremote/shared`.
    - All actions and RPCs strictly return `ActionResult<T>` (`{ ok, data, error }`); `FluentInstance` strict mode throws on `res.ok === false` unless `.lenient()` or `.catch()` is used.
    - `HANDSHAKE_VERSION` is bumped to `5`, flat `sremote:*` `MessagePort` packets and `{ success, result }` ACK payloads are rejected/not coerced, and `ConnectionManager` listens solely to `sremote:driver:ready` (removing `sremote:ready` / `sremote:bridge:announce`).
-   - **Other removed APIs**: `sremote.debug`, `pip()` / `enterPip` / `exitPip` / `enterpictureinpicture` / `exitpictureinpicture` (unreliable cross-origin), `instances.multiMode()`, `instances.exclusive()`, `instances.assign()`, `instances.getCapabilities()`, `getEventDialect()` / `setEventDialect()` (use `eventDialect(dialect?)`), and `SREMOTE_STORAGE_KEYS`.
+   - **Other removed APIs**: `sremote.debug`, `pip()` / `enterPip` / `exitPip` / `enterpictureinpicture` / `exitpictureinpicture` (unreliable cross-origin), `instances.multiMode()`, `instances.exclusive()`, `instances.assign()`, `instances.getCapabilities()`, `getEventDialect()` / `setEventDialect()` (use `eventDialect(dialect?)`), `SREMOTE_STORAGE_KEYS`, legacy no-op signals (`singleMediaDetected`, `multipleMediaDetected`, `whereIsInstanceID`), and `ERROR_CODE.WHERE_IS_INSTANCE_ID` (merged into `ERROR_CODE.INVALID_ARGUMENT`).
 
 4. **`@sremote/ready2use` Plain Object Providers & `res.remote` Decoupling**:
    - Removed `BaseProvider` and `defineProvider`: providers are plain `{ name, setup(options, ctx) }` descriptors passed to `mount(container, provider, opts)` / `create(provider, opts)` (supporting `adapter: null` for SDK-less iframe embeds).
@@ -78,6 +78,7 @@ v5.0.0 **drops all v4.x backward-compatibility shims** and moves to a **100% Flu
   - Updated `url-resolver.js` and `bilibili.js` to parse numeric `/video/<aid>` and `?aid=` URLs without requiring an `av` prefix.
   - Updated `SRemoteClient` (`#getDriverForTarget()` and `#execute()`) to skip `DomDriver` for cross-origin `<iframe>` targets and allow fallback to `BridgeDriver`.
   - Fixed `Date.now()` vs `DOMHighResTimeStamp` mismatch in `@sremote/userscript` `event-emitter.js` (`emitFrameUpdate`) that caused `rVFC` and native `timeupdate` progress updates to be dropped.
+  - Removed legacy no-op `singleMediaDetected` / `multipleMediaDetected` / `whereIsInstanceID` signals (`notifyMediaCountChange()`, `emitWhereIsInstanceIdError()`) and merged `ERROR_CODE.WHERE_IS_INSTANCE_ID` into `ERROR_CODE.INVALID_ARGUMENT` (plus fixed `domDriver` destructuring in `SRemoteClient.#execute()`).
 
 ## [4.3.0] - 2026-12-05
 

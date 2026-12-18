@@ -75,7 +75,7 @@ All `SRemoteClient` commands and RPC calls settle with a strict `ActionResult<T>
 | `DISCONNECTED` | Transport channel is disconnected or terminated | Re-establish connection via `sremote.ready()` / `hello()` |
 | `AUTH_FAILED` | Domain lock or passkey verification failed | Provide the matching `key` via `sremote.lock(key)` or target options |
 | `INSTANCE_NOT_FOUND` | No matching media instance found for the target/tag | Verify selector, `data-sremote-tag`, or `sremote.instances.list()` |
-| `WHERE_IS_INSTANCE_ID` | Target could not be resolved when multiple/ambiguous instances exist | Pass an explicit selector, tag, element, or `instanceId` |
+| `INVALID_ARGUMENT` | Invalid payload or ambiguous target when multiple instances exist | Check argument type/range or pass an explicit selector, tag, element, or `instanceId` |
 | `COMMAND_FAILED` | General execution failure at the driver/adapter boundary | Enable `sremote.logLevel = 4` to inspect the underlying cause |
 
 ---
