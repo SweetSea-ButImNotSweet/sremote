@@ -73,6 +73,12 @@ export interface SRemoteClientOptions {
   treatAlmostEndAsEnd?: boolean;
 
   /**
+   * Default lenient mode for fluent chains (`select()` / `all()`). When `true`, failed commands log a warning instead of throwing.
+   * @default false
+   */
+  lenient?: boolean;
+
+  /**
    * Logging verbosity level:
    * - `-1`: Inherit from global/userscript or default
    * - `0`: Silent (no logs)
@@ -315,12 +321,12 @@ export class SRemoteClient {
   /**
    * Scopes a specific iframe, media element or instance for fluent chaining.
    */
-  select(target?: string | HTMLElement | null, options?: { key?: string | null }): SRemoteFluentInstance;
+  select(target?: string | HTMLElement | null, options?: { key?: string | null; lenient?: boolean }): SRemoteFluentInstance;
 
   /**
    * Scopes multiple iframes, media elements or broadcasts across all instances for fluent chaining.
    */
-  all(selector?: string | Array<string | HTMLElement> | null, options?: { key?: string | null }): SRemoteFluentGroupInstance;
+  all(selector?: string | Array<string | HTMLElement> | null, options?: { key?: string | null; lenient?: boolean }): SRemoteFluentGroupInstance;
 
   eventDialect(dialect?: SRemoteEventDialect): SRemoteEventDialect;
 
@@ -460,14 +466,14 @@ export interface SRemoteCallable {
    * @example
    * await sremote('#hero-video').play().seek(10).volume(0.8);
    */
-  (target?: string | HTMLElement | null, options?: { key?: string | null }): SRemoteFluentInstance;
+  (target?: string | HTMLElement | null, options?: { key?: string | null; lenient?: boolean }): SRemoteFluentInstance;
 
   /**
    * Selects multiple players or broadcasts across all instances.
    * @example
    * await sremote.all('.video-player').pause();
    */
-  all(selector?: string | Array<string | HTMLElement> | null, options?: { key?: string | null }): SRemoteFluentGroupInstance;
+  all(selector?: string | Array<string | HTMLElement> | null, options?: { key?: string | null; lenient?: boolean }): SRemoteFluentGroupInstance;
 }
 
 export declare function showInstallModal(options?: SRemoteInstallModalOptions): SRemoteInstallModalHandle;

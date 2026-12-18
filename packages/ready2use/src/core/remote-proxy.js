@@ -4,15 +4,17 @@
  * @param {Object} adapter - The custom adapter instance
  * @param {string|null} [instanceId=null] - SRemote instance ID
  * @param {Function|null} [swapper=null] - Optional in-place media swapper callback
+ * @param {Object} [options={}] - Proxy configuration options
+ * @param {boolean} [options.lenient=false] - Start proxy in lenient mode (failed commands log warnings instead of throwing)
  * @returns {Object} Unified fluent remote controller
  */
-export function createRemoteProxy(adapter, instanceId = null, swapper = null) {
+export function createRemoteProxy(adapter, instanceId = null, swapper = null, options = {}) {
   const safeAdapter = adapter || {};
 
   class FluentRemoteProxy {
     constructor() {
       this._chain = Promise.resolve();
-      this._lenient = false;
+      this._lenient = Boolean(options?.lenient);
       this._swapper = swapper;
     }
 

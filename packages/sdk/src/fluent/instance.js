@@ -17,9 +17,11 @@ export class FluentInstance extends FluentChainBase {
    * @param {string|HTMLElement|null} [target=null]
    * @param {Object} [options={}]
    * @param {string|null} [options.key=null]
+   * @param {boolean} [options.lenient]
    */
   constructor(client, target = null, options = {}) {
-    super(false);
+    const isLenient = typeof options?.lenient === 'boolean' ? options.lenient : Boolean(client?.options?.lenient);
+    super(isLenient);
     this.client = client;
     this.target = target;
     this.options = options;

@@ -241,7 +241,8 @@ async function instantiate(descriptor, options = {}, container = null) {
     mountProvider: (nextContainer, nextDescriptor, nextOpts) => instantiate(nextDescriptor, nextOpts, nextContainer),
   };
   const swapper = createMediaSwapper(mountContext);
-  const remote = createRemoteProxy(adapter, instanceId, swapper);
+  const isLenient = typeof opts?.lenient === 'boolean' ? opts.lenient : Boolean(sremoteClient?.options?.lenient);
+  const remote = createRemoteProxy(adapter, instanceId, swapper, { lenient: isLenient });
 
   let isDestroyed = false;
   const destroy = () => {

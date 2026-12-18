@@ -49,6 +49,7 @@ export class SRemoteClient {
       fallbackToDom: true,
       timeout: 2000,
       passkey: null,
+      lenient: false,
       driverPriority: ['adapter', 'mediasession', 'dom', 'bridge'],
       ...options,
       eventDialect: normalizeDialect(options.eventDialect),

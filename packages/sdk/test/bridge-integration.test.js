@@ -111,6 +111,26 @@ async function runTests() {
   }
   assert(lenientSuccess === true, 'Lenient mode recovers gracefully when command fails');
 
+  // Lenient option on select() and createSRemote()
+  let selectLenientSuccess = false;
+  try {
+    await client.select('not_found', { lenient: true }).play();
+    selectLenientSuccess = true;
+  } catch {
+    selectLenientSuccess = false;
+  }
+  assert(selectLenientSuccess === true, 'select(target, { lenient: true }) recovers gracefully when command fails');
+
+  const lenientClient = createSRemote({ fallbackToDom: false, lenient: true });
+  let clientLenientSuccess = false;
+  try {
+    await lenientClient.select('not_found').play();
+    clientLenientSuccess = true;
+  } catch {
+    clientLenientSuccess = false;
+  }
+  assert(clientLenientSuccess === true, 'createSRemote({ lenient: true }) inherits lenient mode in select()');
+
   // ----------------------------------------------------
   // TEST 3: Selector & Polymorphic ID Routing
   // ----------------------------------------------------

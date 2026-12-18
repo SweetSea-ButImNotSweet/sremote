@@ -20,7 +20,13 @@ export class FluentGroupInstance extends FluentChainBase {
    * @param {Object} [options={}]
    */
   constructor(client, selector = null, options = {}) {
-    super(true); // Multi-instance broadcast is naturally resilient
+    const isLenient =
+      typeof options?.lenient === 'boolean'
+        ? options.lenient
+        : typeof client?.options?.lenient === 'boolean'
+          ? client.options.lenient
+          : true;
+    super(isLenient); // Multi-instance broadcast defaults to resilient unless overridden
     this.client = client;
     this.selector = selector;
     this.options = options;

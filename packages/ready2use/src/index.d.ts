@@ -40,6 +40,13 @@ export interface BaseProviderOptions {
    */
   autoRegister?: boolean;
 
+  /**
+   * Start `res.remote` in lenient mode (failed commands log warnings instead of throwing).
+   * Inherits `sremote.options.lenient` if omitted.
+   * @default false
+   */
+  lenient?: boolean;
+
   [key: string]: any;
 }
 
@@ -193,7 +200,7 @@ export declare function hasProvider(name: string): boolean;
 export declare function registerProvider(nameOrDescriptor: string | ProviderDescriptor, maybeDescriptor?: ProviderDescriptor): void;
 export declare function listProviders(): string[];
 
-export declare function createRemoteProxy(adapter: SRemoteCustomAdapter | null, instanceId?: string, swapper?: any): PlayerRemoteControl;
+export declare function createRemoteProxy(adapter: SRemoteCustomAdapter | null, instanceId?: string, swapper?: any, options?: { lenient?: boolean }): PlayerRemoteControl;
 
 // --- YouTube Provider Definitions ---
 

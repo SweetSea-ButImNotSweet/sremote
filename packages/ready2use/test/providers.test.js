@@ -123,6 +123,21 @@ const lenientRemote = createRemoteProxy(lenientAdapter, 'lenient-id');
 await lenientRemote.lenient().seek(10).volume(0.5);
 assert(lenientVolumeExecuted === true, '.lenient() skipped failing seek and executed volume(0.5)');
 
+let lenientOptVolumeExecuted = false;
+const lenientOptRemote = createRemoteProxy(
+  {
+    ...lenientAdapter,
+    setVolume() {
+      lenientOptVolumeExecuted = true;
+    },
+  },
+  'lenient-id-opt',
+  null,
+  { lenient: true },
+);
+await lenientOptRemote.seek(10).volume(0.5);
+assert(lenientOptVolumeExecuted === true, 'createRemoteProxy(..., { lenient: true }) starts in lenient mode');
+
 // Test standalone FluentRemoteProxy wrapping adapter directly (never delegates to SDK client)
 let directAdapterPlayed = false;
 const directAdapter = {
