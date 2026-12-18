@@ -35,7 +35,8 @@ export function createMediaEventEmitter(options) {
       }
     };
 
-    const emitFrameUpdate = (now, mediaTime) => {
+    const emitFrameUpdate = (mediaTime = undefined) => {
+      const now = Date.now();
       if (now - lastTimeupdate < TIMEUPDATE_THROTTLE_MS) return;
       lastTimeupdate = now;
 
@@ -61,10 +62,10 @@ export function createMediaEventEmitter(options) {
 
     const startRVFCLoop = () => {
       if (!hasRVFC || !(video instanceof HTMLVideoElement) || rvfcHandle !== null) return;
-      const onFrame = (now, metadata) => {
+      const onFrame = (_now, metadata) => {
         rvfcHandle = null;
         if (video.paused || video.ended || !video.isConnected) return;
-        emitFrameUpdate(now, metadata?.mediaTime);
+        emitFrameUpdate(metadata?.mediaTime);
         if (!video.paused && !video.ended) {
           try {
             rvfcHandle = video.requestVideoFrameCallback(onFrame);
@@ -142,7 +143,7 @@ export function createMediaEventEmitter(options) {
           if (hasRVFC && video instanceof HTMLVideoElement && !video.paused && rvfcHandle !== null) {
             return;
           }
-          emitFrameUpdate(now);
+          emitFrameUpdate();
           return;
         }
 

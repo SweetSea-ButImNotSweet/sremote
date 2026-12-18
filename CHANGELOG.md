@@ -73,7 +73,11 @@ v5.0.0 **drops all v4.x backward-compatibility shims** and moves to a **100% Flu
 - **Ready2Use (`@sremote/ready2use`)**: Converted all 22 providers to plain `{ name, setup }` descriptors (replacing `initSimpleIframe()` with `createSimpleIframe()` / `annotateElement()`), required explicit source options with YouTube/Bilibili defaults, separated top-level `load(source)` from `adapter`, and synced `peerDependencies`/`devDependencies` to `@sremote/sdk` `^5.0.0`.
 - **VitePress Docs, Playground & Sandbox**:
   - Overhauled EN/VI docs for v5.0.0 (`sremote.logLevel`, `ERROR_CODE`, `PACKET_TYPE`, `ActionResult<T>`, FSM, `@sremote/shared`, `seekToLive`, `isLive`, `fullscreen`, `bufferedRanges`, `seekableRanges`, `swap`), modularized `RecipesPlayground` with Shiki + `useSRemoteRuntime.js`, migrated the 6-slot SDK-less Sandbox Demo into VitePress (`SdklessSandbox.vue`, `/sdkless-demo`, `/vi/sdkless-demo`), removed the legacy static webpage (`assets/`, `demo/`, `scripts/dev.js`), added navbar `Install Userscript` (`showInstallModal()`), and shifted `FUTURE.md` milestones `+1`.
-  - Fixed `SdklessSandbox.vue` relative URL input (`type="text"`), VitePress local userscript dist path (`packages/userscript/dist`), and `useSRemoteRuntime.js` instance-scoped event filtering.
+  - Fixed `SdklessSandbox.vue` relative URL input (`type="text"`), VitePress local userscript dist path (`../../dist`), and `useSRemoteRuntime.js` instance-scoped event filtering.
+- **Bilibili, Cross-Origin Iframe Routing & rVFC `timeupdate` Fixes**:
+  - Updated `url-resolver.js` and `bilibili.js` to parse numeric `/video/<aid>` and `?aid=` URLs without requiring an `av` prefix.
+  - Updated `SRemoteClient` (`#getDriverForTarget()` and `#execute()`) to skip `DomDriver` for cross-origin `<iframe>` targets and allow fallback to `BridgeDriver`.
+  - Fixed `Date.now()` vs `DOMHighResTimeStamp` mismatch in `@sremote/userscript` `event-emitter.js` (`emitFrameUpdate`) that caused `rVFC` and native `timeupdate` progress updates to be dropped.
 
 ## [4.3.0] - 2026-12-05
 

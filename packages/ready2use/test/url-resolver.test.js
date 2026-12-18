@@ -52,6 +52,10 @@ const bili3 = resolveProviderFromUrl('https://b23.tv/BV1xx411c7mD');
 assert(bili3?.providerName === 'bilibili', 'b23.tv shortlink resolved');
 assert(bili3?.options.bvid === 'BV1xx411c7mD', 'b23.tv bvid extracted');
 
+const bili4 = resolveProviderFromUrl('https://www.bilibili.com/video/20149916');
+assert(bili4?.providerName === 'bilibili', 'Bilibili numeric /video/<aid> URL resolved');
+assert(bili4?.options.aid === '20149916', 'Bilibili numeric aid extracted');
+
 // 3. NicoNico URL Matching
 console.log('\n3. Testing NicoNico URL patterns:');
 const nico1 = resolveProviderFromUrl('https://www.nicovideo.jp/watch/sm46693656');

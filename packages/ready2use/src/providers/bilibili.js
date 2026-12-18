@@ -16,7 +16,7 @@ function buildBilibiliUrl(options = {}) {
 
   if (rawUrl) {
     const bvMatch = String(rawUrl).match(/BV[a-zA-Z0-9]+/i);
-    const avMatch = String(rawUrl).match(/av(\d+)/i);
+    const avMatch = String(rawUrl).match(/\/video\/(?:av)?(\d+)/i) || String(rawUrl).match(/\bav(\d+)/i) || String(rawUrl).match(/[?&]aid=(\d+)/i);
     if (bvMatch) {
       bvid = bvMatch[0];
     } else if (avMatch) {

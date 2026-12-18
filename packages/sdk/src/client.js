@@ -23,6 +23,26 @@ import { showInstallModal } from './ui/install-modal.js';
 
 const SREMOTE_INTERNALS = Symbol.for('__sremote_internals__');
 
+function isCrossOriginIframe(el) {
+  if (!el || el.tagName !== 'IFRAME') return false;
+  const rawSrc = typeof el.getAttribute === 'function' ? el.getAttribute('src') : el.src;
+  if (rawSrc && typeof window !== 'undefined') {
+    try {
+      const targetOrigin = new URL(rawSrc, window.location.href).origin;
+      if (targetOrigin && targetOrigin !== 'null' && targetOrigin !== window.location.origin) {
+        return true;
+      }
+    } catch {
+      return true;
+    }
+  }
+  try {
+    return !el.contentDocument;
+  } catch {
+    return true;
+  }
+}
+
 export class SRemoteClient {
   constructor(options = {}) {
     this.options = {
@@ -281,10 +301,15 @@ export class SRemoteClient {
 
       if (norm === 'dom' && domDriver) {
         if (typeof targetOrId === 'object' && targetOrId instanceof (typeof Element !== 'undefined' ? Element : Object)) {
-          return { driver: domDriver, name: 'DomDriver' };
+          if (!isCrossOriginIframe(targetOrId)) {
+            return { driver: domDriver, name: 'DomDriver' };
+          }
         }
         if (typeof targetOrId === 'string' && (targetOrId.startsWith('#') || targetOrId.startsWith('.'))) {
-          return { driver: domDriver, name: 'DomDriver' };
+          const matchedEl = typeof document !== 'undefined' ? document.querySelector(targetOrId) : null;
+          if (!isCrossOriginIframe(matchedEl)) {
+            return { driver: domDriver, name: 'DomDriver' };
+          }
         }
         if (!targetOrId && (this.mode === 'dom-direct' || this.options.fallbackToDom)) {
           if (domDriver.resolveMediaElement(null)) {
@@ -374,8 +399,8 @@ export class SRemoteClient {
     });
 
     const shouldFallback = execResult?.ok === false && (execResult.error?.code === ERROR_CODE.UNSUPPORTED_ACTION || execResult.error?.code === ERROR_CODE.NO_MEDIA_FOUND);
-    if (shouldFallback && driver === adapterDriver && bridgeDriver?.isAvailable()) {
-      logger.scope('action').log(`(SDK) Adapter did not handle '${actionKey}', falling back to BridgeDriver...`);
+    if (shouldFallback && (driver === adapterDriver || driver === domDriver) && bridgeDriver?.isAvailable()) {
+      logger.scope('action').log(`(SDK) ${driver === domDriver ? 'DomDriver' : 'Adapter'} did not handle '${actionKey}', falling back to BridgeDriver...`);
       return bridgeDriver.execute(actionKey, payload, {
         targetId: targetOrId,
         passkey: context?.passkey || this.options.passkey,
