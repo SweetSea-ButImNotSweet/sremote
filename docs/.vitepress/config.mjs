@@ -70,7 +70,7 @@ function buildGuideSidebar(prefix, isVi) {
       text: isVi ? 'Nâng cao' : 'Advanced',
       items: [
         {
-          text: isVi ? 'Ma trận tương thích 22 dịch vụ' : 'Compatibility Matrix',
+          text: isVi ? 'Ma trận tương thích' : 'Compatibility Matrix',
           link: `${prefix}/guides/advanced/compatibility-matrix`,
         },
         {
