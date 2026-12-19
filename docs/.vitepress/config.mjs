@@ -45,10 +45,8 @@ function buildGuideSidebar(prefix, isVi) {
           text: isVi ? 'Adapter & Vòng đời sự kiện' : 'Adapter & Lifecycle',
           link: `${prefix}/guides/concepts/adapter-and-lifecycle`,
         },
-        {
-          text: isVi ? 'Kiến trúc FSM' : 'FSM Architecture',
-          link: `${prefix}/guides/fsm-architecture`,
-        },
+        // Intentionally hidden from public docs sidebar.
+        // `fsm-architecture.md` is kept in repo for internal architecture reference / contributors.
         {
           text: isVi ? 'Kiến trúc Protocol Envelope' : 'Protocol Envelope Architecture',
           link: `${prefix}/guides/protocol-envelope-architecture`,

@@ -123,4 +123,4 @@ await client.ready();
 
 ## ⏭️ Bước tiếp theo
 - Xem [Chuẩn hóa Adapter & Vòng đời sự kiện](./adapter-and-lifecycle.md) để hiểu cách SRemote chuẩn hóa thao tác playback và event dialect.
-- Tìm hiểu thêm về [Kiến trúc FSM](../fsm-architecture.md) và [Kiến trúc Protocol Envelope](../protocol-envelope-architecture.md).
+- Tìm hiểu thêm về [Kiến trúc Protocol Envelope](../protocol-envelope-architecture.md).

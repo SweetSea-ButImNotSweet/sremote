@@ -393,3 +393,132 @@ export function loadMusicKitSdk() {
 
   return musicKitSdkPromise;
 }
+
+let wistiaSdkPromise = null;
+/**
+ * Loads the Wistia E-v1 Player API script (`window._wq`).
+ * @experimental Unverified B2B loader — written from official docs as-is.
+ */
+export function loadWistiaSdk() {
+  if (typeof window === 'undefined') return Promise.reject(new Error('Window is not available'));
+  window._wq = window._wq || [];
+  if (window.Wistia) return Promise.resolve(window.Wistia);
+  if (wistiaSdkPromise) return wistiaSdkPromise;
+
+  wistiaSdkPromise = loadScript('https://fast.wistia.com/assets/external/E-v1.js')
+    .then(() => window.Wistia)
+    .catch(err => {
+      wistiaSdkPromise = null;
+      throw err;
+    });
+  return wistiaSdkPromise;
+}
+
+let vidyardSdkPromise = null;
+/**
+ * Loads the Vidyard Embed v4 Player API script (`window.VidyardV4` / `window.onVidyardAPI`).
+ * @experimental Unverified B2B loader — written from official docs as-is.
+ */
+export function loadVidyardSdk() {
+  if (typeof window === 'undefined') return Promise.reject(new Error('Window is not available'));
+  if (window.VidyardV4?.api) return Promise.resolve(window.VidyardV4);
+  if (vidyardSdkPromise) return vidyardSdkPromise;
+
+  vidyardSdkPromise = new Promise((resolve, reject) => {
+    const prev = window.onVidyardAPI;
+    window.onVidyardAPI = vidyardEmbed => {
+      if (typeof prev === 'function') {
+        try {
+          prev(vidyardEmbed);
+        } catch {}
+      }
+      resolve(vidyardEmbed || window.VidyardV4);
+    };
+
+    loadScript('https://play.vidyard.com/embed/v4.js')
+      .then(() => {
+        if (window.VidyardV4?.api) resolve(window.VidyardV4);
+      })
+      .catch(err => {
+        vidyardSdkPromise = null;
+        reject(err);
+      });
+  });
+  return vidyardSdkPromise;
+}
+
+let apiVideoSdkPromise = null;
+/**
+ * Loads the api.video Player SDK (`window.PlayerSdk`).
+ * @experimental Unverified B2B loader — written from official docs as-is.
+ */
+export function loadApiVideoSdk() {
+  if (typeof window === 'undefined') return Promise.reject(new Error('Window is not available'));
+  if (window.PlayerSdk) return Promise.resolve(window.PlayerSdk);
+  if (apiVideoSdkPromise) return apiVideoSdkPromise;
+
+  apiVideoSdkPromise = loadScript('https://unpkg.com/@api.video/player-sdk')
+    .then(() => window.PlayerSdk)
+    .catch(err => {
+      apiVideoSdkPromise = null;
+      throw err;
+    });
+  return apiVideoSdkPromise;
+}
+
+let sproutVideoSdkPromise = null;
+/**
+ * Loads the SproutVideo Player API script (`window.SV.Player`).
+ * @experimental Unverified B2B loader — written from official docs as-is.
+ */
+export function loadSproutVideoSdk() {
+  if (typeof window === 'undefined') return Promise.reject(new Error('Window is not available'));
+  if (window.SV?.Player) return Promise.resolve(window.SV);
+  if (sproutVideoSdkPromise) return sproutVideoSdkPromise;
+
+  sproutVideoSdkPromise = loadScript('https://c.sproutvideo.com/player_api.js')
+    .then(() => window.SV)
+    .catch(err => {
+      sproutVideoSdkPromise = null;
+      throw err;
+    });
+  return sproutVideoSdkPromise;
+}
+
+let vdoCipherSdkPromise = null;
+/**
+ * Loads the VdoCipher v2 Player API script (`window.VdoPlayer`).
+ * @experimental Unverified B2B loader — written from official docs as-is.
+ */
+export function loadVdoCipherSdk() {
+  if (typeof window === 'undefined') return Promise.reject(new Error('Window is not available'));
+  if (window.VdoPlayer) return Promise.resolve(window.VdoPlayer);
+  if (vdoCipherSdkPromise) return vdoCipherSdkPromise;
+
+  vdoCipherSdkPromise = loadScript('https://player.vdocipher.com/v2/api.js')
+    .then(() => window.VdoPlayer)
+    .catch(err => {
+      vdoCipherSdkPromise = null;
+      throw err;
+    });
+  return vdoCipherSdkPromise;
+}
+
+let kinescopeSdkPromise = null;
+/**
+ * Loads the Kinescope IFrame Player API script (`window.Kinescope.IframePlayer`).
+ * @experimental Unverified B2B loader — written from official docs as-is.
+ */
+export function loadKinescopeSdk() {
+  if (typeof window === 'undefined') return Promise.reject(new Error('Window is not available'));
+  if (window.Kinescope?.IframePlayer) return Promise.resolve(window.Kinescope.IframePlayer);
+  if (kinescopeSdkPromise) return kinescopeSdkPromise;
+
+  kinescopeSdkPromise = loadScript('https://player.kinescope.io/latest/iframe.player.js')
+    .then(() => window.Kinescope?.IframePlayer)
+    .catch(err => {
+      kinescopeSdkPromise = null;
+      throw err;
+    });
+  return kinescopeSdkPromise;
+}

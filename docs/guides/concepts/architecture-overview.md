@@ -123,4 +123,4 @@ To guide your implementation based on exact application needs, the guides are or
 
 ## ⏭️ Next Steps
 - Read [Adapter Standardization & Event Lifecycle](./adapter-and-lifecycle.md) to understand how SRemote normalizes playback operations and event dialects.
-- Explore [FSM Architecture](../fsm-architecture.md) and [Protocol Envelope Architecture](../protocol-envelope-architecture.md).
+- Explore [Protocol Envelope Architecture](../protocol-envelope-architecture.md).

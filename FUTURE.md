@@ -11,8 +11,10 @@ This document outlines the evolutionary ideas, architectural vision, and roadmap
 Expand `@sremote/ready2use` across B2B/B2C video hosting platforms and remaining media/social embeds before locking everything down with E2E testing.
 
 - [ ] **B2B / B2C Video Services**:
-  - **Free-Tier / Sandbox-Verified Providers**: Integrate and verify platforms with accessible dev sandboxes (e.g., **Mux**, **Gumlet**, **Wistia**, **api.video**, **Loom**, **Vidyard**).
-  - **Docs-Based (As-Is) Paid Providers**: Implement adapters strictly from official documentation for paid-only / enterprise platforms without a free tier (e.g., **Cloudflare Stream**, **Bunny Stream**, **SproutVideo**, **JW Player**, **Brightcove**, **Kaltura**), clearly labeled *"Written based on the given docs as-is"* until live verification is possible.
+  - **Free-Tier / No-Card Trial Verified Providers**: Integrate and verify platforms with free tiers or no-credit-card dev sandboxes/trials:
+    - *Free Tier (no card)*: **Mux**, **Gumlet**, **Wistia**, **Loom**, **Vidyard**, plus candidates **Cloudinary**, **Kinescope**, **FastPix**.
+    - *No-Card Trial / Limited Sandbox*: **Bunny Stream** (14-day trial, no card), **SproutVideo** (30-day trial, no card), **VdoCipher** (30-day trial, no card, DRM), **api.video** (sandbox: 30s max, watermark, 24h retention).
+  - **Docs-Based (As-Is) Paid Providers**: Implement adapters strictly from official documentation for paid-only / card-required / sales-gated enterprise platforms (e.g., **Cloudflare Stream**, **JW Player**, **Brightcove**, **Kaltura**, **Cincopa**), clearly labeled *"Written based on the given docs as-is"* until live verification is possible.
 - [ ] **Remaining Social & Media Platforms**:
   - Sweep and integrate remaining niche streaming services, podcast networks, and regional video hosts.
 - [ ] **B2B & White-label Integration Tooling**:

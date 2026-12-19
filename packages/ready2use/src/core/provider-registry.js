@@ -4,27 +4,37 @@
  * while allowing runtime registration of custom providers.
  */
 
+import { apivideo } from '../providers/apivideo.js';
 import { applemusic } from '../providers/applemusic.js';
 import { bandcamp } from '../providers/bandcamp.js';
 import { bilibili } from '../providers/bilibili.js';
+import { bunnystream } from '../providers/bunnystream.js';
 import { dailymotion } from '../providers/dailymotion.js';
 import { facebook } from '../providers/facebook.js';
+import { gumlet } from '../providers/gumlet.js';
 import { instagram } from '../providers/instagram.js';
 import { kick } from '../providers/kick.js';
+import { kinescope } from '../providers/kinescope.js';
+import { loom } from '../providers/loom.js';
 import { mixcloud } from '../providers/mixcloud.js';
 import { applemusickit } from '../providers/musickit.js';
+import { mux } from '../providers/mux.js';
 import { niconico } from '../providers/niconico.js';
 import { odysee } from '../providers/odysee.js';
 import { peertube } from '../providers/peertube.js';
 import { rumble } from '../providers/rumble.js';
 import { soundcloud } from '../providers/soundcloud.js';
 import { spotify } from '../providers/spotify.js';
+import { sproutvideo } from '../providers/sproutvideo.js';
 import { streamable } from '../providers/streamable.js';
 import { threads } from '../providers/threads.js';
 import { tiktok } from '../providers/tiktok.js';
 import { twitch } from '../providers/twitch.js';
 import { twitter } from '../providers/twitter.js';
+import { vdocipher } from '../providers/vdocipher.js';
+import { vidyard } from '../providers/vidyard.js';
 import { vimeo } from '../providers/vimeo.js';
+import { wistia } from '../providers/wistia.js';
 import { youtube } from '../providers/youtube.js';
 
 const registry = new Map([
@@ -51,6 +61,18 @@ const registry = new Map([
   ['applemusic', applemusic],
   ['musickit', applemusickit],
   ['applemusickit', applemusickit],
+  ['mux', mux],
+  ['gumlet', gumlet],
+  ['bunnystream', bunnystream],
+  ['bunny', bunnystream],
+  ['loom', loom],
+  ['wistia', wistia],
+  ['vidyard', vidyard],
+  ['apivideo', apivideo],
+  ['api.video', apivideo],
+  ['sproutvideo', sproutvideo],
+  ['vdocipher', vdocipher],
+  ['kinescope', kinescope],
 ]);
 
 /**

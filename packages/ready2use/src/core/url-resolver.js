@@ -227,6 +227,116 @@ const URL_RESOLVER_RULES = [
       return { videoId: m ? m[1] : null, url };
     },
   },
+
+  // 22. Mux
+  {
+    provider: 'mux',
+    regex: /player\.mux\.com\/([a-zA-Z0-9_-]+)/i,
+    parse: (url, u) => {
+      const m = u.pathname.match(/\/([a-zA-Z0-9_-]+)/);
+      const t = u.searchParams.get('start-time') || u.searchParams.get('t');
+      return { playbackId: m ? m[1] : null, url, startTime: t ? parseTimeParam(t) : undefined };
+    },
+  },
+
+  // 23. Gumlet
+  {
+    provider: 'gumlet',
+    regex: /(?:play\.)?gumlet\.io\/(?:embed|watch)\/([a-zA-Z0-9_-]+)/i,
+    parse: (url, u) => {
+      const m = u.pathname.match(/\/(?:embed|watch)\/([a-zA-Z0-9_-]+)/);
+      const t = u.searchParams.get('t');
+      return { assetId: m ? m[1] : null, url, startTime: t ? parseTimeParam(t) : undefined };
+    },
+  },
+
+  // 24. Bunny Stream
+  {
+    provider: 'bunnystream',
+    regex: /(?:player|iframe)\.mediadelivery\.net\/(?:embed|play)\/([a-zA-Z0-9_-]+)\/([a-zA-Z0-9-]+)/i,
+    parse: (url, u) => {
+      const m = u.pathname.match(/\/(?:embed|play)\/([a-zA-Z0-9_-]+)\/([a-zA-Z0-9-]+)/);
+      const t = u.searchParams.get('t');
+      return {
+        libraryId: m ? m[1] : null,
+        videoId: m ? m[2] : null,
+        url,
+        startTime: t ? parseTimeParam(t) : undefined,
+      };
+    },
+  },
+
+  // 25. Loom
+  {
+    provider: 'loom',
+    regex: /loom\.com\/(?:share|embed)\/([a-zA-Z0-9_-]+)/i,
+    parse: (url, u) => {
+      const m = u.pathname.match(/\/(?:share|embed)\/([a-zA-Z0-9_-]+)/);
+      const t = u.searchParams.get('t');
+      return { videoId: m ? m[1] : null, id: m ? m[1] : null, url, startTime: t ? parseTimeParam(t) : undefined };
+    },
+  },
+
+  // 26. Wistia (experimental)
+  {
+    provider: 'wistia',
+    regex: /wistia\.(?:com|net)\/(?:medias|embed\/iframe)\/([a-zA-Z0-9]+)/i,
+    parse: url => {
+      const m = url.match(/wistia\.(?:com|net)\/(?:medias|embed\/iframe)\/([a-zA-Z0-9]+)/i);
+      return { hashedId: m ? m[1] : null, videoId: m ? m[1] : null, url };
+    },
+  },
+
+  // 27. Vidyard (experimental)
+  {
+    provider: 'vidyard',
+    regex: /vidyard\.com\/(?:watch|embed)\/([a-zA-Z0-9_-]+)/i,
+    parse: url => {
+      const m = url.match(/vidyard\.com\/(?:watch|embed)\/([a-zA-Z0-9_-]+)/i);
+      return { uuid: m ? m[1] : null, videoId: m ? m[1] : null, url };
+    },
+  },
+
+  // 28. api.video (experimental)
+  {
+    provider: 'apivideo',
+    regex: /embed\.api\.video\/(vod|live)\/([a-zA-Z0-9_-]+)/i,
+    parse: url => {
+      const m = url.match(/embed\.api\.video\/(vod|live)\/([a-zA-Z0-9_-]+)/i);
+      return { videoId: m ? m[2] : null, live: m ? m[1] === 'live' : false, url };
+    },
+  },
+
+  // 29. SproutVideo (experimental)
+  {
+    provider: 'sproutvideo',
+    regex: /videos\.sproutvideo\.com\/embed\/([a-zA-Z0-9_-]+)\/([a-zA-Z0-9_-]+)/i,
+    parse: url => {
+      const m = url.match(/videos\.sproutvideo\.com\/embed\/([a-zA-Z0-9_-]+)\/([a-zA-Z0-9_-]+)/i);
+      return { videoId: m ? m[1] : null, securityToken: m ? m[2] : null, url };
+    },
+  },
+
+  // 30. VdoCipher (experimental)
+  {
+    provider: 'vdocipher',
+    regex: /player\.vdocipher\.com\/v2\//i,
+    parse: (url, u) => ({
+      otp: u.searchParams.get('otp') || null,
+      playbackInfo: u.searchParams.get('playbackInfo') || null,
+      url,
+    }),
+  },
+
+  // 31. Kinescope (experimental)
+  {
+    provider: 'kinescope',
+    regex: /kinescope\.io\/(?:embed\/)?([a-zA-Z0-9_-]+)/i,
+    parse: url => {
+      const m = url.match(/kinescope\.io\/(?:embed\/)?([a-zA-Z0-9_-]+)/i);
+      return { videoId: m ? m[1] : null, url };
+    },
+  },
 ];
 
 /**
