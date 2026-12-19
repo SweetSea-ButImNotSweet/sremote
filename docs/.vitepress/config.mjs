@@ -46,31 +46,23 @@ function buildGuideSidebar(prefix, isVi) {
           link: `${prefix}/guides/concepts/adapter-and-lifecycle`,
         },
         // Intentionally hidden from public docs sidebar.
-        // `fsm-architecture.md` is kept in repo for internal architecture reference / contributors.
-        {
-          text: isVi ? 'Kiến trúc Protocol Envelope' : 'Protocol Envelope Architecture',
-          link: `${prefix}/guides/protocol-envelope-architecture`,
-        },
+        // `fsm-architecture.md` and `protocol-envelope-architecture.md` are kept in repo for internal architecture reference / contributors.
       ],
     },
     {
       text: isVi ? 'Tình huống sử dụng' : 'Use Cases',
       items: [
         {
-          text: isVi ? '01. 22 nền tảng với Ready2Use' : '01. Popular Players (Ready2Use)',
-          link: `${prefix}/guides/use-cases/01-popular-players-ready2use`,
+          text: isVi ? '01. Điều khiển trong trang (Ready2Use & DOM)' : '01. In-Page Control (Ready2Use & DOM)',
+          link: `${prefix}/guides/use-cases/01-in-page-control`,
         },
         {
           text: isVi ? '02. Tự viết Custom Adapter' : '02. Custom Player Adapter',
           link: `${prefix}/guides/use-cases/02-custom-player-adapter`,
         },
         {
-          text: isVi ? '03. Media trực tiếp Same-Origin' : '03. Same-Origin Direct Media',
-          link: `${prefix}/guides/use-cases/03-same-origin-direct-media`,
-        },
-        {
-          text: isVi ? '04. Cross-Origin với Userscript' : '04. Cross-Origin Userscript',
-          link: `${prefix}/guides/use-cases/04-cross-origin-userscript`,
+          text: isVi ? '03. Cross-Origin với Userscript' : '03. Cross-Origin Userscript',
+          link: `${prefix}/guides/use-cases/03-cross-origin-userscript`,
         },
       ],
     },

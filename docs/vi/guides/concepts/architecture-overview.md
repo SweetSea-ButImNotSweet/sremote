@@ -1,126 +1,106 @@
-# Kiến trúc tổng quan (Architecture Overview)
+# Tổng quan kiến trúc
 
-**SRemote** là một hệ sinh thái mã nguồn mở được thiết kế nhằm giải quyết bài toán: **Làm sao để trang web của bạn có thể giao tiếp, điều khiển và đồng bộ hóa mọi trình phát media (video/audio) nằm bên trong thẻ `<iframe>` hoặc trực tiếp trên trang một cách an toàn và đồng nhất?**
-
----
-
-## 1. Nỗi đau thực tế: "Tại sao SRemote ra đời?"
-
-Nếu bạn từng nghĩ việc nhúng và điều khiển một hay hai trình phát video/audio đã đủ mệt mỏi, thì hãy nhìn vào bài toán thực tế này:
-
-> *"Hãy thử tưởng tượng bạn cần xây dựng một trang web nhúng đồng thời **YouTube, SoundCloud, NicoNico và Bilibili**.  
-> - **YouTube** bắt nạp script `iframe_api` và gọi `player.seekTo()`.  
-> - **SoundCloud** yêu cầu Widget API với giao thức riêng.  
-> - **NicoNico** lại giao tiếp qua postMessage kiểu Nhật.  
-> - Cú chốt hạ cay đắng nhất: **Bilibili hoàn toàn không có SDK** cho trang ngoài điều khiển!  
-> 
-> Mỗi ông một phách, API manh mún, chính sách Same-Origin chặn họng, âm thanh thì đè nhau hỗn loạn. Dẹp những rắc rối đó chính là lý do SRemote ra đời."*
-
-### Những rào cản kinh điển mà mọi frontend dev đều gặp phải:
-1. **API bị phân mảnh nghiêm trọng**: Mỗi nhà cung cấp bắt nạp một thư viện riêng, hàm thì đặt là `seekTo()`, hàm thì `setCurrentTime()`, hàm thì lại là `seek()`.
-2. **Bức tường Same-Origin Policy (Cross-Origin)**: Trình duyệt chặn đứng mọi nỗ lực can thiệp từ trang cha vào DOM bên trong thẻ `<iframe>`:
-   ```
-   ❌ DOMException: Blocked a frame with origin "https://my-app.com" from accessing a cross-origin frame.
-   ```
-3. **Thiếu cơ chế điều phối tập trung**: Khó đồng bộ nhiều trình phát cùng lúc (ví dụ: tạm dừng nhạc nền khi video chính phát, hoặc tắt tiếng cả nhóm feed).
-4. **Bất lực với các dịch vụ không cung cấp Player SDK**: Điển hình như Bilibili và nhiều trang video khác — chỉ cho nhúng iframe để xem chứ không cung cấp API điều khiển từ xa.
+**SRemote** cung cấp một API thống nhất, an toàn để ứng dụng web điều khiển và đồng bộ mọi trình phát media — dù chúng nằm trực tiếp trên trang, trong `<iframe>` cùng domain, hay trong `<iframe>` khác domain (cross-origin).
 
 ---
 
-## 2. Kiến trúc Monorepo & Dual-Engine (v5.0.0)
+## 1. Bài toán SRemote giải quyết
 
-SRemote v5.0.0 được tổ chức thành monorepo phân tầng rõ ràng với ranh giới package nghiêm ngặt và kiến trúc **Dual-Engine**:
+Khi nhúng nhiều trình phát bên thứ ba vào cùng một ứng dụng web, developer thường gặp 4 trở ngại lớn:
+
+1. **API phân mảnh**: Mỗi nền tảng dùng một SDK, tên hàm khác nhau (`seekTo()`, `setCurrentTime()`, `seek()`) và định dạng sự kiện riêng.
+2. **Rào cản Same-Origin Policy (CORS)**: Trình duyệt chặn hoàn toàn việc trang cha truy cập DOM bên trong `<iframe>` khác domain.
+3. **Thiếu điều phối tập trung**: Muốn đồng bộ nhiều player (ví dụ tự tắt nhạc nền khi phát video chính, mute cả nhóm cùng lúc) phải tự viết nhiều code chắp vá.
+4. **Embed không có SDK**: Một số nền tảng chỉ cung cấp `<iframe>` để xem, không mở API điều khiển Play/Pause cho trang ngoài.
+
+SRemote gom tất cả về một fluent API duy nhất (`sremote('#player').play().volume(0.8)`) và luôn trả kết quả nhất quán dạng `{ ok, data, error }` (`ActionResult<T>`).
+
+---
+
+## 2. Cách các thành phần phối hợp
+
+Phần lớn ứng dụng chỉ làm việc trực tiếp với **`@sremote/sdk`** (và **`@sremote/ready2use`** nếu dùng preset sẵn), còn **Userscript** đóng vai trò cầu nối khi cần vượt rào cross-origin.
 
 ```mermaid
 flowchart TD
-    subgraph ParentApp["Trang Web của bạn (Parent Web App)"]
+    subgraph AppLayer["1. Ứng dụng Web của bạn"]
         App["React / Vue / Svelte / Next.js / Vanilla JS"]
-        SDK["@sremote/sdk (SRemoteClient + Drivers + Fluent API)"]
-        Ready2Use["@sremote/ready2use (22 Provider Presets)"]
-        Shared["@sremote/shared (ACTION_REGISTRY, API_SPEC, Protocol, FSM, TagManager)"]
+        SDK["@sremote/sdk (Unified Fluent API)"]
+        Ready2Use["@sremote/ready2use (30+ Provider Presets)"]
         App --> SDK
         App --> Ready2Use
         Ready2Use -.->|Đăng ký Adapter| SDK
-        SDK --> Shared
     end
 
-    subgraph BrowserContext["Trình duyệt người dùng (Browser Context)"]
-        UserscriptParent["Userscript Parent Transport"]
-        SDK -.->|Driver Handshake + PACKET_TYPE Envelopes| UserscriptParent
+    subgraph ControlLayer["2. Luồng điều khiển"]
+        Direct["DOM trực tiếp / Provider SDK Adapter"]
+        Bridge["SRemote Userscript (Cầu nối Cross-Origin)"]
+        SDK --> Direct
+        SDK -.->|MessagePort riêng biệt| Bridge
     end
 
-    subgraph ThirdPartyIframes["Các Iframe bên thứ 3 (Cross-Origin)"]
-        subgraph IframeA["Iframe A (e.g. YouTube)"]
-            AgentA["Userscript Iframe Controller A"]
-            VideoA["HTML5 Video / YT.Player"]
-            AgentA --> VideoA
-        end
-        subgraph IframeB["Iframe B (e.g. Spotify)"]
-            AgentB["Userscript Iframe Controller B"]
-            AudioB["HTML5 Audio / Spotify Player"]
-            AgentB --> AudioB
-        end
+    subgraph PlayersLayer["3. Trình phát Media"]
+        Native["&lt;video&gt; / &lt;audio&gt; / Iframe cùng domain"]
+        Embeds["Embed có SDK (YouTube, Vimeo, B2B...)"]
+        CrossOrigin["Iframe cross-origin không có SDK"]
+        Direct --> Native
+        Direct --> Embeds
+        Bridge --> CrossOrigin
     end
-
-    UserscriptParent -->|Kênh MessagePort 1-1 chuyên biệt| AgentA
-    UserscriptParent -->|Kênh MessagePort 1-1 chuyên biệt| AgentB
 ```
 
-### Phân chia vai trò các package:
-1. **Lõi hợp đồng dùng chung (`@sremote/shared`)**:
-   - Tách bạch **`@sremote/shared/public`** (hợp đồng công khai ổn định: `ACTION_REGISTRY`, `API_SPEC`, `PACKET_TYPE`, `packet`, `ERROR_CODE`, `ok`, `fail`, `isActionResult`, `SREMOTE_ACTIONS`, `SREMOTE_EVENTS`, `MEDIA_EVENTS`) và **`@sremote/shared/internal`** (nội bộ monorepo: `actions`, `createCanonicalEventBus`, `EventNormalizer`, `createTagManager`, `InstanceManager`, `createFSM`).
-   - `API_SPEC` + `installApiCommands()` đóng vai trò nguồn chân lý duy nhất (Single Source of Truth) sinh các hàm playback fluent trên `FluentInstance` và `FluentGroupInstance`.
-2. **Universal Client SDK (`@sremote/sdk`)**:
-   - Pipeline thống nhất `_interact()` / `execute()` điều phối lệnh qua `AdapterDriver`, `BridgeDriver`, `DomDriver` và `MediaSessionDriver`.
-   - Mọi lệnh đều trả về chuẩn **`ActionResult<T>`** (`{ ok, data, error }`) thay vì ném lỗi hoặc trả kiểu không đồng nhất (chỉ `FluentInstance` chế độ strict mới ném lỗi khi `res.ok === false`).
-   - Hỗ trợ gắn thẻ 1-nhiều qua `TagManager` (`sremote(target).tag()`, `data-sremote-tag`), fluent chaining (`sremote('#hero').play().volume(0.8)`) và phát lệnh nhóm (`sremote.all()`).
-3. **Userscript Engine (`@sremote/userscript`)**:
-   - Cài trên trình duyệt người dùng (Tampermonkey, Violentmonkey...) và được SDK phát hiện qua `Symbol.for('__sremote_native_driver__')` cùng sự kiện `sremote:driver:ready` (không ghi đè `window.sremote`).
-   - Làm cầu nối xuyên miền qua các kênh `MessagePort` 1-1 sử dụng gói tin `PACKET_TYPE` bất biến.
-4. **Ready2Use Presets (`@sremote/ready2use`)**:
-   - Các preset hỗ trợ tree-shaking theo subpath (`@sremote/ready2use/youtube`, `@sremote/ready2use/vimeo`...) dưới dạng plain `{ name, setup }` descriptor và khởi tạo qua `mount()` / `create()`.
+### Các khối chính
+- **`@sremote/sdk`**: Client SDK dùng chung. Hỗ trợ fluent chaining (`sremote(target)`), điều khiển nhóm (`sremote.all()`), gắn tag 1-nhiều, chuẩn hóa sự kiện và trả kết quả chặt chẽ `ActionResult<T>`.
+- **`@sremote/ready2use`**: Bộ **30+ provider presets** có sẵn, hỗ trợ tree-shaking (bao gồm các nền tảng phổ biến, mạng xã hội và nhóm B2B thử nghiệm), khởi tạo bằng `mount()` hoặc `create()` — chạy ngay không cần Userscript.
+- **`@sremote/userscript`**: Thành phần mở rộng tùy chọn cài qua Tampermonkey / Violentmonkey, mở khóa quyền điều khiển đầy đủ với các iframe cross-origin không có SDK.
 
 ---
 
-## 3. Ba chế độ hoạt động tự động (`client.mode`)
+## 3. Định tuyến theo từng target (Per-Target Routing)
 
-Khi khởi tạo `@sremote/sdk`, SDK sẽ tự động thăm dò và kích hoạt một trong ba chế độ phù hợp:
+SRemote **không** khoá cả trang vào một chế độ toàn cục duy nhất. Trên cùng một trang, một player có thể chạy qua SDK adapter, player khác điều khiển DOM trực tiếp, còn player thứ ba đi qua cầu nối Userscript.
+
+Với từng target bạn điều khiển, `@sremote/sdk` tự chọn đường đi phù hợp nhất:
+
+| Ưu tiên | Đường đi | Phù hợp cho |
+| :---: | :--- | :--- |
+| **1** | **Adapter đã đăng ký** (`@sremote/ready2use` hoặc custom) | Player có SDK bên thứ ba (YouTube, Vimeo, Spotify, các nền tảng B2B...). Không cần Userscript. |
+| **2** | **Cầu nối Userscript** | Iframe cross-origin bị CORS chặn và không có SDK công khai. |
+| **3** | **DOM trực tiếp** *(khi `fallbackToDom: true`, mặc định)* | Thẻ `<video>` / `<audio>` và iframe cùng domain trên trang của bạn. |
 
 ```javascript
 import { createSRemote, sremote } from '@sremote/sdk';
 
-// Cách 1: Dùng trực tiếp sremote singleton (Khuyên dùng)
 await sremote.ready();
-console.log('Chế độ hoạt động hiện tại:', sremote.mode);
 
-// Cách 2: Tùy biến cấu hình qua createSRemote
+// Xử lý lỗi theo từng lệnh thông qua ActionResult
+const res = await sremote('#external-iframe').lenient().play();
+if (!res.ok) {
+  console.warn('Không điều khiển được target:', res.error);
+  sremote.showInstallModal();
+}
+
+// Hoặc tuỳ chỉnh cấu hình client
 const client = createSRemote({
   timeout: 3000,
   fallbackToDom: true,
   eventDialect: 'sremote', // 'html5' | 'sremote' | 'vivid'
 });
-await client.ready();
 ```
 
-| Chế độ (`client.mode`) | Điều kiện kích hoạt | Cơ chế điều khiển |
-| :--- | :--- | :--- |
-| **`'userscript'`** | Trình duyệt đã cài SRemote Userscript | Vượt qua mọi rào cản Cross-Origin, toàn quyền điều khiển mọi iframe xuyên domain. |
-| **`'dom-direct'`** | Iframe cùng domain hoặc thẻ `<video>`/`<audio>` nằm ngay trên trang chính | Điều khiển trực tiếp qua `DomDriver` / `AdapterDriver` mà **không cần** cài Userscript. |
-| **`'unsupported'`** | Iframe khác domain và trình duyệt chưa cài Userscript | Giới hạn điều khiển trực tiếp. Gọi `client.showInstallModal()` để hiển thị modal hướng dẫn cài đặt. |
+> **Lưu ý về `client.mode`:** Ở bản v5.0.0, `client.mode` (`'detecting' | 'userscript' | 'dom-direct' | 'unsupported'`) vẫn còn để tiện debug nhanh, nhưng **không nên dùng để rẽ nhánh logic ứng dụng** — giá trị này chỉ phản ánh khả năng môi trường ở mức tổng quát (ví dụ `'dom-direct'` vẫn được trả về khi `fallbackToDom: true` kể cả khi target cụ thể là iframe cross-origin). Hãy kiểm tra kết quả `ActionResult<T>` của từng lệnh thay vì dựa vào `client.mode`.
 
 ---
 
-## 4. Bốn nấc tiếp cận trong thực tế
+## 4. Ba mức độ triển khai tăng dần
 
-Để giúp bạn áp dụng SRemote đúng nhu cầu, tài liệu hướng dẫn được chia thành 4 use-case từ đơn giản đến chuyên sâu:
+Chọn mức đơn giản nhất phù hợp với nhu cầu của bạn:
 
-1. **Use-case 1 (Khuyên dùng cho hầu hết ứng dụng)**: Dùng **`@sremote/ready2use`** để nhúng 22 nền tảng phổ biến (YouTube, Vimeo, Spotify...). Chạy ngay qua SDK bên thứ 3 mà không cần Userscript.
-2. **Use-case 2**: Tự viết **Custom Adapter** hoặc plain `{ name, setup }` provider descriptor cho một Player chuyên biệt.
-3. **Use-case 3**: Sử dụng SRemote để quản lý các thẻ `<video>` / `<audio>` ngay trên trang chính (**Same-Origin Direct Media**).
-4. **Use-case 4**: Điều khiển các Iframe phức tạp khác domain bằng cách kết hợp **Userscript Engine**.
+1. **Điều khiển trong trang (In-Page Control)**: Nhúng **30+ provider presets** qua `@sremote/ready2use` hoặc điều phối thẳng thẻ `<video>` / `<audio>` trên trang — không cần Userscript.
+2. **Custom Adapter**: Tự gói trình phát nội bộ hoặc đặc thù bằng plain object `{ name, setup }`.
+3. **Cross-Origin Userscript**: Kết hợp `@sremote/sdk` với Userscript Engine để điều khiển các iframe bên thứ ba không mở API công khai.
 
 ---
 
-## ⏭️ Bước tiếp theo
-- Xem [Chuẩn hóa Adapter & Vòng đời sự kiện](./adapter-and-lifecycle.md) để hiểu cách SRemote chuẩn hóa thao tác playback và event dialect.
-- Tìm hiểu thêm về [Kiến trúc Protocol Envelope](../protocol-envelope-architecture.md).
+## Bước tiếp theo
+- Đọc [Adapter & Vòng đời sự kiện](./adapter-and-lifecycle.md) để hiểu cách SRemote chuẩn hóa lệnh và sự kiện.

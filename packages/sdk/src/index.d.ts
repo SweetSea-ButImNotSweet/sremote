@@ -115,6 +115,9 @@ export interface SRemoteClientOptions {
 }
 
 /**
+ * @deprecated Rely on per-action `ActionResult<T>` (`res.ok` / `res.error`) instead of a single global mode.
+ * SRemote routes each target independently (Adapter -> Userscript Bridge -> Direct DOM).
+ *
  * The current connection and control mode of the SRemote client.
  * - `'detecting'`: Probing whether the userscript or media elements exist.
  * - `'userscript'`: Connected to the full cross-domain SRemote userscript engine.
@@ -294,6 +297,9 @@ export class SRemoteClient {
   constructor(options?: SRemoteClientOptions);
 
   /**
+   * @deprecated Do not branch application logic on `client.mode` — SRemote routes each target independently
+   * (Adapter -> Userscript Bridge -> Direct DOM). Check per-action `ActionResult<T>` instead.
+   *
    * Current operational mode.
    */
   mode: SRemoteClientMode;

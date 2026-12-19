@@ -38,7 +38,7 @@ Resolves the fragmentation between disparate platform SDKs:
 
 ### D. State & Inspection
 - **`getDuration()`**: Total duration of the media in seconds.
-- **`isPaused()`**: Returns `true` if media is paused, `false` if playing.
+- **`paused()`**: Returns `true` if media is paused, `false` if playing.
 - **`getState()`**: Returns a snapshot of the current playback state:
   ```typescript
   interface MediaState {
@@ -102,4 +102,4 @@ To prevent memory leaks in Single Page Applications (React, Vue, Svelte, Angular
 ---
 
 ## ⏭️ Next Steps
-- Put it into practice with [Use-case 1: Embed 22 Platforms with Ready2Use](../use-cases/01-popular-players-ready2use.md).
+- Put it into practice with [Use-case 1: In-Page Control (Ready2Use & Same-Origin Media)](../use-cases/01-in-page-control.md).

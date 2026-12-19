@@ -7,6 +7,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [5.1.0] - Unreleased
+
+### Deprecated
+- **`@sremote/sdk` — `SRemoteClient.mode` / `SRemoteClientMode`**:
+  - Deprecated `client.mode` (`SRemoteClientMode`) ahead of full removal in **v6.0**.
+  - Removed all internal mode detection/mutation logic from `client.js` (including `adapters.register()`, `ready()`, and routing checks now using `bridgeDriver.isAvailable()` / `options.fallbackToDom` directly).
+  - Kept `this.mode = 'userscript'` as a frozen constant stub during v5.x; rely on per-action `ActionResult<T>` (`res.ok` / `res.error`) instead.
+
+### Added
+- **`@sremote/ready2use` — Experimental B2B Video Providers (Unverified)**:
+  - Added `playerjs-adapter.js` (zero-dependency `postMessage` helper for the Embedly `player.js` protocol) and 10 experimental, docs-based (`experimental: true`) B2B video providers: `mux`, `gumlet`, `bunnystream` (alias `bunny`), `loom`, `wistia`, `vidyard`, `apivideo` (alias `api.video`), `sproutvideo`, `vdocipher`, and `kinescope`.
+
+### Changed
+- **Docs**:
+  - Rewrote `architecture-overview.md` (EN + VI) around per-target routing and `30+ provider presets` (replacing the old global `client.mode` section).
+  - Updated `adapter-and-lifecycle.md` (EN + VI): aligned `isPaused()` → `paused()` and `22` → `30+` platforms.
+  - Streamlined **Use Cases** (EN + VI) from 4 pages down to 3 (`01-in-page-control.md`, `02-custom-player-adapter.md`, `03-cross-origin-userscript.md`), removing obsolete `client.mode` / `'dom-direct'` wording and updating all sidebar/cross links.
+  - Hidden internal architecture docs (`fsm-architecture.md`, `protocol-envelope-architecture.md`) from the public VitePress sidebar while keeping the files in repo for reference.
+
+---
+
 ## [5.0.0] - 2026-12-18
 
 ### ⚠️ Migration Notice (v4.x → v5.0.0)

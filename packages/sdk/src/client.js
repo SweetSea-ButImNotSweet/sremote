@@ -66,7 +66,11 @@ export class SRemoteClient {
     const fsm = options.fsm || new HierarchicalFSM();
     const connectionManager = new ConnectionManager({ ...this.options, logger: clientLogger, fsm });
 
-    this.mode = 'detecting'; // 'userscript' | 'dom-direct' | 'unsupported'
+    /**
+     * @deprecated Do not branch application logic on `client.mode` — SRemote routes each target independently.
+     * Frozen as a constant stub in v5.x; scheduled for removal in v6.0.
+     */
+    this.mode = 'userscript';
 
     const internals = {
       logger: clientLogger,
@@ -177,9 +181,6 @@ export class SRemoteClient {
     this.adapters = {
       register: (adapter, instanceId, adapterOptions) => {
         const registeredId = adapterDriver.register(adapter, instanceId, adapterOptions);
-        if (this.mode === 'detecting' || !bridgeDriver.isAvailable()) {
-          this.mode = 'dom-direct';
-        }
         connectionManager.notifyAdapterAvailable('Local adapter registered');
         this.#flushCommandQueue();
         return registeredId;
@@ -231,9 +232,6 @@ export class SRemoteClient {
 
     internals.readyPromise = (async () => {
       const { adapterDriver, bridgeDriver, connectionManager } = internals;
-      if (adapterDriver?.isAvailable() && this.mode === 'detecting') {
-        this.mode = 'dom-direct';
-      }
 
       await connectionManager.connect({
         checkUserscriptAvailable: () => bridgeDriver.isAvailable(),
@@ -241,16 +239,11 @@ export class SRemoteClient {
       });
 
       if (bridgeDriver.isAvailable()) {
-        this.mode = 'userscript';
         this.#syncLogLevelFromUserscript();
         this.#syncListenersToUserscript();
         try {
           bridgeDriver.request('lifecycle', 'hello', { trackParent: true }, { passkey: this.options.passkey });
         } catch {}
-      } else if (this.options.fallbackToDom || adapterDriver?.isAvailable()) {
-        this.mode = 'dom-direct';
-      } else {
-        this.mode = 'unsupported';
       }
 
       this.#flushCommandQueue();
@@ -312,7 +305,7 @@ export class SRemoteClient {
             return { driver: domDriver, name: 'DomDriver' };
           }
         }
-        if (!targetOrId && (this.mode === 'dom-direct' || this.options.fallbackToDom)) {
+        if (!targetOrId && this.options.fallbackToDom) {
           if (domDriver.resolveMediaElement(null)) {
             return { driver: domDriver, name: 'DomDriver' };
           }
@@ -320,7 +313,7 @@ export class SRemoteClient {
       }
 
       if ((norm === 'bridge' || norm === 'userscript') && bridgeDriver) {
-        if (this.mode === 'userscript' || bridgeDriver.isAvailable()) {
+        if (bridgeDriver.isAvailable()) {
           return { driver: bridgeDriver, name: 'BridgeDriver' };
         }
       }
