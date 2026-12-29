@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-## [5.1.0] - Unreleased
+## [5.1.0] - 2026-12-20
 
 ### Deprecated
 - **`@sremote/sdk` — `SRemoteClient.mode` / `SRemoteClientMode`**:
@@ -18,6 +18,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - **`@sremote/ready2use` — Experimental B2B Video Providers (Unverified)**:
   - Added `playerjs-adapter.js` (zero-dependency `postMessage` helper for the Embedly `player.js` protocol) and 10 experimental, docs-based (`experimental: true`) B2B video providers: `mux`, `gumlet`, `bunnystream` (alias `bunny`), `loom`, `wistia`, `vidyard`, `apivideo` (alias `api.video`), `sproutvideo`, `vdocipher`, and `kinescope`.
+
+### Fixed
+- **`@sremote/ready2use` — `soundcloud` provider**:
+  - Added `normalizeSoundCloudTrackUrl()` to normalize VocaDB-style `<id> <path>` strings and numeric track IDs into valid SoundCloud URLs / `api.soundcloud.com/tracks/<id>` endpoints in both `setup()` and `load()`.
+  - Mounted the SoundCloud `iframe` into `options.container` before calling `SC.Widget(iframe)` so the widget binds cleanly to a connected DOM element.
 
 ### Changed
 - **Docs**:

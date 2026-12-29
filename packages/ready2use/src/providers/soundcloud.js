@@ -1,6 +1,18 @@
 import { applyElementAttributes } from '../core/dom-utils.js';
 import { loadSoundCloudSdk } from '../utils/sdk-loader.js';
 
+function normalizeSoundCloudTrackUrl(rawUrl) {
+  const trimmed = String(rawUrl).trim();
+  const vocaDbMatch = trimmed.match(/^(?:https?:\/\/soundcloud\.com\/)?\d+\s+(.+)$/i);
+  if (vocaDbMatch) {
+    return `https://soundcloud.com/${vocaDbMatch[1].trim()}`;
+  }
+  if (/^(?:https?:\/\/soundcloud\.com\/)?\d+$/i.test(trimmed)) {
+    return `https://api.soundcloud.com/tracks/${trimmed.replace(/^https?:\/\/soundcloud\.com\//i, '')}`;
+  }
+  return trimmed;
+}
+
 export const soundcloud = {
   name: 'soundcloud',
   async setup(options, { instanceId }) {
@@ -11,15 +23,20 @@ export const soundcloud = {
     if (!trackUrl) {
       throw new Error('[sremote:soundcloud] Missing required source option (trackUrl or url).');
     }
+    const normalizedTrackUrl = normalizeSoundCloudTrackUrl(trackUrl);
     const autoPlay = options.autoplay ?? options.auto_play ?? false;
     const visual = options.visual ?? false;
 
     const iframe = document.createElement('iframe');
     iframe.id = `sremote-sc-${instanceId}`;
     iframe.allow = 'autoplay';
-    iframe.src = `https://w.soundcloud.com/player/?url=${encodeURIComponent(trackUrl)}&color=${encodeURIComponent(options.color || '#ff5500')}&auto_play=${autoPlay}&visual=${visual}&hide_cover=${Boolean(options.hideCover)}&show_teaser=${Boolean(options.showTeaser)}#sremote_id=${instanceId}`;
+    iframe.src = `https://w.soundcloud.com/player/?url=${encodeURIComponent(normalizedTrackUrl)}&color=${encodeURIComponent(options.color || '#ff5500')}&auto_play=${autoPlay}&visual=${visual}&hide_cover=${Boolean(options.hideCover)}&show_teaser=${Boolean(options.showTeaser)}#sremote_id=${instanceId}`;
 
     applyElementAttributes(iframe, width, height, instanceId);
+
+    if (options.container && iframe.parentNode !== options.container) {
+      options.container.appendChild(iframe);
+    }
 
     const widget = SC.Widget(iframe);
 
@@ -119,7 +136,7 @@ export const soundcloud = {
       },
       load(trackUrl, options = {}) {
         if (widget && typeof widget.load === 'function') {
-          return widget.load(trackUrl, options);
+          return widget.load(normalizeSoundCloudTrackUrl(trackUrl), options);
         }
       },
       getState() {

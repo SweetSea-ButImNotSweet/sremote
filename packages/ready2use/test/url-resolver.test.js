@@ -77,6 +77,16 @@ const sc1 = resolveProviderFromUrl('https://soundcloud.com/user-123456/awesome-t
 assert(sc1?.providerName === 'soundcloud', 'SoundCloud URL resolved');
 assert(sc1?.options.trackUrl.includes('awesome-track'), 'SoundCloud trackUrl preserved');
 
+const sc2 = resolveProviderFromUrl('https://soundcloud.com/123456');
+assert(sc2?.providerName === 'soundcloud', 'SoundCloud numeric ID URL resolved');
+
+const sc3 = resolveProviderFromUrl('https://soundcloud.com/123456 artist/awesome-track');
+assert(sc3?.providerName === 'soundcloud', 'SoundCloud VocaDB full URL resolved');
+
+const sc4 = resolveProviderFromUrl('123456 artist/awesome-track');
+assert(sc4?.providerName === 'soundcloud', 'SoundCloud VocaDB shorthand resolved');
+assert(sc4?.options.trackUrl === '123456 artist/awesome-track', 'SoundCloud VocaDB shorthand trackUrl preserved');
+
 // 5. Spotify URL Matching
 console.log('\n5. Testing Spotify URL patterns:');
 const sp1 = resolveProviderFromUrl('https://open.spotify.com/track/4cOdK2wGLETKBW3PvgPWqT');

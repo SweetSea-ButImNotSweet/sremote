@@ -74,8 +74,8 @@ const URL_RESOLVER_RULES = [
     },
   },
 
-  // 4. SoundCloud
-  { provider: 'soundcloud', regex: /soundcloud\.com\//i, parse: url => ({ trackUrl: url, url }) },
+  // 4. SoundCloud (full URLs + VocaDB "<id> <path>" shorthand)
+  { provider: 'soundcloud', regex: /(?:soundcloud\.com\/|^\d+\s+\S+)/i, parse: url => ({ trackUrl: url, url }) },
 
   // 5. Spotify
   {
@@ -357,7 +357,10 @@ export function resolveProviderFromUrl(url, extraOptions = {}) {
     try {
       parsedUrl = new URL(`https://${trimmed}`);
     } catch {
-      return null;
+      // Allow non-URL provider shorthands (e.g. VocaDB SoundCloud "<id> <path>")
+      if (!/^\d+\s+\S+/.test(trimmed)) {
+        return null;
+      }
     }
   }
 

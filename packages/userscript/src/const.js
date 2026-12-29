@@ -1,7 +1,7 @@
 // ============================================================================
 // SRemote User Configuration
 // ============================================================================
-export const VERSION = '5.0.0';
+export const VERSION = '5.1.0';
 export const NS = 'sremote:';
 
 export const LOG_LEVEL = 3; // 0: None, 1: Error/Warn, 2: Debug, 3: Full Log
