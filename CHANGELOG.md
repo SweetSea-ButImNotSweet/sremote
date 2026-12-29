@@ -7,6 +7,39 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [6.0.0] - 2026-12-29
+
+### ⚠️ Breaking Changes
+- **Removed Legacy Shims & Deprecated APIs**:
+  - Removed `SRemoteClient.mode` (`'userscript'` stub) and the `'userscript'` driver priority alias in `@sremote/sdk` (use `'bridge'` in `driverPriority`).
+  - Removed `createRemoteProxy` (`remote-proxy.js`) from `@sremote/ready2use`: `mount()` and `create()` now return a real `@sremote/sdk` `FluentInstance` (`res.remote`) with `ACTION_REGISTRY` validation, `runInActionScope` causality, and automatic survival across `swap()`.
+  - Removed legacy Handshake v4 / `sremote:syn` / `synChallenge` / `assignedInstanceId` / `treatAlmostEndAsEndSetter` shims from `@sremote/userscript`.
+  - Removed `stripPrefix` (`'sremote:'`) from `createCanonicalEventBus`, `rawAdapter.strict` (use `mode: 'raw'`), and duplicate `programmatic: true` from `ActionEngine`.
+  - Standardized `@sremote/ready2use` providers: missing `source` (`videoId`/`url`) now throws explicitly in `youtube` and `tiktok` instead of falling back to demo IDs; `volume` is strictly normalized to `0..1` across providers.
+  - Enforced strict `@sremote/shared/public`, `@sremote/shared/internal`, and `@sremote/shared/css/*` subpath boundaries across all packages and pruned unused internal exports.
+
+### Changed
+- **`@sremote/shared`**:
+  - Broke the `dom-hunter.js` ↔ `action-matrix.js` circular dependency by moving `resolveMediaElement` and unified `AdapterClaim` helpers (`claimAdapter`, `getAdapterClaim`) into `dom-hunter.js`.
+  - Added unified `actions.runMediaSession()` powered by `ACTION_MATRIX.mediaSessionAction`.
+  - Deduplicated `captureMediaSnapshot()` into `normalizeMediaSnapshot()`, scoped `origin-detector.js` per `instanceId`, added optional `useRVFC` support to `bindDomMedia()`, and drove `HierarchicalFSM.canExecute()` directly from `ACTION_REGISTRY` (with `destroy()` notifying listeners).
+  - Added concise internal aliases (`readSnapshot`, `normalizeEvent`, `getCapabilities`, `createEventBus`, `toResult`, `withActionScope`, `getActionScope`, `getNative`, `setNative`) and synced `index.d.ts`.
+- **`@sremote/sdk`**:
+  - Fixed asymmetric driver fallback in `SRemoteClient.#execute` (now iterates eligible drivers in `driverPriority` order) and routed `FluentInstance` `rpc`/`css`/`getCss`/`removeCss` through `#execute` and the connection queue.
+  - Simplified `MediaSessionDriver` via `actions.runMediaSession` and removed redundant `actions.resolve()`/`validate()` calls.
+- **`@sremote/userscript`**:
+  - Split `parent/transport.js` into focused modules under `parent/transport/` (`handshake.js`, `port-channel.js`, `heartbeat.js`, `dom-lifecycle.js`).
+  - Unified `iframe/event-emitter.js` onto `@sremote/shared`'s `events.bind({ useRVFC: true })` with clean teardown, and tracked `attachShadow` `MutationObserver` instances in `hooks.js` for disconnect on unload.
+
+### Fixed
+- **Handshake ACK vs Command ACK Collision** (`userscript/parent/transport/port-channel.js`): Separated `PACKET_TYPE.ACK` from `PACKET_TYPE.HANDSHAKE` (`ack`) so Handshake v5 ACKs are no longer swallowed by the command ACK handler.
+- **Fullscreen Exit Event** (`shared/actions/action-matrix.js`): `ACTION_MATRIX.fullscreen.eventsToEmit` now emits `fullscreen: false` when exiting fullscreen.
+- **Player.js Ready Timeout Deadlock** (`ready2use/core/playerjs-adapter.js`): Flushes `pendingQueue` and stops queueing after `readyTimeout` instead of deadlocking indefinitely; removed optimistic synchronous `seeking`/`seeked`/`volumechange` emissions.
+- **Queue Deduplication Promise Leak** (`userscript/parent/queue.js`): Non-playback commands superseded during `flushPendingCommands` now resolve instead of leaking.
+- **DOM & URL Helpers**: Removed invalid `WeakSet.clear()` in `top-media.js`, fixed `parseTimeParam()` returning `0` on invalid strings in `url-resolver.js`, replaced `setInterval` with `MutationObserver` in `pollForElement()`, added `timeoutMs` to `loadScript()`, and fixed `domDriver.resolveTarget(null)` in `sdk/src/client.js`.
+
+---
+
 ## [5.1.0] - 2026-12-20
 
 ### Deprecated

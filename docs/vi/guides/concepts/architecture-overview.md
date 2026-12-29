@@ -88,7 +88,7 @@ const client = createSRemote({
 });
 ```
 
-> **Lưu ý về `client.mode`:** Ở bản v5.0.0, `client.mode` (`'detecting' | 'userscript' | 'dom-direct' | 'unsupported'`) vẫn còn để tiện debug nhanh, nhưng **không nên dùng để rẽ nhánh logic ứng dụng** — giá trị này chỉ phản ánh khả năng môi trường ở mức tổng quát (ví dụ `'dom-direct'` vẫn được trả về khi `fallbackToDom: true` kể cả khi target cụ thể là iframe cross-origin). Hãy kiểm tra kết quả `ActionResult<T>` của từng lệnh thay vì dựa vào `client.mode`.
+> **Lưu ý về `client.mode`:** Đã được **gỡ bỏ từ v6.0.0** (cùng với alias `'userscript'` trong `driverPriority`; hãy dùng `'bridge'`). Luôn kiểm tra `ActionResult<T>` (`res.ok` / `res.error`) của từng lệnh thay vì dựa vào cờ chế độ toàn cục.
 
 ---
 

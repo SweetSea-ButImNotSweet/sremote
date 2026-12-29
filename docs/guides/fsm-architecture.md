@@ -101,67 +101,35 @@ The SDK Client runs a mirror FSM that transitions deterministically upon receivi
 
 ## 4. Technical Specification of the FSM Engine (`@sremote/shared`)
 
-The FSM engine is ultra-compact (~80 LoC, zero external dependencies) with robust enterprise guarantees:
+`HierarchicalFSM` (`packages/shared/src/state/fsm.js`) is a lightweight (~115 LoC, zero external dependencies) deterministic state machine:
 
-### 4.1. Transition Guards (`beforeTransition`)
-Enables registration of transition interceptors:
+### 4.1. States & Transition API
+- **`TransportState`**: `DISCONNECTED`, `CONNECTING`, `CONNECTED`, `TERMINATED`
+- **`MediaState`**: `NONE` (active whenever transport is not `CONNECTED`), `NO_MEDIA`, `READY`, `PLAYING`, `PAUSED`, `ENDED`
+
 ```javascript
-fsm.beforeTransition((from, to, context) => {
-  // Example: Prevent transitioning to PLAYING if Autoplay Policy rejects gesture
-  if (to === MediaState.PLAYING && !context.hasUserGesture && context.isAutoplayBlocked) {
-    return false; // Abort transition
-  }
-  return true;
+const fsm = createFSM({ transportState: TransportState.DISCONNECTED });
+
+fsm.transitionTransport(TransportState.CONNECTING, { reason: 'connect' });
+fsm.transitionTransport(TransportState.CONNECTED, { mode: 'userscript' });
+fsm.transitionMedia(MediaState.READY);
+
+const unbind = fsm.onChange((state, changeEvent) => {
+  // changeEvent: { type: 'transport' | 'media', from, to, meta }
 });
-```
 
-### 4.2. State Transition History Buffer & Triggers
-Every state transition must provide an explicit trigger defined in `FSM_TRIGGERS`:
-
-```javascript
-export const FSM_TRIGGERS = Object.freeze({
-  // Transport Triggers
-  TRANSPORT_READY_CALL: 'transport:ready_call',
-  TRANSPORT_DRIVER_READY: 'transport:driver_ready',
-  TRANSPORT_HANDSHAKE_TIMEOUT: 'transport:handshake_timeout',
-  TRANSPORT_DISCONNECT: 'transport:disconnect',
-  TRANSPORT_TERMINATE: 'transport:terminate',
-
-  // Media Triggers
-  MEDIA_MOUNT: 'media:mount',
-  MEDIA_UNMOUNT: 'media:unmount',
-  MEDIA_PLAYING_EVENT: 'media:playing_event',
-  MEDIA_PAUSE_EVENT: 'media:pause_event',
-  MEDIA_ENDED_EVENT: 'media:ended_event',
-  MEDIA_READY_EVENT: 'media:ready_event',
-});
-```
-
-Transition signatures:
-```javascript
-fsm.transitionTransport(nextState, trigger, meta = {});
-fsm.transitionMedia(nextState, trigger, meta = {});
-```
-
-A circular buffer retains the **10 most recent transitions**:
-```javascript
-history = [
-  { from: 'DISCONNECTED', to: 'CONNECTING', trigger: FSM_TRIGGERS.TRANSPORT_READY_CALL, timestamp: 1726750000100 },
-  { from: 'CONNECTING', to: 'CONNECTED', trigger: FSM_TRIGGERS.TRANSPORT_DRIVER_READY, timestamp: 1726750000150 },
-  { from: 'NO_MEDIA', to: 'READY', trigger: FSM_TRIGGERS.MEDIA_MOUNT, timestamp: 1726750000200 },
-  { from: 'READY', to: 'PLAYING', trigger: FSM_TRIGGERS.MEDIA_PLAYING_EVENT, timestamp: 1726750000500 }
-];
+fsm.destroy(); // Transitions to TERMINATED, resets mediaState to NONE, notifies listeners, clears set
 ```
 
 ---
 
 ## 5. Safe Action Dispatch Matrix (`canExecute(action)`)
 
+`fsm.canExecute(action)` checks `TransportState.CONNECTED` and reads `ACTION_REGISTRY[action].category` directly:
+
 | Current FSM State | Allowed Commands | Blocked / Buffered in Auto-Queue |
 | :--- | :--- | :--- |
-| **`DISCONNECTED` / `CONNECTING`** | `hello`, `scan`, `on`, `off` | Media commands: `play`, `pause`, `seek`, `volume`... *(Buffered up to 2s in Auto-Queue)* |
-| **`CONNECTED` + `NO_MEDIA`** | `list`, `capabilities`, `tag`, `css`, `note` | Playback commands: `play`, `pause`, `seek`, `volume`, `speed`... *(Rejects or awaits media mount)* |
-| **`CONNECTED` + `READY`** | All commands, `play`, `seek`, `volume`, `speed`... | None |
-| **`CONNECTED` + `PLAYING`** | All commands, `pause`, `seek`, `volume`, `speed`... | None |
-| **`CONNECTED` + `PAUSED`** | All commands, `play`, `seek`, `volume`, `speed`... | None |
-| **`TERMINATED`** | No commands allowed | All (Throws `InstanceTerminatedError`) |
+| **`DISCONNECTED` / `CONNECTING`** | None (`canExecute` returns `false`; `SRemoteClient` buffers in Auto-Queue) | All action commands |
+| **`CONNECTED` + `NO_MEDIA`** | Non-media actions (`viewport`, `source`, e.g., `load`, `fullscreen`) | Media actions (`playback`, `timeline`, `audio`, `tracks`, `playlist`) |
+| **`CONNECTED` + `READY` / `PLAYING` / `PAUSED` / `ENDED`** | All actions in `ACTION_REGISTRY` | None |
+| **`TERMINATED`** | No commands allowed (`canExecute` returns `false`) | All |

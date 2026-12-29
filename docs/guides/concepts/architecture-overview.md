@@ -88,7 +88,7 @@ const client = createSRemote({
 });
 ```
 
-> **Note on `client.mode`:** For quick manual debugging, `client.mode` still exists in v5.0.0 (`'detecting' | 'userscript' | 'dom-direct' | 'unsupported'`), but do **not** rely on it for application branching—it only reflects high-level environment availability (for example, `'dom-direct'` is reported whenever `fallbackToDom` is `true`, even if a specific target is a cross-origin iframe). Always check per-action `ActionResult<T>` instead.
+> **Note on `client.mode`:** Removed in **v6.0.0** (along with the `'userscript'` `driverPriority` alias; use `'bridge'` instead). Always check per-action `ActionResult<T>` (`res.ok` / `res.error`) rather than global mode flags.
 
 ---
 

@@ -6,7 +6,7 @@ This document outlines the evolutionary ideas, architectural vision, and roadmap
 
 ---
 
-## 🌐 Version 6.0 — B2B / B2C Video Services & Full Social Media Sweep
+## 🌐 Version 7.0 — B2B / B2C Video Services & Full Social Media Sweep
 
 Expand `@sremote/ready2use` across B2B/B2C video hosting platforms and remaining media/social embeds before locking everything down with E2E testing.
 
@@ -22,7 +22,7 @@ Expand `@sremote/ready2use` across B2B/B2C video hosting platforms and remaining
 
 ---
 
-## 🧪 Version 6.x — Real-World E2E Test Suite & Comprehensive Documentation Audit
+## 🧪 Version 7.x — Real-World E2E Test Suite & Comprehensive Documentation Audit
 
 Ensure rock-solid stability across core cross-origin bridging and live B2B/B2C embeds before venturing onto desktop platforms.
 
@@ -36,7 +36,7 @@ Ensure rock-solid stability across core cross-origin bridging and live B2B/B2C e
 
 ---
 
-## 🖥️ Version 7.0 — Dedicated Desktop Environment (`@sremote/desktop`)
+## 🖥️ Version 8.0 — Dedicated Desktop Environment (`@sremote/desktop`)
 
 Expand SRemote beyond browser tabs into hybrid desktop applications.
 
@@ -49,7 +49,7 @@ Expand SRemote beyond browser tabs into hybrid desktop applications.
 
 ---
 
-## 🛠️ Version 8.0 — Real-Life Mock Use-Cases & Vertical Showcase Suite
+## 🛠️ Version 9.0 — Real-Life Mock Use-Cases & Vertical Showcase Suite
 
 Build a comprehensive suite of real-world end-user application mockups demonstrating SRemote as the core media coordination engine across distinct industries:
 
@@ -71,12 +71,12 @@ Build a comprehensive suite of real-world end-user application mockups demonstra
 
 ---
 
-## 🏆 Version 8.1 — Innovation Contests (Cuộc thi Sáng tạo KHCN), Commercial Outreach & Monetization
+## 🏆 Version 9.1 — Innovation Contests (Cuộc thi Sáng tạo KHCN), Commercial Outreach & Monetization
 
-Once the platform is battle-tested, fully documented, and backed by the real-world mock showcases in v8.0:
+Once the platform is battle-tested, fully documented, and backed by the real-world mock showcases in v9.0:
 
 - [ ] **Science & Tech Innovation Competitions (Cuộc thi Sáng tạo KHCN)**:
-  - Prepare technical solution dossier & live presentation leveraging the v8.1 vertical showcases as living proof of concept (SOP handling, FSM MessagePort transport, Selective Event Fallback, accessibility & educational impact).
+  - Prepare technical solution dossier & live presentation leveraging the v9.0 vertical showcases as living proof of concept (SOP handling, FSM MessagePort transport, Selective Event Fallback, accessibility & educational impact).
   - Submit SRemote to regional and national Science & Technology Innovation competitions.
 - [ ] **Outreach & Client Acquisition**:
   - Actively pitch and onboard prospective enterprise clients, e-learning platforms, and accessibility software creators.
@@ -86,7 +86,7 @@ Once the platform is battle-tested, fully documented, and backed by the real-wor
 
 ---
 
-## 🚀 Version 9.0 — Official Web Extension Companion
+## 🚀 Version 10.0 — Official Web Extension Companion
 
 Graduate from userscript-only bridging to an official, store-distributed browser extension.
 
