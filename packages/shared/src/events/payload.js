@@ -1,4 +1,4 @@
-import { getActiveActionScope } from './origin-detector.js';
+import { getCause } from './origin-detector.js';
 
 /**
  * Standardized SRemote event payload builder.
@@ -19,7 +19,7 @@ export function buildEventPayload(event, options = {}) {
     ...extra
   } = typeof options === 'object' && options !== null ? options : { value: options };
 
-  const resolvedCause = causedBy !== undefined ? causedBy || null : (getActiveActionScope(instanceId)?.source ?? null);
+  const resolvedCause = causedBy !== undefined ? causedBy || null : getCause(instanceId);
 
   return { source, instanceId, mediaType, event: ev, causedBy: resolvedCause, ...(state ? { state } : {}), ...extra };
 }

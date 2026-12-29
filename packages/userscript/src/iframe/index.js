@@ -1,5 +1,5 @@
 import { packet } from '@sremote/shared/public';
-import { generateInstanceId, getActionScope, setNative } from '@sremote/shared/internal';
+import { generateInstanceId, getCause, setNative } from '@sremote/shared/internal';
 import { logger } from '../config.js';
 import { VERSION } from '../const.js';
 import { Storage } from '../core/storage.js';
@@ -114,7 +114,7 @@ export function initIframeAgent() {
       playbackState: ms?.playbackState,
       metadata: ms?.metadata ? { title: ms.metadata.title, artist: ms.metadata.artist, album: ms.metadata.album, artwork: ms.metadata.artwork || [] } : null,
       supportedActions: Array.from(mockMediaSessionInstance._handlers.keys()),
-      causedBy: getActionScope(instanceId)?.source ?? null,
+      causedBy: getCause(instanceId),
     };
     if (action) payload.event = action;
     if (specificValue !== undefined) payload.value = specificValue;
@@ -130,7 +130,7 @@ export function initIframeAgent() {
         emitToParent(action || 'state', {
           ...(action ? { event: action } : {}),
           ...(specificValue !== undefined ? { value: specificValue } : {}),
-          causedBy: getActionScope(instanceId)?.source ?? null,
+          causedBy: getCause(instanceId),
           state: getVideoState(null, resolver.getActiveMedia(), resolver.resolveActiveMedia),
         });
         break;

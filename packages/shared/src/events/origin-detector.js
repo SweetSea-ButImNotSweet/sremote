@@ -1,16 +1,7 @@
-/**
- * @typedef {Object} ActionScope
- * @property {string} action
- * @property {*} [value]
- * @property {string} [source]
- * @property {string} [instanceId]
- * @property {number} timestamp
- */
+const GLOBAL_SCOPE_KEY = 'unknown';
 
-/** @type {ActionScope|null} */
-let currentActiveScope = null;
-/** @type {Map<string, ActionScope>} */
-const scopeByInstance = new Map();
+/** @type {Map<string, string>} instanceId -> cause source */
+const causeByInstance = new Map();
 
 function deferMicrotask(cb) {
   if (typeof globalThis !== 'undefined' && typeof globalThis.queueMicrotask === 'function') {
@@ -22,22 +13,29 @@ function deferMicrotask(cb) {
   }
 }
 
-export function runInActionScope(action, value, meta = {}, fn) {
-  const normAction = String(action || '').toLowerCase();
-  const instanceId = meta?.instanceId || 'unknown';
-  const source = meta?.source || 'programmatic';
-
-  const scope = { action: normAction, value, source, instanceId, timestamp: Date.now() };
-  currentActiveScope = scope;
-  if (instanceId !== 'unknown') {
-    scopeByInstance.set(instanceId, scope);
+/**
+ * Runs `fn` while attributing any events emitted for `instanceId` to `source`.
+ * Re-entrant safe: nested calls reuse the outer cause instead of overwriting it.
+ *
+ * @template T
+ * @param {string} instanceId
+ * @param {string} source
+ * @param {() => T} fn
+ * @returns {T}
+ */
+export function withCause(instanceId, source, fn) {
+  const key = instanceId || GLOBAL_SCOPE_KEY;
+  if (causeByInstance.has(key) || causeByInstance.has(GLOBAL_SCOPE_KEY)) {
+    return fn();
   }
 
-  const clearScope = () => {
+  const label = source || 'programmatic';
+  causeByInstance.set(key, label);
+
+  const clear = () => {
     deferMicrotask(() => {
-      if (currentActiveScope === scope) currentActiveScope = null;
-      if (instanceId !== 'unknown' && scopeByInstance.get(instanceId) === scope) {
-        scopeByInstance.delete(instanceId);
+      if (causeByInstance.get(key) === label) {
+        causeByInstance.delete(key);
       }
     });
   };
@@ -45,30 +43,24 @@ export function runInActionScope(action, value, meta = {}, fn) {
   try {
     const res = fn();
     if (res && typeof res.then === 'function') {
-      return res.finally(clearScope);
+      return res.finally(clear);
     }
-    clearScope();
+    clear();
     return res;
   } catch (err) {
-    clearScope();
+    clear();
     throw err;
   }
 }
 
 /**
- * Gets the currently active action scope, optionally scoped to an instanceId.
- * Returns `null` if the active scope belongs to a different instance.
+ * Returns the active cause label for `instanceId`, or `null` if triggered externally.
  * @param {string} [instanceId]
- * @returns {ActionScope|null}
+ * @returns {string|null}
  */
-export function getActiveActionScope(instanceId) {
-  if (instanceId && instanceId !== 'unknown' && scopeByInstance.has(instanceId)) {
-    return scopeByInstance.get(instanceId) || null;
+export function getCause(instanceId) {
+  if (instanceId && instanceId !== GLOBAL_SCOPE_KEY) {
+    return causeByInstance.get(instanceId) || causeByInstance.get(GLOBAL_SCOPE_KEY) || null;
   }
-  const scope = currentActiveScope;
-  if (!scope) return null;
-
-  const scopeInst = scope.instanceId;
-  const matches = !scopeInst || scopeInst === 'unknown' || !instanceId || instanceId === 'unknown' || scopeInst === instanceId;
-  return matches ? scope : null;
+  return causeByInstance.get(GLOBAL_SCOPE_KEY) || null;
 }

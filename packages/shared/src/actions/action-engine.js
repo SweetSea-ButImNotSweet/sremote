@@ -5,7 +5,7 @@
  */
 
 import { ADAPTER_CLAIM_SYM } from '../dom/dom-hunter.js';
-import { runInActionScope, setMediaDiagnostics, wrapAdapter } from '../events/index.js';
+import { setMediaDiagnostics, withCause, wrapAdapter } from '../events/index.js';
 import { ERROR_CODE, fail, ok } from '../protocol/result.js';
 import { ACTION_MATRIX } from './action-matrix.js';
 import { ACTION_REGISTRY, getActionDef, resolveActionId } from './registry.js';
@@ -259,7 +259,7 @@ async function runAction(target, action, value = undefined, options = {}) {
   };
 
   if (!isPureGet) {
-    return runInActionScope(id, value, { instanceId, source }, executeCore);
+    return withCause(instanceId, source, executeCore);
   }
 
   return executeCore();

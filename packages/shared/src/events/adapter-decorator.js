@@ -1,9 +1,8 @@
 import { claimAdapter } from '../dom/dom-hunter.js';
 import { defaultLogger } from '../logger.js';
-import { ACTION_METHODS, MEDIA_EVENTS, SAFE_FALLBACK_EVENTS, STATE_CHANGING_EVENTS, TIMEUPDATE_LOG_THROTTLE_MS } from './constants.js';
+import { MEDIA_EVENTS, SAFE_FALLBACK_EVENTS, STATE_CHANGING_EVENTS, TIMEUPDATE_LOG_THROTTLE_MS } from './constants.js';
 import { bindDomMedia } from './dom-binder.js';
 import { normalizeIngressEvent } from './normalizer.js';
-import { runInActionScope } from './origin-detector.js';
 import { buildEventPayload } from './payload.js';
 import { captureMediaSnapshot } from './snapshot.js';
 import { evaluateCapabilities } from './validator.js';
@@ -40,15 +39,6 @@ export function wrapAdapter(rawAdapter, options = {}) {
   const lastAdapterEmitTimeMap = new Map(); // event -> timestamp
 
   let detachDomFallback = null;
-
-  // Intercept action methods to run within explicit programmatic scope
-  for (const method of ACTION_METHODS) {
-    if (typeof rawAdapter[method] === 'function') {
-      adapter[method] = function (...args) {
-        return runInActionScope(method, args[0], { instanceId, source }, () => rawAdapter[method].apply(this, args));
-      };
-    }
-  }
 
   // Subscribe to rawAdapter if it implements an event emitter contract (.on)
   let isEmitting = false;
