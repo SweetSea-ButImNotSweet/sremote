@@ -1,4 +1,5 @@
-import { actions, ERROR_CODE, ensureActionResult, fail } from '@sremote/shared';
+import { actions, ERROR_CODE, fail } from '@sremote/shared/public';
+import { toResult } from '@sremote/shared/internal';
 import { isNativeSRemoteInstance } from '../guard.js';
 
 /**
@@ -69,7 +70,7 @@ export class BridgeDriver {
       }
       const rawResult = await api.execute(canonical, payload, { targetId: instanceId, passkey, cmdId });
 
-      return ensureActionResult(
+      return toResult(
         rawResult,
         { action: canonical, ...(instanceId ? { instanceId } : {}) },
         { undefinedValue: true, falseCode: ERROR_CODE.UNSUPPORTED_ACTION, falseMessage: `Host bridge did not handle '${canonical}'` },

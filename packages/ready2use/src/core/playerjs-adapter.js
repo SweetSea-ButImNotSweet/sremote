@@ -91,9 +91,11 @@ export function createPlayerJsAdapter(iframe, options = {}) {
     } catch {}
   };
 
+  let readyTimedOut = false;
+
   const sendMethod = (method, value) => {
     if (destroyed) return;
-    if (!isReady && method !== 'addEventListener') {
+    if (!isReady && !readyTimedOut && method !== 'addEventListener') {
       pendingQueue.push({ method, value });
       return;
     }
@@ -123,6 +125,9 @@ export function createPlayerJsAdapter(iframe, options = {}) {
 
   const timer = setTimeout(() => {
     if (!isReady && !destroyed) {
+      readyTimedOut = true;
+      subscribeEvents();
+      flushQueue();
       resolveReady(false);
     }
   }, readyTimeout);
@@ -164,10 +169,8 @@ export function createPlayerJsAdapter(iframe, options = {}) {
     setCurrentTime(seconds) {
       const target = Number(seconds);
       if (!Number.isFinite(target)) return;
-      adapter.emit?.('seeking', { state: { ...getState(), currentTime: target } });
       currentTime = target;
       sendMethod('setCurrentTime', target);
-      adapter.emit?.('seeked', { state: getState() });
     },
     getCurrentTime() {
       return currentTime;
@@ -182,7 +185,6 @@ export function createPlayerJsAdapter(iframe, options = {}) {
       volume = clamp01(vol);
       muted = volume === 0;
       sendMethod('setVolume', Math.round(volume * 100));
-      adapter.emit?.('volumechange', { state: getState() });
     },
     getMuted() {
       return muted;
@@ -190,7 +192,6 @@ export function createPlayerJsAdapter(iframe, options = {}) {
     setMuted(nextMuted) {
       muted = Boolean(nextMuted);
       sendMethod(muted ? 'mute' : 'unmute');
-      adapter.emit?.('volumechange', { state: getState() });
     },
     paused() {
       return !isPlaying;

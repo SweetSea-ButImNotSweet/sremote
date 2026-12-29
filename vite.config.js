@@ -12,6 +12,9 @@ export default defineConfig(({ command }) => {
     resolve: {
       alias: {
         '@sremote/sdk': path.resolve(import.meta.dirname, 'packages/sdk/src/index.js'),
+        '@sremote/shared/public': path.resolve(import.meta.dirname, 'packages/shared/src/public.js'),
+        '@sremote/shared/internal': path.resolve(import.meta.dirname, 'packages/shared/src/internal.js'),
+        '@sremote/shared/css': path.resolve(import.meta.dirname, 'packages/shared/src/css'),
         '@sremote/shared/src': path.resolve(import.meta.dirname, 'packages/shared/src'),
         '@sremote/shared': path.resolve(import.meta.dirname, 'packages/shared/src/index.js'),
       },

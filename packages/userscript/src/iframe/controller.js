@@ -1,4 +1,5 @@
-import { actions, captureMediaSnapshot, ERROR_CODE, evaluateCapabilities, fail, ok } from '@sremote/shared';
+import { actions, ERROR_CODE, fail, ok } from '@sremote/shared/public';
+import { getCapabilities, readSnapshot } from '@sremote/shared/internal';
 import { logger } from '../config.js';
 import { mockMediaSessionInstance } from './media-session.js';
 
@@ -21,7 +22,7 @@ function resolveTarget(target, active, resolveFn) {
  */
 export function getVideoState(targetMedia, activeMedia, resolveActiveMedia) {
   const media = resolveTarget(targetMedia, activeMedia, resolveActiveMedia);
-  return media ? captureMediaSnapshot(media) : null;
+  return media ? readSnapshot(media) : null;
 }
 
 /**
@@ -29,7 +30,7 @@ export function getVideoState(targetMedia, activeMedia, resolveActiveMedia) {
  */
 export function getIframeCapabilities(targetMedia, activeMedia, resolveActiveMedia) {
   const media = resolveTarget(targetMedia, activeMedia, resolveActiveMedia);
-  const caps = evaluateCapabilities(media);
+  const caps = getCapabilities(media);
   const msHandlers = mockMediaSessionInstance._handlers;
   const hasMs = action => msHandlers.has(action);
 
@@ -95,24 +96,14 @@ export function createMediaController(options = {}) {
 
   // --- Strategy 2: Web MediaSession API ---
   async function execMediaSession(action, canonical, value, isPureGet) {
-    const check = actions.validate(canonical, value);
-    if (!check.ok) {
-      return fail(check.code, check.message, { action: canonical });
+    if (isPureGet) {
+      sendMediaSessionState?.(canonical);
+      return ok(true, { action: canonical });
     }
-    if (!isPureGet) {
-      logger.scope('action').log(`(Userscript) Executing '${canonical}' via MediaSession [${instanceId}]`, { action: canonical, value, instanceId });
-      if (canonical === 'toggle') {
-        const isPaused = navigator.mediaSession?.playbackState === 'paused' || mockMediaSessionInstance.playbackState === 'paused';
-        await mockMediaSessionInstance.invoke(isPaused ? 'play' : 'pause');
-      } else if (canonical === 'seek') {
-        await mockMediaSessionInstance.invoke(value < 0 ? 'seekbackward' : 'seekforward', { seekOffset: Math.abs(value) });
-      } else {
-        const msAction = canonical === 'next' ? 'nexttrack' : canonical === 'previous' ? 'previoustrack' : canonical === 'seekTo' ? 'seekto' : canonical;
-        await mockMediaSessionInstance.invoke(msAction, canonical === 'seekTo' ? { seekTime: value } : {});
-      }
-    }
-    sendMediaSessionState?.(canonical);
-    return ok(true, { action: canonical });
+    logger.scope('action').log(`(Userscript) Executing '${canonical}' via MediaSession [${instanceId}]`, { action: canonical, value, instanceId });
+    const res = await actions.runMediaSession(mockMediaSessionInstance, canonical, value);
+    if (res.ok) sendMediaSessionState?.(canonical);
+    return res;
   }
 
   // --- Strategy 3: HTML5 Native DOM Element (<video>/<audio>) ---
@@ -137,7 +128,7 @@ export function createMediaController(options = {}) {
       }
     }
     if (res.ok && isPureGet) {
-      notifyState?.(canonical, captureMediaSnapshot(media));
+      notifyState?.(canonical, readSnapshot(media));
     }
     return res;
   }

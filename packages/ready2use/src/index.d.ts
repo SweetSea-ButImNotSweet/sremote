@@ -200,8 +200,6 @@ export declare function hasProvider(name: string): boolean;
 export declare function registerProvider(nameOrDescriptor: string | ProviderDescriptor, maybeDescriptor?: ProviderDescriptor): void;
 export declare function listProviders(): string[];
 
-export declare function createRemoteProxy(adapter: SRemoteCustomAdapter | null, instanceId?: string, swapper?: any, options?: { lenient?: boolean }): PlayerRemoteControl;
-
 // --- YouTube Provider Definitions ---
 
 export interface YouTubePlayerOptions extends BaseProviderOptions {

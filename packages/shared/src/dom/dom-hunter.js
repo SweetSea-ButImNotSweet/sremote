@@ -1,5 +1,75 @@
-import { resolveMediaElement } from '../actions/action-engine.js';
 import { hasMediaSource, isValidMedia } from '../events/index.js';
+
+export const ADAPTER_CLAIM_SYM = Symbol.for('__sremote_adapter__');
+
+/**
+ * Marks a DOM element as claimed by an SRemote adapter.
+ * @param {Element|null|undefined} el
+ * @param {string} instanceId
+ * @param {Object|null} [adapter=null]
+ */
+export function claimAdapter(el, instanceId, adapter = null) {
+  if (!el || typeof el !== 'object') return;
+  try {
+    el[ADAPTER_CLAIM_SYM] = { instanceId: String(instanceId || ''), adapter: adapter || null };
+  } catch {}
+}
+
+/**
+ * Reads the adapter claim on a DOM element, if any.
+ * @param {Element|null|undefined} el
+ * @returns {{ instanceId: string, adapter: Object|null }|null}
+ */
+export function getAdapterClaim(el) {
+  const claim = el?.[ADAPTER_CLAIM_SYM];
+  if (!claim) return null;
+  if (typeof claim === 'object' && 'instanceId' in claim) return claim;
+  if (typeof claim === 'string') return { instanceId: claim, adapter: null };
+  return { instanceId: '', adapter: claim };
+}
+
+/**
+ * Resolves a media element from a selector, DOM node, or same-origin iframe.
+ *
+ * @param {string|HTMLElement|null} target
+ * @param {Document|null} [doc=document]
+ * @returns {HTMLMediaElement|null}
+ */
+export function resolveMediaElement(target, doc = typeof document !== 'undefined' ? document : null) {
+  if (!doc) return null;
+
+  if (!target) {
+    return doc.querySelector('video, audio');
+  }
+
+  if (typeof target === 'string') {
+    const el = doc.querySelector(target);
+    if (!el) return null;
+    if (el.tagName === 'VIDEO' || el.tagName === 'AUDIO') return el;
+    if (el.tagName === 'IFRAME') {
+      try {
+        return el.contentDocument?.querySelector('video, audio') ?? null;
+      } catch {
+        return null;
+      }
+    }
+    return el.querySelector('video, audio');
+  }
+
+  if (target.nodeType === 1) {
+    if (target.tagName === 'VIDEO' || target.tagName === 'AUDIO') return target;
+    if (target.tagName === 'IFRAME') {
+      try {
+        return target.contentDocument?.querySelector('video, audio') || null;
+      } catch {
+        return null;
+      }
+    }
+    return target.querySelector?.('video, audio') || null;
+  }
+
+  return null;
+}
 
 /**
  * Recursively queries media elements across DOM tree, open Shadow DOM, and accessible iframes.
@@ -254,4 +324,6 @@ export const dom = {
   isElementFullscreen,
   requestFullscreen: requestElementFullscreen,
   exitFullscreen: exitDocumentFullscreen,
+  claimAdapter,
+  getAdapterClaim,
 };

@@ -1,3 +1,5 @@
+import { ACTION_REGISTRY } from '../actions/registry.js';
+
 /**
  * Zero-Dependency Hierarchical Finite State Machine Engine
  *
@@ -82,9 +84,9 @@ export class HierarchicalFSM {
 
   canExecute(action) {
     if (this.transportState !== TransportState.CONNECTED) return false;
-    // Commands requiring an active media element
-    const playbackActions = ['play', 'pause', 'toggle', 'seek', 'seekTo', 'volume', 'mute', 'speed', 'playbackRate'];
-    if (playbackActions.includes(action)) {
+    const def = ACTION_REGISTRY[action];
+    const needsMedia = !def || ['playback', 'timeline', 'audio', 'tracks', 'playlist'].includes(def.category);
+    if (needsMedia) {
       return this.mediaState === MediaState.READY || this.mediaState === MediaState.PLAYING || this.mediaState === MediaState.PAUSED || this.mediaState === MediaState.ENDED;
     }
     return true;
@@ -108,9 +110,13 @@ export class HierarchicalFSM {
   }
 
   destroy() {
-    this._listeners.clear();
+    const prev = this.transportState;
     this.transportState = TransportState.TERMINATED;
     this.mediaState = MediaState.NONE;
+    if (prev !== TransportState.TERMINATED) {
+      this._notify({ type: 'transport', from: prev, to: TransportState.TERMINATED, meta: { reason: 'destroy' } });
+    }
+    this._listeners.clear();
   }
 }
 

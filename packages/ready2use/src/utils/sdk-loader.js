@@ -3,20 +3,37 @@
  */
 const loadedScripts = new Map();
 
-function loadScript(src) {
+function loadScript(src, timeoutMs = 10000) {
   if (typeof window === 'undefined') return Promise.reject(new Error('Window is not available'));
   if (loadedScripts.has(src)) return loadedScripts.get(src);
 
   const promise = new Promise((resolve, reject) => {
-    // Check if script tag already exists in DOM
+    let settled = false;
+    const timer = setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      loadedScripts.delete(src);
+      reject(new Error(`[SRemote:SDKLoader] Script load timed out after ${timeoutMs}ms: ${src}`));
+    }, timeoutMs);
+
+    const finish = fn => val => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      fn(val);
+    };
+
     const existing = document.querySelector(`script[src="${src}"]`);
     if (existing) {
-      if (existing.getAttribute('data-loaded') === 'true') {
-        resolve();
+      if (existing.getAttribute('data-loaded') === 'true' || existing.readyState === 'complete') {
+        finish(resolve)();
         return;
       }
-      existing.addEventListener('load', () => resolve(), { once: true });
-      existing.addEventListener('error', e => reject(e), { once: true });
+      existing.addEventListener('load', finish(resolve), { once: true });
+      existing.addEventListener('error', finish(e => {
+        loadedScripts.delete(src);
+        reject(e);
+      }), { once: true });
       return;
     }
 
@@ -25,11 +42,11 @@ function loadScript(src) {
     script.async = true;
     script.onload = () => {
       script.setAttribute('data-loaded', 'true');
-      resolve();
+      finish(resolve)();
     };
     script.onerror = err => {
       loadedScripts.delete(src);
-      reject(err);
+      finish(reject)(err);
     };
     document.head.appendChild(script);
   });

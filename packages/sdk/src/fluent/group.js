@@ -1,4 +1,4 @@
-import { installApiCommands } from '@sremote/shared';
+import { installApiCommands } from '@sremote/shared/internal';
 import { FluentChainBase } from './base.js';
 import { FluentInstance } from './instance.js';
 
@@ -79,24 +79,6 @@ export class FluentGroupInstance extends FluentChainBase {
     }
 
     return instances;
-  }
-
-  /**
-   * Enables Lenient Mode
-   * @returns {this}
-   */
-  lenient() {
-    this._lenient = true;
-    return this;
-  }
-
-  /**
-   * Enables Strict Mode
-   * @returns {this}
-   */
-  strict() {
-    this._lenient = false;
-    return this;
   }
 
   /**

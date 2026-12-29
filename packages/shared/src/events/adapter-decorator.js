@@ -1,3 +1,4 @@
+import { claimAdapter } from '../dom/dom-hunter.js';
 import { defaultLogger } from '../logger.js';
 import { ACTION_METHODS, MEDIA_EVENTS, SAFE_FALLBACK_EVENTS, STATE_CHANGING_EVENTS, TIMEUPDATE_LOG_THROTTLE_MS } from './constants.js';
 import { bindDomMedia } from './dom-binder.js';
@@ -26,9 +27,8 @@ export function wrapAdapter(rawAdapter, options = {}) {
   const originalEmit = typeof rawAdapter.emit === 'function' ? rawAdapter.emit.bind(rawAdapter) : null;
 
   // Interventions & Mode configuration
-  const isRaw = rawAdapter.mode === 'raw' || rawAdapter.strict === true || options.mode === 'raw' || options.strict === true;
+  const isRaw = rawAdapter.mode === 'raw' || options.mode === 'raw';
   adapter.mode = isRaw ? 'raw' : rawAdapter.mode || options.mode || 'managed';
-  adapter.strict = isRaw;
   adapter.interventions = {
     polyfill: !isRaw && rawAdapter.interventions?.polyfill !== false && options.interventions?.polyfill !== false,
     autoEmit: !isRaw && rawAdapter.interventions?.autoEmit !== false && options.interventions?.autoEmit !== false,
@@ -147,10 +147,7 @@ export function wrapAdapter(rawAdapter, options = {}) {
         : null;
 
   if (targetMediaEl) {
-    try {
-      // Mark element as claimed by this adapter so auto-trackers don't duplicate it
-      targetMediaEl[Symbol.for('__sremote_adapter__')] = instanceId;
-    } catch {}
+    claimAdapter(targetMediaEl, instanceId, adapter);
 
     if (rawAdapter.fallbackEvents !== false && adapter.interventions.domFallback) {
       const allowedFallbackEvents = Array.isArray(rawAdapter.fallbackEvents)

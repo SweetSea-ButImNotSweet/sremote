@@ -50,7 +50,6 @@ export function createInstanceManager(options = {}) {
   const eventBus =
     options.eventBus ||
     createCanonicalEventBus({
-      stripPrefix: ns ? String(ns).toLowerCase() : 'sremote:',
       logger: { warn },
       onSubscribe: ({ event, handler }) => {
         // Sticky replay for accept / wildcard (canonical payload only, no handler closure stored)

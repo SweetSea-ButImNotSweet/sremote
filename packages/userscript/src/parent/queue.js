@@ -1,4 +1,5 @@
-import { ERROR_CODE, fail, generateInstanceId, ok, packet } from '@sremote/shared';
+import { ERROR_CODE, fail, ok, packet } from '@sremote/shared/public';
+import { generateInstanceId } from '@sremote/shared/internal';
 import { logger } from '../config.js';
 
 export const pendingCommandQueue = []; // [{ action, value, targetInstanceId, timestamp, resolve }]
@@ -70,6 +71,8 @@ export function flushPendingCommands(forInstanceId, port, resolveTargets = null)
         if (old) old.resolve?.(ok(true, { superseded: true, instanceId: forInstanceId, action: old.action }));
         dedupedMap.set('playback', cmd);
       } else {
+        const old = dedupedMap.get(act);
+        if (old) old.resolve?.(ok(true, { superseded: true, instanceId: forInstanceId, action: old.action }));
         dedupedMap.set(act, cmd);
       }
     } else {

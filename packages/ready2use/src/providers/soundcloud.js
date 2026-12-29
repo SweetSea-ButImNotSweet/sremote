@@ -41,8 +41,12 @@ export const soundcloud = {
     const widget = SC.Widget(iframe);
 
     await new Promise(resolve => {
-      widget.bind(SC.Widget.Events.READY, () => resolve());
-      setTimeout(resolve, 2000);
+      const done = () => {
+        clearTimeout(timer);
+        resolve();
+      };
+      const timer = setTimeout(done, 2000);
+      widget.bind(SC.Widget.Events.READY, done);
     });
 
     const destroy = () => {
@@ -111,10 +115,9 @@ export const soundcloud = {
       },
       setVolume(vol) {
         const v = Number(vol);
-        const norm = v > 1 ? v / 100 : v;
-        volume = Math.min(1, Math.max(0, norm));
+        volume = Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : 1;
         if (widget && typeof widget.setVolume === 'function') {
-          widget.setVolume(Math.min(100, Math.max(0, volume * 100)));
+          widget.setVolume(Math.round(volume * 100));
           adapter.emit?.('volumechange', { state: { ...adapter.getState(), volume } });
         }
       },

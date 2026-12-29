@@ -1,4 +1,4 @@
-import { packet } from '@sremote/shared';
+import { packet } from '@sremote/shared/public';
 
 /**
  * Creates cross-frame window messaging handler for parent API.

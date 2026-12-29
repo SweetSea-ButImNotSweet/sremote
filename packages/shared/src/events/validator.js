@@ -77,17 +77,13 @@ export function evaluateCapabilities(target) {
     };
   }
 
-  if (target.capabilities && typeof target.capabilities === 'object') {
-    return { ...target.capabilities };
-  }
-
   const hasNative = typeof HTMLMediaElement !== 'undefined' && target instanceof HTMLMediaElement;
   const hasFn = fn => typeof target[fn] === 'function';
 
-  const isRaw = target.mode === 'raw' || target.strict === true;
+  const isRaw = target.mode === 'raw';
   const allowPolyfill = !isRaw && target.interventions?.polyfill !== false;
 
-  return {
+  const detected = {
     play: hasNative || hasFn('play'),
     pause: hasNative || hasFn('pause'),
     toggle: hasFn('toggle') || (allowPolyfill && (hasNative || (hasFn('play') && hasFn('pause')))),
@@ -95,7 +91,7 @@ export function evaluateCapabilities(target) {
     seek: hasNative || hasFn('seek') || hasFn('seekTo') || hasFn('setCurrentTime'),
     volume: hasNative || hasFn('volume') || hasFn('setVolume'),
     muted: hasNative || hasFn('mute') || hasFn('setMuted') || (allowPolyfill && (hasFn('volume') || hasFn('setVolume'))),
-    speed: hasNative || hasFn('speed') || hasFn('setPlaybackRate'),
+    speed: hasNative || hasFn('speed') || hasFn('setSpeed') || hasFn('setPlaybackRate'),
     playbackRate: hasNative || hasFn('setPlaybackRate'),
     fullscreen:
       (hasNative &&
@@ -103,10 +99,10 @@ export function evaluateCapabilities(target) {
         Boolean(document.fullscreenEnabled || target.requestFullscreen || target.webkitRequestFullscreen || target.webkitEnterFullscreen)) ||
       hasFn('requestFullscreen') ||
       hasFn('fullscreen'),
-    quality: hasFn('setQuality'),
-    subtitles: Boolean(hasNative && target.textTracks?.length > 0) || hasFn('setSubtitle') || hasFn('getSubtitles'),
-    shuffle: hasFn('setShuffle'),
-    repeat: hasNative || hasFn('setRepeat'),
+    quality: hasFn('setQuality') || hasFn('quality'),
+    subtitles: Boolean(hasNative && target.textTracks?.length > 0) || hasFn('setSubtitle') || hasFn('subtitle') || hasFn('getSubtitles'),
+    shuffle: hasFn('setShuffle') || hasFn('shuffle'),
+    repeat: hasNative || hasFn('setRepeat') || hasFn('repeat'),
     next: hasFn('next'),
     previous: hasFn('previous'),
     load: hasNative || hasFn('load'),
@@ -114,4 +110,6 @@ export function evaluateCapabilities(target) {
     hasNative,
     hasMediaSession: false,
   };
+
+  return target.capabilities && typeof target.capabilities === 'object' ? { ...detected, ...target.capabilities } : detected;
 }

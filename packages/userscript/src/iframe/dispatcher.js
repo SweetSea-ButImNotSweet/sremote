@@ -1,4 +1,4 @@
-import { actions, ERROR_CODE, fail, HANDSHAKE_STEPS, isHandshakePacket, ok, PACKET_TYPE, packet } from '@sremote/shared';
+import { actions, ERROR_CODE, fail, HANDSHAKE_STEPS, isHandshakePacket, ok, PACKET_TYPE, packet } from '@sremote/shared/public';
 import { logger } from '../config.js';
 import { getIframeCapabilities, getVideoState } from './controller.js';
 import { IFRAME_TRANSPORT_STATE } from './transport.js';
@@ -148,17 +148,17 @@ export function createIframeDispatcher(options) {
 
     // 1. Standardized Handshake v5 Packets
     if (isHandshakePacket(data)) {
-      if (data.step === HANDSHAKE_STEPS.SYN_ACK || data.step === 'SYN_ACK') {
+      if (data.step === HANDSHAKE_STEPS.SYN_ACK) {
         handshake.handleSynAck(event, data);
         return;
       }
-      if (data.step === HANDSHAKE_STEPS.DISCOVER || data.step === 'DISCOVER') {
+      if (data.step === HANDSHAKE_STEPS.DISCOVER) {
         if (handshake.transportState === IFRAME_TRANSPORT_STATE.DISCONNECTED) {
           handshake.sendSyn(false);
         }
         return;
       }
-      if (data.step === HANDSHAKE_STEPS.RESET || data.step === 'RESET') {
+      if (data.step === HANDSHAKE_STEPS.RESET) {
         if (handshake.resetConnection) {
           handshake.resetConnection('parent_reset_packet');
         }

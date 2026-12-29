@@ -1,5 +1,5 @@
-import MODAL_CSS from '@sremote/shared/src/css/modal.css?raw';
-import THEME_CSS from '@sremote/shared/src/css/theme.css?raw';
+import MODAL_CSS from '@sremote/shared/css/modal.css?raw';
+import THEME_CSS from '@sremote/shared/css/theme.css?raw';
 import { createButton } from '../core/utils.js';
 import USERSCRIPT_CSS from './styles.css?raw';
 

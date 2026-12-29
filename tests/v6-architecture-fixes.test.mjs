@@ -1,0 +1,78 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { ACTION_MATRIX, actions, createFSM, dom, ERROR_CODE, TransportState } from '../packages/shared/src/index.js';
+import { resolveProviderFromUrl } from '../packages/ready2use/src/core/url-resolver.js';
+
+test('v6: ACTION_MATRIX.fullscreen.eventsToEmit emits fullscreen:false on exit', async () => {
+  const adapter = {
+    async fullscreen(enable) {
+      return Boolean(enable);
+    },
+  };
+  const origDoc = globalThis.document;
+  globalThis.document = { fullscreenElement: {} };
+  try {
+    const res = await ACTION_MATRIX.fullscreen.executeAdapter(adapter, false);
+    assert.equal(res.handled, true);
+    assert.equal(res.fullscreen, false);
+    const events = ACTION_MATRIX.fullscreen.eventsToEmit(res);
+    assert.deepEqual(events, [{ event: 'fullscreenchange', payload: { fullscreen: false } }]);
+  } finally {
+    globalThis.document = origDoc;
+  }
+});
+
+test('v6: HierarchicalFSM.canExecute uses ACTION_REGISTRY and destroy() notifies listeners', () => {
+  const fsm = createFSM({ transportState: TransportState.CONNECTED });
+  assert.equal(fsm.canExecute('play'), false);
+  assert.equal(fsm.canExecute('load'), true);
+
+  let notified = null;
+  fsm.onChange((_state, evt) => {
+    notified = evt;
+  });
+  fsm.destroy();
+  assert.equal(fsm.transportState, TransportState.TERMINATED);
+  assert.equal(notified?.to, TransportState.TERMINATED);
+});
+
+test('v6: dom.claimAdapter and dom.getAdapterClaim share consistent AdapterClaim shape', () => {
+  const el = {};
+  const adapter = { play() {} };
+  dom.claimAdapter(el, 'inst_42', adapter);
+  assert.deepEqual(dom.getAdapterClaim(el), { instanceId: 'inst_42', adapter });
+});
+
+test('v6: actions.runMediaSession executes play, seek, seekTo, and toggle cleanly', async () => {
+  const calls = [];
+  const mockMs = {
+    playbackState: 'paused',
+    invoke(action, details) {
+      calls.push({ action, details });
+      return true;
+    },
+  };
+  const r1 = await actions.runMediaSession(mockMs, 'toggle');
+  assert.equal(r1.ok, true);
+  assert.equal(calls[0].action, 'play');
+
+  const r2 = await actions.runMediaSession(mockMs, 'seek', -10);
+  assert.equal(r2.ok, true);
+  assert.deepEqual(calls[1], { action: 'seekbackward', details: { seekOffset: 10 } });
+
+  const r3 = await actions.runMediaSession(mockMs, 'seekTo', 42);
+  assert.equal(r3.ok, true);
+  assert.deepEqual(calls[2], { action: 'seekto', details: { seekTime: 42 } });
+
+  const r4 = await actions.runMediaSession(mockMs, 'volume', 0.5);
+  assert.equal(r4.ok, false);
+  assert.equal(r4.error?.code, ERROR_CODE.UNSUPPORTED_ACTION);
+});
+
+test('v6: url-resolver parseTimeParam returns undefined for invalid strings instead of 0', () => {
+  const res = resolveProviderFromUrl('https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=invalid');
+  assert.equal(res?.options?.startTime, undefined);
+
+  const valid = resolveProviderFromUrl('https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=1m30s');
+  assert.equal(valid?.options?.startTime, 90);
+});

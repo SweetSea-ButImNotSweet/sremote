@@ -1,5 +1,5 @@
 /**
- * Creates lifecycle, event and metadata handlers for parent API (SRemote Handshake v4).
+ * Creates lifecycle, event and metadata handlers for parent API (SRemote Handshake v5).
  */
 export function createLifecycleHandlers({ instanceManager, validateDomainAccess, topMediaTracker, transportManager, logger }) {
   const onEvent = (event, handler, keyOrOptions) => {
@@ -62,7 +62,7 @@ export function createLifecycleHandlers({ instanceManager, validateDomainAccess,
       transportManager.discover(targetIframeWindow);
     }
 
-    logger.scope('hello').log('Parent initiated hello discovery (Handshake v4) ->', { hasTarget: !!targetIframeWindow, hasCss: Boolean(customCss) });
+    logger.scope('hello').log('Parent initiated hello discovery (Handshake v5) ->', { hasTarget: !!targetIframeWindow, hasCss: Boolean(customCss) });
 
     return true;
   };

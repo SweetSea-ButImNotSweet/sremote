@@ -9,6 +9,8 @@
 
 /** @type {ActionScope|null} */
 let currentActiveScope = null;
+/** @type {Map<string, ActionScope>} */
+const scopeByInstance = new Map();
 
 function deferMicrotask(cb) {
   if (typeof globalThis !== 'undefined' && typeof globalThis.queueMicrotask === 'function') {
@@ -20,52 +22,48 @@ function deferMicrotask(cb) {
   }
 }
 
-/**
- * Runs a function within an explicit programmatic action scope.
- * While this scope is active, events triggered by the media element or adapter
- * are accurately recognized as `isProgrammatic: true` and associated with `cmdId`.
- *
- * @template T
- * @param {string} action - Action being executed (e.g. 'play', 'seekto', 'volume')
- * @param {*} value - Action parameter or payload
- * @param {Object} [meta={}] - Metadata { cmdId, instanceId }
- * @param {() => T} fn - Function executing the underlying DOM or adapter action
- * @returns {T}
- */
 export function runInActionScope(action, value, meta = {}, fn) {
   const normAction = String(action || '').toLowerCase();
   const instanceId = meta?.instanceId || 'unknown';
   const cmdId = meta?.cmdId || null;
 
-  currentActiveScope = { action: normAction, value, cmdId, instanceId, timestamp: Date.now() };
+  const scope = { action: normAction, value, cmdId, instanceId, timestamp: Date.now() };
+  currentActiveScope = scope;
+  if (instanceId !== 'unknown') {
+    scopeByInstance.set(instanceId, scope);
+  }
+
+  const clearScope = () => {
+    deferMicrotask(() => {
+      if (currentActiveScope === scope) currentActiveScope = null;
+      if (instanceId !== 'unknown' && scopeByInstance.get(instanceId) === scope) {
+        scopeByInstance.delete(instanceId);
+      }
+    });
+  };
 
   try {
     const res = fn();
     if (res && typeof res.then === 'function') {
-      return res.finally(() => {
-        // Keep active for one microtask to catch synchronous / immediate DOM events
-        deferMicrotask(() => {
-          if (currentActiveScope?.cmdId === cmdId) {
-            currentActiveScope = null;
-          }
-        });
-      });
+      return res.finally(clearScope);
     }
+    clearScope();
     return res;
-  } finally {
-    deferMicrotask(() => {
-      if (currentActiveScope?.cmdId === cmdId) {
-        currentActiveScope = null;
-      }
-    });
+  } catch (err) {
+    clearScope();
+    throw err;
   }
 }
 
 /**
- * Gets the currently active action scope, if any.
+ * Gets the currently active action scope, optionally scoped to an instanceId.
+ * @param {string} [instanceId]
  * @returns {ActionScope|null}
  */
-export function getActiveActionScope() {
+export function getActiveActionScope(instanceId) {
+  if (instanceId && instanceId !== 'unknown' && scopeByInstance.has(instanceId)) {
+    return scopeByInstance.get(instanceId) || null;
+  }
   return currentActiveScope;
 }
 
@@ -79,15 +77,9 @@ export function getActiveActionScope() {
  */
 export function isProgrammatic({ eventName, instanceId } = {}) {
   if (!eventName) return false;
+  const scope = getActiveActionScope(instanceId);
+  if (!scope) return false;
 
-  // Explicit Active Action Scope (Zero heuristic)
-  if (currentActiveScope) {
-    const scopeInst = currentActiveScope.instanceId;
-    const instanceMatch = !scopeInst || scopeInst === 'unknown' || !instanceId || instanceId === 'unknown' || scopeInst === instanceId;
-    if (instanceMatch) {
-      return true;
-    }
-  }
-
-  return false;
+  const scopeInst = scope.instanceId;
+  return !scopeInst || scopeInst === 'unknown' || !instanceId || instanceId === 'unknown' || scopeInst === instanceId;
 }

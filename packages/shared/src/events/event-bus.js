@@ -11,14 +11,12 @@ const DEFAULT_PROVENANCE_CACHE_SIZE = 64;
  *
  * @param {Object} [options={}]
  * @param {'html5' | 'sremote' | 'vivid'} [options.defaultDialect='html5']
- * @param {string | null} [options.stripPrefix=null] - Optional prefix to strip (e.g. 'sremote:')
  * @param {Object | null} [options.logger=null]
  * @param {Function | null} [options.onSubscribe=null] - Hook `(meta) => void` for sticky replay / bridge sync
  * @param {number} [options.provenanceCacheSize=64]
  */
 export function createCanonicalEventBus(options = {}) {
   let defaultDialect = normalizeDialect(options.defaultDialect || DEFAULT_EVENT_DIALECT);
-  const stripPrefix = options.stripPrefix ? String(options.stripPrefix).toLowerCase() : null;
   const logger = options.logger || null;
   const onSubscribe = typeof options.onSubscribe === 'function' ? options.onSubscribe : null;
   const provenanceCacheSize = Number.isFinite(options.provenanceCacheSize) ? options.provenanceCacheSize : DEFAULT_PROVENANCE_CACHE_SIZE;
@@ -40,23 +38,16 @@ export function createCanonicalEventBus(options = {}) {
     return false;
   }
 
-  function parseRawEvent(event) {
-    const rawEv = String(event || '')
+  function normEvent(event) {
+    return String(event || '')
       .toLowerCase()
       .trim();
-    const isPrefixed = Boolean(stripPrefix && rawEv.startsWith(stripPrefix));
-    const ev = isPrefixed ? rawEv.slice(stripPrefix.length) : rawEv;
-    return { rawEv, isPrefixed, ev };
   }
 
-  function resolveSubscriptionKeys(event, dialect) {
-    const { rawEv, isPrefixed, ev } = parseRawEvent(event);
-    const canonicals = isPrefixed ? [ev] : resolveCanonicalEvents(ev, dialect);
-    const keys = new Set(canonicals);
-    if (isPrefixed || (stripPrefix && ev === 'ready')) {
-      keys.add(ev);
-    }
-    return { rawEv, ev, keys };
+  function resolveSubKeys(event, dialect) {
+    const ev = normEvent(event);
+    const keys = new Set(resolveCanonicalEvents(ev, dialect));
+    return { ev, keys };
   }
 
   function removeSubscription(sub, targetKeys = null) {
@@ -89,7 +80,7 @@ export function createCanonicalEventBus(options = {}) {
     }
 
     const subDialect = normalizeDialect(opts.dialect || defaultDialect);
-    const { rawEv, ev, keys } = resolveSubscriptionKeys(event, subDialect);
+    const { ev, keys } = resolveSubKeys(event, subDialect);
 
     const sub = { handler, dialect: subDialect, registeredEvent: ev, key: opts.key ?? null, signal, onAbort: null };
 
@@ -105,7 +96,7 @@ export function createCanonicalEventBus(options = {}) {
 
     if (onSubscribe) {
       try {
-        onSubscribe({ rawEvent: rawEv, event: ev, dialect: subDialect, key: sub.key, handler, sub });
+        onSubscribe({ rawEvent: ev, event: ev, dialect: subDialect, key: sub.key, handler, sub });
       } catch {}
     }
 
@@ -113,11 +104,11 @@ export function createCanonicalEventBus(options = {}) {
   }
 
   function off(event, handler) {
-    const { isPrefixed, ev } = parseRawEvent(event);
+    const ev = normEvent(event);
 
     for (const [bucketKey, set] of Array.from(buckets.entries())) {
       for (const sub of Array.from(set)) {
-        const matchesEvent = sub.registeredEvent === ev || resolveCanonicalEvents(ev, sub.dialect).includes(bucketKey) || (isPrefixed && bucketKey === ev);
+        const matchesEvent = sub.registeredEvent === ev || resolveCanonicalEvents(ev, sub.dialect).includes(bucketKey);
         if (matchesEvent && (!handler || sub.handler === handler)) {
           removeSubscription(sub, [bucketKey]);
         }

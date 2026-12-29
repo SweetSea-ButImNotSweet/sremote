@@ -1,4 +1,3 @@
-import { createRemoteProxy } from '../src/core/remote-proxy.js';
 import * as ready2use from '../src/index.js';
 
 let passed = 0;
@@ -15,7 +14,7 @@ function assert(condition, message) {
 
 console.log('=== [Ready2Use] Sanity & Providers Audit Test ===\n');
 
-// 1. Audit Remote Proxy
+// 1. Audit Remote Proxy (powered by @sremote/sdk FluentInstance)
 console.log('1. Checking Remote Proxy:');
 let played = false;
 let paused = false;
@@ -46,11 +45,15 @@ const testAdapter = {
   getSubtitles() {
     return [{ id: 'vi', label: 'Vietnamese' }];
   },
+  getState() {
+    return { paused, currentTime: currentOffset, volume: currentVolume };
+  },
   capabilities: { play: true, pause: true, volume: true, seek: true },
 };
-const remote = createRemoteProxy(testAdapter, 'audit-id');
-assert(remote.instanceId === 'audit-id', 'Remote instanceId matches');
-assert(remote.capabilities.play === true, 'Remote capabilities proxy matches');
+const created = await ready2use.create({ name: 'test-mock', setup: () => ({ adapter: testAdapter }) }, { instanceId: 'audit-id', register: false });
+const remote = created.remote;
+assert(created.instanceId === 'audit-id', 'Created instanceId matches');
+assert(created.capabilities.play === true, 'Created capabilities match');
 
 // Test Fluent Chaining & Thenable contract
 await remote.play().seek(15).volume(0.6).pause();
@@ -60,19 +63,19 @@ assert(currentVolume === 0.6, 'Fluent chained volume(0.6) executed');
 assert(paused === true, 'Fluent chained pause() executed');
 
 // Test getQualities/getSubtitles fluent chaining + tap(state, lastResult)
-const directQualities = await remote.getQualities();
-assert(Array.isArray(directQualities) && directQualities[0] === '1080p', 'Direct awaited getQualities() returns qualities');
+const directQualitiesRes = await remote.getQualities();
+assert(directQualitiesRes?.ok === true && Array.isArray(directQualitiesRes.data) && directQualitiesRes.data[0] === '1080p', 'Direct awaited getQualities() returns qualities');
 let chainedQualities = null;
 let chainedSubs = null;
 paused = false;
 await remote
   .getQualities()
   .tap((_s, q) => {
-    chainedQualities = q;
+    chainedQualities = q?.data;
   })
   .getSubtitles()
   .tap((_s, s) => {
-    chainedSubs = s;
+    chainedSubs = s?.data;
   })
   .pause();
 assert(Array.isArray(chainedQualities) && chainedQualities.length === 2, 'tap() receives getQualities() result mid-chain');
@@ -104,7 +107,7 @@ const failingAdapter = {
   },
   capabilities: { play: true, seek: true },
 };
-const errorRemote = createRemoteProxy(failingAdapter, 'err-id');
+const { remote: errorRemote } = await ready2use.create({ name: 'err-mock', setup: () => ({ adapter: failingAdapter }) }, { instanceId: 'err-id', register: false });
 await errorRemote.seek(10).catch().play();
 assert(recoveredPlay === true, '.catch() swallowed error and recovered pipeline to play()');
 
@@ -119,38 +122,27 @@ const lenientAdapter = {
   },
   capabilities: { volume: true, seek: true },
 };
-const lenientRemote = createRemoteProxy(lenientAdapter, 'lenient-id');
+const { remote: lenientRemote } = await ready2use.create({ name: 'lenient-mock', setup: () => ({ adapter: lenientAdapter }) }, { instanceId: 'lenient-id', register: false });
 await lenientRemote.lenient().seek(10).volume(0.5);
 assert(lenientVolumeExecuted === true, '.lenient() skipped failing seek and executed volume(0.5)');
 
 let lenientOptVolumeExecuted = false;
-const lenientOptRemote = createRemoteProxy(
+const { remote: lenientOptRemote } = await ready2use.create(
   {
-    ...lenientAdapter,
-    setVolume() {
-      lenientOptVolumeExecuted = true;
-    },
+    name: 'lenient-opt-mock',
+    setup: () => ({
+      adapter: {
+        ...lenientAdapter,
+        setVolume() {
+          lenientOptVolumeExecuted = true;
+        },
+      },
+    }),
   },
-  'lenient-id-opt',
-  null,
-  { lenient: true },
+  { instanceId: 'lenient-id-opt', register: false, lenient: true },
 );
 await lenientOptRemote.seek(10).volume(0.5);
-assert(lenientOptVolumeExecuted === true, 'createRemoteProxy(..., { lenient: true }) starts in lenient mode');
-
-// Test standalone FluentRemoteProxy wrapping adapter directly (never delegates to SDK client)
-let directAdapterPlayed = false;
-const directAdapter = {
-  play() {
-    directAdapterPlayed = true;
-  },
-  capabilities: { play: true },
-};
-const directRemote = createRemoteProxy(directAdapter, 'direct-id');
-await directRemote.play();
-assert(directRemote.instanceId === 'direct-id', 'FluentRemoteProxy exposes instanceId');
-assert(directRemote.adapter === directAdapter, 'FluentRemoteProxy exposes underlying adapter');
-assert(directAdapterPlayed === true, 'FluentRemoteProxy wraps adapter directly without SDK delegation');
+assert(lenientOptVolumeExecuted === true, 'ready2use.create(..., { lenient: true }) starts in lenient mode');
 
 console.log(`  ✓ Remote Proxy & Fluent Chaining verified\n`);
 

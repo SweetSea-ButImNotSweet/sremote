@@ -1,4 +1,5 @@
-import { captureMediaSnapshot, createCanonicalEventBus, dom, ERROR_CODE, evaluateCapabilities, events, instance, normalizeIngressEvent } from '@sremote/shared';
+import { ERROR_CODE } from '@sremote/shared/public';
+import { createEventBus, dom, events, getCapabilities, instance, normalizeEvent, readSnapshot } from '@sremote/shared/internal';
 import { executeResolvedTarget } from './exec-helper.js';
 
 export class DomDriver {
@@ -10,7 +11,7 @@ export class DomDriver {
       options.instanceManager ||
       instance.createManager({ ns: 'sremote:', logger: this.logger, getIframeCount: () => (typeof document !== 'undefined' ? document.querySelectorAll('iframe').length : 0) });
 
-    this._eventBus = options.eventBus || createCanonicalEventBus({ defaultDialect: options.eventDialect || 'html5', logger: this.logger });
+    this._eventBus = options.eventBus || createEventBus({ defaultDialect: options.eventDialect || 'html5', logger: this.logger });
 
     if (this.instanceManager?.on) {
       this.instanceManager.on('*', payload => {
@@ -50,14 +51,12 @@ export class DomDriver {
   trackMediaElement(mediaEl) {
     if (!mediaEl || this.trackedMediaElements.has(mediaEl)) return;
 
-    try {
-      if (mediaEl[Symbol.for('__sremote_adapter__')]) {
-        return;
-      }
-    } catch {}
+    if (dom.getAdapterClaim(mediaEl)) {
+      return;
+    }
 
     this.trackedMediaElements.add(mediaEl);
-    const instId = mediaEl.id || mediaEl.getAttribute('data-sremote-id') || 'dom-media';
+    const instId = mediaEl.getAttribute?.('data-sremote-id') || mediaEl.id || 'dom-media';
     this.instanceManager.tagManager?.syncElement(instId, mediaEl);
     if (this.logger?.debug) {
       this.logger.debug(`DOM auto-tracking attached to media element:`, mediaEl, `(id: ${instId})`);
@@ -90,13 +89,13 @@ export class DomDriver {
     if (typeof document !== 'undefined') {
       const mediaElements = dom.findAll();
       for (const el of mediaElements) {
-        const id = el.id || el.getAttribute('data-sremote-id') || 'dom-media';
-        const mediaState = captureMediaSnapshot(el);
+        const id = el.getAttribute?.('data-sremote-id') || el.id || 'dom-media';
+        const mediaState = readSnapshot(el);
         list.push({
           instanceId: id,
           tags: this.instanceManager.tagManager?.getTags(id) || [],
           mediaType: el.tagName ? el.tagName.toLowerCase() : 'video',
-          capabilities: evaluateCapabilities(el),
+          capabilities: getCapabilities(el),
           status: 'ready',
           state: mediaState,
           source: 'dom',
@@ -117,13 +116,13 @@ export class DomDriver {
    * @param {string} actionName - Canonical or alias action name
    * @param {*} payload - Action parameter/payload
    * @param {Object} context - Execution context { targetId, passkey, source, timestamp }
-   * @returns {Promise<import('@sremote/shared').SRemoteActionResult>}
+   * @returns {Promise<import('@sremote/shared/public').SRemoteActionResult>}
    */
   async execute(actionName, payload, context = {}) {
     return executeResolvedTarget(this, actionName, payload, context, {
       notFoundCode: ERROR_CODE.NO_MEDIA_FOUND,
       notFoundMessage: target => `No DOM media element found for target '${target || 'default'}'`,
-      getInstanceId: resolved => resolved.instance?.id || 'dom-media',
+      getInstanceId: resolved => resolved.instance?.getAttribute?.('data-sremote-id') || resolved.instance?.id || 'dom-media',
       formatLog: (canonical, resolved, instId) => {
         const tagName = resolved.instance?.tagName ? resolved.instance.tagName.toLowerCase() : 'element';
         return `(DomDriver) Executing '${canonical}' via In-Page DOM <${tagName}> [${instId}]`;
@@ -134,13 +133,13 @@ export class DomDriver {
   status(target) {
     const el = dom.resolve(target);
     if (!el) return null;
-    return captureMediaSnapshot(el);
+    return readSnapshot(el);
   }
 
   capabilities(target) {
     const el = dom.resolve(target);
     if (!el) return null;
-    return evaluateCapabilities(el);
+    return getCapabilities(el);
   }
 
   on(event, callback, keyOrOptions) {
@@ -152,7 +151,7 @@ export class DomDriver {
   }
 
   emit(event, payload) {
-    const { canonicalEvent, payload: normalized } = normalizeIngressEvent(event, payload, { sourceDialect: payload?.sourceDialect || 'html5' });
+    const { canonicalEvent, payload: normalized } = normalizeEvent(event, payload, { sourceDialect: payload?.sourceDialect || 'html5' });
     this._eventBus.emit(canonicalEvent, normalized);
   }
 

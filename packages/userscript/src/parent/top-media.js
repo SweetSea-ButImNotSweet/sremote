@@ -1,4 +1,4 @@
-import { captureMediaSnapshot, dom, evaluateCapabilities, events, generateInstanceId, TIMEUPDATE_LOG_THROTTLE_MS, TIMEUPDATE_THROTTLE_MS } from '@sremote/shared';
+import { dom, events, generateInstanceId, getCapabilities, readSnapshot, TIMEUPDATE_LOG_THROTTLE_MS, TIMEUPDATE_THROTTLE_MS } from '@sremote/shared/internal';
 import { logger } from '../config.js';
 
 /**
@@ -20,25 +20,19 @@ export function setupTopMediaTracker(instanceManager, options = {}) {
   const topMediaElementsMap = new Map(); // instanceId -> HTMLMediaElement
 
   function isElementClaimed(mediaEl) {
-    if (!mediaEl) return false;
-    try {
-      if (mediaEl[Symbol.for('__sremote_adapter__')]) {
-        return true;
-      }
-    } catch {}
-    return false;
+    return Boolean(dom.getAdapterClaim(mediaEl));
   }
 
   function trackElement(mediaEl) {
     if (!dom.isValid(mediaEl) || trackedElements.has(mediaEl) || isElementClaimed(mediaEl)) return;
     trackedElements.add(mediaEl);
 
-    const customId = mediaEl.id || mediaEl.getAttribute('data-sremote-id') || generateInstanceId('top_media');
+    const customId = mediaEl.getAttribute?.('data-sremote-id') || mediaEl.id || generateInstanceId('top_media');
     const mediaType = mediaEl.tagName ? mediaEl.tagName.toLowerCase() : 'video';
 
     // Build instance registration in instanceManager.instances
-    const initialCapabilities = evaluateCapabilities(mediaEl);
-    const initialState = captureMediaSnapshot(mediaEl);
+    const initialCapabilities = getCapabilities(mediaEl);
+    const initialState = readSnapshot(mediaEl);
 
     const instanceInfo = {
       instanceId: customId,
@@ -243,7 +237,6 @@ export function setupTopMediaTracker(instanceManager, options = {}) {
 
   function destroy() {
     stop();
-    trackedElements.clear?.();
   }
 
   // Auto-start if enabled (default false, opt-in via hello({ trackParent: true }))

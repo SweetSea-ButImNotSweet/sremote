@@ -1,4 +1,4 @@
-import { SRemoteClient } from '../src/index.js';
+import { createSRemote, SRemoteClient } from '../dist/index.mjs';
 
 let passed = 0;
 let failed = 0;
@@ -46,12 +46,18 @@ async function runTests() {
   let helloCalled = false;
   let helloOptions = null;
 
+  let lockPasskeyReceived = null;
+
   const mockBridge = {
     [Symbol.for('__sremote_native_driver__')]: true,
-    request(scope, action, payload) {
+    request(scope, action, payload, ctx) {
       if (scope === 'lifecycle' && action === 'hello') {
         helloCalled = true;
         helloOptions = payload;
+        return true;
+      }
+      if (scope === 'lifecycle' && action === 'lock') {
+        lockPasskeyReceived = ctx?.passkey ?? null;
         return true;
       }
       if (scope === 'instances' && action === 'list') return ['inst_1'];
@@ -67,6 +73,14 @@ async function runTests() {
       if (action === 'bindMetadata') {
         metaBound = { meta: payload, id, key: ctx?.passkey ?? null };
         return Promise.resolve({ ok: true, data: true, error: null });
+      }
+      if (action === 'setIframeCSS') {
+        cssSet = { css: payload?.css, id, key: ctx?.passkey ?? null };
+        return Promise.resolve({ ok: true, data: true, error: null });
+      }
+      if (action === 'customPing') {
+        rpcCalled = { action, params: payload, id, key: ctx?.passkey ?? null };
+        return Promise.resolve({ ok: true, data: { custom: 42 }, error: null });
       }
       return Promise.resolve({ ok: true, data: true, error: null, instanceId: id, action });
     },
@@ -158,11 +172,7 @@ async function runTests() {
   // TEST 4: Session Lock & Passkey Contract
   // ----------------------------------------------------
   console.log('\nTest 4: Session Lock Passkey Propagation');
-  let lockPasskeyReceived = null;
-  mockBridge.lock = key => {
-    lockPasskeyReceived = key;
-    return true;
-  };
+  lockPasskeyReceived = null;
 
   client.options.passkey = 'secret_key_123';
   client.lock();

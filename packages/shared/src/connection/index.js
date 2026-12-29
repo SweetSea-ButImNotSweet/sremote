@@ -8,12 +8,11 @@ import { HierarchicalFSM, MediaState, TransportState } from '../state/fsm.js';
  */
 export class ConnectionManager {
   constructor(options = {}) {
-    this.options = { timeout: 2000, fallbackToDom: true, passkey: null, ...options };
+    this.options = { timeout: 2000, fallbackToDom: true, ...options };
 
     this.logger = options.logger || null;
     this.fsm = options.fsm || new HierarchicalFSM();
     this._readyPromise = null;
-    this._listeners = new Set();
   }
 
   get state() {

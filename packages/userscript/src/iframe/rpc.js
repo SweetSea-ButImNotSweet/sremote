@@ -1,4 +1,4 @@
-import { ok } from '@sremote/shared';
+import { ok } from '@sremote/shared/public';
 import { getIframeCapabilities, getVideoState } from './controller.js';
 import { IframeStyleEngine } from './style-engine.js';
 

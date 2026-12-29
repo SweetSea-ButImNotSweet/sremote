@@ -2,9 +2,19 @@ import { logger, pageWindow } from '../config.js';
 
 // Global registry of all known ShadowRoots (both open and closed)
 const knownShadowRoots = new Set();
+const shadowObservers = new Set();
 
 export function getKnownShadowRoots() {
   return Array.from(knownShadowRoots);
+}
+
+export function disconnectShadowObservers() {
+  for (const obs of shadowObservers) {
+    try {
+      obs.disconnect();
+    } catch {}
+  }
+  shadowObservers.clear();
 }
 
 export function setupMediaHooks({ trackMediaElement, onElementAdded }) {
@@ -29,7 +39,6 @@ export function setupMediaHooks({ trackMediaElement, onElementAdded }) {
                       for (let j = 0; j < m.addedNodes.length; j++) {
                         const node = m.addedNodes[j];
                         if (node.nodeType === 1) {
-                          // ELEMENT_NODE
                           if (node.tagName === 'AUDIO' || node.tagName === 'VIDEO' || node instanceof HTMLMediaElement) {
                             trackMediaElement(node);
                           }
@@ -42,6 +51,7 @@ export function setupMediaHooks({ trackMediaElement, onElementAdded }) {
                   }
                 });
                 shadowObserver.observe(shadowRoot, { childList: true, subtree: true });
+                shadowObservers.add(shadowObserver);
               } catch {}
             }
             return shadowRoot;

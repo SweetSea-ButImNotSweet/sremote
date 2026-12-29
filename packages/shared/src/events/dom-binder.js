@@ -17,7 +17,7 @@ export function bindDomMedia(media, onEvent, options = {}) {
     return () => {};
   }
 
-  const { instanceId = 'dom-media', source = 'dom', treatAlmostEndAsEnd = false, events = MEDIA_EVENTS, excludedEvents = null } = options;
+  const { instanceId = 'dom-media', source = 'dom', treatAlmostEndAsEnd = false, useRVFC = false, events = MEDIA_EVENTS, excludedEvents = null } = options;
 
   const excludedSet = excludedEvents ? (excludedEvents instanceof Set ? excludedEvents : new Set(Array.from(excludedEvents).map(e => String(e).toLowerCase()))) : null;
   const targetEvents = excludedSet?.size > 0 ? events.filter(evt => !excludedSet.has(evt.toLowerCase())) : events;
@@ -31,9 +31,11 @@ export function bindDomMedia(media, onEvent, options = {}) {
   let lastProgress = 0;
   let trailingTimeupdateTimer = null;
   let trailingProgressTimer = null;
+  let rvfcId = null;
+  let rvfcActive = false;
   const boundListeners = [];
 
-  const dispatchStandardizedEvent = (evtName, eventObj) => {
+  const dispatchStandardizedEvent = (evtName, eventObj = null) => {
     const activeScope = getActiveActionScope();
     const isProg = isProgrammatic({ eventName: evtName, instanceId, media });
     const { canonicalEvent, payload } = normalizeIngressEvent(
@@ -53,17 +55,74 @@ export function bindDomMedia(media, onEvent, options = {}) {
     onEvent(canonicalEvent, buildEventPayload(canonicalEvent, payload));
   };
 
+  const checkAlmostEnd = () => {
+    const dur = Number.isFinite(media.duration) ? media.duration : null;
+    const curTime = media.currentTime || 0;
+    if (!media.loop && dur && dur > ALMOST_END_MIN_DURATION_SEC && curTime >= dur - ALMOST_END_THRESHOLD_SEC && curTime <= dur) {
+      if (!hasEmittedAlmostEnd) {
+        hasEmittedAlmostEnd = true;
+        const almostEndEvent = treatAlmostEndAsEnd ? 'ended' : 'almostend';
+        const activeScope = getActiveActionScope();
+        const isProg = isProgrammatic({ eventName: almostEndEvent, instanceId, media });
+        onEvent(
+          almostEndEvent,
+          buildEventPayload(almostEndEvent, {
+            source,
+            instanceId,
+            mediaType: media.tagName?.toLowerCase() ?? 'video',
+            state: captureMediaSnapshot(media),
+            isProgrammatic: isProg,
+            ...(activeScope?.cmdId ? { causedBy: activeScope.cmdId } : {}),
+          }),
+        );
+      }
+    } else if (dur && curTime < dur - ALMOST_END_RESET_THRESHOLD_SEC) {
+      hasEmittedAlmostEnd = false;
+    }
+  };
+
+  const stopRVFC = () => {
+    rvfcActive = false;
+    if (rvfcId !== null && typeof media.cancelVideoFrameCallback === 'function') {
+      try {
+        media.cancelVideoFrameCallback(rvfcId);
+      } catch {}
+    }
+    rvfcId = null;
+  };
+
+  const startRVFC = () => {
+    if (!useRVFC || rvfcActive || typeof media.requestVideoFrameCallback !== 'function') return;
+    rvfcActive = true;
+    const onFrame = () => {
+      if (!rvfcActive || media.paused || media.ended || !media.isConnected) {
+        stopRVFC();
+        return;
+      }
+      const now = Date.now();
+      if (now - lastTimeupdate >= TIMEUPDATE_THROTTLE_MS) {
+        lastTimeupdate = now;
+        checkAlmostEnd();
+        dispatchStandardizedEvent('timeupdate');
+      }
+      rvfcId = media.requestVideoFrameCallback(onFrame);
+    };
+    rvfcId = media.requestVideoFrameCallback(onFrame);
+  };
+
   for (const evtName of targetEvents) {
     const listener = eventObj => {
       const now = Date.now();
 
       if (evtName === 'timeupdate') {
+        if (rvfcActive) return;
         const remaining = TIMEUPDATE_THROTTLE_MS - (now - lastTimeupdate);
         if (remaining > 0) {
           if (!trailingTimeupdateTimer) {
             trailingTimeupdateTimer = setTimeout(() => {
               trailingTimeupdateTimer = null;
               lastTimeupdate = Date.now();
+              checkAlmostEnd();
               dispatchStandardizedEvent('timeupdate', eventObj);
             }, remaining);
           }
@@ -75,30 +134,7 @@ export function bindDomMedia(media, onEvent, options = {}) {
           trailingTimeupdateTimer = null;
         }
         lastTimeupdate = now;
-
-        const dur = Number.isFinite(media.duration) ? media.duration : null;
-        const curTime = media.currentTime || 0;
-        if (!media.loop && dur && dur > ALMOST_END_MIN_DURATION_SEC && curTime >= dur - ALMOST_END_THRESHOLD_SEC && curTime <= dur) {
-          if (!hasEmittedAlmostEnd) {
-            hasEmittedAlmostEnd = true;
-            const almostEndEvent = treatAlmostEndAsEnd ? 'ended' : 'almostend';
-            const activeScope = getActiveActionScope();
-            const isProg = isProgrammatic({ eventName: almostEndEvent, instanceId, media });
-            onEvent(
-              almostEndEvent,
-              buildEventPayload(almostEndEvent, {
-                source,
-                instanceId,
-                mediaType: media.tagName?.toLowerCase() ?? 'video',
-                state: captureMediaSnapshot(media),
-                isProgrammatic: isProg,
-                ...(activeScope?.cmdId ? { causedBy: activeScope.cmdId } : {}),
-              }),
-            );
-          }
-        } else if (dur && curTime < dur - ALMOST_END_RESET_THRESHOLD_SEC) {
-          hasEmittedAlmostEnd = false;
-        }
+        checkAlmostEnd();
       }
 
       if (evtName === 'progress') {
@@ -131,8 +167,12 @@ export function bindDomMedia(media, onEvent, options = {}) {
         setMediaDiagnostics(media, { isStalled: true, isBuffering: true });
       } else if (evtName === 'playing' || evtName === 'canplay' || evtName === 'canplaythrough') {
         setMediaDiagnostics(media, { isBuffering: false, isStalled: false, autoplayBlocked: false });
+        if (evtName === 'playing') startRVFC();
       } else if (evtName === 'play') {
         setMediaDiagnostics(media, { autoplayBlocked: false });
+        startRVFC();
+      } else if (evtName === 'pause' || evtName === 'ended') {
+        stopRVFC();
       } else if (evtName === 'loadstart') {
         setMediaDiagnostics(media, { isBuffering: false, isStalled: false, autoplayBlocked: false });
       } else if (evtName === 'autoplay:blocked') {
@@ -146,6 +186,10 @@ export function bindDomMedia(media, onEvent, options = {}) {
       media.addEventListener(evtName, listener, { passive: true });
       boundListeners.push({ event: evtName, listener });
     } catch {}
+  }
+
+  if (useRVFC && !media.paused && !media.ended) {
+    startRVFC();
   }
 
   // Listen for document-level fullscreenchange to keep media fullscreen state in sync
@@ -164,6 +208,7 @@ export function bindDomMedia(media, onEvent, options = {}) {
 
   // Return clean detach function
   return () => {
+    stopRVFC();
     if (trailingTimeupdateTimer) {
       clearTimeout(trailingTimeupdateTimer);
       trailingTimeupdateTimer = null;

@@ -1,4 +1,4 @@
-import THEME_CSS from '@sremote/shared/src/css/theme.css?raw';
+import THEME_CSS from '@sremote/shared/css/theme.css?raw';
 import { t } from '../core/i18n.js';
 import { Storage } from '../core/storage.js';
 import { createButton, normalizeOrigin } from '../core/utils.js';

@@ -6,8 +6,8 @@
 function parseTimeParam(val) {
   if (!val) return undefined;
   if (/^\d+$/.test(val)) return Number.parseInt(val, 10);
-  const m = String(val).match(/(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s)?/);
-  if (m) {
+  const m = String(val).match(/^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s)?$/);
+  if (m && (m[1] || m[2] || m[3])) {
     const h = Number.parseInt(m[1] || '0', 10);
     const min = Number.parseInt(m[2] || '0', 10);
     const s = Number.parseInt(m[3] || '0', 10);

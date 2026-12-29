@@ -1,4 +1,4 @@
-import { actions, fail } from '@sremote/shared';
+import { actions, fail } from '@sremote/shared/public';
 
 /**
  * Shared target-resolution and action-engine execution helper for AdapterDriver and DomDriver.

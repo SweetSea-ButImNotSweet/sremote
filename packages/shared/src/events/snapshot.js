@@ -110,7 +110,6 @@ export function normalizeMediaSnapshot(raw = {}, media = null) {
 export function captureMediaSnapshot(media) {
   if (!media) return null;
 
-  // If already an adapter with getState()
   if (typeof media.getState === 'function') {
     try {
       const adapterState = media.getState();
@@ -121,17 +120,9 @@ export function captureMediaSnapshot(media) {
     } catch {}
   }
 
-  const curVol = media.volume ?? 1;
-  const curMuted = media.muted ?? false;
-  const curTime = media.currentTime ?? 0;
   const rawDur = media.duration;
-  const curRate = media.playbackRate ?? 1;
+  const curTime = media.currentTime ?? 0;
   const isPaused = typeof media.paused === 'function' ? media.paused() : Boolean(media.paused ?? true);
-  const isEnded = Boolean(media.ended);
-  const curReadyState = media.readyState ?? 0;
-  const curNetworkState = media.networkState ?? 0;
-  const curSrc = media.currentSrc ?? media.src ?? '';
-
   const explicitLive = typeof media.isLive === 'function' ? media.isLive() : media.isLive;
   const isLive = Boolean(explicitLive !== undefined ? explicitLive : rawDur === Infinity);
 
@@ -146,46 +137,27 @@ export function captureMediaSnapshot(media) {
     } catch {}
   }
 
-  const bufferedRanges = serializeTimeRanges(media.buffered);
-  const seekableRanges = serializeTimeRanges(media.seekable);
-  const bufferedEnd = bufferedRanges.length > 0 ? bufferedRanges[bufferedRanges.length - 1].end : 0;
-
   const isLoop = Boolean(media.loop);
   const isFullscreen =
     typeof document !== 'undefined' && Boolean(document.fullscreenElement && (document.fullscreenElement === media || document.fullscreenElement.contains?.(media)));
 
-  const diag = getMediaDiagnostics(media);
-  const isBuffering = Boolean(diag.isBuffering || (!isPaused && !isEnded && curReadyState > 0 && curReadyState < 3));
-  const isStalled = Boolean(diag.isStalled);
-  const autoplayBlocked = Boolean(diag.autoplayBlocked);
-
-  const videoWidth = Number(media.videoWidth ?? 0) || 0;
-  const videoHeight = Number(media.videoHeight ?? 0) || 0;
-  const aspectRatio = videoWidth > 0 && videoHeight > 0 ? Number((videoWidth / videoHeight).toFixed(4)) : null;
-
-  return {
-    paused: isPaused,
-    ended: isLive ? false : Boolean(isEnded || (dur && dur > 0 && curTime >= dur - 0.1)),
-    isLive,
-    currentTime: curTime,
-    duration: dur,
-    buffered: bufferedEnd,
-    bufferedRanges,
-    seekableRanges,
-    volume: curVol,
-    muted: curMuted,
-    playbackRate: curRate,
-    readyState: curReadyState,
-    networkState: curNetworkState,
-    isBuffering,
-    isStalled,
-    autoplayBlocked,
-    videoWidth,
-    videoHeight,
-    aspectRatio,
-    src: curSrc,
-    loop: isLoop,
-    repeat: isLoop ? 'one' : 'off',
-    fullscreen: isFullscreen,
-  };
+  return normalizeMediaSnapshot(
+    {
+      paused: isPaused,
+      ended: isLive ? false : Boolean(media.ended || (dur && dur > 0 && curTime >= dur - 0.1)),
+      isLive,
+      currentTime: curTime,
+      duration: dur,
+      volume: media.volume ?? 1,
+      muted: media.muted ?? false,
+      playbackRate: media.playbackRate ?? 1,
+      readyState: media.readyState ?? 0,
+      networkState: media.networkState ?? 0,
+      src: media.currentSrc ?? media.src ?? '',
+      loop: isLoop,
+      repeat: isLoop ? 'one' : 'off',
+      fullscreen: isFullscreen,
+    },
+    media,
+  );
 }

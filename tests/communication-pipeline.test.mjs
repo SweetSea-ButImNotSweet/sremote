@@ -128,3 +128,25 @@ test('BridgeDriver.execute forwards cmdId to host bridge and does not expose emi
     }
   }
 });
+
+test('flushPendingCommands resolves superseded non-playback commands instead of leaking promises', async () => {
+  const p1 = enqueuePendingCommand({ action: 'volume', value: 0.2, targetInstanceId: 'inst_q' }, 5000);
+  const p2 = enqueuePendingCommand({ action: 'volume', value: 0.8, targetInstanceId: 'inst_q' }, 5000);
+
+  const posted = [];
+  const mockPort = {
+    postMessage(msg) {
+      posted.push(msg);
+    },
+  };
+
+  flushPendingCommands('inst_q', mockPort);
+  const r1 = await p1;
+  assert.equal(r1.ok, true);
+  assert.equal(r1.data, true);
+  assert.equal(posted.length, 1);
+  assert.equal(posted[0].payload.value, 0.8);
+  assert.ok(p2 instanceof Promise);
+  for (const req of pendingCmds.values()) clearTimeout(req.timer);
+  pendingCmds.clear();
+});

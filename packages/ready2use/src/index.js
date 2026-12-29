@@ -1,7 +1,8 @@
+import { createSRemote } from '@sremote/sdk';
+import { getCapabilities } from '@sremote/shared/internal';
 import { annotateElement, resolveElement } from './core/dom-utils.js';
-import { createMediaSwapper } from './core/media-swapper.js';
+import { createSwapper } from './core/media-swapper.js';
 import { getProvider, hasProvider, listProviders, registerProvider } from './core/provider-registry.js';
-import { createRemoteProxy } from './core/remote-proxy.js';
 import { isSupportedMediaUrl, resolveProviderFromUrl } from './core/url-resolver.js';
 import { apivideo } from './providers/apivideo.js';
 import { applemusic } from './providers/applemusic.js';
@@ -43,7 +44,6 @@ export {
   bandcamp,
   bilibili,
   bunnystream,
-  createRemoteProxy,
   dailymotion,
   facebook,
   getProvider,
@@ -158,34 +158,6 @@ function hasAdapterMethods(adapter) {
   return keys.length > 0 && !(keys.length === 1 && keys[0] === 'load');
 }
 
-function evaluateCapabilities(adapter = null) {
-  const hasSdk = hasAdapterMethods(adapter);
-  const hasFn = fnName => typeof adapter?.[fnName] === 'function';
-  const detected = {
-    play: hasFn('play'),
-    pause: hasFn('pause'),
-    toggle: hasFn('toggle') || (hasFn('play') && hasFn('pause')),
-    stop: hasFn('stop') || hasFn('pause'),
-    seek: hasFn('seek') || hasFn('seekTo') || hasFn('setCurrentTime'),
-    volume: hasFn('setVolume'),
-    muted: hasFn('setMuted'),
-    speed: hasFn('setPlaybackRate'),
-    playbackRate: hasFn('setPlaybackRate'),
-    fullscreen: true,
-    quality: hasFn('setQuality'),
-    subtitles: hasFn('setSubtitle') || hasFn('getSubtitles'),
-    shuffle: hasFn('setShuffle'),
-    repeat: hasFn('repeat'),
-    next: hasFn('next'),
-    previous: hasFn('previous'),
-    load: hasFn('load'),
-    hasAdapter: hasSdk,
-    hasNative: false,
-    hasMediaSession: false,
-  };
-  return adapter?.capabilities && typeof adapter.capabilities === 'object' ? { ...detected, ...adapter.capabilities } : detected;
-}
-
 async function instantiate(descriptor, options = {}, container = null) {
   const name = descriptor?.name || 'custom-provider';
   const opts = typeof options === 'string' ? { videoId: options } : { ...options };
@@ -194,10 +166,8 @@ async function instantiate(descriptor, options = {}, container = null) {
       ? opts.instanceId.trim()
       : `${name}-player-${++providerCounter}-${Math.random().toString(36).slice(2, 7)}`;
 
-  let sremoteClient = null;
-  if (opts.register !== false && opts.autoRegister !== false) {
-    sremoteClient = resolveSRemote(opts);
-  }
+  const shouldRegister = opts.register !== false && opts.autoRegister !== false;
+  const sremoteClient = shouldRegister ? resolveSRemote(opts) : null;
 
   const emitLifecycle = (eventName, payload = {}) => {
     try {
@@ -208,8 +178,9 @@ async function instantiate(descriptor, options = {}, container = null) {
   emitLifecycle('provider:loading', { provider: name, instanceId, options: opts });
 
   let setupRes;
+  const earlyEvents = [];
   try {
-    let boundEmit = () => {};
+    let boundEmit = (ev, p) => earlyEvents.push([ev, p]);
     const initOptions = container ? { ...opts, container } : opts;
     setupRes = await descriptor.setup(initOptions, {
       instanceId,
@@ -219,6 +190,9 @@ async function instantiate(descriptor, options = {}, container = null) {
     });
     if (setupRes?.adapter) {
       boundEmit = attachEventBus(setupRes.adapter).emit;
+      for (const [ev, p] of earlyEvents) {
+        boundEmit(ev, p);
+      }
     }
   } catch (err) {
     emitLifecycle('provider:error', { provider: name, instanceId, error: err, diagnostics: { message: err?.message, name: err?.name } });
@@ -239,7 +213,7 @@ async function instantiate(descriptor, options = {}, container = null) {
     container.appendChild(element);
   }
 
-  const capabilities = evaluateCapabilities(adapter);
+  const capabilities = adapter ? getCapabilities(adapter) : { hasAdapter: false, hasNative: false, hasMediaSession: false, load: Boolean(customLoad), fullscreen: true };
   if (adapter) {
     adapter.capabilities = capabilities;
   }
@@ -250,19 +224,28 @@ async function instantiate(descriptor, options = {}, container = null) {
     sremoteClient.adapters.register(adapter, instanceId);
   }
 
+  const isLenient = typeof opts?.lenient === 'boolean' ? opts.lenient : Boolean(sremoteClient?.options?.lenient);
+  const remoteClient =
+    opts._localClient ||
+    (typeof sremoteClient?.select === 'function' ? sremoteClient : createSRemote({ fallbackToDom: false, lenient: isLenient }));
+  if (remoteClient !== sremoteClient && adapter) {
+    remoteClient.adapters.register(adapter, instanceId);
+  }
+
   const mountContext = {
     container,
     currentProvider: descriptor,
     currentResult: null,
     instanceId,
     sremoteClient,
+    localClient: remoteClient !== sremoteClient ? remoteClient : null,
     load: customLoad,
     commonOptions: opts,
     mountProvider: (nextContainer, nextDescriptor, nextOpts) => instantiate(nextDescriptor, nextOpts, nextContainer),
   };
-  const swapper = createMediaSwapper(mountContext);
-  const isLenient = typeof opts?.lenient === 'boolean' ? opts.lenient : Boolean(sremoteClient?.options?.lenient);
-  const remote = createRemoteProxy(adapter, instanceId, swapper, { lenient: isLenient });
+  const swapper = createSwapper(mountContext);
+  const remote = remoteClient.select(instanceId, { lenient: isLenient });
+  remote.swap = swapper;
 
   let isDestroyed = false;
   const destroy = () => {
@@ -271,6 +254,9 @@ async function instantiate(descriptor, options = {}, container = null) {
 
     try {
       sremoteClient?.adapters?.unregister?.(instanceId);
+      if (remoteClient !== sremoteClient) {
+        remoteClient.adapters.unregister(instanceId);
+      }
     } catch {}
 
     try {

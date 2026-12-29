@@ -1,4 +1,5 @@
-import { createHandshakePacket, generateInstanceId, HANDSHAKE_STEPS } from '@sremote/shared';
+import { createHandshakePacket, HANDSHAKE_STEPS } from '@sremote/shared/public';
+import { generateInstanceId } from '@sremote/shared/internal';
 import { logger } from '../config.js';
 import { VERSION } from '../const.js';
 import { showConnectedIndicator } from '../ui/indicator-badge.js';
@@ -28,7 +29,6 @@ export function createIframeTransport(options) {
     closeMediaPort = ctx?.closeMediaPort || options.closeMediaPort,
     notifyState = ctx?.notifyState || options.notifyState,
     treatAlmostEndSetter = ctx ? val => (ctx.treatAlmostEndAsEnd = val) : options.treatAlmostEndSetter,
-    treatAlmostEndAsEndSetter = treatAlmostEndSetter || (ctx ? val => (ctx.treatAlmostEndAsEnd = val) : options.treatAlmostEndAsEndSetter),
   } = options;
 
   let primaryAuthorizedOrigin = null;
@@ -104,7 +104,7 @@ export function createIframeTransport(options) {
     }
 
     // 2. Strict Session Verification: Must match currentSessionId
-    const incomingSessionId = data.sessionId || data.synChallenge;
+    const incomingSessionId = data.sessionId;
     if (!currentSessionId || incomingSessionId !== currentSessionId) {
       secLog.warn('Dropped SYN_ACK: invalid or expired sessionId.', { expected: currentSessionId, received: incomingSessionId });
       return;
@@ -131,9 +131,8 @@ export function createIframeTransport(options) {
     const callerOrigin = event.origin || payload.parentOrigin || 'unknown_parent';
     primaryAuthorizedOrigin = callerOrigin;
 
-    const assignedId = data.instanceId || data.assignedInstanceId;
-    if (assignedId && typeof assignedId === 'string') {
-      setInstanceId(assignedId);
+    if (data.instanceId && typeof data.instanceId === 'string') {
+      setInstanceId(data.instanceId);
     }
 
     const config = payload.config || payload;
@@ -142,7 +141,7 @@ export function createIframeTransport(options) {
     }
 
     if (typeof config.treatAlmostEndAsEnd === 'boolean') {
-      treatAlmostEndAsEndSetter(config.treatAlmostEndAsEnd);
+      treatAlmostEndSetter(config.treatAlmostEndAsEnd);
     }
 
     // Bind dedicated private MessagePort
@@ -168,7 +167,7 @@ export function createIframeTransport(options) {
     notifyState();
     showConnectedIndicator(callerOrigin, primaryAuthorizedOrigin);
 
-    log.log(`Handshake v4 ESTABLISHED (MessagePort) with parent [${callerOrigin}]`);
+    log.log(`Handshake v5 ESTABLISHED (MessagePort) with parent [${callerOrigin}]`);
   }
 
   function resetConnection(reason = 'disconnected') {

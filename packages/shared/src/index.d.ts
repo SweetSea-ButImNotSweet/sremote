@@ -216,7 +216,6 @@ export declare const SAFE_FALLBACK_EVENTS: readonly string[];
 
 export declare const dom: {
   resolve(target: string | HTMLElement | null, doc?: Document | null): HTMLMediaElement | null;
-  query(root?: any, visitedRoots?: Set<any>, options?: any): HTMLMediaElement[];
   findAll(options?: { getKnownShadowRoots?: () => Array<any>; doc?: Document }): HTMLMediaElement[];
   watch(
     onMediaAdded: (mediaEl: HTMLMediaElement) => void,
@@ -224,21 +223,21 @@ export declare const dom: {
   ): { disconnect: () => void; scanNow: () => HTMLMediaElement[] };
   isValid(media: any, options?: { minSize?: number; requireConnected?: boolean }): boolean;
   hasSource(media: any): boolean;
+  getFullscreenElement(): Element | null;
+  isElementFullscreen(el?: Element | null): boolean;
+  requestFullscreen(el: Element | null): Promise<boolean>;
+  exitFullscreen(mediaElement?: Element | null): Promise<boolean>;
+  claimAdapter(el: any, instanceId: string, adapter?: any): void;
+  getAdapterClaim(el: any): { instanceId: string; adapter: any } | null;
 };
-
-export declare const state: { get(media: any): SRemoteMediaState | null; createPayload(event: string, options?: any): SRemoteEventPayload };
-
-export declare const capabilities: { get(target: any): SRemoteCapabilities };
 
 export declare const actions: {
   run<T = any>(target: any, action: string, value?: any, options?: Record<string, any>): Promise<SRemoteActionResult<T>>;
+  runMediaSession<T = any>(mediaSession: any, action: string, value?: any): Promise<SRemoteActionResult<T>>;
   can(target: any, action: string): boolean;
   resolve(action: string): SRemoteActionName | null;
   validate(action: string, value?: any): { ok: boolean; id?: SRemoteActionName; value?: any; code?: SRemoteErrorCode; message?: string };
-  safePlay(el: HTMLMediaElement, options?: Record<string, any>): Promise<any>;
-  safePause(el: HTMLMediaElement): void;
   wrapAdapter(rawAdapter: any, options?: { instanceId?: string; onEmit?: (event: string, payload: any) => void; source?: string }): any;
-  isAdapter(target: any): boolean;
 };
 
 export declare const events: {
@@ -249,6 +248,7 @@ export declare const events: {
       instanceId?: string;
       source?: string;
       treatAlmostEndAsEnd?: boolean;
+      useRVFC?: boolean;
       events?: readonly string[] | string[];
       excludedEvents?: readonly string[] | string[] | Set<string> | null;
     },
@@ -264,14 +264,11 @@ export declare const logger: {
   readonly default: Logger;
   readonly LEVELS: { readonly INHERIT: -1; readonly SILENT: 0; readonly ERROR: 1; readonly INFO: 2; readonly DEBUG: 3 };
   resolveLevel(localLevel?: number, defaultLevel?: number): number;
-  getGlobalOverride(): number | null;
   log(...args: any[]): void;
   debug(...args: any[]): void;
   warn(...args: any[]): void;
   error(...args: any[]): void;
 };
-
-export declare const constants: { readonly ACTIONS: typeof SREMOTE_ACTIONS; readonly EVENTS: typeof SREMOTE_EVENTS };
 
 export interface InstanceManagerOptions {
   ns?: string;
@@ -436,20 +433,15 @@ export declare const CANONICAL_EVENTS: Readonly<{
   readonly EMPTIED: 'emptied';
 }>;
 export declare const DEFAULT_EVENT_DIALECT: SRemoteEventDialect;
-export declare const EVENT_DIALECTS: readonly SRemoteEventDialect[];
 export declare function normalizeDialect(dialect?: string): SRemoteEventDialect;
-export declare function resolveCanonicalEvents(eventName: string, dialect?: SRemoteEventDialect): string[];
-export declare function resolvePrimaryCanonical(eventName: string, sourceDialect?: SRemoteEventDialect): string;
-export declare function toDialectEvent(canonicalEvent: string, dialect?: SRemoteEventDialect): string;
-export declare function nextEventId(): number;
 export declare function normalizeIngressEvent(
   rawEvent: string,
   payload?: any,
   options?: { sourceDialect?: SRemoteEventDialect },
 ): { canonicalEvent: string; payload: Record<string, any> };
+export declare const normalizeEvent: typeof normalizeIngressEvent;
 export declare function createCanonicalEventBus(options?: {
   defaultDialect?: SRemoteEventDialect;
-  stripPrefix?: string | null;
   logger?: any;
   onSubscribe?: (meta: any) => void;
   provenanceCacheSize?: number;
@@ -462,19 +454,23 @@ export declare function createCanonicalEventBus(options?: {
   destroy(): void;
   readonly buckets: Map<string, Set<any>>;
 };
+export declare const createEventBus: typeof createCanonicalEventBus;
 
 export declare function buildEventPayload(event: string, options?: any): SRemoteEventPayload;
+export declare const readSnapshot: typeof captureMediaSnapshot;
+export declare const getCapabilities: typeof evaluateCapabilities;
+export declare const toResult: typeof ensureActionResult;
+export declare const getNative: typeof getNativeMediaProp;
+export declare const setNative: typeof setNativeMediaProp;
 
 export declare function isValidMedia(media: any, options?: { minSize?: number; requireConnected?: boolean }): boolean;
 
 export declare function hasMediaSource(media: any): boolean;
 
 export declare function runInActionScope<T>(action: string, value: any, meta: { cmdId?: string | null; instanceId?: string }, fn: () => T): T;
-export declare function getActiveActionScope(): { action: string; value?: any; cmdId?: string | null; instanceId?: string; timestamp: number } | null;
+export declare const withActionScope: typeof runInActionScope;
+export declare function getActiveActionScope(instanceId?: string): { action: string; value?: any; cmdId?: string | null; instanceId?: string; timestamp: number } | null;
+export declare const getActionScope: typeof getActiveActionScope;
 export declare function isProgrammatic(params: { eventName: string; instanceId?: string }): boolean;
 
-export declare function bindDomMedia(media: any, onEvent: (event: string, payload: any) => void, options?: any): () => void;
-
 export declare function wrapAdapter(rawAdapter: any, options?: { instanceId?: string; onEmit?: (event: string, payload: any) => void; source?: string }): any;
-
-export declare function createConnectionManager(options?: any): ConnectionManager;

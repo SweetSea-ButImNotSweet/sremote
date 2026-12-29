@@ -15,9 +15,9 @@ import type {
   SRemoteMediaState,
   SubtitleDTO,
   TimeRangeSegmentDTO,
-} from '@sremote/shared';
+} from '@sremote/shared/public';
 
-export { ERROR_CODE, MEDIA_EVENTS, SREMOTE_ACTIONS, SREMOTE_EVENTS } from '@sremote/shared';
+export { ERROR_CODE, MEDIA_EVENTS, SREMOTE_ACTIONS, SREMOTE_EVENTS } from '@sremote/shared/public';
 export type {
   LoadSourceDTO,
   QualityDTO,
@@ -295,14 +295,6 @@ export interface SRemoteRpcNamespace {
  */
 export class SRemoteClient {
   constructor(options?: SRemoteClientOptions);
-
-  /**
-   * @deprecated Do not branch application logic on `client.mode` — SRemote routes each target independently
-   * (Adapter -> Userscript Bridge -> Direct DOM). Check per-action `ActionResult<T>` instead.
-   *
-   * Current operational mode.
-   */
-  mode: SRemoteClientMode;
 
   /**
    * Runtime log verbosity level.

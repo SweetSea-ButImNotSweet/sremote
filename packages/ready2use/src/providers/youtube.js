@@ -195,11 +195,10 @@ function createYouTubeAdapter(player, context) {
       },
       setVolume(vol) {
         if (player && typeof player.setVolume === 'function') {
-          let v = Number(vol);
-          if (v <= 1 && v > 0) v *= 100;
-          const bounded = Math.min(100, Math.max(0, v));
-          player.setVolume(bounded);
-          const state = { ...updateStateSnapshot(), volume: bounded / 100 };
+          const v = Number(vol);
+          const norm = Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : 1;
+          player.setVolume(Math.round(norm * 100));
+          const state = { ...updateStateSnapshot(), volume: norm };
           adapter.emit?.('volumechange', { state });
         }
       },
@@ -337,7 +336,10 @@ export const youtube = {
     const YT = await loadYouTubeIframeApi();
     const width = options.width || '100%';
     const height = options.height || '100%';
-    const videoId = extractYouTubeId(options.videoId || options.url || options.id) || 'M7lc1UVf-VE';
+    const videoId = extractYouTubeId(options.videoId || options.url || options.id);
+    if (!videoId) {
+      throw new Error('[sremote:youtube] Missing required source option (videoId or url)');
+    }
 
     const { targetNode, cleanup: cleanupTemp } = createHiddenMountTarget(options, instanceId, 'youtube', width, height);
 

@@ -1,3 +1,5 @@
+import { dom } from '@sremote/shared/internal';
+
 /**
  * DOM utility functions for player mounting and containment
  */
@@ -202,28 +204,33 @@ export function waitForIframeHandshake({ iframe, origin, predicate, timeoutMs = 
  * @param {number} [intervalMs=100]
  * @returns {Promise<HTMLElement|null>}
  */
-export function pollForElement(container, selector, timeoutMs = 4000, intervalMs = 100) {
+export function pollForElement(container, selector, timeoutMs = 4000, _intervalMs = 100) {
   if (!container) return Promise.resolve(null);
   const existing = container.querySelector(selector);
   if (existing) return Promise.resolve(existing);
 
   return new Promise(resolve => {
     let done = false;
-    let pollInterval = null;
+    let observer = null;
     let timer = null;
 
     const finish = el => {
       if (done) return;
       done = true;
-      if (pollInterval) clearInterval(pollInterval);
+      try {
+        observer?.disconnect();
+      } catch {}
       if (timer) clearTimeout(timer);
       resolve(el || null);
     };
 
-    pollInterval = setInterval(() => {
-      const found = container.querySelector(selector);
-      if (found) finish(found);
-    }, intervalMs);
+    if (typeof MutationObserver === 'function') {
+      observer = new MutationObserver(() => {
+        const found = container.querySelector(selector);
+        if (found) finish(found);
+      });
+      observer.observe(container, { childList: true, subtree: true });
+    }
 
     timer = setTimeout(() => {
       finish(container.querySelector(selector));
@@ -279,9 +286,7 @@ export function annotateElement(element, instanceId, providerName, adapter, bare
     } catch {}
   }
   if (adapter) {
-    try {
-      element[Symbol.for('__sremote_adapter__')] = adapter;
-    } catch {}
+    dom.claimAdapter(element, instanceId, adapter);
   }
   if (bare) {
     try {

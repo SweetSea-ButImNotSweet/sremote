@@ -555,16 +555,18 @@ export const ACTION_MATRIX = {
     executeAdapter: async (targetAdapter, actionPayload) => {
       const shouldEnter = typeof actionPayload === 'boolean' ? actionPayload : !dom.getFullscreenElement();
       const subAction = shouldEnter ? ACTION_MATRIX.enterFullscreen : ACTION_MATRIX.exitFullscreen;
-      return subAction.executeAdapter(targetAdapter, actionPayload);
+      const res = await subAction.executeAdapter(targetAdapter, actionPayload);
+      return res?.handled ? { ...res, fullscreen: shouldEnter } : res;
     },
     polyfill: null,
     executeNative: async (mediaElement, actionPayload) => {
       const shouldEnter = typeof actionPayload === 'boolean' ? actionPayload : !dom.getFullscreenElement();
       const subAction = shouldEnter ? ACTION_MATRIX.enterFullscreen : ACTION_MATRIX.exitFullscreen;
-      return subAction.executeNative(mediaElement, actionPayload);
+      const res = await subAction.executeNative(mediaElement, actionPayload);
+      return res?.handled ? { ...res, fullscreen: shouldEnter } : res;
     },
     mediaSessionAction: null,
-    eventsToEmit: res => [{ event: 'fullscreenchange', payload: { fullscreen: Boolean(res?.result) } }],
+    eventsToEmit: res => [{ event: 'fullscreenchange', payload: { fullscreen: Boolean(res?.fullscreen ?? res?.result) } }],
   },
 
   // ----------------------------------------------------

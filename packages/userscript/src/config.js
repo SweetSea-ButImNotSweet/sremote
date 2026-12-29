@@ -1,4 +1,4 @@
-import { events, logger as sharedLogger } from '@sremote/shared';
+import { events, logger as sharedLogger } from '@sremote/shared/internal';
 
 import { unsafeWindow } from '$';
 import { LOG_LEVEL } from './const.js';

@@ -1,4 +1,4 @@
-import { captureMediaSnapshot, evaluateCapabilities } from '@sremote/shared';
+import { getCapabilities, readSnapshot } from '@sremote/shared/internal';
 
 /**
  * Creates instances domain handlers for parent API.
@@ -94,7 +94,7 @@ export function createInstancesHandlers({ instanceManager, transportManager = nu
     if (targetId && instances.has(targetId)) {
       const inst = instances.get(targetId);
       if (inst.isTopMedia && inst.mediaElement) {
-        return captureMediaSnapshot(inst.mediaElement);
+        return readSnapshot(inst.mediaElement);
       }
       return inst.state || null;
     }
@@ -110,32 +110,9 @@ export function createInstancesHandlers({ instanceManager, transportManager = nu
     if (targetId && instances.has(targetId)) {
       const inst = instances.get(targetId);
       if (inst.isTopMedia && inst.mediaElement) {
-        return evaluateCapabilities(inst.mediaElement);
+        return getCapabilities(inst.mediaElement);
       }
-      return (
-        inst.capabilities || {
-          play: true,
-          pause: true,
-          toggle: true,
-          stop: true,
-          seek: true,
-          volume: true,
-          muted: true,
-          speed: true,
-          playbackRate: true,
-          fullscreen: true,
-          quality: false,
-          subtitles: false,
-          shuffle: false,
-          repeat: true,
-          next: false,
-          previous: false,
-          load: true,
-          hasAdapter: false,
-          hasNative: Boolean(inst.mediaType === 'video' || inst.mediaType === 'audio'),
-          hasMediaSession: false,
-        }
-      );
+      return inst.capabilities || { ...getCapabilities(null), hasNative: Boolean(inst.mediaType === 'video' || inst.mediaType === 'audio') };
     }
     return null;
   };

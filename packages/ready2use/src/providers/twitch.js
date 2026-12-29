@@ -33,8 +33,12 @@ export const twitch = {
     const player = new Twitch.Player(tempNode.id, playerOptions);
 
     await new Promise(resolve => {
-      player.addEventListener(Twitch.Player.READY, () => resolve(), { once: true });
-      setTimeout(resolve, 2500);
+      const done = () => {
+        clearTimeout(timer);
+        resolve();
+      };
+      const timer = setTimeout(done, 2500);
+      player.addEventListener(Twitch.Player.READY, done, { once: true });
     });
 
     const iframe = tempNode.querySelector('iframe') || tempNode;
@@ -65,6 +69,7 @@ export const twitch = {
     );
 
     const adapter = {
+      interventions: { autoEmit: false },
       play() {
         player?.play?.();
       },

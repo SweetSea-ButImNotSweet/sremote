@@ -1,11 +1,11 @@
-import { actions, dom, ERROR_CODE, fail, instance, ok } from '@sremote/shared';
+import { actions, ERROR_CODE, fail, ok } from '@sremote/shared/public';
+import { dom, instance } from '@sremote/shared/internal';
 import { logger } from '../config.js';
 import { VERSION } from '../const.js';
 import { t } from '../core/i18n.js';
 import { GM, Storage } from '../core/storage.js';
 import { normalizeOrigin } from '../core/utils.js';
 import { createExportedApi } from './api.js';
-import { registerMenuCommands } from './menu.js';
 import { enqueuePendingCommand, trackCmd } from './queue.js';
 import { setupTopMediaTracker } from './top-media.js';
 import { createParentTransport } from './transport.js';
@@ -89,9 +89,6 @@ export function initParentController() {
 
     return true;
   }
-
-  // Register Menu Commands
-  registerMenuCommands();
 
   async function executeTopMediaAction(mediaEl, action, value) {
     if (!mediaEl) {

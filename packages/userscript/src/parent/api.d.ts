@@ -1,4 +1,4 @@
-import type { SRemoteActionResult } from '@sremote/shared';
+import type { SRemoteActionResult } from '@sremote/shared/public';
 
 export interface HostBridgeContext {
   targetId?: string | HTMLElement | null;

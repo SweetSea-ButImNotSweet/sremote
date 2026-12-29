@@ -1,4 +1,4 @@
-import { installApiCommands } from '@sremote/shared';
+import { installApiCommands } from '@sremote/shared/internal';
 import { FluentChainBase } from './base.js';
 
 const INTERNALS = Symbol.for('__sremote_internals__');
@@ -187,37 +187,45 @@ export class FluentInstance extends FluentChainBase {
     return this._enqueue('getSubtitles');
   }
 
-  async rpc(action, params = {}) {
-    const target = this.resolveTarget();
-    return this.client[INTERNALS].bridgeDriver.execute(action, params, { targetId: target, passkey: this.options.key || this.client.options.passkey });
+  rpc(action, params = {}) {
+    return this._enqueue(() =>
+      this.client[INTERNALS].execute(action, params, {
+        targetId: this.resolveTarget(),
+        passkey: this.options.key || this.client.options.passkey,
+        bridgeOnly: true,
+      }),
+    );
   }
 
   css(cssString) {
     return this._enqueue(() => {
-      const target = this.resolveTarget();
+      const targetId = this.resolveTarget();
       const passkey = this.options.key || this.client.options.passkey;
-      const { bridgeDriver } = this.client[INTERNALS];
       if (cssString === null || cssString === undefined) {
-        return bridgeDriver.execute('removeIframeCSS', {}, { targetId: target, passkey });
+        return this.client[INTERNALS].execute('removeIframeCSS', {}, { targetId, passkey, bridgeOnly: true });
       }
-      return bridgeDriver.execute('setIframeCSS', { css: String(cssString) }, { targetId: target, passkey });
+      return this.client[INTERNALS].execute('setIframeCSS', { css: String(cssString) }, { targetId, passkey, bridgeOnly: true });
     });
   }
 
   getCss() {
-    return this._enqueue(() => {
-      const target = this.resolveTarget();
-      const passkey = this.options.key || this.client.options.passkey;
-      return this.client[INTERNALS].bridgeDriver.execute('getIframeCSS', {}, { targetId: target, passkey });
-    });
+    return this._enqueue(() =>
+      this.client[INTERNALS].execute('getIframeCSS', {}, {
+        targetId: this.resolveTarget(),
+        passkey: this.options.key || this.client.options.passkey,
+        bridgeOnly: true,
+      }),
+    );
   }
 
   removeCss() {
-    return this._enqueue(() => {
-      const target = this.resolveTarget();
-      const passkey = this.options.key || this.client.options.passkey;
-      return this.client[INTERNALS].bridgeDriver.execute('removeIframeCSS', {}, { targetId: target, passkey });
-    });
+    return this._enqueue(() =>
+      this.client[INTERNALS].execute('removeIframeCSS', {}, {
+        targetId: this.resolveTarget(),
+        passkey: this.options.key || this.client.options.passkey,
+        bridgeOnly: true,
+      }),
+    );
   }
 
   getIframe() {
