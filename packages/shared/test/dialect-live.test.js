@@ -5,11 +5,11 @@ import {
   EVENT_DIALECT_TABLE,
   normalizeDialect,
   resolveCanonicalEvents,
-  resolvePrimaryCanonical,
+  toCanonical,
   toDialectEvent,
 } from '../src/events/dialect.js';
 import { normalizeMediaSnapshot } from '../src/events/snapshot.js';
-import { actions, captureMediaSnapshot, createCanonicalEventBus, instance, normalizeIngressEvent } from '../src/index.js';
+import { actions, captureMediaSnapshot, createCanonicalEventBus, instance, toEvent } from '../src/index.js';
 
 let passed = 0;
 let failed = 0;
@@ -67,7 +67,7 @@ async function runTests() {
     "zero-config 'buffer:update' -> ['buffer:progress']",
   );
   assert(JSON.stringify(resolveCanonicalEvents('preload', 'html5')) === JSON.stringify([CANONICAL_EVENTS.BUFFER_PROGRESS]), "zero-config 'preload' -> ['buffer:progress']");
-  assert(resolvePrimaryCanonical('buffering', 'html5') === 'waiting', "resolvePrimaryCanonical('buffering') -> 'waiting'");
+  assert(toCanonical('buffering', 'html5') === 'waiting', "toCanonical('buffering') -> 'waiting'");
 
   // 3. Zero-Config Multi-Alias Dispatch & off() on SRemoteClient
   console.log('\nTest 3: SRemoteClient dialect dispatch, wildcard, and off() cleanup');
@@ -146,11 +146,11 @@ async function runTests() {
 
   // 7. Live-Edge Catchup (seekToLive) via ACTION_MATRIX
   console.log('\nTest 7: seekToLive via ACTION_MATRIX (native & adapter)');
-  const nativeRes = await actions.run(liveMediaEl, 'seekToLive');
+  const nativeRes = await actions.run(liveMediaEl, { action: 'seekToLive' });
   assert(nativeRes.ok === true && liveMediaEl.currentTime === 138.5, 'Native seekToLive jumps to end of seekable ranges (138.5)');
 
   const bufferedOnlyEl = { currentTime: 10, duration: Infinity, seekable: createMockTimeRanges([]), buffered: createMockTimeRanges([[0, 88.25]]) };
-  await actions.run(bufferedOnlyEl, 'seekToLive');
+  await actions.run(bufferedOnlyEl, { action: 'seekToLive' });
   assert(bufferedOnlyEl.currentTime === 88.25, 'Native seekToLive falls back to buffered end when seekable is empty');
 
   let adapterSeekedLive = false;
@@ -162,7 +162,7 @@ async function runTests() {
     },
     getState: () => ({ paused: false, currentTime: 40, duration: Infinity, isLive: true }),
   };
-  const adapterRes = await actions.run(liveAdapter, 'seekToLive');
+  const adapterRes = await actions.run(liveAdapter, { action: 'seekToLive' });
   assert(adapterRes.ok === true && adapterSeekedLive === true, 'Adapter seekToLive() is invoked via ACTION_MATRIX');
 
   // 8. FluentInstance.isLive() & FluentInstance.seekToLive()
@@ -211,12 +211,12 @@ async function runTests() {
   bus.setDialect('sremote');
   bus.on('progress', () => sremoteProgressHits++); // Snapshot: sremote -> timeupdate
 
-  const netEv = normalizeIngressEvent('progress', {}, { sourceDialect: 'html5' });
-  bus.emit(netEv.canonicalEvent, netEv.payload);
+  const netEv = toEvent(toCanonical('progress', 'html5'));
+  bus.emit(netEv.event, netEv);
   assert(html5ProgressHits === 1 && sremoteProgressHits === 0, 'Snapshot policy preserves old html5 listener after setDialect("sremote")');
 
-  const timeEv = normalizeIngressEvent('progress', {}, { sourceDialect: 'sremote' });
-  bus.emit(timeEv.canonicalEvent, timeEv.payload);
+  const timeEv = toEvent(toCanonical('progress', 'sremote'));
+  bus.emit(timeEv.event, timeEv);
   assert(html5ProgressHits === 1 && sremoteProgressHits === 1, 'New sremote listener receives timeupdate without colliding with html5 listener');
 
   // AbortSignal cleanup

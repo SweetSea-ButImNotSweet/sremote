@@ -27,7 +27,7 @@ export function startHeartbeat(ctx, { scheduleReap }) {
         ctx.terminateInstance(id, 'timeout');
       } else if (elapsed > PING_THRESHOLD) {
         try {
-          item.port?.postMessage(packet.control('ping', null, { source: 'parent', instanceId: id }));
+          item.port?.postMessage(packet.control('ping', null, id));
         } catch {
           ctx.terminateInstance(id, 'port_error');
         }
@@ -42,7 +42,7 @@ export function startHeartbeat(ctx, { scheduleReap }) {
       if (item.isTopMedia) continue;
       item.lastSeen = now;
       try {
-        item.port?.postMessage(packet.control('ping', null, { source: 'parent', instanceId: id }));
+        item.port?.postMessage(packet.control('ping', null, id));
       } catch {
         ctx.terminateInstance(id, 'port_error');
       }

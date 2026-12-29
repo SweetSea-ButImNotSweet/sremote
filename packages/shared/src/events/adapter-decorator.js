@@ -1,9 +1,9 @@
 import { claimAdapter } from '../dom/dom-hunter.js';
 import { defaultLogger } from '../logger.js';
 import { MEDIA_EVENTS, SAFE_FALLBACK_EVENTS, STATE_CHANGING_EVENTS, TIMEUPDATE_LOG_THROTTLE_MS } from './constants.js';
+import { toCanonical } from './dialect.js';
 import { bindDomMedia } from './dom-binder.js';
-import { normalizeIngressEvent } from './normalizer.js';
-import { buildEventPayload } from './payload.js';
+import { toEvent } from './event-factory.js';
 import { captureMediaSnapshot } from './snapshot.js';
 import { evaluateCapabilities } from './validator.js';
 
@@ -60,24 +60,23 @@ export function wrapAdapter(rawAdapter, options = {}) {
     isEmitting = true;
     try {
       const payloadObj = typeof payload === 'object' && payload !== null ? payload : { value: payload };
-      const { canonicalEvent: ev, payload: normalizedPayload } = normalizeIngressEvent(event, payloadObj, {
-        sourceDialect: rawAdapter.eventDialect || options.sourceDialect || 'html5',
-      });
       const now = Date.now();
-      lastAdapterEmitTimeMap.set(ev, now);
 
       try {
         originalEmit?.(event, payload);
       } catch {}
 
       const state = captureMediaSnapshot(adapter);
-      const fullPayload = buildEventPayload(ev, {
+      const canonical = toCanonical(event, rawAdapter.eventDialect || options.sourceDialect || 'html5');
+      const fullPayload = toEvent(canonical, {
         source,
         instanceId,
         mediaType: 'adapter',
         ...(state ? { state } : {}),
-        ...normalizedPayload,
+        ...payloadObj,
       });
+      const ev = fullPayload.event;
+      lastAdapterEmitTimeMap.set(ev, now);
 
       const shouldLogAdapterEvent = ev !== 'timeupdate' || now - lastTimeupdateAdapterLog >= TIMEUPDATE_LOG_THROTTLE_MS;
       if (ev === 'timeupdate' && shouldLogAdapterEvent) {
@@ -96,7 +95,7 @@ export function wrapAdapter(rawAdapter, options = {}) {
         // Automatically trigger unified 'state' event for state-changing events
         if (ev !== 'state' && STATE_CHANGING_EVENTS.has(ev)) {
           try {
-            const statePayload = buildEventPayload('state', {
+            const statePayload = toEvent('state', {
               source,
               instanceId,
               mediaType: 'adapter',

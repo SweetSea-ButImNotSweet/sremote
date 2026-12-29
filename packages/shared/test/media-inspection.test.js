@@ -134,7 +134,7 @@ async function runTestSuite() {
     blockedEventFired = true;
   });
 
-  const playOutcome = await actions.run(blockedEl, 'play');
+  const playOutcome = await actions.run(blockedEl, { action: 'play' });
   const blockedSnap = captureMediaSnapshot(blockedEl);
   assert(playOutcome?.ok === false && playOutcome.error?.code === 'NOT_ALLOWED_ERROR', 'play() returns structured NOT_ALLOWED_ERROR on NotAllowedError');
   assert(playOutcome.autoplayBlocked === true && blockedSnap.autoplayBlocked === true, 'state.autoplayBlocked is set to true');
@@ -152,7 +152,7 @@ async function runTestSuite() {
       if (ev === 'autoplay:blocked') adapterBlockedFired = true;
     },
   });
-  const adPlayRes = await actions.run(blockedAdapter, 'play');
+  const adPlayRes = await actions.run(blockedAdapter, { action: 'play' });
   assert(
     adPlayRes?.ok === false && adPlayRes?.error?.code === 'NOT_ALLOWED_ERROR' && adapterBlockedFired === true,
     'Adapter NotAllowedError emits autoplay:blocked and returns NOT_ALLOWED_ERROR',

@@ -7,8 +7,8 @@ import {
   HierarchicalFSM,
   logger as sharedLogger,
   normalizeDialect,
-  normalizeEvent,
   setGlobalLogLevel,
+  toEvent,
 } from '@sremote/shared/internal';
 import { AdapterDriver } from './drivers/adapter.js';
 import { BridgeDriver } from './drivers/bridge.js';
@@ -581,15 +581,14 @@ export class SRemoteClient {
       });
 
     internals.dispatchClientEvent = (event, payload) => {
-      const { canonicalEvent, payload: normalized } = normalizeEvent(event, payload, { sourceDialect: payload?.sourceDialect || 'html5' });
-      internals.eventBus.emit(canonicalEvent, normalized);
+      const ev = toEvent(event, payload);
+      internals.eventBus.emit(ev.event, ev);
     };
 
     if (domDriver && typeof domDriver.on === 'function') {
       internals.unbindDomDriver = domDriver.on('*', payload => {
-        const ev = payload?.canonicalEvent || payload?.event;
-        if (ev) {
-          internals.dispatchClientEvent(ev, payload);
+        if (payload?.event) {
+          internals.dispatchClientEvent(payload.event, payload);
         }
       });
     }

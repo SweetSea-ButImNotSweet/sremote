@@ -23,6 +23,12 @@ export async function executeResolvedTarget(driver, actionName, payload, context
     driver.logger.scope('action').log(config.formatLog(canonical, resolved, instId), { payload, instanceId: instId });
   }
 
-  const cmdId = context?.cmdId || null;
-  return actions.run(resolved.instance, canonical, payload, { cmdId, source: context?.source || 'sdk', instanceId: instId, logger: driver.logger });
+  const cmd = {
+    id: context?.cmdId ?? null,
+    action: canonical,
+    ...(payload !== undefined ? { value: payload } : {}),
+    target: instId,
+    source: context?.source || 'sdk',
+  };
+  return actions.run(resolved.instance, cmd, driver.logger);
 }

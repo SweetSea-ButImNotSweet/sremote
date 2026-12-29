@@ -76,71 +76,52 @@ export function createMediaController(options = {}) {
   const ctx = options.ctx || options;
   const resolver = ctx.resolver || options.resolver;
   const instanceId = ctx.instanceId || options.instanceId;
-  const notifyState = ctx.notifyState || options.notifyState;
   const sendMediaSessionState = ctx.sendMediaSessionState || options.sendMediaSessionState;
 
   // --- Strategy 1: Custom Ready2Use Adapter ---
-  async function execAdapter(media, action, canonical, value, isPureGet, cmdId = null) {
-    if (!isPureGet) {
-      logger.scope('action').log(`(Userscript) Executing '${canonical}' via Adapter [${media.name || instanceId}]`, { action: canonical, value, instanceId, cmdId });
-    }
-    const res = await actions.run(media, canonical, value, { isPureGet, cmdId, source: 'userscript', instanceId, logger });
-    if (!res.ok) return res;
-    if (isPureGet && typeof media.getState === 'function') {
-      try {
-        notifyState?.(canonical, await media.getState());
-      } catch {}
-    }
-    return res;
+  async function execAdapter(media, cmd, canonical) {
+    logger.scope('action').log(`(Userscript) Executing '${canonical}' via Adapter [${media.name || instanceId}]`, { action: canonical, value: cmd.value, instanceId, id: cmd.id });
+    return actions.run(media, { ...cmd, action: canonical, target: instanceId, source: 'userscript' }, logger);
   }
 
   // --- Strategy 2: Web MediaSession API ---
-  async function execMediaSession(action, canonical, value, isPureGet) {
-    if (isPureGet) {
-      sendMediaSessionState?.(canonical);
-      return ok(true, { action: canonical });
-    }
-    logger.scope('action').log(`(Userscript) Executing '${canonical}' via MediaSession [${instanceId}]`, { action: canonical, value, instanceId });
-    const res = await actions.runMediaSession(mockMediaSessionInstance, canonical, value);
+  async function execMediaSession(cmd, canonical) {
+    logger.scope('action').log(`(Userscript) Executing '${canonical}' via MediaSession [${instanceId}]`, { action: canonical, value: cmd.value, instanceId });
+    const res = await actions.runMediaSession(mockMediaSessionInstance, canonical, cmd.value);
     if (res.ok) sendMediaSessionState?.(canonical);
     return res;
   }
 
   // --- Strategy 3: HTML5 Native DOM Element (<video>/<audio>) ---
-  async function execDomMedia(media, action, canonical, value, isPureGet, cmdId = null) {
-    if (!isPureGet) {
-      const tag = media.tagName ? media.tagName.toLowerCase() : 'media';
-      logger.scope('action').log(`(Userscript) Executing '${canonical}' via DOM <${tag}> [${instanceId}]`, { action: canonical, value, instanceId, cmdId });
+  async function execDomMedia(media, cmd, canonical) {
+    const tag = media.tagName ? media.tagName.toLowerCase() : 'media';
+    logger.scope('action').log(`(Userscript) Executing '${canonical}' via DOM <${tag}> [${instanceId}]`, { action: canonical, value: cmd.value, instanceId, id: cmd.id });
+
+    if (String(cmd.action || '').toLowerCase() === 'bindmetadata') {
+      handleBindMetadata({ metadata: cmd.value, sendMediaSessionState });
+      return ok(true, { action: 'bindMetadata', id: cmd.id ?? null });
     }
 
-    if (String(action || '').toLowerCase() === 'bindmetadata') {
-      handleBindMetadata({ metadata: value, sendMediaSessionState });
-      return ok(true, { action: 'bindMetadata' });
-    }
-
-    const res = await actions.run(media, canonical, value, { isPureGet, cmdId, source: 'userscript', instanceId, logger });
-    if (res.ok && !isPureGet && ctx) {
+    const res = await actions.run(media, { ...cmd, action: canonical, target: instanceId, source: 'userscript' }, logger);
+    if (res.ok && ctx) {
       if (canonical === 'volume') {
-        ctx.configuredVolume = value;
+        ctx.configuredVolume = cmd.value;
         ctx.configuredMuted = false;
       } else if (canonical === 'mute') {
-        ctx.configuredMuted = typeof value === 'boolean' ? value : Boolean(media.muted);
+        ctx.configuredMuted = typeof cmd.value === 'boolean' ? cmd.value : Boolean(media.muted);
       }
-    }
-    if (res.ok && isPureGet) {
-      notifyState?.(canonical, readSnapshot(media));
     }
     return res;
   }
 
-  return async function executeControl(action, value, isPureGet = false, controlOptions = {}) {
-    const cmdId = controlOptions?.cmdId || null;
+  return async function executeControl(cmd) {
+    const action = cmd?.action;
     const rawNorm = String(action || '').toLowerCase();
     const canonical = actions.resolve(action) || rawNorm;
 
     if (rawNorm === 'bindmetadata') {
-      handleBindMetadata({ metadata: value, sendMediaSessionState });
-      return ok(true, { action: 'bindMetadata' });
+      handleBindMetadata({ metadata: cmd?.value, sendMediaSessionState });
+      return ok(true, { action: 'bindMetadata', id: cmd?.id ?? null });
     }
 
     resolver?.resolveActiveMedia?.();
@@ -157,7 +138,7 @@ export function createMediaController(options = {}) {
 
     // 1. Adapter execution
     if (mediaType === 'adapter' && media && typeof media === 'object') {
-      return execAdapter(media, action, canonical, value, isPureGet, cmdId);
+      return execAdapter(media, cmd, canonical);
     }
 
     // 2. MediaSession execution
@@ -169,14 +150,14 @@ export function createMediaController(options = {}) {
       (canonical === 'seek' && mockMediaSessionInstance._handlers.has('seekbackward')) ||
       (canonical === 'toggle' && (mockMediaSessionInstance._handlers.has('play') || mockMediaSessionInstance._handlers.has('pause')));
     if ((mediaType === 'mediasession' || hasMockHandler) && canHandleMs) {
-      return execMediaSession(action, canonical, value, isPureGet);
+      return execMediaSession(cmd, canonical);
     }
 
     // 3. HTML5 Video/Audio DOM execution
     if ((mediaType === 'video' || mediaType === 'audio') && media) {
-      return execDomMedia(media, action, canonical, value, isPureGet, cmdId);
+      return execDomMedia(media, cmd, canonical);
     }
 
-    return fail(ERROR_CODE.NO_MEDIA_FOUND, `No media element or MediaSession handler found for action '${canonical}'`, { action: canonical });
+    return fail(ERROR_CODE.NO_MEDIA_FOUND, `No media element or MediaSession handler found for action '${canonical}'`, { action: canonical, id: cmd?.id ?? null });
   };
 }

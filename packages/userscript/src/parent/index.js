@@ -102,7 +102,7 @@ export function initParentController() {
 
     logger.scope('action').log(`Top DOM executing -> ${canonical}`, { action: canonical, value });
     try {
-      return await actions.run(mediaEl, canonical, value, { instanceId: mediaEl.id || 'top-media', source: 'parent', logger });
+      return await actions.run(mediaEl, { id: null, action: canonical, value, target: mediaEl.id || 'top-media', source: 'parent' }, logger);
     } catch (e) {
       logger.warn(`[sremote] Error executing top media action '${canonical}':`, e);
       return fail(ERROR_CODE.COMMAND_FAILED, String(e?.message || e), { action: canonical });

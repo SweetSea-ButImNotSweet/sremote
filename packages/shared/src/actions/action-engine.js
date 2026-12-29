@@ -104,17 +104,22 @@ function validateAction(action, value) {
  * and always resolves to a strict ActionResult<T>.
  *
  * @param {HTMLMediaElement|Object} target
- * @param {string} action
- * @param {*} [value]
- * @param {Object} [options={}]
- * @returns {Promise<{ ok: boolean, action?: string, data: any, error: { code: string, message: string } | null }>}
+ * @param {import('../index.d.ts').SRemoteCommand} command
+ * @param {Object|null} [logger=null]
+ * @returns {Promise<{ ok: boolean, id: string|null, action?: string, data: any, error: { code: string, message: string } | null }>}
  */
-async function runAction(target, action, value = undefined, options = {}) {
-  const { isPureGet = false, cmdId = null, instanceId = 'unknown', source = 'programmatic', logger = null } = options;
+async function runAction(target, command, logger = null) {
+  const cmdId = command?.id ?? null;
+  const action = command?.action;
+  const value = command?.value;
+  const instanceId = command?.target || 'unknown';
+  const source = command?.source || 'programmatic';
   const id = resolveActionId(action);
+  const meta = { id: cmdId, action: id || String(action || '') };
+  const execOpts = { instanceId, source, logger };
 
   if (!target) {
-    return fail(ERROR_CODE.NO_MEDIA_FOUND, `No media target found for action '${id || action}'`, { action: id || String(action || '') });
+    return fail(ERROR_CODE.NO_MEDIA_FOUND, `No media target found for action '${id || action}'`, meta);
   }
 
   const entry = id ? ACTION_MATRIX[id] : null;
@@ -122,7 +127,7 @@ async function runAction(target, action, value = undefined, options = {}) {
     if (logger?.warn) {
       logger.warn(`[sremote:action] No handler registered for action '${action}' on target [${instanceId}]`);
     }
-    return fail(ERROR_CODE.UNKNOWN_ACTION, `Unknown action '${action}'`, { action: String(action || '') });
+    return fail(ERROR_CODE.UNKNOWN_ACTION, `Unknown action '${action}'`, meta);
   }
 
   const check = validateAction(id, value);
@@ -130,7 +135,7 @@ async function runAction(target, action, value = undefined, options = {}) {
     if (logger?.warn) {
       logger.warn(`[sremote:action] Invalid argument for '${id}' on [${instanceId}]: ${check.message}`);
     }
-    return fail(check.code, check.message, { action: id });
+    return fail(check.code, check.message, meta);
   }
 
   const isAdp = isAdapter(target);
@@ -148,7 +153,7 @@ async function runAction(target, action, value = undefined, options = {}) {
       // 1. Direct adapter execution
       if (entry.executeAdapter) {
         try {
-          execResult = await entry.executeAdapter(target, value, options);
+          execResult = await entry.executeAdapter(target, value, execOpts);
         } catch (err) {
           if (id === 'play' && err?.name === 'NotAllowedError') {
             setMediaDiagnostics(target, { autoplayBlocked: true, isBuffering: false });
@@ -161,16 +166,16 @@ async function runAction(target, action, value = undefined, options = {}) {
                 });
               } catch {}
             }
-            return fail(ERROR_CODE.NOT_ALLOWED_ERROR, err?.message || 'Autoplay blocked by browser policy', { action: id, autoplayBlocked: true });
+            return fail(ERROR_CODE.NOT_ALLOWED_ERROR, err?.message || 'Autoplay blocked by browser policy', { ...meta, autoplayBlocked: true });
           }
           if (logger?.warn) logger.warn(`[sremote:action] Error executing '${id}' on adapter:`, err);
-          return fail(ERROR_CODE.COMMAND_FAILED, String(err?.message || err), { action: id });
+          return fail(ERROR_CODE.COMMAND_FAILED, String(err?.message || err), meta);
         }
       }
 
       if (!execResult.handled && execResult.error) {
         return fail(execResult.error, execResult.message || `Action '${id}' blocked`, {
-          action: id,
+          ...meta,
           ...(execResult.requiresUserGesture ? { requiresUserGesture: true } : {}),
           ...(execResult.autoplayBlocked ? { autoplayBlocked: true } : {}),
         });
@@ -179,7 +184,7 @@ async function runAction(target, action, value = undefined, options = {}) {
       // 2. Synthetic polyfill (if permitted)
       if (!execResult.handled && policy.allowPolyfill && entry.polyfill) {
         try {
-          execResult = await entry.polyfill(target, value, options);
+          execResult = await entry.polyfill(target, value, execOpts);
           if (execResult.handled && logger?.debug) {
             logger.debug(`[sremote:action] Polyfilled '${id}' on adapter [${target.name || instanceId}]`);
           }
@@ -191,7 +196,7 @@ async function runAction(target, action, value = undefined, options = {}) {
       // 3. Attached DOM element fallback (if permitted)
       if (!execResult.handled && policy.allowDomFallback && target.mediaElement && entry.executeNative) {
         try {
-          execResult = await entry.executeNative(target.mediaElement, value, options);
+          execResult = await entry.executeNative(target.mediaElement, value, execOpts);
           if (execResult.handled && logger?.debug) {
             logger.debug(`[sremote:action] Fallback '${id}' to attached mediaElement on adapter [${target.name || instanceId}]`);
           }
@@ -206,11 +211,11 @@ async function runAction(target, action, value = undefined, options = {}) {
         if (logger?.warn) {
           logger.warn(`[sremote:action] Unsupported action '${id}' on Adapter [${target.name || instanceId}] (mode: ${modeLabel}, polyfill: ${policy.allowPolyfill})`);
         }
-        return fail(execResult.error || ERROR_CODE.UNSUPPORTED_ACTION, execResult.message || `Action '${id}' is not supported in ${modeLabel} mode`, { action: id });
+        return fail(execResult.error || ERROR_CODE.UNSUPPORTED_ACTION, execResult.message || `Action '${id}' is not supported in ${modeLabel} mode`, meta);
       }
 
       // 5. Automatic canonical event emission (if permitted)
-      if (policy.allowAutoEmit && !isPureGet && typeof target.emit === 'function' && entry.eventsToEmit) {
+      if (policy.allowAutoEmit && typeof target.emit === 'function' && entry.eventsToEmit) {
         try {
           const emitted = entry.eventsToEmit(execResult, value);
           if (Array.isArray(emitted)) {
@@ -225,16 +230,16 @@ async function runAction(target, action, value = undefined, options = {}) {
         }
       }
 
-      return ok(execResult.result ?? true, { action: id });
+      return ok(execResult.result ?? true, meta);
     }
 
     // Branch B: Native HTMLMediaElement execution
     if (entry.executeNative) {
       try {
-        const execResult = await entry.executeNative(target, value, options);
+        const execResult = await entry.executeNative(target, value, execOpts);
         if (execResult && typeof execResult === 'object' && (execResult.autoplayBlocked || (!execResult.handled && execResult.error))) {
           return fail(execResult.error || ERROR_CODE.NOT_ALLOWED_ERROR, execResult.message || 'Autoplay blocked by browser policy', {
-            action: id,
+            ...meta,
             ...(execResult.autoplayBlocked ? { autoplayBlocked: true } : {}),
             ...(execResult.requiresUserGesture ? { requiresUserGesture: true } : {}),
           });
@@ -243,26 +248,22 @@ async function runAction(target, action, value = undefined, options = {}) {
           if (logger?.warn) {
             logger.warn(`[sremote:action] Unsupported action '${id}' on native media element [${instanceId}]`);
           }
-          return fail(ERROR_CODE.UNSUPPORTED_ACTION, `Action '${id}' is not supported on native media element`, { action: id });
+          return fail(ERROR_CODE.UNSUPPORTED_ACTION, `Action '${id}' is not supported on native media element`, meta);
         }
-        return ok(execResult.result ?? true, { action: id });
+        return ok(execResult.result ?? true, meta);
       } catch (err) {
         if (logger?.warn) logger.warn(`[sremote:action] Error executing native '${id}':`, err);
-        return fail(ERROR_CODE.COMMAND_FAILED, String(err?.message || err), { action: id });
+        return fail(ERROR_CODE.COMMAND_FAILED, String(err?.message || err), meta);
       }
     }
 
     if (logger?.warn) {
       logger.warn(`[sremote:action] Unsupported action '${id}' on native media element [${instanceId}]`);
     }
-    return fail(ERROR_CODE.UNSUPPORTED_ACTION, `Action '${id}' is not supported on native media element`, { action: id });
+    return fail(ERROR_CODE.UNSUPPORTED_ACTION, `Action '${id}' is not supported on native media element`, meta);
   };
 
-  if (!isPureGet) {
-    return withCause(instanceId, source, executeCore);
-  }
-
-  return executeCore();
+  return withCause(instanceId, source, executeCore);
 }
 
 /**

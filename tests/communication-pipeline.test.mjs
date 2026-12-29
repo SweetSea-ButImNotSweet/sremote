@@ -52,9 +52,10 @@ test('flushPendingCommands clears queued timer and preserves cmdId', async () =>
   flushPendingCommands('inst_1', mockPort);
 
   assert.equal(posted.length, 1);
-  assert.equal(posted[0].id, 'cmd_custom_42');
-  assert.equal(posted[0].action, 'volume');
-  assert.equal(posted[0].payload.value, 0.5);
+  assert.equal(posted[0].type, 'COMMAND');
+  assert.equal(posted[0].data.id, 'cmd_custom_42');
+  assert.equal(posted[0].data.action, 'volume');
+  assert.equal(posted[0].data.value, 0.5);
 
   const tracked = pendingCmds.get('cmd_custom_42');
   assert.ok(tracked, 'pendingCmds should track flushed command by cmdId');
@@ -145,7 +146,8 @@ test('flushPendingCommands resolves superseded non-playback commands instead of 
   assert.equal(r1.ok, true);
   assert.equal(r1.data, true);
   assert.equal(posted.length, 1);
-  assert.equal(posted[0].payload.value, 0.8);
+  assert.equal(posted[0].type, 'COMMAND');
+  assert.equal(posted[0].data.value, 0.8);
   assert.ok(p2 instanceof Promise);
   for (const req of pendingCmds.values()) clearTimeout(req.timer);
   pendingCmds.clear();

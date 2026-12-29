@@ -35,18 +35,18 @@ async function runTestSuite() {
   });
 
   // Direct play/pause works
-  const playRes = await actions.run(rawAdapter, 'play');
+  const playRes = await actions.run(rawAdapter, { action: 'play' });
   assert(playRes.ok === true && rawPlayCalled, 'Direct play() executed successfully in raw mode');
 
-  const pauseRes = await actions.run(rawAdapter, 'pause');
+  const pauseRes = await actions.run(rawAdapter, { action: 'pause' });
   assert(pauseRes.ok === true && rawPauseCalled, 'Direct pause() executed successfully in raw mode');
 
   // Synthetic toggle must be rejected (ok: false, UNSUPPORTED_ACTION)
-  const toggleRes = await actions.run(rawAdapter, 'toggle');
+  const toggleRes = await actions.run(rawAdapter, { action: 'toggle' });
   assert(toggleRes.ok === false && toggleRes.error?.code === 'UNSUPPORTED_ACTION', 'Synthetic toggle() returns UNSUPPORTED_ACTION when mode="raw"');
 
   // Synthetic stop must be rejected (ok: false, UNSUPPORTED_ACTION)
-  const stopRes = await actions.run(rawAdapter, 'stop');
+  const stopRes = await actions.run(rawAdapter, { action: 'stop' });
   assert(stopRes.ok === false && stopRes.error?.code === 'UNSUPPORTED_ACTION', 'Synthetic stop() returns UNSUPPORTED_ACTION when mode="raw"');
 
   // actions.can reports false for unhandled actions in raw mode
@@ -83,16 +83,16 @@ async function runTestSuite() {
   });
 
   // Polyfilled toggle plays when paused
-  const managedToggleRes1 = await actions.run(managedAdapter, 'toggle');
+  const managedToggleRes1 = await actions.run(managedAdapter, { action: 'toggle' });
   assert(managedToggleRes1.ok === true && managedPlayCalled, 'Polyfilled toggle() plays when paused');
 
   // Polyfilled toggle pauses when playing
-  const managedToggleRes2 = await actions.run(managedAdapter, 'toggle');
+  const managedToggleRes2 = await actions.run(managedAdapter, { action: 'toggle' });
   assert(managedToggleRes2.ok === true && managedPauseCalled, 'Polyfilled toggle() pauses when playing');
 
   // Polyfilled stop pauses
   managedPauseCalled = false;
-  const managedStopRes = await actions.run(managedAdapter, 'stop');
+  const managedStopRes = await actions.run(managedAdapter, { action: 'stop' });
   assert(managedStopRes.ok === true && managedPauseCalled, 'Polyfilled stop() pauses the player');
 
   // evaluateCapabilities reports true for toggle and stop in managed mode
@@ -114,7 +114,7 @@ async function runTestSuite() {
     },
   });
 
-  await actions.run(noEmitAdapter, 'play');
+  await actions.run(noEmitAdapter, { action: 'play' });
   assert(emittedEvents.length === 0, 'No event was auto-emitted when autoEmit=false');
 
   // Contrast with default adapter having autoEmit=true
@@ -125,7 +125,7 @@ async function runTestSuite() {
       autoEmittedEvents.push(ev);
     },
   });
-  await actions.run(autoEmitAdapter, 'play');
+  await actions.run(autoEmitAdapter, { action: 'play' });
   assert(autoEmittedEvents.includes('play'), 'Event "play" was auto-emitted when autoEmit=true');
 
   // ----------------------------------------------------
@@ -136,13 +136,13 @@ async function runTestSuite() {
 
   const domFallbackAllowed = wrapAdapter({ interventions: { domFallback: true }, mediaElement: mockMedia, play() {} });
 
-  const repeatRes = await actions.run(domFallbackAllowed, 'repeat', true);
+  const repeatRes = await actions.run(domFallbackAllowed, { action: 'repeat', value: true });
   assert(repeatRes.ok === true && mockMedia.loop === true, 'DOM fallback executes repeat on attached mediaElement');
 
   mockMedia.loop = false;
   const domFallbackBlocked = wrapAdapter({ interventions: { domFallback: false }, mediaElement: mockMedia, play() {} });
 
-  const repeatBlockedRes = await actions.run(domFallbackBlocked, 'repeat', true);
+  const repeatBlockedRes = await actions.run(domFallbackBlocked, { action: 'repeat', value: true });
   assert(repeatBlockedRes.ok === false && mockMedia.loop === false, 'DOM fallback blocked when interventions.domFallback=false');
 
   // ----------------------------------------------------

@@ -1,5 +1,5 @@
 import { ERROR_CODE } from '@sremote/shared/public';
-import { createEventBus, dom, events, getCapabilities, instance, normalizeEvent, readSnapshot } from '@sremote/shared/internal';
+import { createEventBus, dom, events, getCapabilities, instance, readSnapshot, toEvent } from '@sremote/shared/internal';
 import { executeResolvedTarget } from './exec-helper.js';
 
 export class DomDriver {
@@ -11,7 +11,7 @@ export class DomDriver {
       options.instanceManager ||
       instance.createManager({ ns: 'sremote:', logger: this.logger, getIframeCount: () => (typeof document !== 'undefined' ? document.querySelectorAll('iframe').length : 0) });
 
-    this._eventBus = options.eventBus || createEventBus({ defaultDialect: options.eventDialect || 'html5', logger: this.logger });
+    this._eventBus = options.eventBus || createEventBus({ logger: this.logger });
 
     if (this.instanceManager?.on) {
       this.instanceManager.on('*', payload => {
@@ -151,8 +151,8 @@ export class DomDriver {
   }
 
   emit(event, payload) {
-    const { canonicalEvent, payload: normalized } = normalizeEvent(event, payload, { sourceDialect: payload?.sourceDialect || 'html5' });
-    this._eventBus.emit(canonicalEvent, normalized);
+    const ev = toEvent(event, payload);
+    this._eventBus.emit(ev.event, ev);
   }
 
   destroy() {

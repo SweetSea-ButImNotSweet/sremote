@@ -43,8 +43,9 @@ export function createHandshakeHandler(ctx) {
 
   const onWindowMessage = event => {
     if (event.source === window) return;
-    const data = event.data;
-    if (!isHandshakePacket(data) || data.step !== HANDSHAKE_STEPS.SYN) return;
+    const raw = event.data;
+    if (!isHandshakePacket(raw) || raw.data.step !== HANDSHAKE_STEPS.SYN) return;
+    const data = raw.data;
 
     const sessionId = data.sessionId || generateInstanceId('sess');
     const payload = data.payload && typeof data.payload === 'object' ? data.payload : {};
@@ -136,7 +137,7 @@ export function createHandshakeHandler(ctx) {
 
       try {
         event.source.postMessage(synAckPacket, iframeOrigin && iframeOrigin !== 'null' ? iframeOrigin : '*', [channel.port2]);
-        channel.port1.postMessage(packet.control('ping', { handshakeVerify: true }, { source: 'parent', instanceId }));
+        channel.port1.postMessage(packet.control('ping', { handshakeVerify: true }, instanceId));
       } catch (err) {
         synLog.warn('Failed to transfer MessagePort in SYN_ACK:', err);
       }

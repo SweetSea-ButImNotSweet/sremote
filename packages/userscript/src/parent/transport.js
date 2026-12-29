@@ -36,7 +36,7 @@ export function createParentTransport({ instanceManager, isHelloInitiated = () =
     if (!item) return;
     item.transportState = TRANSPORT_STATE.TERMINATED;
     try {
-      item.port?.postMessage(packet.control('disconnect', { reason, instanceId }, { source: 'parent', instanceId }));
+      item.port?.postMessage(packet.control('disconnect', { reason, instanceId }, instanceId));
     } catch {}
     try {
       item.port?.close();

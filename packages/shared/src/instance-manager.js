@@ -1,6 +1,6 @@
 import { TIMEUPDATE_LOG_THROTTLE_MS } from './events/constants.js';
 import { createCanonicalEventBus } from './events/event-bus.js';
-import { normalizeIngressEvent } from './events/normalizer.js';
+import { toEvent } from './events/event-factory.js';
 import { createLogger, LOG_LEVELS } from './logger.js';
 import { createTagManager } from './tag-manager.js';
 
@@ -115,7 +115,8 @@ export function createInstanceManager(options = {}) {
     const rawEv = String(event || '').toLowerCase();
     const stripNs = ns ? String(ns).toLowerCase() : 'sremote:';
     const stripped = rawEv.startsWith(stripNs) ? rawEv.slice(stripNs.length) : rawEv;
-    const { canonicalEvent: ev, payload: normalizedPayload } = normalizeIngressEvent(stripped, payload, { sourceDialect: payload?.sourceDialect || 'html5' });
+    const normalizedPayload = toEvent(stripped, payload);
+    const ev = normalizedPayload.event;
 
     const now = Date.now();
     const shouldLogEvent = ev !== 'timeupdate' || now - lastTimeupdateLogTime >= TIMEUPDATE_LOG_THROTTLE_MS;

@@ -70,7 +70,7 @@ async function runTests() {
     },
   };
 
-  await actions.run(mockAdapter, 'volume', 0.5, { source: 'sdk', instanceId: 'ad_1' });
+  await actions.run(mockAdapter, { id: 'cmd_1', action: 'volume', value: 0.5, target: 'ad_1', source: 'sdk' });
   assert(emittedEvents.length === 1, 'Adapter event was emitted');
   assert(emittedEvents[0].causedBy === 'sdk', 'Adapter event has causedBy: sdk');
 
@@ -111,7 +111,7 @@ async function runTests() {
     },
   );
 
-  await actions.run(wrappedAdapter, 'volume', 0.6, { source: 'sdk', instanceId: 'ad_wrap' });
+  await actions.run(wrappedAdapter, { id: 'cmd_2', action: 'volume', value: 0.6, target: 'ad_wrap', source: 'sdk' });
   assert(wrappedEvents.length === 1, 'Wrapped adapter emitted volumechange');
   assert(wrappedEvents[0].causedBy === 'sdk', 'ActionEngine attributes wrapped adapter event to sdk');
 

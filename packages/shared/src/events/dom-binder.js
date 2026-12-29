@@ -1,6 +1,5 @@
 import { ALMOST_END_MIN_DURATION_SEC, ALMOST_END_RESET_THRESHOLD_SEC, ALMOST_END_THRESHOLD_SEC, MEDIA_EVENTS, PROGRESS_THROTTLE_MS, TIMEUPDATE_THROTTLE_MS } from './constants.js';
-import { normalizeIngressEvent } from './normalizer.js';
-import { buildEventPayload } from './payload.js';
+import { toEvent } from './event-factory.js';
 import { captureMediaSnapshot, setMediaDiagnostics } from './snapshot.js';
 
 /**
@@ -35,19 +34,14 @@ export function bindDomMedia(media, onEvent, options = {}) {
   const boundListeners = [];
 
   const dispatchStandardizedEvent = (evtName, eventObj = null) => {
-    const { canonicalEvent, payload } = normalizeIngressEvent(
-      evtName,
-      {
-        source,
-        instanceId,
-        mediaType: media.tagName?.toLowerCase() ?? 'video',
-        state: captureMediaSnapshot(media),
-        originalEvent: eventObj,
-      },
-      { sourceDialect: 'html5' },
-    );
-
-    onEvent(canonicalEvent, buildEventPayload(canonicalEvent, payload));
+    const ev = toEvent(evtName, {
+      source,
+      instanceId,
+      mediaType: media.tagName?.toLowerCase() ?? 'video',
+      state: captureMediaSnapshot(media),
+      originalEvent: eventObj,
+    });
+    onEvent(ev.event, ev);
   };
 
   const checkAlmostEnd = () => {
@@ -57,15 +51,13 @@ export function bindDomMedia(media, onEvent, options = {}) {
       if (!hasEmittedAlmostEnd) {
         hasEmittedAlmostEnd = true;
         const almostEndEvent = treatAlmostEndAsEnd ? 'ended' : 'almostend';
-        onEvent(
-          almostEndEvent,
-          buildEventPayload(almostEndEvent, {
-            source,
-            instanceId,
-            mediaType: media.tagName?.toLowerCase() ?? 'video',
-            state: captureMediaSnapshot(media),
-          }),
-        );
+        const ev = toEvent(almostEndEvent, {
+          source,
+          instanceId,
+          mediaType: media.tagName?.toLowerCase() ?? 'video',
+          state: captureMediaSnapshot(media),
+        });
+        onEvent(ev.event, ev);
       }
     } else if (dur && curTime < dur - ALMOST_END_RESET_THRESHOLD_SEC) {
       hasEmittedAlmostEnd = false;

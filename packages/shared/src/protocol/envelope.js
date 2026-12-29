@@ -1,9 +1,8 @@
 /**
- * Micro-Kernel Protocol Envelope Contract & Utilities (SRemote v5)
+ * Flat WirePacket Protocol Contract (SRemote v6)
  *
- * Provides an immutable envelope contract decoupling the physical transport
- * layer (MessagePort / postMessage) from application business logic:
- *   { id, type, action, payload, meta }
+ * Single uniform shape across MessagePort and postMessage:
+ *   { type: 'COMMAND' | 'ACK' | 'EVENT' | 'CONTROL' | 'HANDSHAKE', data }
  */
 
 import { resolveActionId } from '../actions/registry.js';
@@ -18,117 +17,110 @@ export const PACKET_TYPE = Object.freeze({
   HANDSHAKE: 'HANDSHAKE',
 });
 
-let packetCounter = 0;
+let seq = 0;
 
-function nextPacketId() {
-  packetCounter = (packetCounter + 1) & 0x7fffffff;
-  return `pkt_${Date.now().toString(36)}_${packetCounter.toString(36)}`;
+function nextId() {
+  seq = (seq + 1) & 0x7fffffff;
+  return `pkt_${Date.now().toString(36)}_${seq.toString(36)}`;
 }
 
-function normalizePayloadByType(type, payload, action = '') {
+/**
+ * Normalizes an input command into a pure, serializable `SRemoteCommand`.
+ * Accepts either `(action, value, opts)` or a ready command object as the first argument.
+ */
+export function toCmd(actionOrCmd, value = undefined, opts = {}) {
+  if (actionOrCmd && typeof actionOrCmd === 'object') {
+    const rawAction = String(actionOrCmd.action || '').trim();
+    const action = resolveActionId(rawAction) || rawAction;
+    return {
+      id: actionOrCmd.id ?? null,
+      action,
+      ...(actionOrCmd.value !== undefined ? { value: actionOrCmd.value } : {}),
+      target: actionOrCmd.target ?? null,
+      source: actionOrCmd.source || 'programmatic',
+    };
+  }
+
+  const rawAction = String(actionOrCmd || '').trim();
+  const action = resolveActionId(rawAction) || rawAction;
+  const id = opts?.id ?? nextId();
+  return {
+    id,
+    action,
+    ...(value !== undefined ? { value } : {}),
+    target: opts?.target ?? null,
+    source: opts?.source || 'programmatic',
+  };
+}
+
+function cmdPacket(actionOrCmd, value = undefined, opts = {}) {
+  return { type: PACKET_TYPE.COMMAND, data: toCmd(actionOrCmd, value, opts) };
+}
+
+function ackPacket(cmdId, result, extra = {}) {
+  const normalized = ensureActionResult(result, { id: cmdId ?? null, ...extra });
+  if (normalized.id === undefined) normalized.id = cmdId ?? null;
+  return { type: PACKET_TYPE.ACK, data: normalized };
+}
+
+function eventPacket(ev) {
+  return { type: PACKET_TYPE.EVENT, data: ev };
+}
+
+function controlPacket(action, payload = null, instanceId = null) {
+  return {
+    type: PACKET_TYPE.CONTROL,
+    data: {
+      action: String(action || '').trim(),
+      ...(payload !== null && payload !== undefined ? { payload } : {}),
+      ...(instanceId ? { instanceId } : {}),
+    },
+  };
+}
+
+/**
+ * Validates a flat `{ type, data }` `WirePacket`.
+ * Strictly rejects legacy `{ id, type, action, payload, meta }` envelopes.
+ *
+ * @param {*} raw
+ * @returns {Object|null}
+ */
+function parsePacket(raw) {
+  if (!raw || typeof raw !== 'object' || typeof raw.type !== 'string' || !('data' in raw)) {
+    return null;
+  }
+
+  const type = raw.type.toUpperCase();
+  if (!PACKET_TYPE[type] || !raw.data || typeof raw.data !== 'object') {
+    return null;
+  }
+
+  if (type === PACKET_TYPE.HANDSHAKE) {
+    return isHandshakePacket({ type, data: raw.data }) ? { type, data: raw.data } : null;
+  }
+
   if (type === PACKET_TYPE.COMMAND) {
-    if (resolveActionId(action)) {
-      if (payload && typeof payload === 'object' && 'value' in payload) {
-        return payload;
-      }
-      return { value: payload !== undefined ? payload : null };
-    }
-    return payload !== undefined ? payload : null;
+    if (typeof raw.data.action !== 'string') return null;
+    return { type, data: toCmd(raw.data) };
   }
 
   if (type === PACKET_TYPE.ACK) {
-    return ensureActionResult(payload);
+    const res = ensureActionResult(raw.data);
+    if (raw.data.id !== undefined) res.id = raw.data.id;
+    return { type, data: res };
   }
 
-  return payload !== undefined ? payload : null;
-}
-
-/**
- * Generates an immutable, standardized protocol envelope.
- *
- * @param {Object} options
- * @param {string} options.type - PACKET_TYPE member
- * @param {string} options.action - Action or event name
- * @param {*} [options.payload=null] - Serialized data payload
- * @param {string|null} [options.id=null] - Optional unique packet ID (auto-generated if omitted)
- * @param {Object} [options.meta={}] - Metadata (source, timestamp, instanceId, etc.)
- * @param {boolean} [options.freeze=true] - Freeze returned envelope and metadata
- * @returns {Object} Standardized protocol envelope
- */
-function createEnvelope({ type, action, payload = null, id = null, meta = {}, freeze = true }) {
-  const normalizedType = String(type || PACKET_TYPE.EVENT).toUpperCase();
-  const safeType = PACKET_TYPE[normalizedType] ? normalizedType : PACKET_TYPE.EVENT;
-  const rawAction = String(action || '').trim();
-  const normalizedAction = safeType === PACKET_TYPE.COMMAND ? resolveActionId(rawAction) || rawAction : rawAction;
-
-  const envelope = {
-    id: id || nextPacketId(),
-    type: safeType,
-    action: normalizedAction,
-    payload,
-    meta: { timestamp: Date.now(), source: meta.source || 'unknown', instanceId: meta.instanceId || null, ...meta },
-  };
-
-  return freeze ? Object.freeze({ ...envelope, meta: Object.freeze(envelope.meta) }) : envelope;
-}
-
-function createCmd(action, value = undefined, meta = {}, id = null) {
-  const payload = resolveActionId(action) ? { value } : value !== undefined ? value : null;
-  return createEnvelope({ type: PACKET_TYPE.COMMAND, action, payload, meta, id });
-}
-
-function createAck(cmdId, result, meta = {}) {
-  return createEnvelope({ type: PACKET_TYPE.ACK, action: 'ack', id: cmdId, payload: ensureActionResult(result), meta });
-}
-
-function createControl(action, payload = null, meta = {}) {
-  return createEnvelope({ type: PACKET_TYPE.CONTROL, action, payload, meta });
-}
-
-function createEvent(eventName, payload = null, meta = {}) {
-  return createEnvelope({ type: PACKET_TYPE.EVENT, action: String(eventName || '').toLowerCase(), payload, meta });
-}
-
-/**
- * Validates and decodes an incoming SRemote envelope or v4 Handshake packet.
- *
- * @param {*} raw
- * @returns {Object|null} Standardized envelope or null if not an SRemote packet
- */
-function parseEnvelope(raw) {
-  if (!raw || typeof raw !== 'object') return null;
-
-  // 1. Native Micro-Kernel Envelope
-  if (typeof raw.type === 'string' && typeof raw.action === 'string' && raw.meta && typeof raw.meta === 'object') {
-    const rawType = raw.type.toUpperCase();
-    if (PACKET_TYPE[rawType]) {
-      const action =
-        rawType === PACKET_TYPE.COMMAND ? resolveActionId(raw.action) || raw.action : rawType === PACKET_TYPE.EVENT ? raw.action.toLowerCase() : raw.action;
-      return { id: raw.id || nextPacketId(), type: rawType, action, payload: normalizePayloadByType(rawType, raw.payload, action), meta: raw.meta };
-    }
+  if (type === PACKET_TYPE.EVENT) {
+    if (typeof raw.data.event !== 'string') return null;
+    return { type, data: raw.data };
   }
 
-  // 2. Handshake Protocol Packet
-  if (isHandshakePacket(raw)) {
-    return {
-      id: raw.sessionId || `pkt_hs_${Date.now().toString(36)}`,
-      type: PACKET_TYPE.HANDSHAKE,
-      action: String(raw.step || '').toLowerCase(),
-      payload: raw.payload || null,
-      meta: { timestamp: Date.now(), source: raw.step === 'SYN' || raw.step === 'ACK' ? 'iframe' : 'parent', instanceId: raw.instanceId || null, rawHandshake: raw },
-    };
+  if (type === PACKET_TYPE.CONTROL) {
+    if (typeof raw.data.action !== 'string') return null;
+    return { type, data: raw.data };
   }
 
   return null;
 }
 
-/**
- * Unified protocol packet namespace.
- */
-export const packet = {
-  parse: parseEnvelope,
-  cmd: createCmd,
-  ack: createAck,
-  control: createControl,
-  event: createEvent,
-};
+export const packet = { cmd: cmdPacket, ack: ackPacket, control: controlPacket, event: eventPacket, parse: parsePacket };

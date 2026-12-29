@@ -1,5 +1,5 @@
 import { packet } from '@sremote/shared/public';
-import { generateInstanceId, getCause, setNative } from '@sremote/shared/internal';
+import { generateInstanceId, setNative, toEvent } from '@sremote/shared/internal';
 import { logger } from '../config.js';
 import { VERSION } from '../const.js';
 import { Storage } from '../core/storage.js';
@@ -98,12 +98,13 @@ export function initIframeAgent() {
       return;
     }
 
-    const envelope = packet.event(eventOrAction, { location: location.href, origin: location.origin, ...payload }, { source: 'iframe', instanceId });
-    logger.debug(`%c[SRemote:signal] Iframe emit -> ${eventOrAction} (source: iframe)`, 'color: #10b981;', envelope);
+    const ev = toEvent(eventOrAction, { source: 'iframe', instanceId, location: location.href, origin: location.origin, ...payload });
+    const pkt = packet.event(ev);
+    logger.debug(`%c[SRemote:signal] Iframe emit -> ${ev.event} (source: iframe)`, 'color: #10b981;', pkt);
 
     if (mediaPort) {
       try {
-        mediaPort.postMessage(envelope);
+        mediaPort.postMessage(pkt);
       } catch {}
     }
   }
@@ -114,9 +115,7 @@ export function initIframeAgent() {
       playbackState: ms?.playbackState,
       metadata: ms?.metadata ? { title: ms.metadata.title, artist: ms.metadata.artist, album: ms.metadata.album, artwork: ms.metadata.artwork || [] } : null,
       supportedActions: Array.from(mockMediaSessionInstance._handlers.keys()),
-      causedBy: getCause(instanceId),
     };
-    if (action) payload.event = action;
     if (specificValue !== undefined) payload.value = specificValue;
     emitToParent(action || 'mediaSessionState', payload);
   }
@@ -128,9 +127,7 @@ export function initIframeAgent() {
       case 'video':
       case 'audio':
         emitToParent(action || 'state', {
-          ...(action ? { event: action } : {}),
           ...(specificValue !== undefined ? { value: specificValue } : {}),
-          causedBy: getCause(instanceId),
           state: getVideoState(null, resolver.getActiveMedia(), resolver.resolveActiveMedia),
         });
         break;

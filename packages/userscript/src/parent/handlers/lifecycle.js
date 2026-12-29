@@ -1,7 +1,7 @@
 /**
  * Creates lifecycle, event and metadata handlers for parent API (SRemote Handshake v5).
  */
-export function createLifecycleHandlers({ instanceManager, validateDomainAccess, topMediaTracker, transportManager, logger }) {
+export function createLifecycleHandlers({ instanceManager, validateDomainAccess, topMediaTracker, transportManager, onHelloInitiated = null, logger }) {
   const onEvent = (event, handler, keyOrOptions) => {
     const key = typeof keyOrOptions === 'object' && keyOrOptions !== null ? keyOrOptions.key : keyOrOptions;
     if (!validateDomainAccess(key)) {
@@ -20,6 +20,9 @@ export function createLifecycleHandlers({ instanceManager, validateDomainAccess,
   };
 
   const broadcastHello = (options = {}, target = null) => {
+    try {
+      onHelloInitiated?.();
+    } catch {}
     let targetIframeWindow = target;
     let providedKey = null;
     let customCss = null;

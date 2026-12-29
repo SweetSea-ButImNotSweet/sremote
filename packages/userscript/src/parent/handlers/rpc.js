@@ -34,7 +34,7 @@ export function createRpcHandlers({ instanceManager, validateDomainAccess, getIf
       return false;
     }
     try {
-      target.port.postMessage(packet.control('bridge_post', { payload: message, targetOrigin: origin }, { source: 'parent', instanceId: targetId }));
+      target.port.postMessage(packet.control('bridge_post', { payload: message, targetOrigin: origin }, targetId));
       return true;
     } catch (err) {
       logger.scope('rpc').warn('Error in postWindowMessage via MessagePort bridge:', err);

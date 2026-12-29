@@ -65,22 +65,37 @@ export function setupPort(ctx, { instanceId, port, initialLocation, initialOrigi
     const rawData = e.data;
     if (!rawData || typeof rawData !== 'object') return;
 
-    const envelope = pubPacket.parse(rawData);
-    if (!envelope) return;
+    const msg = pubPacket.parse(rawData);
+    if (!msg) return;
 
-    const action = envelope.action;
-    const lowerAction = action.toLowerCase();
-    const data = envelope.payload && typeof envelope.payload === 'object' ? envelope.payload : {};
-    const envelopeType = envelope.type;
+    const envelopeType = msg.type;
+    const body = msg.data;
+    const action =
+      envelopeType === PUB_PACKET_TYPE.EVENT
+        ? body.event
+        : envelopeType === PUB_PACKET_TYPE.HANDSHAKE
+          ? body.step
+          : envelopeType === PUB_PACKET_TYPE.ACK
+            ? 'ack'
+            : body.action || '';
+    const lowerAction = String(action || '').toLowerCase();
+    const data =
+      envelopeType === PUB_PACKET_TYPE.EVENT
+        ? body
+        : envelopeType === PUB_PACKET_TYPE.ACK
+          ? body
+          : body.payload && typeof body.payload === 'object'
+            ? body.payload
+            : {};
 
     item.lastSeen = Date.now();
     if (lowerAction !== 'ping' && lowerAction !== 'pong') {
-      logger.scope('transport').debug(`Parent received (port) -> [${envelopeType}] ${action}`, { instanceId, envelope });
+      logger.scope('transport').debug(`Parent received (port) -> [${envelopeType}] ${action}`, { instanceId, msg });
     }
 
     // 1. Command ACK (strictly PACKET_TYPE.ACK so Handshake v5 ACK is never swallowed)
     if (envelopeType === PUB_PACKET_TYPE.ACK) {
-      const cmdId = envelope.id || data.cmdId;
+      const cmdId = body.id;
       const req = pendingCmds.get(cmdId);
       if (req) {
         clearTimeout(req.timer);

@@ -25,7 +25,7 @@ export function enqueuePendingCommand(entry, timeoutMs = 10000) {
  */
 export function trackCmd(action, value, targetId, port, cmdId = null, timeoutMs = 3000) {
   const resolvedCmdId = cmdId || generateInstanceId('cmd');
-  const env = packet.cmd(action, value, { source: 'parent', instanceId: targetId }, resolvedCmdId);
+  const env = packet.cmd(action, value, { id: resolvedCmdId, target: targetId, source: 'parent' });
 
   return new Promise(resolve => {
     const timer = setTimeout(() => {

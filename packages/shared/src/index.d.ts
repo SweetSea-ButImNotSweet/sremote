@@ -99,18 +99,27 @@ export interface SubtitleDTO {
 
 export type RepeatModeDTO = boolean | 'off' | 'one' | 'all';
 
-export interface SRemoteEventPayload {
+export interface SRemoteCommand<T = any> {
+  id: string | null;
+  action: string;
+  value?: T;
+  target: string | null;
   source: string;
-  instanceId: string;
-  mediaType: string;
+}
+
+export interface SRemoteEvent<T = any> {
+  eventId: number;
   event: string;
-  causedBy?: string | null;
-  eventId?: number;
-  canonicalEvent?: string;
-  sourceDialect?: SRemoteEventDialect;
+  instanceId: string;
+  source: string;
+  causedBy: string | null;
+  mediaType: string;
   state?: SRemoteMediaState | null;
+  value?: T;
   [key: string]: any;
 }
+
+export type SRemoteEventPayload = SRemoteEvent;
 
 export type SRemoteEventDialect = 'html5' | 'sremote' | 'vivid';
 
@@ -388,27 +397,28 @@ export interface SRemoteEnvelopeMeta {
   [key: string]: any;
 }
 
-export interface SRemoteEnvelope<T = any, TType extends string = SRemotePacketType> {
-  id: string;
-  type: TType;
-  action: string;
-  payload: T;
-  meta: SRemoteEnvelopeMeta;
-}
+export type HandshakeData = {
+  step: 'SYN' | 'SYN_ACK' | 'ACK' | 'DISCOVER' | 'RESET';
+  sessionId: string;
+  instanceId?: string;
+  payload?: Record<string, any> | null;
+};
 
-export type SRemoteTypedEnvelope =
-  | SRemoteEnvelope<{ value: any } | Record<string, any> | null, 'COMMAND'>
-  | SRemoteEnvelope<SRemoteActionResult, 'ACK'>
-  | SRemoteEnvelope<SRemoteEventPayload | Record<string, any> | null, 'EVENT'>
-  | SRemoteEnvelope<Record<string, any> | null, 'CONTROL'>
-  | SRemoteEnvelope<Record<string, any> | null, 'HANDSHAKE'>;
+export type WirePacket =
+  | { type: 'COMMAND'; data: SRemoteCommand }
+  | { type: 'ACK'; data: SRemoteActionResult }
+  | { type: 'EVENT'; data: SRemoteEvent }
+  | { type: 'CONTROL'; data: { action: string; payload?: any; instanceId?: string | null } }
+  | { type: 'HANDSHAKE'; data: HandshakeData };
+
+export declare function toCmd(actionOrCmd: string | Partial<SRemoteCommand>, value?: any, opts?: { id?: string | null; target?: string | null; source?: string }): SRemoteCommand;
 
 export declare const packet: {
-  parse(raw: any): SRemoteTypedEnvelope | null;
-  cmd(action: string, value?: any, meta?: any, id?: string | null): SRemoteEnvelope<{ value: any } | any, 'COMMAND'>;
-  ack(cmdId: string, result: SRemoteActionResult | any, meta?: any): SRemoteEnvelope<SRemoteActionResult, 'ACK'>;
-  control(action: string, payload?: any, meta?: any): SRemoteEnvelope<any, 'CONTROL'>;
-  event(eventName: string, payload?: any, meta?: any): SRemoteEnvelope<any, 'EVENT'>;
+  parse(raw: any): WirePacket | null;
+  cmd(actionOrCmd: string | Partial<SRemoteCommand>, value?: any, opts?: { id?: string | null; target?: string | null; source?: string }): { type: 'COMMAND'; data: SRemoteCommand };
+  ack(cmdId: string | null, result: SRemoteActionResult | any, extra?: Record<string, any>): { type: 'ACK'; data: SRemoteActionResult };
+  control(action: string, payload?: any, instanceId?: string | null): { type: 'CONTROL'; data: { action: string; payload?: any; instanceId?: string | null } };
+  event(ev: SRemoteEvent): { type: 'EVENT'; data: SRemoteEvent };
 };
 export declare const CANONICAL_EVENTS: Readonly<{
   readonly PLAY: 'play';
@@ -432,12 +442,7 @@ export declare const CANONICAL_EVENTS: Readonly<{
 }>;
 export declare const DEFAULT_EVENT_DIALECT: SRemoteEventDialect;
 export declare function normalizeDialect(dialect?: string): SRemoteEventDialect;
-export declare function normalizeIngressEvent(
-  rawEvent: string,
-  payload?: any,
-  options?: { sourceDialect?: SRemoteEventDialect },
-): { canonicalEvent: string; payload: Record<string, any> };
-export declare const normalizeEvent: typeof normalizeIngressEvent;
+export declare function toEvent(rawEvent: string, opts?: Record<string, any>): SRemoteEvent;
 export declare function createCanonicalEventBus(options?: {
   defaultDialect?: SRemoteEventDialect;
   logger?: any;
@@ -454,7 +459,6 @@ export declare function createCanonicalEventBus(options?: {
 };
 export declare const createEventBus: typeof createCanonicalEventBus;
 
-export declare function buildEventPayload(event: string, options?: any): SRemoteEventPayload;
 export declare const readSnapshot: typeof captureMediaSnapshot;
 export declare const getCapabilities: typeof evaluateCapabilities;
 export declare const toResult: typeof ensureActionResult;

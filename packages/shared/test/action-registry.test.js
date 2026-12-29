@@ -62,18 +62,18 @@ test('actions.run enforces strict argument validation and returns ActionResult',
   ];
 
   for (const [act, val] of invalidCases) {
-    const res = await actions.run(adapter, act, val);
+    const res = await actions.run(adapter, { action: act, value: val });
     assert.equal(res.ok, false, `${act}(${JSON.stringify(val)}) must fail`);
     assert.equal(res.error?.code, ERROR_CODE.INVALID_ARGUMENT, `${act}(${JSON.stringify(val)}) must return INVALID_ARGUMENT`);
   }
 
   assert.equal(called, false, 'Adapter methods must never be invoked when validation fails');
 
-  const unknownRes = await actions.run(adapter, 'doesNotExist');
+  const unknownRes = await actions.run(adapter, { action: 'doesNotExist' });
   assert.equal(unknownRes.ok, false);
   assert.equal(unknownRes.error?.code, ERROR_CODE.UNKNOWN_ACTION);
 
-  const validRes = await actions.run(adapter, 'volume', 0.75);
+  const validRes = await actions.run(adapter, { action: 'volume', value: 0.75 });
   assert.equal(validRes.ok, true);
   assert.equal(validRes.action, 'volume');
   assert.equal(validRes.error, null);

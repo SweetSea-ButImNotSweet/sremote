@@ -9,7 +9,6 @@ export { ConnectionManager } from './connection/index.js';
 export { ADAPTER_CLAIM_SYM, claimAdapter, dom, getAdapterClaim } from './dom/dom-hunter.js';
 export { getNativeMediaProp, getNativeMediaProp as getNative, setNativeMediaProp, setNativeMediaProp as setNative } from './dom/native-media.js';
 export {
-  buildEventPayload,
   captureMediaSnapshot,
   captureMediaSnapshot as readSnapshot,
   createCanonicalEventBus,
@@ -19,13 +18,12 @@ export {
   events,
   getCause,
   normalizeDialect,
-  normalizeIngressEvent,
-  normalizeIngressEvent as normalizeEvent,
   PROGRESS_THROTTLE_MS,
   serializeTimeRanges,
   setMediaDiagnostics,
   TIMEUPDATE_LOG_THROTTLE_MS,
   TIMEUPDATE_THROTTLE_MS,
+  toEvent,
   withCause,
   wrapAdapter,
 } from './events/index.js';

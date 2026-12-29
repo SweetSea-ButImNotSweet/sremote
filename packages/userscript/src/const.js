@@ -2,7 +2,7 @@
 // SRemote User Configuration
 // ============================================================================
 export const VERSION = '6.0.0';
-export const NS = 'sremote:';
+const NS = 'sremote:';
 
 export const LOG_LEVEL = 3; // 0: None, 1: Error/Warn, 2: Debug, 3: Full Log
 

@@ -1,5 +1,5 @@
 import { logger, pageWindow } from '../config.js';
-import { NS, VERSION } from '../const.js';
+import { VERSION } from '../const.js';
 import { createInstancesHandlers } from './handlers/instances.js';
 import { createLifecycleHandlers } from './handlers/lifecycle.js';
 import { createRpcHandlers } from './handlers/rpc.js';
@@ -7,14 +7,7 @@ import { createRpcHandlers } from './handlers/rpc.js';
 export function createExportedApi({ instanceManager, dispatchCommand, validateDomainAccess, topMediaTracker = null, transportManager = null, onHelloInitiated = null }) {
   const instancesHandlers = createInstancesHandlers({ instanceManager, transportManager, validateDomainAccess, logger });
   const rpcHandlers = createRpcHandlers({ instanceManager, validateDomainAccess, getIframeElement: instancesHandlers.getIframeElement, logger });
-  const lifecycleHandlers = createLifecycleHandlers({ instanceManager, validateDomainAccess, topMediaTracker, transportManager, logger, NS });
-
-  const helloWithInitiateTracking = (...args) => {
-    try {
-      onHelloInitiated?.();
-    } catch {}
-    return lifecycleHandlers.broadcastHello(...args);
-  };
+  const lifecycleHandlers = createLifecycleHandlers({ instanceManager, validateDomainAccess, topMediaTracker, transportManager, onHelloInitiated, logger });
 
   const request = (scope, action, payload = null, ctx = {}) => {
     const targetId = ctx?.targetId ?? null;
@@ -49,7 +42,7 @@ export function createExportedApi({ instanceManager, dispatchCommand, validateDo
     if (scope === 'lifecycle') {
       switch (action) {
         case 'hello':
-          return helloWithInitiateTracking(payload, passkey);
+          return lifecycleHandlers.broadcastHello(payload, passkey);
         case 'lock':
           return lifecycleHandlers.lockSession(passkey);
         default:
