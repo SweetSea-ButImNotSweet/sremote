@@ -1,4 +1,4 @@
-import { actions, getActiveActionScope, isProgrammatic, runInActionScope } from '@sremote/shared';
+import { actions, getActiveActionScope, runInActionScope } from '@sremote/shared';
 
 let passed = 0;
 let failed = 0;
@@ -30,20 +30,20 @@ async function runTests() {
   // ----------------------------------------------------
   // TEST 2: Scoped Action Execution (Explicit Programmatic Scope)
   // ----------------------------------------------------
-  console.log('\nTest 2: Scoped Action Execution with cmdId');
+  console.log('\nTest 2: Scoped Action Execution with source');
   assert(getActiveActionScope() === null, 'Active scope is initially null');
 
   let scopeInsideSync = null;
-  let isProgInsideSync = false;
-  runInActionScope('volume', 0.8, { cmdId: 'cmd_vol_123', instanceId: 'inst_1' }, () => {
+  let causeInsideSync = null;
+  runInActionScope('volume', 0.8, { source: 'sdk', instanceId: 'inst_1' }, () => {
     scopeInsideSync = getActiveActionScope();
-    isProgInsideSync = isProgrammatic({ eventName: 'volumechange', instanceId: 'inst_1' });
+    causeInsideSync = getActiveActionScope('inst_1')?.source ?? null;
   });
 
   assert(scopeInsideSync !== null, 'Scope was active inside runInActionScope');
-  assert(scopeInsideSync.cmdId === 'cmd_vol_123', 'Scope captured correct cmdId: cmd_vol_123');
+  assert(scopeInsideSync.source === 'sdk', 'Scope captured correct source: sdk');
   assert(scopeInsideSync.action === 'volume', 'Scope captured correct action: volume');
-  assert(isProgInsideSync === true, 'isProgrammatic returned true inside active scope');
+  assert(causeInsideSync === 'sdk', 'getActiveActionScope returned source inside active scope');
 
   // Allow microtask to clean up
   await new Promise(r => setTimeout(r, 10));
@@ -52,25 +52,20 @@ async function runTests() {
   // ----------------------------------------------------
   // TEST 3: External Event (User / SponsorBlock Interaction)
   // ----------------------------------------------------
-  console.log('\nTest 3: External / Native interaction is detected as isProgrammatic = false');
-  const externalProg = isProgrammatic({ eventName: 'seeked', instanceId: 'inst_1' });
-  assert(externalProg === false, 'External seeked event is accurately classified as isProgrammatic: false');
-
-  const externalPlay = isProgrammatic({ eventName: 'play', instanceId: 'inst_1' });
-  assert(externalPlay === false, 'External play event is accurately classified as isProgrammatic: false');
+  console.log('\nTest 3: External / Native interaction is detected as causedBy = null');
+  assert((getActiveActionScope('inst_1')?.source ?? null) === null, 'External seeked event is accurately classified as causedBy: null');
 
   // ----------------------------------------------------
   // TEST 4: Action Engine with Scoped Causality Tagging
   // ----------------------------------------------------
-  console.log('\nTest 4: Action Engine dispatches with explicit cmdId and causality');
+  console.log('\nTest 4: Action Engine dispatches with explicit source and causedBy');
   let emittedEvents = [];
   const mockAdapter = {
     isAdapter: true,
     volume: 1.0,
     setVolume(val) {
       this.volume = val;
-      const scope = getActiveActionScope();
-      emittedEvents.push({ event: 'volumechange', value: val, isProgrammatic: isProgrammatic({ eventName: 'volumechange', instanceId: 'ad_1' }), causedBy: scope?.cmdId || null });
+      emittedEvents.push({ event: 'volumechange', value: val, causedBy: getActiveActionScope('ad_1')?.source ?? null });
       return true;
     },
     getState() {
@@ -78,11 +73,10 @@ async function runTests() {
     },
   };
 
-  await actions.run(mockAdapter, 'volume', 0.5, { cmdId: 'rpc_req_555', instanceId: 'ad_1' });
+  await actions.run(mockAdapter, 'volume', 0.5, { source: 'sdk', instanceId: 'ad_1' });
 
   assert(emittedEvents.length === 1, 'Adapter event was emitted');
-  assert(emittedEvents[0].isProgrammatic === true, 'Adapter event marked isProgrammatic: true');
-  assert(emittedEvents[0].causedBy === 'rpc_req_555', 'Adapter event has causedBy: rpc_req_555');
+  assert(emittedEvents[0].causedBy === 'sdk', 'Adapter event has causedBy: sdk');
 
   // ----------------------------------------------------
   // TEST 5: Out of Scope Execution (External Adapter Emit)
@@ -90,7 +84,6 @@ async function runTests() {
   console.log('\nTest 5: Out of Scope Execution (External Adapter Emit)');
   mockAdapter.setVolume(0.2); // called directly outside SDK actions.execute
   assert(emittedEvents.length === 2, 'Second event recorded');
-  assert(emittedEvents[1].isProgrammatic === false, 'Direct external call has isProgrammatic: false');
   assert(emittedEvents[1].causedBy === null, 'Direct external call has causedBy: null');
 
   console.log('\n=== Summary ===');

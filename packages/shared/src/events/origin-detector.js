@@ -2,7 +2,7 @@
  * @typedef {Object} ActionScope
  * @property {string} action
  * @property {*} [value]
- * @property {string|null} [cmdId]
+ * @property {string} [source]
  * @property {string} [instanceId]
  * @property {number} timestamp
  */
@@ -25,9 +25,9 @@ function deferMicrotask(cb) {
 export function runInActionScope(action, value, meta = {}, fn) {
   const normAction = String(action || '').toLowerCase();
   const instanceId = meta?.instanceId || 'unknown';
-  const cmdId = meta?.cmdId || null;
+  const source = meta?.source || 'programmatic';
 
-  const scope = { action: normAction, value, cmdId, instanceId, timestamp: Date.now() };
+  const scope = { action: normAction, value, source, instanceId, timestamp: Date.now() };
   currentActiveScope = scope;
   if (instanceId !== 'unknown') {
     scopeByInstance.set(instanceId, scope);
@@ -57,6 +57,7 @@ export function runInActionScope(action, value, meta = {}, fn) {
 
 /**
  * Gets the currently active action scope, optionally scoped to an instanceId.
+ * Returns `null` if the active scope belongs to a different instance.
  * @param {string} [instanceId]
  * @returns {ActionScope|null}
  */
@@ -64,22 +65,10 @@ export function getActiveActionScope(instanceId) {
   if (instanceId && instanceId !== 'unknown' && scopeByInstance.has(instanceId)) {
     return scopeByInstance.get(instanceId) || null;
   }
-  return currentActiveScope;
-}
-
-/**
- * Detects whether an event was triggered programmatically by SRemote or by human interaction.
- *
- * @param {Object} params
- * @param {string} params.eventName - Event being inspected
- * @param {string} [params.instanceId] - Instance target ID
- * @returns {boolean} True if programmatic
- */
-export function isProgrammatic({ eventName, instanceId } = {}) {
-  if (!eventName) return false;
-  const scope = getActiveActionScope(instanceId);
-  if (!scope) return false;
+  const scope = currentActiveScope;
+  if (!scope) return null;
 
   const scopeInst = scope.instanceId;
-  return !scopeInst || scopeInst === 'unknown' || !instanceId || instanceId === 'unknown' || scopeInst === instanceId;
+  const matches = !scopeInst || scopeInst === 'unknown' || !instanceId || instanceId === 'unknown' || scopeInst === instanceId;
+  return matches ? scope : null;
 }

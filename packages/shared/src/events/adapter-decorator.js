@@ -3,7 +3,7 @@ import { defaultLogger } from '../logger.js';
 import { ACTION_METHODS, MEDIA_EVENTS, SAFE_FALLBACK_EVENTS, STATE_CHANGING_EVENTS, TIMEUPDATE_LOG_THROTTLE_MS } from './constants.js';
 import { bindDomMedia } from './dom-binder.js';
 import { normalizeIngressEvent } from './normalizer.js';
-import { getActiveActionScope, isProgrammatic, runInActionScope } from './origin-detector.js';
+import { runInActionScope } from './origin-detector.js';
 import { buildEventPayload } from './payload.js';
 import { captureMediaSnapshot } from './snapshot.js';
 import { evaluateCapabilities } from './validator.js';
@@ -45,7 +45,7 @@ export function wrapAdapter(rawAdapter, options = {}) {
   for (const method of ACTION_METHODS) {
     if (typeof rawAdapter[method] === 'function') {
       adapter[method] = function (...args) {
-        return runInActionScope(method, args[0], { instanceId }, () => rawAdapter[method].apply(this, args));
+        return runInActionScope(method, args[0], { instanceId, source }, () => rawAdapter[method].apply(this, args));
       };
     }
   }
@@ -80,16 +80,11 @@ export function wrapAdapter(rawAdapter, options = {}) {
         originalEmit?.(event, payload);
       } catch {}
 
-      const activeScope = getActiveActionScope();
-      const isProg = normalizedPayload.isProgrammatic ?? normalizedPayload.programmatic ?? isProgrammatic({ eventName: ev, instanceId, value: normalizedPayload.value });
-
       const state = captureMediaSnapshot(adapter);
       const fullPayload = buildEventPayload(ev, {
         source,
         instanceId,
         mediaType: 'adapter',
-        isProgrammatic: isProg,
-        ...(activeScope?.cmdId ? { causedBy: activeScope.cmdId } : {}),
         ...(state ? { state } : {}),
         ...normalizedPayload,
       });
@@ -116,7 +111,7 @@ export function wrapAdapter(rawAdapter, options = {}) {
               instanceId,
               mediaType: 'adapter',
               triggerEvent: ev,
-              isProgrammatic: isProg,
+              causedBy: fullPayload.causedBy,
               state,
               ...(typeof payload === 'object' && payload !== null ? payload : {}),
             });

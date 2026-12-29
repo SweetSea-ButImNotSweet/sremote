@@ -84,7 +84,7 @@ export function createMediaController(options = {}) {
     if (!isPureGet) {
       logger.scope('action').log(`(Userscript) Executing '${canonical}' via Adapter [${media.name || instanceId}]`, { action: canonical, value, instanceId, cmdId });
     }
-    const res = await actions.run(media, canonical, value, { isPureGet, cmdId, isProgrammatic: true, instanceId, logger });
+    const res = await actions.run(media, canonical, value, { isPureGet, cmdId, source: 'userscript', instanceId, logger });
     if (!res.ok) return res;
     if (isPureGet && typeof media.getState === 'function') {
       try {
@@ -118,7 +118,7 @@ export function createMediaController(options = {}) {
       return ok(true, { action: 'bindMetadata' });
     }
 
-    const res = await actions.run(media, canonical, value, { isPureGet, cmdId, isProgrammatic: true, instanceId, logger });
+    const res = await actions.run(media, canonical, value, { isPureGet, cmdId, source: 'userscript', instanceId, logger });
     if (res.ok && !isPureGet && ctx) {
       if (canonical === 'volume') {
         ctx.configuredVolume = value;

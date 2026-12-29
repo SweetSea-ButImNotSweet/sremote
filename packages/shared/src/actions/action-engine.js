@@ -4,13 +4,13 @@
  * powered by ACTION_REGISTRY and ACTION_MATRIX.
  */
 
-import { ADAPTER_CLAIM_SYM, resolveMediaElement } from '../dom/dom-hunter.js';
+import { ADAPTER_CLAIM_SYM } from '../dom/dom-hunter.js';
 import { runInActionScope, setMediaDiagnostics, wrapAdapter } from '../events/index.js';
 import { ERROR_CODE, fail, ok } from '../protocol/result.js';
 import { ACTION_MATRIX } from './action-matrix.js';
 import { ACTION_REGISTRY, getActionDef, resolveActionId } from './registry.js';
 
-export { ACTION_MATRIX, ACTION_REGISTRY, resolveMediaElement };
+export { ACTION_MATRIX, ACTION_REGISTRY };
 
 function isAdapter(target) {
   return Boolean(
@@ -110,7 +110,7 @@ function validateAction(action, value) {
  * @returns {Promise<{ ok: boolean, action?: string, data: any, error: { code: string, message: string } | null }>}
  */
 async function runAction(target, action, value = undefined, options = {}) {
-  const { isPureGet = false, cmdId = null, isProgrammatic = true, instanceId = 'unknown', logger = null } = options;
+  const { isPureGet = false, cmdId = null, instanceId = 'unknown', source = 'programmatic', logger = null } = options;
   const id = resolveActionId(action);
 
   if (!target) {
@@ -155,7 +155,7 @@ async function runAction(target, action, value = undefined, options = {}) {
             if (typeof target.emit === 'function') {
               try {
                 target.emit('autoplay:blocked', {
-                  isProgrammatic: true,
+                  causedBy: source,
                   error: ERROR_CODE.NOT_ALLOWED_ERROR,
                   message: err?.message || 'Autoplay blocked by browser policy',
                 });
@@ -217,7 +217,7 @@ async function runAction(target, action, value = undefined, options = {}) {
             for (const evItem of emitted) {
               const evName = evItem.event || evItem;
               const evPayload = evItem.payload || {};
-              target.emit(evName, { isProgrammatic: true, ...(cmdId ? { causedBy: cmdId } : {}), ...evPayload });
+              target.emit(evName, { causedBy: source, ...evPayload });
             }
           }
         } catch (err) {
@@ -258,8 +258,8 @@ async function runAction(target, action, value = undefined, options = {}) {
     return fail(ERROR_CODE.UNSUPPORTED_ACTION, `Action '${id}' is not supported on native media element`, { action: id });
   };
 
-  if (!isPureGet && isProgrammatic) {
-    return runInActionScope(id, value, { cmdId, instanceId }, executeCore);
+  if (!isPureGet) {
+    return runInActionScope(id, value, { instanceId, source }, executeCore);
   }
 
   return executeCore();

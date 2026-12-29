@@ -28,8 +28,7 @@ export function createMediaEventEmitter(options) {
         activeResolver?.setMediaType(video.tagName ? video.tagName.toLowerCase() : 'video');
         const state = getVideoState(video, activeResolver?.getActiveMedia(), activeResolver?.resolveActiveMedia) || payload?.state;
         emitToParent(evtName, {
-          isProgrammatic: Boolean(payload?.isProgrammatic),
-          ...(payload?.causedBy ? { causedBy: payload.causedBy } : {}),
+          causedBy: payload?.causedBy ?? null,
           state,
         });
       },

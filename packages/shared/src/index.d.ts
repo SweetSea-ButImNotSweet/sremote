@@ -104,7 +104,7 @@ export interface SRemoteEventPayload {
   instanceId: string;
   mediaType: string;
   event: string;
-  isProgrammatic?: boolean;
+  causedBy?: string | null;
   eventId?: number;
   canonicalEvent?: string;
   sourceDialect?: SRemoteEventDialect;
@@ -253,8 +253,6 @@ export declare const events: {
       excludedEvents?: readonly string[] | string[] | Set<string> | null;
     },
   ): () => void;
-  readonly MEDIA_EVENTS: readonly string[];
-  readonly SAFE_FALLBACK_EVENTS: readonly string[];
 };
 
 export declare const instance: { createManager(options?: InstanceManagerOptions): InstanceManager; generateId(prefix?: string): string };
@@ -467,10 +465,9 @@ export declare function isValidMedia(media: any, options?: { minSize?: number; r
 
 export declare function hasMediaSource(media: any): boolean;
 
-export declare function runInActionScope<T>(action: string, value: any, meta: { cmdId?: string | null; instanceId?: string }, fn: () => T): T;
+export declare function runInActionScope<T>(action: string, value: any, meta: { source?: string; instanceId?: string }, fn: () => T): T;
 export declare const withActionScope: typeof runInActionScope;
-export declare function getActiveActionScope(instanceId?: string): { action: string; value?: any; cmdId?: string | null; instanceId?: string; timestamp: number } | null;
+export declare function getActiveActionScope(instanceId?: string): { action: string; value?: any; source?: string; instanceId?: string; timestamp: number } | null;
 export declare const getActionScope: typeof getActiveActionScope;
-export declare function isProgrammatic(params: { eventName: string; instanceId?: string }): boolean;
 
 export declare function wrapAdapter(rawAdapter: any, options?: { instanceId?: string; onEmit?: (event: string, payload: any) => void; source?: string }): any;

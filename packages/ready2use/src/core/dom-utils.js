@@ -201,10 +201,9 @@ export function waitForIframeHandshake({ iframe, origin, predicate, timeoutMs = 
  * @param {HTMLElement} container
  * @param {string} selector
  * @param {number} [timeoutMs=4000]
- * @param {number} [intervalMs=100]
  * @returns {Promise<HTMLElement|null>}
  */
-export function pollForElement(container, selector, timeoutMs = 4000, _intervalMs = 100) {
+export function pollForElement(container, selector, timeoutMs = 4000) {
   if (!container) return Promise.resolve(null);
   const existing = container.querySelector(selector);
   if (existing) return Promise.resolve(existing);

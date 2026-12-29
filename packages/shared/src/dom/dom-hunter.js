@@ -35,7 +35,7 @@ export function getAdapterClaim(el) {
  * @param {Document|null} [doc=document]
  * @returns {HTMLMediaElement|null}
  */
-export function resolveMediaElement(target, doc = typeof document !== 'undefined' ? document : null) {
+function resolveMediaElement(target, doc = typeof document !== 'undefined' ? document : null) {
   if (!doc) return null;
 
   if (!target) {

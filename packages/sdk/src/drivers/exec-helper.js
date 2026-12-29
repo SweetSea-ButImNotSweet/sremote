@@ -24,5 +24,5 @@ export async function executeResolvedTarget(driver, actionName, payload, context
   }
 
   const cmdId = context?.cmdId || null;
-  return actions.run(resolved.instance, canonical, payload, { cmdId, isProgrammatic: true, instanceId: instId, logger: driver.logger });
+  return actions.run(resolved.instance, canonical, payload, { cmdId, source: context?.source || 'sdk', instanceId: instId, logger: driver.logger });
 }

@@ -1,4 +1,4 @@
-import { getCapabilities, readSnapshot } from '@sremote/shared/internal';
+import { readSnapshot } from '@sremote/shared/internal';
 
 /**
  * Creates instances domain handlers for parent API.

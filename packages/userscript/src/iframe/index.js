@@ -1,5 +1,5 @@
 import { packet } from '@sremote/shared/public';
-import { generateInstanceId, getActionScope, isProgrammatic, setNative } from '@sremote/shared/internal';
+import { generateInstanceId, getActionScope, setNative } from '@sremote/shared/internal';
 import { logger } from '../config.js';
 import { VERSION } from '../const.js';
 import { Storage } from '../core/storage.js';
@@ -110,14 +110,11 @@ export function initIframeAgent() {
 
   function sendMediaSessionState(action, specificValue) {
     const ms = navigator.mediaSession || mockMediaSessionInstance;
-    const activeScope = getActionScope();
-    const isProg = isProgrammatic({ eventName: action || 'mediaSessionState', instanceId });
     const payload = {
       playbackState: ms?.playbackState,
       metadata: ms?.metadata ? { title: ms.metadata.title, artist: ms.metadata.artist, album: ms.metadata.album, artwork: ms.metadata.artwork || [] } : null,
       supportedActions: Array.from(mockMediaSessionInstance._handlers.keys()),
-      isProgrammatic: isProg,
-      ...(activeScope?.cmdId ? { causedBy: activeScope.cmdId } : {}),
+      causedBy: getActionScope(instanceId)?.source ?? null,
     };
     if (action) payload.event = action;
     if (specificValue !== undefined) payload.value = specificValue;
@@ -125,8 +122,6 @@ export function initIframeAgent() {
   }
 
   function notifyState(action, specificValue) {
-    const activeScope = getActionScope();
-    const isProg = isProgrammatic({ eventName: action || 'state', instanceId });
     const mediaType = resolver.getMediaType();
     switch (mediaType) {
       case 'adapter':
@@ -135,8 +130,7 @@ export function initIframeAgent() {
         emitToParent(action || 'state', {
           ...(action ? { event: action } : {}),
           ...(specificValue !== undefined ? { value: specificValue } : {}),
-          isProgrammatic: isProg,
-          ...(activeScope?.cmdId ? { causedBy: activeScope.cmdId } : {}),
+          causedBy: getActionScope(instanceId)?.source ?? null,
           state: getVideoState(null, resolver.getActiveMedia(), resolver.resolveActiveMedia),
         });
         break;

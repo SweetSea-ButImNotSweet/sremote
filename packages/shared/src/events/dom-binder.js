@@ -1,6 +1,5 @@
 import { ALMOST_END_MIN_DURATION_SEC, ALMOST_END_RESET_THRESHOLD_SEC, ALMOST_END_THRESHOLD_SEC, MEDIA_EVENTS, PROGRESS_THROTTLE_MS, TIMEUPDATE_THROTTLE_MS } from './constants.js';
 import { normalizeIngressEvent } from './normalizer.js';
-import { getActiveActionScope, isProgrammatic } from './origin-detector.js';
 import { buildEventPayload } from './payload.js';
 import { captureMediaSnapshot, setMediaDiagnostics } from './snapshot.js';
 
@@ -36,8 +35,6 @@ export function bindDomMedia(media, onEvent, options = {}) {
   const boundListeners = [];
 
   const dispatchStandardizedEvent = (evtName, eventObj = null) => {
-    const activeScope = getActiveActionScope();
-    const isProg = isProgrammatic({ eventName: evtName, instanceId, media });
     const { canonicalEvent, payload } = normalizeIngressEvent(
       evtName,
       {
@@ -45,8 +42,6 @@ export function bindDomMedia(media, onEvent, options = {}) {
         instanceId,
         mediaType: media.tagName?.toLowerCase() ?? 'video',
         state: captureMediaSnapshot(media),
-        isProgrammatic: isProg,
-        ...(activeScope?.cmdId ? { causedBy: activeScope.cmdId } : {}),
         originalEvent: eventObj,
       },
       { sourceDialect: 'html5' },
@@ -62,8 +57,6 @@ export function bindDomMedia(media, onEvent, options = {}) {
       if (!hasEmittedAlmostEnd) {
         hasEmittedAlmostEnd = true;
         const almostEndEvent = treatAlmostEndAsEnd ? 'ended' : 'almostend';
-        const activeScope = getActiveActionScope();
-        const isProg = isProgrammatic({ eventName: almostEndEvent, instanceId, media });
         onEvent(
           almostEndEvent,
           buildEventPayload(almostEndEvent, {
@@ -71,8 +64,6 @@ export function bindDomMedia(media, onEvent, options = {}) {
             instanceId,
             mediaType: media.tagName?.toLowerCase() ?? 'video',
             state: captureMediaSnapshot(media),
-            isProgrammatic: isProg,
-            ...(activeScope?.cmdId ? { causedBy: activeScope.cmdId } : {}),
           }),
         );
       }

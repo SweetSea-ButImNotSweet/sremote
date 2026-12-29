@@ -1,5 +1,8 @@
+import { getActiveActionScope } from './origin-detector.js';
+
 /**
  * Standardized SRemote event payload builder.
+ * Automatically resolves `causedBy` from the active action scope when not explicitly provided.
  *
  * @param {string} event - Event name
  * @param {Object} [options={}] - Payload options
@@ -12,9 +15,11 @@ export function buildEventPayload(event, options = {}) {
     source = 'adapter',
     mediaType = 'adapter',
     state = null,
-    isProgrammatic = false,
+    causedBy,
     ...extra
   } = typeof options === 'object' && options !== null ? options : { value: options };
 
-  return { source, instanceId, mediaType, event: ev, isProgrammatic, ...(state ? { state } : {}), ...extra };
+  const resolvedCause = causedBy !== undefined ? causedBy || null : (getActiveActionScope(instanceId)?.source ?? null);
+
+  return { source, instanceId, mediaType, event: ev, causedBy: resolvedCause, ...(state ? { state } : {}), ...extra };
 }

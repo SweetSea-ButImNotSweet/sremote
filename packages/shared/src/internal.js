@@ -19,7 +19,6 @@ export {
   events,
   getActiveActionScope,
   getActiveActionScope as getActionScope,
-  isProgrammatic,
   normalizeDialect,
   normalizeIngressEvent,
   normalizeIngressEvent as normalizeEvent,

@@ -41,7 +41,6 @@ function clamp01(val) {
  * @param {string} [options.targetOrigin='*'] - Target origin for outgoing postMessage calls.
  * @param {number} [options.readyTimeout=3500] - Fallback timeout (ms) before `ready` resolves.
  * @param {boolean} [options.stringify=true] - Whether to JSON.stringify outgoing messages.
- * @param {string} [options.providerName='playerjs'] - Label for diagnostic context.
  */
 export function createPlayerJsAdapter(iframe, options = {}) {
   const {

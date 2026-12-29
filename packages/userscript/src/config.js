@@ -1,4 +1,4 @@
-import { events, logger as sharedLogger } from '@sremote/shared/internal';
+import { logger as sharedLogger } from '@sremote/shared/internal';
 
 import { unsafeWindow } from '$';
 import { LOG_LEVEL } from './const.js';
@@ -7,5 +7,3 @@ import { LOG_LEVEL } from './const.js';
 export const logger = sharedLogger.create({ prefix: 'userscript', level: LOG_LEVEL, defaultLevel: sharedLogger.LEVELS.INFO });
 
 export const pageWindow = typeof unsafeWindow !== 'undefined' ? unsafeWindow : window;
-
-export const MEDIA_EVENTS = events.MEDIA_EVENTS;
