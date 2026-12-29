@@ -136,7 +136,7 @@ export function createCanonicalEventBus(options = {}) {
         invokedDirect.add(sub.handler);
         try {
           const dialectEv = toDialectEvent(canonicalId, sub.dialect);
-          const emittedPayload = typeof payload === 'object' && payload !== null ? { ...payload, event: sub.registeredEvent || dialectEv, canonicalEvent: canonicalId } : payload;
+          const emittedPayload = typeof payload === 'object' && payload !== null ? { ...payload, event: sub.registeredEvent || dialectEv } : payload;
           sub.handler(emittedPayload);
         } catch (err) {
           logger?.warn?.(`Error in '${canonicalId}' event handler:`, err);
@@ -154,8 +154,8 @@ export function createCanonicalEventBus(options = {}) {
           const dialectEv = toDialectEvent(canonicalId, sub.dialect);
           const starPayload =
             typeof payload === 'object' && payload !== null
-              ? { ...payload, event: dialectEv, canonicalEvent: canonicalId }
-              : { event: dialectEv, canonicalEvent: canonicalId, value: payload };
+              ? { ...payload, event: dialectEv }
+              : { event: dialectEv, value: payload };
           sub.handler(starPayload);
         } catch (err) {
           logger?.warn?.(`Error in '*' wildcard event handler:`, err);

@@ -83,7 +83,7 @@ async function runTests() {
   defaultInternals.dispatchClientEvent('play', { instanceId: 'yt_1', state: { paused: false } });
   defaultInternals.dispatchClientEvent('playing', { instanceId: 'yt_1', state: { paused: false } });
   assert(dropCount === 2, 'Zero-config "drop" listener fired on both play and playing');
-  assert(lastDropPayload?.event === 'drop' && lastDropPayload?.canonicalEvent === 'playing', 'Payload carries dialect event and canonicalEvent');
+  assert(lastDropPayload?.event === 'drop' && !('canonicalEvent' in lastDropPayload), 'Payload carries translated dialect event without canonicalEvent');
 
   defaultClient.off('drop', dropHandler);
   defaultInternals.dispatchClientEvent('play', { instanceId: 'yt_1', state: { paused: false } });
@@ -97,8 +97,8 @@ async function runTests() {
   vividClient.on('*', payload => starEvents.push(payload));
   vividInternals.dispatchClientEvent('timeupdate', { instanceId: 'v1' });
   vividInternals.dispatchClientEvent('waiting', { instanceId: 'v1' });
-  assert(starEvents[0]?.event === 'beat' && starEvents[0]?.canonicalEvent === 'timeupdate', 'Vivid wildcard translates timeupdate -> beat');
-  assert(starEvents[1]?.event === 'catch-breath' && starEvents[1]?.canonicalEvent === 'waiting', 'Vivid wildcard translates waiting -> catch-breath');
+  assert(starEvents[0]?.event === 'beat' && !('canonicalEvent' in starEvents[0]), 'Vivid wildcard translates timeupdate -> beat');
+  assert(starEvents[1]?.event === 'catch-breath' && !('canonicalEvent' in starEvents[1]), 'Vivid wildcard translates waiting -> catch-breath');
 
   const sremoteClient = createSRemote({ fallbackToDom: false, eventDialect: 'sremote' });
   const sremoteInternals = sremoteClient[Symbol.for('__sremote_internals__')];

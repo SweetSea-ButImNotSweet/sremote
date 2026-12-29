@@ -1,8 +1,8 @@
 # Kiến trúc Protocol Envelope & Giao tiếp BridgeDriver - Userscript
 
-> **Trạng thái:** Đã triển khai chính thức trong SRemote v5.0.0  
-> **Áp dụng cho:** `@sremote/sdk` (`BridgeDriver`), `@sremote/shared` (`protocol/envelope.js`, `protocol/result.js`), `@sremote/userscript` (Parent Transport & Iframe Controller)  
-> **Mục tiêu:** Thay thế hoàn toàn cơ chế `postMessage` chuỗi thô (`sremote:${action}`) bằng **Micro-Kernel Protocol Envelope** bất biến (`PACKET_TYPE`), chuẩn hóa kết quả **`ActionResult<T>`**, loại bỏ quét DOM đệ quy và thống nhất luồng thực thi driver hai chiều.
+> **Trạng thái:** Cập nhật cho SRemote v6.0.0 (Unreleased)  
+> **Áp dụng cho:** `@sremote/sdk` (`BridgeDriver`), `@sremote/shared` (`protocol/envelope.js`, `protocol/result.js`, `events/event-factory.js`), `@sremote/userscript` (Parent Transport & Iframe Controller)  
+> **Mục tiêu:** Dùng **`WirePacket` phẳng (`{ type, data }`)** trên `MessagePort` và `window.postMessage`, truyền **`SRemoteCommand`** thuần vào `actions.run(target, cmd, logger)`, phát **`SRemoteEvent`** canonical kèm `causedBy: string | null`, và chuẩn hóa kết quả **`ActionResult<T>`**.
 
 ---
 
@@ -14,53 +14,51 @@ Trước đây, giao tiếp liên ngữ cảnh giữa **BridgeDriver** (SDK), **
 2. **Quét DOM đệ quy (`querySelectorAll('iframe')`)**: Gây giật khung hình và cảnh báo Cross-Origin khi trang có nhiều iframe.
 3. **Kết quả trả về không đồng nhất**: Trộn lẫn `{ success, result }`, boolean và exception thô giữa các driver.
 
-Từ **v5.0.0**, toàn bộ shim tương thích ngược v4.x (gói tin `sremote:*` phẳng và ép kiểu `{ success, result }`) đã bị loại bỏ hoàn toàn.
+Từ **v6.0.0**, envelope `{ id, type, action, payload, meta }` cũ, field `protocol`/`version` trong Handshake, cờ `isProgrammatic` và ép kiểu `{ success, result }` đều đã bị loại bỏ hoàn toàn.
 
 ---
 
-## 2. Chuẩn giao tiếp: `PACKET_TYPE` & Envelope bất biến
+## 2. Chuẩn giao tiếp: `WirePacket` phẳng (`{ type, data }`)
 
-Mọi gói tin truyền qua `MessagePort` hoặc `window.postMessage` đều sử dụng cấu trúc envelope bất biến định nghĩa tại `packages/shared/src/protocol/envelope.js`:
+Mọi gói tin truyền qua `MessagePort` hoặc `window.postMessage` đều dùng cấu trúc `WirePacket` phẳng định nghĩa tại `packages/shared/src/protocol/envelope.js`:
 
 ```typescript
-export interface SRemoteEnvelope<T = any> {
-  /** Packet ID duy nhất (vd: pkt_<timestamp36>_<counter36>) để đối soát request/response */
-  id: string;
-
-  /** Thành viên của enum PACKET_TYPE */
-  type:
-    | 'COMMAND'
-    | 'ACK'
-    | 'EVENT'
-    | 'CONTROL'
-    | 'HANDSHAKE';
-
-  /** ID action chuẩn hóa (qua ACTION_REGISTRY đối với COMMAND) hoặc tên sự kiện */
-  action: string;
-
-  /** Payload chuẩn hóa (ACK luôn mang ActionResult<T>) */
-  payload: T;
-
-  /** Metadata đóng băng (Object.freeze) */
-  meta: {
-    timestamp: number;
-    source: string;
-    instanceId: string | null;
-    passkey?: string | null;
-    isProgrammatic?: boolean;
-  };
+export interface SRemoteCommand<T = any> {
+  id: string | null;
+  action: string; // canonical action ID
+  value?: T;
+  target: string | null;
+  source: string; // 'sdk' | 'parent' | 'userscript' | 'programmatic'
 }
+
+export interface SRemoteEvent<T = any> {
+  eventId: number;
+  event: string; // luôn là canonical ở tầng nội bộ
+  instanceId: string;
+  source: string;
+  causedBy: string | null; // 'sdk' | 'parent' | 'userscript' | null (external)
+  mediaType: string;
+  state?: SRemoteMediaState | null;
+  value?: T;
+}
+
+export type WirePacket =
+  | { type: 'COMMAND'; data: SRemoteCommand }
+  | { type: 'ACK'; data: ActionResult }
+  | { type: 'EVENT'; data: SRemoteEvent }
+  | { type: 'CONTROL'; data: { action: string; payload?: any; instanceId?: string | null } }
+  | { type: 'HANDSHAKE'; data: { step: string; sessionId: string; instanceId?: string; payload?: any } };
 ```
 
 ### Phân loại các nhóm `PACKET_TYPE`:
 
-| `PACKET_TYPE` | Mục đích | Hàm tạo (`packet.*`) | Quy chuẩn Payload |
+| `PACKET_TYPE` | Mục đích | Hàm tạo (`packet.*`) | Quy chuẩn `data` |
 | :--- | :--- | :--- | :--- |
-| **`HANDSHAKE`** | Bắt tay 3 bước & cấp phát `MessagePort` | `createHandshakePacket(...)` | Thông tin handshake & capabilities |
-| **`COMMAND`** | Lệnh điều khiển playback, CSS và inspection từ Host/SDK sang Iframe | `packet.cmd(action, payload, meta, id?)` | `{ value }` cho media action, hoặc `params` cho built-in iframe action |
-| **`ACK`** | Kết quả thực thi nghiêm ngặt cho `COMMAND` | `packet.ack(cmdId, result, meta)` | `ActionResult<T>` (`{ ok, data, error }`) |
-| **`EVENT`** | Luồng sự kiện media hoặc thay đổi trạng thái FSM | `packet.event(eventName, payload, meta)` | Snapshot / payload sự kiện |
-| **`CONTROL`** | Tín hiệu điều phối tầng kênh 1 chiều (`ping`, `pong`, `disconnect`, `bridge_post`, `bridge_message`) | `packet.control(action, payload, meta)` | Payload điều khiển |
+| **`HANDSHAKE`** | Bắt tay 3 bước & cấp phát `MessagePort` | `createHandshakePacket({ step, sessionId, instanceId?, payload? })` | `{ step, sessionId, instanceId?, payload? }` (không có `protocol`/`version`) |
+| **`COMMAND`** | Lệnh điều khiển playback, CSS và inspection từ Host/SDK sang Iframe | `packet.cmd(actionOrCmd, value?, opts?)` | `SRemoteCommand` |
+| **`ACK`** | Kết quả thực thi nghiêm ngặt cho `COMMAND` | `packet.ack(cmdId, result, extra?)` | `ActionResult<T>` kèm `id` |
+| **`EVENT`** | Luồng sự kiện canonical (media hoặc lifecycle) | `packet.event(ev)` | `SRemoteEvent` tạo từ `toEvent()` |
+| **`CONTROL`** | Tín hiệu điều phối tầng kênh 1 chiều (`ping`, `pong`, `disconnect`, `bridge_post`, `bridge_message`) | `packet.control(action, payload?, instanceId?)` | `{ action, payload?, instanceId? }` |
 
 ---
 

@@ -15,7 +15,7 @@ export class DomDriver {
 
     if (this.instanceManager?.on) {
       this.instanceManager.on('*', payload => {
-        const event = payload?.canonicalEvent || payload?.event;
+        const event = payload?.event;
         if (event) {
           this.emit(event, payload);
         }

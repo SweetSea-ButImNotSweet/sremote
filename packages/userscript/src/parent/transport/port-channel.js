@@ -191,7 +191,6 @@ export function setupPort(ctx, { instanceId, port, initialLocation, initialOrigi
         ? { ...data, instanceId, event: data.event || action }
         : { value: data, instanceId, event: action };
 
-    ctx.onMediaMessage({ action, data: forwardedPayload, instanceId });
     emitGlobalEvent(action, forwardedPayload);
 
     if (data.state) {

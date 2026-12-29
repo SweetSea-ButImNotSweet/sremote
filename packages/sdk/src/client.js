@@ -581,7 +581,8 @@ export class SRemoteClient {
       });
 
     internals.dispatchClientEvent = (event, payload) => {
-      const ev = toEvent(event, payload);
+      const isReadyEvent = payload && typeof payload === 'object' && typeof payload.eventId === 'number' && 'causedBy' in payload && payload.event === event;
+      const ev = isReadyEvent ? payload : toEvent(event, payload);
       internals.eventBus.emit(ev.event, ev);
     };
 
@@ -602,7 +603,7 @@ export class SRemoteClient {
         internals.unbindBridgeDriver = bridgeDriver.on(
           '*',
           payload => {
-            const ev = payload?.canonicalEvent || payload?.event;
+            const ev = payload?.event;
             if (ev) {
               internals.dispatchClientEvent(ev, payload);
             }

@@ -9,7 +9,7 @@ const TRANSPORT_STATE = Object.freeze({ DISCONNECTED: 'DISCONNECTED', CONNECTING
  * Parent Transport Coordinator (Handshake v5).
  * Orchestrates handshake, MessagePort channel, DOM lifecycle, and heartbeat.
  */
-export function createParentTransport({ instanceManager, isHelloInitiated = () => false, onMediaMessage = () => {}, onMediaStateChange = () => {}, onBridgeMessage = () => {} }) {
+export function createParentTransport({ instanceManager, isHelloInitiated = () => false, onMediaStateChange = () => {}, onBridgeMessage = () => {} }) {
   const { instances, removeInstance } = instanceManager;
   const handshakeConfig = { css: null, treatAlmostEndAsEnd: null };
 
@@ -17,7 +17,6 @@ export function createParentTransport({ instanceManager, isHelloInitiated = () =
     TRANSPORT_STATE,
     instanceManager,
     isHelloInitiated,
-    onMediaMessage,
     onMediaStateChange,
     onBridgeMessage,
     handshakeConfig,

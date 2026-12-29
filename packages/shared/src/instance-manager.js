@@ -115,7 +115,8 @@ export function createInstanceManager(options = {}) {
     const rawEv = String(event || '').toLowerCase();
     const stripNs = ns ? String(ns).toLowerCase() : 'sremote:';
     const stripped = rawEv.startsWith(stripNs) ? rawEv.slice(stripNs.length) : rawEv;
-    const normalizedPayload = toEvent(stripped, payload);
+    const isReadyEvent = payload && typeof payload === 'object' && typeof payload.eventId === 'number' && 'causedBy' in payload && payload.event === stripped;
+    const normalizedPayload = isReadyEvent ? payload : toEvent(stripped, payload);
     const ev = normalizedPayload.event;
 
     const now = Date.now();
