@@ -52,7 +52,7 @@ export class BridgeDriver {
     const instanceId = context?.targetId ?? null;
     const passkey = this.getPasskey(context?.passkey);
     const cmdId = context?.cmdId ?? null;
-    const canonical = context?.isCanonical ? String(actionName || '') : actions.resolve(actionName) || String(actionName || '');
+    const canonical = actions.resolve(actionName) || String(actionName || '');
 
     try {
       const api = this.getApi(true);

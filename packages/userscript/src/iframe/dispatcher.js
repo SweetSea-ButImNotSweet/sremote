@@ -64,7 +64,6 @@ export function createIframeDispatcher(options) {
       }
     }
 
-    resolver.resolveActiveMedia();
     const state = getVideoState(resolver);
     reply(port, id, { ...res, state });
   }

@@ -59,7 +59,7 @@ export class MediaSessionDriver {
    * @returns {Promise<import('@sremote/shared/public').SRemoteActionResult>}
    */
   async execute(actionName, payload, context = {}) {
-    const canonical = context?.isCanonical ? String(actionName || '') : actions.resolve(actionName) || String(actionName || '');
+    const canonical = actions.resolve(actionName) || String(actionName || '');
     if (!this.isAvailable()) {
       return fail(ERROR_CODE.NO_MEDIA_FOUND, 'MediaSession API is unavailable', { action: canonical });
     }

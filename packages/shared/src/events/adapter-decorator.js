@@ -107,13 +107,6 @@ export function wrapAdapter(rawAdapter, options = {}) {
     }
   };
 
-  if (adapter.interventions.polyfill && typeof adapter.toggle !== 'function' && typeof adapter.play === 'function' && typeof adapter.pause === 'function') {
-    adapter.toggle = async function () {
-      const isPaused = typeof adapter.paused === 'function' ? adapter.paused() : Boolean(adapter.paused ?? true);
-      return isPaused ? adapter.play() : adapter.pause();
-    };
-  }
-
   adapter.capabilities ??= evaluateCapabilities(adapter);
 
   // Setup Selective DOM Fallback if a native HTMLMediaElement is attached to the adapter

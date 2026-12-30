@@ -55,13 +55,8 @@ export function createParentTransport({ instanceManager, isHelloInitiated = () =
     if (typeof cfg.treatAlmostEndAsEnd === 'boolean' || cfg.treatAlmostEndAsEnd === null) handshakeConfig.treatAlmostEndAsEnd = cfg.treatAlmostEndAsEnd;
   }
 
-  function getHandshakeConfig() {
-    return { ...handshakeConfig };
-  }
-
   return {
     updateHandshakeConfig,
-    getHandshakeConfig,
     discover: handshake.discover,
     flushPendingSyns: handshake.flushPendingSyns,
     terminateInstance,

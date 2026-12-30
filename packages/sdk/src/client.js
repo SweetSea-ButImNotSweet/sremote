@@ -22,7 +22,7 @@ import { showInstallModal } from './ui/install-modal.js';
 const SREMOTE_INTERNALS = Symbol.for('__sremote_internals__');
 
 function isCrossOriginIframe(el) {
-  if (!el || el.tagName !== 'IFRAME') return false;
+  if (el?.tagName !== 'IFRAME') return false;
   const rawSrc = typeof el.getAttribute === 'function' ? el.getAttribute('src') : el.src;
   if (rawSrc && typeof window !== 'undefined') {
     try {
@@ -58,7 +58,7 @@ export class SRemoteClient {
 
     const driverOptions = { ...this.options, logger: clientLogger };
     const bridgeDriver = new BridgeDriver(driverOptions);
-    const domDriver = new DomDriver(driverOptions);
+    const domDriver = new DomDriver({ ...driverOptions, autoTrack: Boolean(this.options.fallbackToDom) && !bridgeDriver.isAvailable() });
     const adapterDriver = new AdapterDriver({ ...driverOptions, instanceManager: domDriver.instanceManager, emitter: domDriver });
     const mediaSessionDriver = new MediaSessionDriver(driverOptions);
     const fsm = options.fsm || new ConnectionStateMachine();
@@ -151,12 +151,7 @@ export class SRemoteClient {
         }
         return domDriver.getByTag(tagName);
       },
-      query: () => {
-        if (bridgeDriver.isAvailable()) {
-          return bridgeDriver.request('instances', 'query', null, { passkey: this.options.passkey }, []);
-        }
-        return [];
-      },
+      query: () => this.instances.list(),
       note: dict => {
         if (bridgeDriver.isAvailable()) {
           bridgeDriver.request('instances', 'note', dict, { passkey: this.options.passkey });
@@ -350,14 +345,7 @@ export class SRemoteClient {
       return fail(ERROR_CODE.NO_MEDIA_FOUND, `No active driver available to execute ${actionKey}()`, { action: actionKey });
     }
 
-    const execCtx = {
-      targetId: targetOrId,
-      passkey: context?.passkey || this.options.passkey,
-      source: 'sdk-client',
-      timestamp: Date.now(),
-      ...context,
-      isCanonical: Boolean(canonical),
-    };
+    const execCtx = { targetId: targetOrId, passkey: context?.passkey || this.options.passkey, source: 'sdk-client', timestamp: Date.now(), ...context };
 
     const targetLabel = targetOrId ? ` (target: ${typeof targetOrId === 'string' ? targetOrId : 'custom'})` : '';
     logger.scope('action').log(`(SDK) Dispatching -> ${actionKey}${targetLabel}`, { payload, context });

@@ -1,4 +1,4 @@
-import { createHandshakePacket, ERROR_CODE, HANDSHAKE_STEPS, isHandshakePacket, packet } from '@sremote/shared/public';
+import { createHandshakePacket, ERROR_CODE, HANDSHAKE_STEPS, isHandshakePacket } from '@sremote/shared/public';
 import { generateInstanceId } from '@sremote/shared/internal';
 import { logger } from '../../config.js';
 import { createPermissionDialog } from '../../ui/permission-dialog.js';
@@ -147,7 +147,6 @@ export function createHandshakeHandler(ctx) {
 
       try {
         event.source.postMessage(synAckPacket, iframeOrigin && iframeOrigin !== 'null' ? iframeOrigin : '*', [channel.port2]);
-        channel.port1.postMessage(packet.control('ping', { handshakeVerify: true }, instanceId));
       } catch (err) {
         synLog.warn('Failed to transfer MessagePort in SYN_ACK:', err);
       }

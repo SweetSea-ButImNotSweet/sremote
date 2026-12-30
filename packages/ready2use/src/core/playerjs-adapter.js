@@ -198,7 +198,7 @@ export function createPlayerJsAdapter(iframe, options = {}) {
     if (typeof event.origin === 'string' && !originCheck(event.origin)) return;
 
     const data = parsePlayerJsMessage(event.data);
-    if (!data || data.context !== PLAYERJS_CONTEXT) return;
+    if (data?.context !== PLAYERJS_CONTEXT) return;
 
     const ev = data.event;
     const value = data.value;

@@ -7,9 +7,7 @@ export class DomDriver {
     this.options = { passkey: null, ...options };
     this.logger = options.logger || null;
 
-    this.instanceManager =
-      options.instanceManager ||
-      instance.createManager({ ns: 'sremote:', logger: this.logger, getIframeCount: () => (typeof document !== 'undefined' ? document.querySelectorAll('iframe').length : 0) });
+    this.instanceManager = options.instanceManager || instance.createManager({ ns: 'sremote:', logger: this.logger });
 
     this._eventBus = options.eventBus || createEventBus({ logger: this.logger });
 
@@ -25,8 +23,8 @@ export class DomDriver {
     this.trackedMediaElements = new WeakSet();
     this.treatAlmostEndAsEnd = Boolean(options.treatAlmostEndAsEnd);
 
-    // Auto-discover existing media in document
-    if (typeof document !== 'undefined') {
+    // Auto-discover existing media in document when enabled
+    if (options.autoTrack !== false && typeof document !== 'undefined') {
       this.initDomAutoTracking();
     }
   }

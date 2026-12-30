@@ -19,7 +19,6 @@ export function generateInstanceId(prefix = 'sv') {
  * @param {Object} [options={}]
  * @param {string} [options.ns='sremote:'] - Namespace prefix for event stripping
  * @param {Object} [options.logger] - Custom logger methods: { log, debug, warn, error }
- * @param {Function} [options.getIframeCount] - Function returning current live iframe count
  * @returns {Object} InstanceManager
  */
 export function createInstanceManager(options = {}) {
@@ -42,8 +41,6 @@ export function createInstanceManager(options = {}) {
   let currentActiveInstanceId = null;
   let isSessionLocked = false;
   let sessionPasskey = null;
-  let isSessionDenied = false;
-  const sessionDeniedOrigins = new Set();
   let lastAcceptedData = null;
   let lastStateData = null;
 
@@ -98,15 +95,6 @@ export function createInstanceManager(options = {}) {
     }
     currentActiveInstanceId = latestId || Array.from(instances.keys())[instances.size - 1] || null;
     return currentActiveInstanceId;
-  }
-
-  function broadcastToPorts(payload, excludeInstanceId = null) {
-    for (const [id, item] of instances.entries()) {
-      if (id === excludeInstanceId) continue;
-      try {
-        item.port?.postMessage(payload);
-      } catch {}
-    }
   }
 
   let lastTimeupdateLogTime = 0;
@@ -176,9 +164,6 @@ export function createInstanceManager(options = {}) {
     instances,
     assignedIframeIdMap,
     iframeToAssignedIdMap,
-    get globalEventListeners() {
-      return eventBus.buckets;
-    },
     eventBus,
     get currentActiveInstanceId() {
       return currentActiveInstanceId;
@@ -199,32 +184,8 @@ export function createInstanceManager(options = {}) {
       isSessionLocked = Boolean(locked);
       sessionPasskey = passkey ? String(passkey).trim() : null;
     },
-    get isSessionDenied() {
-      return isSessionDenied;
-    },
-    setSessionDenied: denied => {
-      isSessionDenied = denied;
-    },
-    get sessionDeniedOrigins() {
-      return sessionDeniedOrigins;
-    },
-    isOriginDenied: origin => isSessionDenied || (Boolean(origin) && sessionDeniedOrigins.has(origin)),
-    denyOrigin: origin => {
-      if (origin) sessionDeniedOrigins.add(origin);
-    },
-    clearDeniedOrigins: () => {
-      sessionDeniedOrigins.clear();
-      isSessionDenied = false;
-    },
-    get lastAcceptedData() {
-      return lastAcceptedData;
-    },
-    get lastStateData() {
-      return lastStateData;
-    },
     tagManager,
     getLatestActiveInstanceId,
-    broadcastToPorts,
     emitGlobalEvent,
     on,
     off,

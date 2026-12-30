@@ -61,13 +61,9 @@ function canMediaSessionHandle(canonical) {
   return handlers.has(msKey) || (canonical === 'seek' && handlers.has('seekbackward')) || (canonical === 'toggle' && (handlers.has('play') || handlers.has('pause')));
 }
 
-async function resolveActiveMediaWithRetry(resolver) {
+function resolveActiveMedia(resolver) {
   if (!resolver) return { media: null, mediaType: null };
   resolver.resolveActiveMedia?.();
-  if (!resolver.getActiveMedia?.()) {
-    await new Promise(resolve => setTimeout(resolve, 120));
-    resolver.resolveActiveMedia?.();
-  }
   return { media: resolver.getActiveMedia?.() || null, mediaType: resolver.getMediaType?.() || null };
 }
 
@@ -90,7 +86,7 @@ export function createMediaController(options = {}) {
       return ok(true, { action: 'bindMetadata', id: command?.id ?? null });
     }
 
-    const { media, mediaType } = await resolveActiveMediaWithRetry(resolver);
+    const { media, mediaType } = resolveActiveMedia(resolver);
 
     if (mediaType === 'adapter' && media) {
       logger

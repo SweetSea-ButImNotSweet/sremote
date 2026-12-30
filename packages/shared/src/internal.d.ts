@@ -55,31 +55,20 @@ export declare function setGlobalLogLevel(level: number): void;
 export interface InstanceManagerOptions {
   ns?: string;
   logger?: { log?: (...args: any[]) => void; debug?: (...args: any[]) => void; warn?: (...args: any[]) => void; error?: (...args: any[]) => void };
-  getIframeCount?: () => number;
 }
 
 export interface InstanceManager {
   instances: Map<string, any>;
   assignedIframeIdMap: Map<string, any>;
   iframeToAssignedIdMap: WeakMap<any, string>;
-  globalEventListeners: Map<string, Set<Function>>;
   eventBus: ReturnType<typeof createCanonicalEventBus>;
   currentActiveInstanceId: string | null;
   setCurrentActiveInstanceId: (id: string | null) => void;
   isSessionLocked: boolean;
   verifySessionPasskey: (candidateKey?: string | null) => boolean;
   setSessionLocked: (locked: boolean, passkey?: string | null) => void;
-  isSessionDenied: boolean;
-  setSessionDenied: (denied: boolean) => void;
-  readonly sessionDeniedOrigins: Set<string>;
-  isOriginDenied: (origin?: string | null) => boolean;
-  denyOrigin: (origin: string) => void;
-  clearDeniedOrigins: () => void;
-  readonly lastAcceptedData: any;
-  readonly lastStateData: any;
   getLatestActiveInstanceId: () => string | null;
   tagManager: TagManager;
-  broadcastToPorts: (payload: any, excludeInstanceId?: string | null) => void;
   emitGlobalEvent: (event: string, payload?: any) => void;
   on: (event: string, handler: (payload: any) => void, keyOrOptions?: string | { key?: string | null; dialect?: SRemoteEventDialect; signal?: AbortSignal } | null) => () => void;
   off: (event: string, handler?: (payload: any) => void) => void;
