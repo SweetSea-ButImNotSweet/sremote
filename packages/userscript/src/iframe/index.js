@@ -130,10 +130,7 @@ export function initIframeAgent() {
       case 'adapter':
       case 'video':
       case 'audio':
-        emitToParent(action || 'state', {
-          ...(specificValue !== undefined ? { value: specificValue } : {}),
-          state: getVideoState(resolver),
-        });
+        emitToParent(action || 'state', { ...(specificValue !== undefined ? { value: specificValue } : {}), state: getVideoState(resolver) });
         break;
       default:
         sendMediaSessionState(action, specificValue);

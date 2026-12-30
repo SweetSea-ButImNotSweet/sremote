@@ -27,17 +27,9 @@ export function createMediaEventEmitter(options) {
         activeResolver?.setActiveMedia(video);
         activeResolver?.setMediaType(video.tagName ? video.tagName.toLowerCase() : 'video');
         const state = getVideoState(activeResolver, video) || payload?.state;
-        emitToParent(evtName, {
-          causedBy: payload?.causedBy ?? null,
-          state,
-        });
+        emitToParent(evtName, { causedBy: payload?.causedBy ?? null, state });
       },
-      {
-        instanceId: instanceIdGetter?.() || 'iframe-media',
-        source: 'iframe',
-        treatAlmostEndAsEnd: Boolean(treatAlmostEndAsEndGetter?.()),
-        useRVFC: true,
-      },
+      { instanceId: instanceIdGetter?.() || 'iframe-media', source: 'iframe', treatAlmostEndAsEnd: Boolean(treatAlmostEndAsEndGetter?.()), useRVFC: true },
     );
 
     unbindFns.add(unbind);

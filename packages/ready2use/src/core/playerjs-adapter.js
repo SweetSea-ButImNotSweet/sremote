@@ -43,12 +43,7 @@ function clamp01(val) {
  * @param {boolean} [options.stringify=true] - Whether to JSON.stringify outgoing messages.
  */
 export function createPlayerJsAdapter(iframe, options = {}) {
-  const {
-    originCheck = () => true,
-    targetOrigin = '*',
-    readyTimeout = 3500,
-    stringify = true,
-  } = options;
+  const { originCheck = () => true, targetOrigin = '*', readyTimeout = 3500, stringify = true } = options;
 
   let isPlaying = false;
   let currentTime = 0;
@@ -62,25 +57,14 @@ export function createPlayerJsAdapter(iframe, options = {}) {
   const pendingQueue = [];
   let listenerSeq = 0;
 
-  const getState = () => ({
-    paused: !isPlaying,
-    currentTime,
-    duration,
-    volume: muted ? 0 : volume,
-    muted,
-    playbackRate: 1,
-  });
+  const getState = () => ({ paused: !isPlaying, currentTime, duration, volume: muted ? 0 : volume, muted, playbackRate: 1 });
 
   const postRaw = (method, value, listener) => {
     if (destroyed) return;
     const win = iframe?.contentWindow;
     if (!win || typeof win.postMessage !== 'function') return;
 
-    const payload = {
-      context: PLAYERJS_CONTEXT,
-      version: PLAYERJS_VERSION,
-      method,
-    };
+    const payload = { context: PLAYERJS_CONTEXT, version: PLAYERJS_VERSION, method };
     if (value !== undefined) payload.value = value;
     if (listener !== undefined) payload.listener = listener;
 

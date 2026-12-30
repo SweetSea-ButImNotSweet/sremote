@@ -1,13 +1,6 @@
 import { createSRemote } from '../../sdk/dist/index.mjs';
 import { createLifecycleHandlers } from '../../userscript/src/parent/handlers/lifecycle.js';
-import {
-  CANONICAL_EVENTS,
-  EVENT_DIALECT_TABLE,
-  normalizeDialect,
-  resolveCanonicalEvents,
-  toCanonical,
-  toDialectEvent,
-} from '../src/events/dialect.js';
+import { CANONICAL_EVENTS, EVENT_DIALECT_TABLE, normalizeDialect, resolveCanonicalEvents, toCanonical, toDialectEvent } from '../src/events/dialect.js';
 import { normalizeMediaSnapshot } from '../src/events/snapshot.js';
 import { actions, captureMediaSnapshot, createCanonicalEventBus, instance, toEvent } from '../src/index.js';
 

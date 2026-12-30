@@ -39,7 +39,11 @@ export const mux = {
     iframe.allowFullscreen = true;
     iframe.src = buildMuxEmbedUrl(options);
 
-    const { adapter, ready, destroy: destroyAdapter } = createPlayerJsAdapter(iframe, {
+    const {
+      adapter,
+      ready,
+      destroy: destroyAdapter,
+    } = createPlayerJsAdapter(iframe, {
       providerName: 'mux',
       originCheck: origin => !origin || /^https:\/\/player\.mux\.com$/i.test(origin),
       readyTimeout: options.timeout || 3500,

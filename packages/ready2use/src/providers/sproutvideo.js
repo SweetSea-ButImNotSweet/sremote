@@ -40,10 +40,7 @@ export const sproutvideo = {
     let player = null;
     if (SV?.Player) {
       const videoId = options.videoId || options.id;
-      player = new SV.Player({
-        videoId,
-        iframe,
-      });
+      player = new SV.Player({ videoId, iframe });
       await new Promise(resolve => {
         const timer = setTimeout(resolve, options.timeout || 3500);
         player.bind?.('ready', () => {

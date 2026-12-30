@@ -17,27 +17,12 @@ function nextId() {
  */
 export function toEvent(rawEvent, opts = {}) {
   const input = typeof opts === 'object' && opts !== null ? opts : { value: opts };
-  const {
-    instanceId = 'unknown',
-    source = 'adapter',
-    mediaType = 'adapter',
-    eventId,
-    causedBy,
-    state = null,
-    ...extra
-  } = input;
+  const { instanceId = 'unknown', source = 'adapter', mediaType = 'adapter', eventId, causedBy, state = null, ...extra } = input;
 
-  const event = String(rawEvent || '').trim().toLowerCase();
+  const event = String(rawEvent || '')
+    .trim()
+    .toLowerCase();
   const resolvedCause = causedBy !== undefined ? causedBy || null : getCause(instanceId);
 
-  return {
-    eventId: eventId !== undefined ? eventId : nextId(),
-    event,
-    instanceId,
-    source,
-    causedBy: resolvedCause,
-    mediaType,
-    ...(state ? { state } : {}),
-    ...extra,
-  };
+  return { eventId: eventId !== undefined ? eventId : nextId(), event, instanceId, source, causedBy: resolvedCause, mediaType, ...(state ? { state } : {}), ...extra };
 }

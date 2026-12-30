@@ -30,10 +30,14 @@ function loadScript(src, timeoutMs = 10000) {
         return;
       }
       existing.addEventListener('load', finish(resolve), { once: true });
-      existing.addEventListener('error', finish(e => {
-        loadedScripts.delete(src);
-        reject(e);
-      }), { once: true });
+      existing.addEventListener(
+        'error',
+        finish(e => {
+          loadedScripts.delete(src);
+          reject(e);
+        }),
+        { once: true },
+      );
       return;
     }
 

@@ -8,7 +8,10 @@ function getDomainOrOrigin(urlOrOrigin) {
   try {
     return new URL(urlOrOrigin, typeof location !== 'undefined' ? location.href : 'http://localhost').hostname.toLowerCase();
   } catch {
-    return String(urlOrOrigin).replace(/^https?:\/\//i, '').split('/')[0].toLowerCase();
+    return String(urlOrOrigin)
+      .replace(/^https?:\/\//i, '')
+      .split('/')[0]
+      .toLowerCase();
   }
 }
 
@@ -20,19 +23,8 @@ function parsePortPacket(rawData) {
   const envelopeType = message.type;
   const body = message.data;
   const action =
-    envelopeType === PUB_PACKET_TYPE.EVENT
-      ? body.event
-      : envelopeType === PUB_PACKET_TYPE.HANDSHAKE
-        ? body.step
-        : envelopeType === PUB_PACKET_TYPE.ACK
-          ? 'ack'
-          : body.action || '';
-  const data =
-    envelopeType === PUB_PACKET_TYPE.EVENT || envelopeType === PUB_PACKET_TYPE.ACK
-      ? body
-      : body.payload && typeof body.payload === 'object'
-        ? body.payload
-        : {};
+    envelopeType === PUB_PACKET_TYPE.EVENT ? body.event : envelopeType === PUB_PACKET_TYPE.HANDSHAKE ? body.step : envelopeType === PUB_PACKET_TYPE.ACK ? 'ack' : body.action || '';
+  const data = envelopeType === PUB_PACKET_TYPE.EVENT || envelopeType === PUB_PACKET_TYPE.ACK ? body : body.payload && typeof body.payload === 'object' ? body.payload : {};
 
   return { message, envelopeType, body, action, lowerAction: String(action || '').toLowerCase(), data };
 }
@@ -120,8 +112,7 @@ function handleMediaEvent({ ctx, instanceId, item, action, lowerAction, data }) 
     item.fsm.transitionMedia(MediaState.ENDED);
   }
 
-  const forwardedPayload =
-    typeof data === 'object' && data !== null ? { ...data, instanceId, event: data.event || action } : { value: data, instanceId, event: action };
+  const forwardedPayload = typeof data === 'object' && data !== null ? { ...data, instanceId, event: data.event || action } : { value: data, instanceId, event: action };
   emitGlobalEvent(action, forwardedPayload);
 
   if (data.state) {

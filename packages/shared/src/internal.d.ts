@@ -81,11 +81,7 @@ export interface InstanceManager {
   tagManager: TagManager;
   broadcastToPorts: (payload: any, excludeInstanceId?: string | null) => void;
   emitGlobalEvent: (event: string, payload?: any) => void;
-  on: (
-    event: string,
-    handler: (payload: any) => void,
-    keyOrOptions?: string | { key?: string | null; dialect?: SRemoteEventDialect; signal?: AbortSignal } | null,
-  ) => () => void;
+  on: (event: string, handler: (payload: any) => void, keyOrOptions?: string | { key?: string | null; dialect?: SRemoteEventDialect; signal?: AbortSignal } | null) => () => void;
   off: (event: string, handler?: (payload: any) => void) => void;
   removeInstance: (instanceId: string, reason?: string) => void;
 }

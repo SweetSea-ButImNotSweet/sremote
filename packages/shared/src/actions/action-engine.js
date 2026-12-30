@@ -159,11 +159,7 @@ async function runAction(target, command, logger = null) {
             setMediaDiagnostics(target, { autoplayBlocked: true, isBuffering: false });
             if (typeof target.emit === 'function') {
               try {
-                target.emit('autoplay:blocked', {
-                  causedBy: source,
-                  error: ERROR_CODE.NOT_ALLOWED_ERROR,
-                  message: err?.message || 'Autoplay blocked by browser policy',
-                });
+                target.emit('autoplay:blocked', { causedBy: source, error: ERROR_CODE.NOT_ALLOWED_ERROR, message: err?.message || 'Autoplay blocked by browser policy' });
               } catch {}
             }
             return fail(ERROR_CODE.NOT_ALLOWED_ERROR, err?.message || 'Autoplay blocked by browser policy', { ...meta, autoplayBlocked: true });

@@ -3,20 +3,7 @@ import tsPlugin from '@typescript-eslint/eslint-plugin';
 
 export default [
   // Global ignore patterns
-  {
-    ignores: [
-      'dist/**',
-      '**/dist/**',
-      'tarballs/**',
-      'node_modules/**',
-      'scripts/**',
-      'docs/**',
-      '*.config.js',
-      '*.config.mjs',
-      '**/*.json',
-      '**/*.md',
-    ],
-  },
+  { ignores: ['dist/**', '**/dist/**', 'tarballs/**', 'node_modules/**', 'scripts/**', 'docs/**', '*.config.js', '*.config.mjs', '**/*.json', '**/*.md'] },
   // JS Config (ESLint 9+ Flat Config)
   {
     files: ['packages/**/*.js'],

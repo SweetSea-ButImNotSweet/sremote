@@ -175,12 +175,7 @@ export interface ProviderDescriptor<TOptions extends BaseProviderOptions = BaseP
   readonly name: string;
   setup(
     options: TOptions,
-    context: {
-      instanceId: string;
-      container: HTMLElement | null;
-      options: TOptions;
-      emit: (event: string, payload?: any) => void;
-    },
+    context: { instanceId: string; container: HTMLElement | null; options: TOptions; emit: (event: string, payload?: any) => void },
   ): Promise<ProviderSetupResult<TPlayer>>;
 }
 

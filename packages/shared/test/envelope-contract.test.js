@@ -39,10 +39,7 @@ test('flat WirePacket builders round-trip cleanly', () => {
 
 test('Handshake emits flat WirePacket without protocol/version', () => {
   const hs = createHandshakePacket({ step: 'SYN', sessionId: 's1', instanceId: 'v1', payload: { hasMedia: true } });
-  assert.deepEqual(hs, {
-    type: 'HANDSHAKE',
-    data: { step: 'SYN', sessionId: 's1', instanceId: 'v1', payload: { hasMedia: true } },
-  });
+  assert.deepEqual(hs, { type: 'HANDSHAKE', data: { step: 'SYN', sessionId: 's1', instanceId: 'v1', payload: { hasMedia: true } } });
   assert.equal('protocol' in hs.data, false);
   assert.equal('version' in hs.data, false);
   assert.equal(isHandshakePacket(hs), true);

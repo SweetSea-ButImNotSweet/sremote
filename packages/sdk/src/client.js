@@ -105,12 +105,7 @@ export class SRemoteClient {
       },
     };
 
-    Object.defineProperty(this, SREMOTE_INTERNALS, {
-      value: internals,
-      enumerable: false,
-      configurable: false,
-      writable: false,
-    });
+    Object.defineProperty(this, SREMOTE_INTERNALS, { value: internals, enumerable: false, configurable: false, writable: false });
 
     this.#syncLogLevel();
     this.#initEventHub();
@@ -189,8 +184,7 @@ export class SRemoteClient {
     };
 
     this.rpc = {
-      postMessage: (msg, origin, from) =>
-        bridgeDriver.request('window', 'postMessage', { message: msg, targetOrigin: origin, from }, { passkey: this.options.passkey }, false),
+      postMessage: (msg, origin, from) => bridgeDriver.request('window', 'postMessage', { message: msg, targetOrigin: origin, from }, { passkey: this.options.passkey }, false),
       onMessage: handler => this.on('iframe:message', handler),
     };
   }
@@ -224,10 +218,7 @@ export class SRemoteClient {
     internals.readyPromise = (async () => {
       const { adapterDriver, bridgeDriver, connectionManager } = internals;
 
-      await connectionManager.connect({
-        checkUserscriptAvailable: () => bridgeDriver.isAvailable(),
-        checkAdapterAvailable: () => adapterDriver?.isAvailable(),
-      });
+      await connectionManager.connect({ checkUserscriptAvailable: () => bridgeDriver.isAvailable(), checkAdapterAvailable: () => adapterDriver?.isAvailable() });
 
       if (bridgeDriver.isAvailable()) {
         this.#syncLogLevel();

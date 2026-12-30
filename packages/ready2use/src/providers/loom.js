@@ -46,7 +46,11 @@ export const loom = {
     iframe.allowFullscreen = true;
     iframe.src = buildLoomEmbedUrl(options);
 
-    const { adapter, ready, destroy: destroyAdapter } = createPlayerJsAdapter(iframe, {
+    const {
+      adapter,
+      ready,
+      destroy: destroyAdapter,
+    } = createPlayerJsAdapter(iframe, {
       providerName: 'loom',
       originCheck: origin => !origin || /^https:\/\/(?:www\.)?loom\.com$/i.test(origin),
       readyTimeout: options.timeout || 3500,

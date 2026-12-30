@@ -162,9 +162,7 @@ async function instantiate(descriptor, options = {}, container = null) {
   const name = descriptor?.name || 'custom-provider';
   const opts = typeof options === 'string' ? { videoId: options } : { ...options };
   const instanceId =
-    opts.instanceId && typeof opts.instanceId === 'string'
-      ? opts.instanceId.trim()
-      : `${name}-player-${++providerCounter}-${Math.random().toString(36).slice(2, 7)}`;
+    opts.instanceId && typeof opts.instanceId === 'string' ? opts.instanceId.trim() : `${name}-player-${++providerCounter}-${Math.random().toString(36).slice(2, 7)}`;
 
   const shouldRegister = opts.register !== false && opts.autoRegister !== false;
   const sremoteClient = shouldRegister ? resolveSRemote(opts) : null;
@@ -182,12 +180,7 @@ async function instantiate(descriptor, options = {}, container = null) {
   try {
     let boundEmit = (ev, p) => earlyEvents.push([ev, p]);
     const initOptions = container ? { ...opts, container } : opts;
-    setupRes = await descriptor.setup(initOptions, {
-      instanceId,
-      container,
-      options: opts,
-      emit: (ev, p) => boundEmit(ev, p),
-    });
+    setupRes = await descriptor.setup(initOptions, { instanceId, container, options: opts, emit: (ev, p) => boundEmit(ev, p) });
     if (setupRes?.adapter) {
       boundEmit = attachEventBus(setupRes.adapter).emit;
       for (const [ev, p] of earlyEvents) {
@@ -225,9 +218,7 @@ async function instantiate(descriptor, options = {}, container = null) {
   }
 
   const isLenient = typeof opts?.lenient === 'boolean' ? opts.lenient : Boolean(sremoteClient?.options?.lenient);
-  const remoteClient =
-    opts._localClient ||
-    (typeof sremoteClient?.select === 'function' ? sremoteClient : createSRemote({ fallbackToDom: false, lenient: isLenient }));
+  const remoteClient = opts._localClient || (typeof sremoteClient?.select === 'function' ? sremoteClient : createSRemote({ fallbackToDom: false, lenient: isLenient }));
   if (remoteClient !== sremoteClient && adapter) {
     remoteClient.adapters.register(adapter, instanceId);
   }

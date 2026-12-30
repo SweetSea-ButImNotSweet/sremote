@@ -23,10 +23,7 @@ export const kick = {
   name: 'kick',
   async setup(options, { instanceId }) {
     const channel = options.channel || options.user || options.username || options.url;
-    const iframe = await createSimpleIframe('kick', options, instanceId, {
-      src: buildKickEmbedUrl(channel),
-      allow: 'autoplay; fullscreen; encrypted-media',
-    });
+    const iframe = await createSimpleIframe('kick', options, instanceId, { src: buildKickEmbedUrl(channel), allow: 'autoplay; fullscreen; encrypted-media' });
     return {
       element: iframe,
       adapter: null,

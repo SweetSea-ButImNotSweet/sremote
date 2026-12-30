@@ -42,7 +42,11 @@ export const gumlet = {
     iframe.referrerPolicy = 'origin';
     iframe.src = buildGumletEmbedUrl(options);
 
-    const { adapter, ready, destroy: destroyAdapter } = createPlayerJsAdapter(iframe, {
+    const {
+      adapter,
+      ready,
+      destroy: destroyAdapter,
+    } = createPlayerJsAdapter(iframe, {
       providerName: 'gumlet',
       originCheck: origin => !origin || /^https:\/\/(?:play\.)?gumlet\.io$/i.test(origin),
       readyTimeout: options.timeout || 3500,

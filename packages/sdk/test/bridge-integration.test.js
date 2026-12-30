@@ -230,7 +230,10 @@ async function runTests() {
   assert(metaBound?.meta?.title === 'Track 1' && metaBound?.id === 'inst_1' && metaBound?.key === 'fluent_key', 'FluentInstance.bindMetadata() chains and forwards target + key');
 
   const rpcRes = await inst.rpc('customPing', { n: 1 });
-  assert(rpcRes?.data?.custom === 42 && rpcCalled?.action === 'customPing' && rpcCalled?.id === 'inst_1' && rpcCalled?.key === 'fluent_key', 'FluentInstance.rpc() resolves RPC result with target + key');
+  assert(
+    rpcRes?.data?.custom === 42 && rpcCalled?.action === 'customPing' && rpcCalled?.id === 'inst_1' && rpcCalled?.key === 'fluent_key',
+    'FluentInstance.rpc() resolves RPC result with target + key',
+  );
 
   // ----------------------------------------------------
   // Summary

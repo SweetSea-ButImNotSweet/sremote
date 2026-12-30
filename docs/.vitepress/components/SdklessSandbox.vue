@@ -4,7 +4,11 @@ import { useData, withBase } from 'vitepress';
 import { formatTime } from '../playground/recipesData.js';
 
 const { lang } = useData();
-const isVi = computed(() => String(lang.value || '').toLowerCase().startsWith('vi'));
+const isVi = computed(() =>
+  String(lang.value || '')
+    .toLowerCase()
+    .startsWith('vi'),
+);
 
 const t = computed(() =>
   isVi.value

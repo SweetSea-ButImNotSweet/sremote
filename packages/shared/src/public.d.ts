@@ -262,13 +262,7 @@ export declare const actions: {
   wrapAdapter(rawAdapter: any, options?: { instanceId?: string; onEmit?: (event: string, payload: any) => void; source?: string }): any;
 };
 
-export declare const PACKET_TYPE: {
-  readonly COMMAND: 'COMMAND';
-  readonly ACK: 'ACK';
-  readonly EVENT: 'EVENT';
-  readonly CONTROL: 'CONTROL';
-  readonly HANDSHAKE: 'HANDSHAKE';
-};
+export declare const PACKET_TYPE: { readonly COMMAND: 'COMMAND'; readonly ACK: 'ACK'; readonly EVENT: 'EVENT'; readonly CONTROL: 'CONTROL'; readonly HANDSHAKE: 'HANDSHAKE' };
 
 export type SRemotePacketType = (typeof PACKET_TYPE)[keyof typeof PACKET_TYPE];
 
@@ -279,27 +273,14 @@ export interface SRemoteEnvelopeMeta {
   [key: string]: any;
 }
 
-export type HandshakeData = {
-  step: 'SYN' | 'SYN_ACK' | 'ACK' | 'DISCOVER' | 'RESET';
-  sessionId: string;
-  instanceId?: string;
-  payload?: Record<string, any> | null;
-};
+export type HandshakeData = { step: 'SYN' | 'SYN_ACK' | 'ACK' | 'DISCOVER' | 'RESET'; sessionId: string; instanceId?: string; payload?: Record<string, any> | null };
 
-export declare const HANDSHAKE_STEPS: {
-  readonly SYN: 'SYN';
-  readonly SYN_ACK: 'SYN_ACK';
-  readonly ACK: 'ACK';
-  readonly DISCOVER: 'DISCOVER';
-  readonly RESET: 'RESET';
-};
+export declare const HANDSHAKE_STEPS: { readonly SYN: 'SYN'; readonly SYN_ACK: 'SYN_ACK'; readonly ACK: 'ACK'; readonly DISCOVER: 'DISCOVER'; readonly RESET: 'RESET' };
 
-export declare function createHandshakePacket(options: {
-  step: HandshakeData['step'];
-  sessionId: string;
-  instanceId?: string | null;
-  payload?: Record<string, any> | null;
-}): { type: 'HANDSHAKE'; data: HandshakeData };
+export declare function createHandshakePacket(options: { step: HandshakeData['step']; sessionId: string; instanceId?: string | null; payload?: Record<string, any> | null }): {
+  type: 'HANDSHAKE';
+  data: HandshakeData;
+};
 
 export declare function isHandshakePacket(message: any): message is { type: 'HANDSHAKE'; data: HandshakeData };
 
@@ -314,7 +295,11 @@ export declare function toCmd(actionOrCmd: string | Partial<SRemoteCommand>, val
 
 export declare const packet: {
   parse(raw: any): WirePacket | null;
-  cmd(actionOrCmd: string | Partial<SRemoteCommand>, value?: any, opts?: { id?: string | null; target?: string | null; source?: string }): { type: 'COMMAND'; data: SRemoteCommand };
+  cmd(
+    actionOrCmd: string | Partial<SRemoteCommand>,
+    value?: any,
+    opts?: { id?: string | null; target?: string | null; source?: string },
+  ): { type: 'COMMAND'; data: SRemoteCommand };
   ack(cmdId: string | null, result: SRemoteActionResult | any, extra?: Record<string, any>): { type: 'ACK'; data: SRemoteActionResult };
   control(action: string, payload?: any, instanceId?: string | null): { type: 'CONTROL'; data: { action: string; payload?: any; instanceId?: string | null } };
   event(ev: SRemoteEvent): { type: 'EVENT'; data: SRemoteEvent };

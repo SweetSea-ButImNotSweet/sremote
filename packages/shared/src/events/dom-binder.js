@@ -34,13 +34,7 @@ export function bindDomMedia(media, onEvent, options = {}) {
   const boundListeners = [];
 
   const dispatchStandardizedEvent = (evtName, eventObj = null) => {
-    const ev = toEvent(evtName, {
-      source,
-      instanceId,
-      mediaType: media.tagName?.toLowerCase() ?? 'video',
-      state: captureMediaSnapshot(media),
-      originalEvent: eventObj,
-    });
+    const ev = toEvent(evtName, { source, instanceId, mediaType: media.tagName?.toLowerCase() ?? 'video', state: captureMediaSnapshot(media), originalEvent: eventObj });
     onEvent(ev.event, ev);
   };
 
@@ -51,12 +45,7 @@ export function bindDomMedia(media, onEvent, options = {}) {
       if (!hasEmittedAlmostEnd) {
         hasEmittedAlmostEnd = true;
         const almostEndEvent = treatAlmostEndAsEnd ? 'ended' : 'almostend';
-        const ev = toEvent(almostEndEvent, {
-          source,
-          instanceId,
-          mediaType: media.tagName?.toLowerCase() ?? 'video',
-          state: captureMediaSnapshot(media),
-        });
+        const ev = toEvent(almostEndEvent, { source, instanceId, mediaType: media.tagName?.toLowerCase() ?? 'video', state: captureMediaSnapshot(media) });
         onEvent(ev.event, ev);
       }
     } else if (dur && curTime < dur - ALMOST_END_RESET_THRESHOLD_SEC) {

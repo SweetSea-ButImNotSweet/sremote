@@ -26,142 +26,142 @@ function createFacebookAdapter(player) {
   let isMuted = false;
   let timeupdateTimer = null;
 
-    const updateSnapshot = () => {
-      try {
-        if (player) {
-          if (typeof player.getCurrentPosition === 'function') currentTime = Number(player.getCurrentPosition()) || 0;
-          if (typeof player.getDuration === 'function') duration = Number(player.getDuration()) || 0;
-          if (typeof player.getVolume === 'function') volume = Number(player.getVolume()) || 1;
-          if (typeof player.isMuted === 'function') isMuted = Boolean(player.isMuted());
-        }
-      } catch {}
-      return { paused: !isPlaying, currentTime, duration, volume, muted: isMuted };
-    };
-
-    const startTimeupdate = () => {
-      if (timeupdateTimer) return;
-      timeupdateTimer = setInterval(() => {
-        const state = updateSnapshot();
-        adapter.emit?.('timeupdate', { state });
-      }, 250);
-    };
-
-    const stopTimeupdate = () => {
-      if (timeupdateTimer) {
-        clearInterval(timeupdateTimer);
-        timeupdateTimer = null;
+  const updateSnapshot = () => {
+    try {
+      if (player) {
+        if (typeof player.getCurrentPosition === 'function') currentTime = Number(player.getCurrentPosition()) || 0;
+        if (typeof player.getDuration === 'function') duration = Number(player.getDuration()) || 0;
+        if (typeof player.getVolume === 'function') volume = Number(player.getVolume()) || 1;
+        if (typeof player.isMuted === 'function') isMuted = Boolean(player.isMuted());
       }
-    };
+    } catch {}
+    return { paused: !isPlaying, currentTime, duration, volume, muted: isMuted };
+  };
 
-    const adapter = {
-      interventions: { autoEmit: false },
-      play() {
-        player?.play?.();
-      },
-      pause() {
-        player?.pause?.();
-      },
-      stop() {
-        if (player && typeof player.pause === 'function' && typeof player.seek === 'function') {
-          player.pause();
-          player.seek(0);
-        }
-      },
-      setCurrentTime(seconds) {
-        if (player && typeof player.seek === 'function') {
-          player.seek(Number(seconds));
-        }
-      },
-      getCurrentTime() {
-        return typeof player?.getCurrentPosition === 'function' ? player.getCurrentPosition() : currentTime;
-      },
-      getDuration() {
-        return typeof player?.getDuration === 'function' ? player.getDuration() : duration;
-      },
-      getVolume() {
-        return typeof player?.getVolume === 'function' ? player.getVolume() : volume;
-      },
-      setVolume(vol) {
-        volume = Number(vol);
-        player?.setVolume?.(Math.min(1, Math.max(0, volume)));
-        adapter.emit?.('volumechange', { state: { ...updateSnapshot(), volume } });
-      },
-      getMuted() {
-        return typeof player?.isMuted === 'function' ? player.isMuted() : isMuted;
-      },
-      setMuted(muted) {
-        isMuted = Boolean(muted);
-        if (player) {
-          if (isMuted) {
-            player.mute?.();
-          } else {
-            player.unmute?.();
-          }
-        }
-        adapter.emit?.('volumechange', { state: { ...updateSnapshot(), muted: isMuted } });
-      },
-      paused() {
-        return !isPlaying;
-      },
-      getState() {
-        return updateSnapshot();
-      },
-      destroy() {
-        stopTimeupdate();
-        for (const sub of subscriptions) {
-          try {
-            sub?.release?.();
-          } catch {}
-        }
-        subscriptions.length = 0;
-      },
-    };
+  const startTimeupdate = () => {
+    if (timeupdateTimer) return;
+    timeupdateTimer = setInterval(() => {
+      const state = updateSnapshot();
+      adapter.emit?.('timeupdate', { state });
+    }, 250);
+  };
 
-    const subscriptions = [];
-    const subscribe = (event, handler) => {
-      if (player && typeof player.subscribe === 'function') {
+  const stopTimeupdate = () => {
+    if (timeupdateTimer) {
+      clearInterval(timeupdateTimer);
+      timeupdateTimer = null;
+    }
+  };
+
+  const adapter = {
+    interventions: { autoEmit: false },
+    play() {
+      player?.play?.();
+    },
+    pause() {
+      player?.pause?.();
+    },
+    stop() {
+      if (player && typeof player.pause === 'function' && typeof player.seek === 'function') {
+        player.pause();
+        player.seek(0);
+      }
+    },
+    setCurrentTime(seconds) {
+      if (player && typeof player.seek === 'function') {
+        player.seek(Number(seconds));
+      }
+    },
+    getCurrentTime() {
+      return typeof player?.getCurrentPosition === 'function' ? player.getCurrentPosition() : currentTime;
+    },
+    getDuration() {
+      return typeof player?.getDuration === 'function' ? player.getDuration() : duration;
+    },
+    getVolume() {
+      return typeof player?.getVolume === 'function' ? player.getVolume() : volume;
+    },
+    setVolume(vol) {
+      volume = Number(vol);
+      player?.setVolume?.(Math.min(1, Math.max(0, volume)));
+      adapter.emit?.('volumechange', { state: { ...updateSnapshot(), volume } });
+    },
+    getMuted() {
+      return typeof player?.isMuted === 'function' ? player.isMuted() : isMuted;
+    },
+    setMuted(muted) {
+      isMuted = Boolean(muted);
+      if (player) {
+        if (isMuted) {
+          player.mute?.();
+        } else {
+          player.unmute?.();
+        }
+      }
+      adapter.emit?.('volumechange', { state: { ...updateSnapshot(), muted: isMuted } });
+    },
+    paused() {
+      return !isPlaying;
+    },
+    getState() {
+      return updateSnapshot();
+    },
+    destroy() {
+      stopTimeupdate();
+      for (const sub of subscriptions) {
         try {
-          const token = player.subscribe(event, handler);
-          if (token) subscriptions.push(token);
+          sub?.release?.();
         } catch {}
       }
-    };
+      subscriptions.length = 0;
+    },
+  };
 
-    // Bind Facebook Player Events
+  const subscriptions = [];
+  const subscribe = (event, handler) => {
     if (player && typeof player.subscribe === 'function') {
-      subscribe('startedPlaying', () => {
-        isPlaying = true;
-        startTimeupdate();
-        const state = updateSnapshot();
-        adapter.emit?.('play', { state });
-      });
-
-      subscribe('paused', () => {
-        isPlaying = false;
-        stopTimeupdate();
-        const state = updateSnapshot();
-        adapter.emit?.('pause', { state });
-      });
-
-      subscribe('finishedPlaying', () => {
-        isPlaying = false;
-        stopTimeupdate();
-        const state = { ...updateSnapshot(), paused: true, ended: true };
-        adapter.emit?.('ended', { state });
-      });
-
-      subscribe('bufferingStarted', () => {
-        adapter.emit?.('buffering', { state: updateSnapshot() });
-      });
-
-      subscribe('bufferingEnded', () => {
-        adapter.emit?.('buffered', { state: updateSnapshot() });
-      });
-
-      subscribe('error', error => {
-        adapter.emit?.('error', { error });
-      });
+      try {
+        const token = player.subscribe(event, handler);
+        if (token) subscriptions.push(token);
+      } catch {}
     }
+  };
+
+  // Bind Facebook Player Events
+  if (player && typeof player.subscribe === 'function') {
+    subscribe('startedPlaying', () => {
+      isPlaying = true;
+      startTimeupdate();
+      const state = updateSnapshot();
+      adapter.emit?.('play', { state });
+    });
+
+    subscribe('paused', () => {
+      isPlaying = false;
+      stopTimeupdate();
+      const state = updateSnapshot();
+      adapter.emit?.('pause', { state });
+    });
+
+    subscribe('finishedPlaying', () => {
+      isPlaying = false;
+      stopTimeupdate();
+      const state = { ...updateSnapshot(), paused: true, ended: true };
+      adapter.emit?.('ended', { state });
+    });
+
+    subscribe('bufferingStarted', () => {
+      adapter.emit?.('buffering', { state: updateSnapshot() });
+    });
+
+    subscribe('bufferingEnded', () => {
+      adapter.emit?.('buffered', { state: updateSnapshot() });
+    });
+
+    subscribe('error', error => {
+      adapter.emit?.('error', { error });
+    });
+  }
 
   return adapter;
 }

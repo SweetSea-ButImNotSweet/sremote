@@ -232,9 +232,5 @@ export function createHandshakeHandler(ctx) {
 
   window.addEventListener('message', onWindowMessage);
 
-  return {
-    discover,
-    flushPendingSyns,
-    destroy: () => window.removeEventListener('message', onWindowMessage),
-  };
+  return { discover, flushPendingSyns, destroy: () => window.removeEventListener('message', onWindowMessage) };
 }

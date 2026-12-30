@@ -68,13 +68,7 @@ export function wrapAdapter(rawAdapter, options = {}) {
 
       const state = captureMediaSnapshot(adapter);
       const canonical = toCanonical(event, rawAdapter.eventDialect || options.sourceDialect || 'html5');
-      const fullPayload = toEvent(canonical, {
-        source,
-        instanceId,
-        mediaType: 'adapter',
-        ...(state ? { state } : {}),
-        ...payloadObj,
-      });
+      const fullPayload = toEvent(canonical, { source, instanceId, mediaType: 'adapter', ...(state ? { state } : {}), ...payloadObj });
       const ev = fullPayload.event;
       lastAdapterEmitTimeMap.set(ev, now);
 

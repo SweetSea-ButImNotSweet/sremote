@@ -4,9 +4,7 @@
   "description": "SRemote - Allow a parent page to control media inside an iframe with permission",
   "type": "module",
   "private": true,
-  "workspaces": [
-    "packages/*"
-  ],
+  "workspaces": ["packages/*"],
   "scripts": {
     "dev": "vitepress dev docs",
     "dev:sdk": "npm run dev --workspace=packages/sdk",
@@ -31,12 +29,7 @@
     "docs:preview": "vitepress preview docs",
     "test": "node --test tests/*.test.mjs packages/shared/test/*.test.js packages/sdk/test/*.test.js packages/ready2use/test/*.test.js"
   },
-  "keywords": [
-    "userscript",
-    "iframe",
-    "media-controller",
-    "sremote"
-  ],
+  "keywords": ["userscript", "iframe", "media-controller", "sremote"],
   "author": "sweetsea",
   "license": "LGPL-3.0",
   "devDependencies": {
@@ -54,7 +47,5 @@
     "vitepress": "^1.6.4",
     "vitepress-plugin-mermaid": "^2.0.17"
   },
-  "allowScripts": {
-    "core-js@2.6.12": true
-  }
+  "allowScripts": { "core-js@2.6.12": true }
 }

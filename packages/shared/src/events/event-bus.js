@@ -152,10 +152,7 @@ export function createCanonicalEventBus(options = {}) {
         invokedWildcard.add(sub.handler);
         try {
           const dialectEv = toDialectEvent(canonicalId, sub.dialect);
-          const starPayload =
-            typeof payload === 'object' && payload !== null
-              ? { ...payload, event: dialectEv }
-              : { event: dialectEv, value: payload };
+          const starPayload = typeof payload === 'object' && payload !== null ? { ...payload, event: dialectEv } : { event: dialectEv, value: payload };
           sub.handler(starPayload);
         } catch (err) {
           logger?.warn?.(`Error in '*' wildcard event handler:`, err);

@@ -154,7 +154,12 @@ assert(hasProvider('bilibili') === true, 'Registry has bilibili');
 assert(getProvider('youtube')?.name === 'youtube', 'getProvider(youtube) returns YouTubeProvider');
 
 // Test custom provider registration
-registerProvider('mock-platform', { name: 'mock-platform', async setup() { return {}; } });
+registerProvider('mock-platform', {
+  name: 'mock-platform',
+  async setup() {
+    return {};
+  },
+});
 assert(hasProvider('mock-platform') === true, 'Custom provider registered successfully');
 assert(getProvider('mock-platform')?.name === 'mock-platform', 'Custom provider retrieved');
 

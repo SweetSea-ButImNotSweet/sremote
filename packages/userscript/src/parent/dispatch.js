@@ -87,15 +87,7 @@ export function createCommandDispatcher({ instanceManager, validateDomainAccess,
   const { instances, assignedIframeIdMap, tagManager } = instanceManager;
 
   const dispatchSingle = (canonical, value, targetId, commandId) =>
-    executeSingleTarget({
-      canonical,
-      value,
-      targetId,
-      target: instances.get(targetId),
-      commandId,
-      assignedIframeIdMap,
-      triggerPendingWakeup,
-    });
+    executeSingleTarget({ canonical, value, targetId, target: instances.get(targetId), commandId, assignedIframeIdMap, triggerPendingWakeup });
 
   return async function dispatchCommand(action, value, targetInput = null, key = null, commandId = null) {
     const resolvedAction = actions.resolve(action);

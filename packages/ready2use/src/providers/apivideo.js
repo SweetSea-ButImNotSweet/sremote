@@ -115,9 +115,12 @@ export const apivideo = {
     };
 
     if (player && typeof player.addEventListener === 'function') {
-      player.getDuration?.().then(d => {
-        if (typeof d === 'number') duration = d;
-      }).catch(() => {});
+      player
+        .getDuration?.()
+        .then(d => {
+          if (typeof d === 'number') duration = d;
+        })
+        .catch(() => {});
       player.addEventListener('play', () => {
         isPlaying = true;
         adapter.emit?.('play', { state: getState() });

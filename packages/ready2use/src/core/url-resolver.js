@@ -257,12 +257,7 @@ const URL_RESOLVER_RULES = [
     parse: (url, u) => {
       const m = u.pathname.match(/\/(?:embed|play)\/([a-zA-Z0-9_-]+)\/([a-zA-Z0-9-]+)/);
       const t = u.searchParams.get('t');
-      return {
-        libraryId: m ? m[1] : null,
-        videoId: m ? m[2] : null,
-        url,
-        startTime: t ? parseTimeParam(t) : undefined,
-      };
+      return { libraryId: m ? m[1] : null, videoId: m ? m[2] : null, url, startTime: t ? parseTimeParam(t) : undefined };
     },
   },
 
@@ -321,11 +316,7 @@ const URL_RESOLVER_RULES = [
   {
     provider: 'vdocipher',
     regex: /player\.vdocipher\.com\/v2\//i,
-    parse: (url, u) => ({
-      otp: u.searchParams.get('otp') || null,
-      playbackInfo: u.searchParams.get('playbackInfo') || null,
-      url,
-    }),
+    parse: (url, u) => ({ otp: u.searchParams.get('otp') || null, playbackInfo: u.searchParams.get('playbackInfo') || null, url }),
   },
 
   // 31. Kinescope (experimental)

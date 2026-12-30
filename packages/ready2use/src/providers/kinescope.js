@@ -38,11 +38,7 @@ export const kinescope = {
       player = await IframePlayer.create(container.id, {
         url: buildKinescopeEmbedUrl(options),
         size: { width: '100%', height: '100%' },
-        behavior: {
-          autoPlay: Boolean(options.autoplay),
-          muted: Boolean(options.muted),
-          loop: Boolean(options.loop),
-        },
+        behavior: { autoPlay: Boolean(options.autoplay), muted: Boolean(options.muted), loop: Boolean(options.loop) },
       });
     }
 

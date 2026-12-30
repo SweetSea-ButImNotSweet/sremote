@@ -11,13 +11,7 @@ export const SREMOTE_EVENTS = Object.freeze({
   AUTOPLAY_BLOCKED: 'autoplay:blocked',
 });
 
-export const CONTROL_ACTIONS = Object.freeze({
-  PING: 'ping',
-  PONG: 'pong',
-  DISCONNECT: 'disconnect',
-  BRIDGE_POST: 'bridge_post',
-  BRIDGE_MESSAGE: 'bridge_message',
-});
+export const CONTROL_ACTIONS = Object.freeze({ PING: 'ping', PONG: 'pong', DISCONNECT: 'disconnect', BRIDGE_POST: 'bridge_post', BRIDGE_MESSAGE: 'bridge_message' });
 
 export const DEFAULT_TIMEOUTS = Object.freeze({
   heartbeatIntervalMs: 1500,

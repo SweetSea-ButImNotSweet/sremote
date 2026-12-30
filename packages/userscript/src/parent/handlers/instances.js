@@ -153,15 +153,5 @@ export function createInstancesHandlers({ instanceManager, transportManager = nu
     }
   };
 
-  return {
-    tagInstance,
-    untagInstance,
-    getByTag,
-    getIframeElement,
-    getStatus,
-    getCapabilities,
-    listInstances,
-    annotateInstances,
-    removeInstance,
-  };
+  return { tagInstance, untagInstance, getByTag, getIframeElement, getStatus, getCapabilities, listInstances, annotateInstances, removeInstance };
 }

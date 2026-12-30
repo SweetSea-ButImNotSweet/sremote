@@ -6,11 +6,7 @@ import { translateComments, resolveJsSnippet, formatTime } from '../playground/r
 import { useShikiHighlight } from '../playground/useShikiHighlight.js';
 import { useSRemoteRuntime } from '../playground/useSRemoteRuntime.js';
 
-const recipeFiles = import.meta.glob('../../recipes/*/*.{html,js}', {
-  query: '?raw',
-  import: 'default',
-  eager: true,
-});
+const recipeFiles = import.meta.glob('../../recipes/*/*.{html,js}', { query: '?raw', import: 'default', eager: true });
 
 const { lang, isDark } = useData();
 const currentLang = computed(() => (lang.value?.startsWith('vi') ? 'vi' : 'en'));
@@ -23,12 +19,8 @@ const copiedHtml = ref(false);
 const copiedJs = ref(false);
 
 const categories = computed(() => platformsData.categories || []);
-const currentPlatform = computed(
-  () => platformsData.platforms.find(p => p.id === currentPlatformId.value) || platformsData.platforms[0],
-);
-const platformNote = computed(() =>
-  currentLang.value === 'vi' ? currentPlatform.value?.noteVi || '' : currentPlatform.value?.noteEn || '',
-);
+const currentPlatform = computed(() => platformsData.platforms.find(p => p.id === currentPlatformId.value) || platformsData.platforms[0]);
+const platformNote = computed(() => (currentLang.value === 'vi' ? currentPlatform.value?.noteVi || '' : currentPlatform.value?.noteEn || ''));
 
 function platformsByCategory(catId) {
   return platformsData.platforms.filter(p => p.category === catId);
@@ -40,14 +32,10 @@ const htmlSnippet = computed(() => {
   return translateComments(raw, currentLang.value);
 });
 
-const jsSnippet = computed(() =>
-  resolveJsSnippet(currentPlatformId.value, activeTab.value, currentLang.value, recipeFiles),
-);
+const jsSnippet = computed(() => resolveJsSnippet(currentPlatformId.value, activeTab.value, currentLang.value, recipeFiles));
 
 const jsBlockTitle = computed(() =>
-  activeTab.value === 'ready2use'
-    ? dict.value.ready2useBlockTitle || 'Setup & Usage (JavaScript)'
-    : dict.value.jsBlockTitle || '2. JS Setup / Adapter',
+  activeTab.value === 'ready2use' ? dict.value.ready2useBlockTitle || 'Setup & Usage (JavaScript)' : dict.value.jsBlockTitle || '2. JS Setup / Adapter',
 );
 
 const { highlightedHtml, highlightedJs } = useShikiHighlight(htmlSnippet, jsSnippet, isDark);

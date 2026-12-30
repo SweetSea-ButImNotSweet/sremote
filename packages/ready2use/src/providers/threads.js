@@ -69,12 +69,6 @@ export const threads = {
 
     applyElementAttributes(element, width, height, instanceId);
 
-    return {
-      player: { postUrl, element, iframe },
-      element,
-      iframe: iframe || (element?.tagName === 'IFRAME' ? element : null),
-      adapter: null,
-      destroy: () => cleanup(),
-    };
+    return { player: { postUrl, element, iframe }, element, iframe: iframe || (element?.tagName === 'IFRAME' ? element : null), adapter: null, destroy: () => cleanup() };
   },
 };

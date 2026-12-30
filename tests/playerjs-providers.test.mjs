@@ -40,10 +40,7 @@ test('playerjs-adapter handles handshake, queued commands, events, origin filter
 
   try {
     const emitted = [];
-    const { adapter, ready, destroy } = createPlayerJsAdapter(iframe, {
-      originCheck: origin => origin === 'https://player.mediadelivery.net',
-      readyTimeout: 500,
-    });
+    const { adapter, ready, destroy } = createPlayerJsAdapter(iframe, { originCheck: origin => origin === 'https://player.mediadelivery.net', readyTimeout: 500 });
     adapter.emit = (ev, payload) => emitted.push({ ev, payload });
 
     // Queue command before ready
@@ -65,10 +62,7 @@ test('playerjs-adapter handles handshake, queued commands, events, origin filter
       data: JSON.stringify({
         context: 'player.js',
         event: 'ready',
-        value: {
-          methods: ['play', 'pause', 'setCurrentTime', 'setVolume', 'mute', 'unmute'],
-          events: ['play', 'pause', 'ended', 'timeupdate'],
-        },
+        value: { methods: ['play', 'pause', 'setCurrentTime', 'setVolume', 'mute', 'unmute'], events: ['play', 'pause', 'ended', 'timeupdate'] },
       }),
     });
 
@@ -100,11 +94,7 @@ test('playerjs-adapter handles handshake, queued commands, events, origin filter
     assert.equal(posted.at(-1).msg.method, 'unmute');
 
     // Plain object event payload (e.g. Loom style)
-    mockWin.dispatchMessage({
-      source: iframeWin,
-      origin: 'https://player.mediadelivery.net',
-      data: { context: 'player.js', event: 'play' },
-    });
+    mockWin.dispatchMessage({ source: iframeWin, origin: 'https://player.mediadelivery.net', data: { context: 'player.js', event: 'play' } });
     assert.equal(adapter.paused(), false);
 
     mockWin.dispatchMessage({
@@ -115,11 +105,7 @@ test('playerjs-adapter handles handshake, queued commands, events, origin filter
     assert.equal(adapter.getCurrentTime(), 12.5);
     assert.equal(adapter.getDuration(), 120);
 
-    mockWin.dispatchMessage({
-      source: iframeWin,
-      origin: 'https://player.mediadelivery.net',
-      data: { context: 'player.js', event: 'ended' },
-    });
+    mockWin.dispatchMessage({ source: iframeWin, origin: 'https://player.mediadelivery.net', data: { context: 'player.js', event: 'ended' } });
     assert.equal(adapter.paused(), true);
     assert.equal(adapter.getCurrentTime(), 120);
 
@@ -139,20 +125,7 @@ test('playerjs-adapter handles handshake, queued commands, events, origin filter
 
 test('All B2B providers (Batch 1 + Batch 2) are registered and marked experimental', () => {
   const names = listProviders();
-  const b2bNames = [
-    'mux',
-    'gumlet',
-    'bunnystream',
-    'bunny',
-    'loom',
-    'wistia',
-    'vidyard',
-    'apivideo',
-    'api.video',
-    'sproutvideo',
-    'vdocipher',
-    'kinescope',
-  ];
+  const b2bNames = ['mux', 'gumlet', 'bunnystream', 'bunny', 'loom', 'wistia', 'vidyard', 'apivideo', 'api.video', 'sproutvideo', 'vdocipher', 'kinescope'];
   for (const name of b2bNames) {
     assert.equal(hasProvider(name), true, `expected ${name} to be registered`);
     assert.ok(names.includes(name), `expected ${name} in listProviders()`);

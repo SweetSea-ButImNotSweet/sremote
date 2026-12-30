@@ -43,11 +43,7 @@ export class MediaSessionDriver {
   status() {
     if (!this.isAvailable()) return null;
     const ms = navigator.mediaSession;
-    return {
-      paused: ms.playbackState !== 'playing',
-      playbackState: ms.playbackState || 'none',
-      metadata: ms.metadata || null,
-    };
+    return { paused: ms.playbackState !== 'playing', playbackState: ms.playbackState || 'none', metadata: ms.metadata || null };
   }
 
   capabilities() {
@@ -71,10 +67,6 @@ export class MediaSessionDriver {
       this.logger.scope('action').log(`(MediaSessionDriver) Executing '${canonical}' via MediaSession`, payload);
     }
     const result = await actions.runMediaSession(navigator.mediaSession, canonical, payload);
-    return {
-      ...result,
-      action: canonical,
-      instanceId: context?.targetId ?? this.instanceId,
-    };
+    return { ...result, action: canonical, instanceId: context?.targetId ?? this.instanceId };
   }
 }

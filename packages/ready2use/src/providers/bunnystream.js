@@ -43,7 +43,11 @@ export const bunnystream = {
     iframe.allowFullscreen = true;
     iframe.src = buildBunnyStreamEmbedUrl(options);
 
-    const { adapter, ready, destroy: destroyAdapter } = createPlayerJsAdapter(iframe, {
+    const {
+      adapter,
+      ready,
+      destroy: destroyAdapter,
+    } = createPlayerJsAdapter(iframe, {
       providerName: 'bunnystream',
       originCheck: origin => !origin || /^https:\/\/(?:player|iframe)\.mediadelivery\.net$/i.test(origin),
       readyTimeout: options.timeout || 3500,

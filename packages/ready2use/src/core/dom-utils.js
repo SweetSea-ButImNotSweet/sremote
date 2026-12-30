@@ -245,7 +245,12 @@ export function pollForElement(container, selector, timeoutMs = 4000) {
  * @param {Object} config
  * @returns {Promise<HTMLIFrameElement>}
  */
-export async function createSimpleIframe(name, options, instanceId, { src, width = '100%', height = '100%', allow = 'autoplay; fullscreen', allowFullscreen = true, border = null }) {
+export async function createSimpleIframe(
+  name,
+  options,
+  instanceId,
+  { src, width = '100%', height = '100%', allow = 'autoplay; fullscreen', allowFullscreen = true, border = null },
+) {
   const iframe = document.createElement('iframe');
   iframe.id = `sremote-${name}-${instanceId}`;
   iframe.allow = allow;

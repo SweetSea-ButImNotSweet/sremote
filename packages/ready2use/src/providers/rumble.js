@@ -24,10 +24,7 @@ export const rumble = {
   name: 'rumble',
   async setup(options, { instanceId }) {
     const video = options.video || options.videoId || options.url;
-    const iframe = await createSimpleIframe('rumble', options, instanceId, {
-      src: buildRumbleEmbedUrl(video),
-      height: '400px',
-    });
+    const iframe = await createSimpleIframe('rumble', options, instanceId, { src: buildRumbleEmbedUrl(video), height: '400px' });
     return {
       element: iframe,
       adapter: null,

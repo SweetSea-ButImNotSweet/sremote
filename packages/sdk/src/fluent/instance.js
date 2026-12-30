@@ -183,11 +183,7 @@ export class FluentInstance extends FluentChainBase {
 
   rpc(action, params = {}) {
     return this._enqueue(() =>
-      this.client[INTERNALS].execute(action, params, {
-        targetId: this.resolveTarget(),
-        passkey: this.options.key || this.client.options.passkey,
-        bridgeOnly: true,
-      }),
+      this.client[INTERNALS].execute(action, params, { targetId: this.resolveTarget(), passkey: this.options.key || this.client.options.passkey, bridgeOnly: true }),
     );
   }
 
@@ -204,21 +200,13 @@ export class FluentInstance extends FluentChainBase {
 
   getCss() {
     return this._enqueue(() =>
-      this.client[INTERNALS].execute('getIframeCSS', {}, {
-        targetId: this.resolveTarget(),
-        passkey: this.options.key || this.client.options.passkey,
-        bridgeOnly: true,
-      }),
+      this.client[INTERNALS].execute('getIframeCSS', {}, { targetId: this.resolveTarget(), passkey: this.options.key || this.client.options.passkey, bridgeOnly: true }),
     );
   }
 
   removeCss() {
     return this._enqueue(() =>
-      this.client[INTERNALS].execute('removeIframeCSS', {}, {
-        targetId: this.resolveTarget(),
-        passkey: this.options.key || this.client.options.passkey,
-        bridgeOnly: true,
-      }),
+      this.client[INTERNALS].execute('removeIframeCSS', {}, { targetId: this.resolveTarget(), passkey: this.options.key || this.client.options.passkey, bridgeOnly: true }),
     );
   }
 

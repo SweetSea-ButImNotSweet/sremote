@@ -51,13 +51,7 @@ export const twitter = {
 
         applyElementAttributes(element, width, height, instanceId);
 
-        resolve({
-          player: { tweetId, element, iframe },
-          element,
-          iframe: iframe || (element?.tagName === 'IFRAME' ? element : null),
-          adapter: null,
-          destroy: () => cleanup(),
-        });
+        resolve({ player: { tweetId, element, iframe }, element, iframe: iframe || (element?.tagName === 'IFRAME' ? element : null), adapter: null, destroy: () => cleanup() });
       };
 
       if (twttr?.widgets?.createTweet) {

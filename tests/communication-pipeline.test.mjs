@@ -19,10 +19,7 @@ globalThis.MutationObserver ??= class {
   observe() {}
   disconnect() {}
 };
-globalThis.document ??= {
-  addEventListener() {},
-  removeEventListener() {},
-};
+globalThis.document ??= { addEventListener() {}, removeEventListener() {} };
 
 registerHooks({
   resolve(specifier, context, nextResolve) {
@@ -134,19 +131,10 @@ test('BridgeDriver.execute forwards cmdId to host bridge and does not expose emi
 
     const res = await driver.execute('play', undefined, { targetId: 'inst_1', cmdId: 'cmd_bridge_99' });
     assert.equal(res.ok, true);
-    assert.deepEqual(receivedCtx, {
-      action: 'play',
-      payload: undefined,
-      ctx: { targetId: 'inst_1', passkey: 'secret', cmdId: 'cmd_bridge_99' },
-    });
+    assert.deepEqual(receivedCtx, { action: 'play', payload: undefined, ctx: { targetId: 'inst_1', passkey: 'secret', cmdId: 'cmd_bridge_99' } });
 
     const reqRes = driver.request('instances', 'tag', 'hero', { targetId: 'inst_1' });
-    assert.deepEqual(reqRes, {
-      scope: 'instances',
-      action: 'tag',
-      payload: 'hero',
-      ctx: { targetId: 'inst_1', passkey: 'secret', cmdId: null },
-    });
+    assert.deepEqual(reqRes, { scope: 'instances', action: 'tag', payload: 'hero', ctx: { targetId: 'inst_1', passkey: 'secret', cmdId: null } });
   } finally {
     if (prev === undefined) {
       delete globalThis[symbolKey];

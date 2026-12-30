@@ -23,10 +23,7 @@ export const streamable = {
   name: 'streamable',
   async setup(options, { instanceId }) {
     const shortcode = options.shortcode || options.code || options.url || options.videoId;
-    const iframe = await createSimpleIframe('streamable', options, instanceId, {
-      src: buildStreamableEmbedUrl(shortcode),
-      allow: 'autoplay; fullscreen; encrypted-media',
-    });
+    const iframe = await createSimpleIframe('streamable', options, instanceId, { src: buildStreamableEmbedUrl(shortcode), allow: 'autoplay; fullscreen; encrypted-media' });
     return {
       element: iframe,
       adapter: null,

@@ -9,13 +9,7 @@ import { resolveActionId } from '../actions/registry.js';
 import { isHandshakePacket } from './handshake-contract.js';
 import { ensureActionResult } from './result.js';
 
-export const PACKET_TYPE = Object.freeze({
-  COMMAND: 'COMMAND',
-  ACK: 'ACK',
-  EVENT: 'EVENT',
-  CONTROL: 'CONTROL',
-  HANDSHAKE: 'HANDSHAKE',
-});
+export const PACKET_TYPE = Object.freeze({ COMMAND: 'COMMAND', ACK: 'ACK', EVENT: 'EVENT', CONTROL: 'CONTROL', HANDSHAKE: 'HANDSHAKE' });
 
 let seq = 0;
 
@@ -44,13 +38,7 @@ export function toCmd(actionOrCmd, value = undefined, opts = {}) {
   const rawAction = String(actionOrCmd || '').trim();
   const action = resolveActionId(rawAction) || rawAction;
   const id = opts?.id ?? nextId();
-  return {
-    id,
-    action,
-    ...(value !== undefined ? { value } : {}),
-    target: opts?.target ?? null,
-    source: opts?.source || 'programmatic',
-  };
+  return { id, action, ...(value !== undefined ? { value } : {}), target: opts?.target ?? null, source: opts?.source || 'programmatic' };
 }
 
 function cmdPacket(actionOrCmd, value = undefined, opts = {}) {
@@ -70,11 +58,7 @@ function eventPacket(ev) {
 function controlPacket(action, payload = null, instanceId = null) {
   return {
     type: PACKET_TYPE.CONTROL,
-    data: {
-      action: String(action || '').trim(),
-      ...(payload !== null && payload !== undefined ? { payload } : {}),
-      ...(instanceId ? { instanceId } : {}),
-    },
+    data: { action: String(action || '').trim(), ...(payload !== null && payload !== undefined ? { payload } : {}), ...(instanceId ? { instanceId } : {}) },
   };
 }
 

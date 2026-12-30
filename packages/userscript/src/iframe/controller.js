@@ -58,11 +58,7 @@ function canMediaSessionHandle(canonical) {
   const handlers = mockMediaSessionInstance._handlers;
   const msKey =
     canonical === 'next' ? 'nexttrack' : canonical === 'previous' ? 'previoustrack' : canonical === 'seekTo' ? 'seekto' : canonical === 'seek' ? 'seekforward' : canonical;
-  return (
-    handlers.has(msKey) ||
-    (canonical === 'seek' && handlers.has('seekbackward')) ||
-    (canonical === 'toggle' && (handlers.has('play') || handlers.has('pause')))
-  );
+  return handlers.has(msKey) || (canonical === 'seek' && handlers.has('seekbackward')) || (canonical === 'toggle' && (handlers.has('play') || handlers.has('pause')));
 }
 
 async function resolveActiveMediaWithRetry(resolver) {
@@ -97,7 +93,9 @@ export function createMediaController(options = {}) {
     const { media, mediaType } = await resolveActiveMediaWithRetry(resolver);
 
     if (mediaType === 'adapter' && media) {
-      logger.scope('action').log(`(Userscript) Executing '${canonical}' via Adapter [${media.name || instanceId}]`, { action: canonical, value: command.value, instanceId, id: command.id });
+      logger
+        .scope('action')
+        .log(`(Userscript) Executing '${canonical}' via Adapter [${media.name || instanceId}]`, { action: canonical, value: command.value, instanceId, id: command.id });
       return actions.run(media, { ...command, action: canonical, target: instanceId, source: 'userscript' }, logger);
     }
 

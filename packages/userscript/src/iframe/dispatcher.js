@@ -100,13 +100,7 @@ export function createIframeDispatcher(options) {
       const state = getVideoState(resolver);
       const capabilities = getIframeCapabilities(resolver);
       try {
-        port.postMessage(
-          packet.control(
-            'pong',
-            { mediaType: resolver.getMediaType(), hasMedia: Boolean(resolver.getActiveMedia()), capabilities, state },
-            instanceId,
-          ),
-        );
+        port.postMessage(packet.control('pong', { mediaType: resolver.getMediaType(), hasMedia: Boolean(resolver.getActiveMedia()), capabilities, state }, instanceId));
       } catch {}
       return;
     }
