@@ -178,7 +178,7 @@ export declare function createCanonicalEventBus(options?: {
 export declare const createEventBus: typeof createCanonicalEventBus;
 
 export declare function readSnapshot(target: any): SRemoteMediaState | null;
-export declare function getCapabilities(target: any): SRemoteCapabilities;
+export declare function evaluateCapabilities(target: any): SRemoteCapabilities;
 export declare function toResult<T = any>(raw: any, extra?: Record<string, any>, options?: Record<string, any>): SRemoteActionResult<T>;
 export declare function getNative(element: any, prop: string): any;
 export declare function setNative(element: any, prop: string, value: any): boolean;

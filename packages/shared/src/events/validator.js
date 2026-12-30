@@ -49,7 +49,7 @@ export function isValidMedia(media, options = {}) {
  * Evaluates standard capabilities for a media element or adapter.
  *
  * @param {HTMLMediaElement|Object} target
- * @returns {import('../index.d.ts').SRemoteCapabilities}
+ * @returns {import('../public.d.ts').SRemoteCapabilities}
  */
 export function evaluateCapabilities(target) {
   if (!target) {

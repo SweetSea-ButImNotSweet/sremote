@@ -1,5 +1,5 @@
 import { actions, ERROR_CODE, fail, ok } from '@sremote/shared/public';
-import { getCapabilities, readSnapshot } from '@sremote/shared/internal';
+import { evaluateCapabilities, readSnapshot } from '@sremote/shared/internal';
 import { logger } from '../config.js';
 import { mockMediaSessionInstance } from './media-session.js';
 
@@ -30,7 +30,7 @@ export function getVideoState(targetMedia, activeMedia, resolveActiveMedia) {
  */
 export function getIframeCapabilities(targetMedia, activeMedia, resolveActiveMedia) {
   const media = resolveTarget(targetMedia, activeMedia, resolveActiveMedia);
-  const caps = getCapabilities(media);
+  const caps = evaluateCapabilities(media);
   const msHandlers = mockMediaSessionInstance._handlers;
   const hasMs = action => msHandlers.has(action);
 

@@ -78,8 +78,8 @@ export class SRemoteClient {
       unbindDomDriver: null,
       unbindBridgeDriver: null,
       execute: (actionName, payload, context) => this.#execute(actionName, payload, context),
-      resolveStatus: (instanceId, key) => this.#resolveStatus(instanceId, key),
-      resolveCapabilities: (targetOrId, key) => this.#resolveCapabilities(targetOrId, key),
+      resolveStatus: (instanceId, key) => this.#resolveDriverQuery('status', instanceId, key),
+      resolveCapabilities: (targetOrId, key) => this.#resolveDriverQuery('capabilities', targetOrId, key),
       fullscreen: (enable, targetOrId, key) => this.#fullscreen(enable, targetOrId, key),
       requestFullscreen: (targetOrId, key) => this.#requestFullscreen(targetOrId, key),
       exitFullscreen: (targetOrId, key) => this.#exitFullscreen(targetOrId, key),
@@ -466,7 +466,7 @@ export class SRemoteClient {
       }
       if (!targetOrId) return true;
     }
-    return Boolean(this.#resolveStatus(typeof targetOrId === 'string' ? targetOrId : undefined, key)?.fullscreen);
+    return Boolean(this.#resolveDriverQuery('status', typeof targetOrId === 'string' ? targetOrId : undefined, key)?.fullscreen);
   }
 
   eventDialect(dialect) {
@@ -482,42 +482,22 @@ export class SRemoteClient {
     return next;
   }
 
-  #resolveStatus(instanceId, key) {
+  #resolveDriverQuery(method, targetOrId, key) {
     const { adapterDriver, bridgeDriver, domDriver } = this[SREMOTE_INTERNALS];
-    if (adapterDriver?.adaptersMap) {
-      if (instanceId && adapterDriver.adaptersMap.has(instanceId)) {
-        return adapterDriver.getState(instanceId);
+    if (adapterDriver) {
+      if (typeof targetOrId === 'string' && adapterDriver.has(targetOrId)) {
+        return adapterDriver[method](targetOrId);
       }
-      if (!instanceId && adapterDriver.adaptersMap.size > 0) {
-        return adapterDriver.getState();
+      if (!targetOrId && adapterDriver.isAvailable()) {
+        return adapterDriver[method]();
       }
     }
 
     if (bridgeDriver.isAvailable()) {
-      return bridgeDriver.request('instances', 'status', null, { targetId: instanceId, passkey: key || this.options.passkey }, null);
+      return bridgeDriver.request('instances', method, null, { targetId: targetOrId, passkey: key || this.options.passkey }, null);
     }
     if (domDriver) {
-      return domDriver.status(instanceId);
-    }
-    return null;
-  }
-
-  #resolveCapabilities(targetOrId, key) {
-    const { adapterDriver, bridgeDriver, domDriver } = this[SREMOTE_INTERNALS];
-    if (adapterDriver?.adaptersMap) {
-      if (typeof targetOrId === 'string' && adapterDriver.adaptersMap.has(targetOrId)) {
-        return adapterDriver.getCapabilities(targetOrId);
-      }
-      if (!targetOrId && adapterDriver.adaptersMap.size > 0) {
-        return adapterDriver.getCapabilities();
-      }
-    }
-
-    if (bridgeDriver.isAvailable()) {
-      return bridgeDriver.request('instances', 'capabilities', null, { targetId: targetOrId, passkey: key || this.options.passkey }, null);
-    }
-    if (domDriver) {
-      return domDriver.capabilities(targetOrId);
+      return domDriver[method](targetOrId);
     }
     return null;
   }
@@ -561,7 +541,7 @@ export class SRemoteClient {
 
           try {
             if ((event === 'state' || event === 'accept' || event === '*') && !bridgeDriver.isAvailable()) {
-              const curStatus = this.#resolveStatus();
+              const curStatus = this.#resolveDriverQuery('status');
               if (curStatus) {
                 const replayPayload = {
                   event: event === '*' ? 'state' : event,

@@ -14,7 +14,6 @@ export {
   createCanonicalEventBus,
   createCanonicalEventBus as createEventBus,
   evaluateCapabilities,
-  evaluateCapabilities as getCapabilities,
   events,
   getCause,
   normalizeDialect,

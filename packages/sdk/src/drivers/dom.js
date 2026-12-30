@@ -1,5 +1,5 @@
 import { ERROR_CODE } from '@sremote/shared/public';
-import { createEventBus, dom, events, getCapabilities, instance, readSnapshot, toEvent } from '@sremote/shared/internal';
+import { createEventBus, dom, evaluateCapabilities, events, instance, readSnapshot, toEvent } from '@sremote/shared/internal';
 import { executeResolvedTarget } from './exec-helper.js';
 
 export class DomDriver {
@@ -97,7 +97,7 @@ export class DomDriver {
           mediaType: el.tagName ? el.tagName.toLowerCase() : 'video',
           status: 'ready',
           mediaState,
-          capabilities: getCapabilities(el),
+          capabilities: evaluateCapabilities(el),
           tags: this.instanceManager.tagManager?.getTags(id) || [],
           note: '',
         });
@@ -146,7 +146,7 @@ export class DomDriver {
   capabilities(target) {
     const el = dom.resolve(target);
     if (!el) return null;
-    return getCapabilities(el);
+    return evaluateCapabilities(el);
   }
 
   on(event, callback, keyOrOptions) {

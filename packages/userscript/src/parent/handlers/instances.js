@@ -1,4 +1,4 @@
-import { getCapabilities, readSnapshot } from '@sremote/shared/internal';
+import { evaluateCapabilities, readSnapshot } from '@sremote/shared/internal';
 
 /**
  * Creates instances domain handlers for parent API.
@@ -112,9 +112,9 @@ export function createInstancesHandlers({ instanceManager, transportManager = nu
     if (targetId && instances.has(targetId)) {
       const inst = instances.get(targetId);
       if (inst.isTopMedia && inst.mediaElement) {
-        return getCapabilities(inst.mediaElement);
+        return evaluateCapabilities(inst.mediaElement);
       }
-      return inst.capabilities || { ...getCapabilities(null), hasNative: Boolean(inst.mediaType === 'video' || inst.mediaType === 'audio') };
+      return inst.capabilities || { ...evaluateCapabilities(null), hasNative: Boolean(inst.mediaType === 'video' || inst.mediaType === 'audio') };
     }
     return null;
   };

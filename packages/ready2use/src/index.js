@@ -1,5 +1,5 @@
 import { createSRemote } from '@sremote/sdk';
-import { getCapabilities } from '@sremote/shared/internal';
+import { evaluateCapabilities } from '@sremote/shared/internal';
 import { annotateElement, resolveElement } from './core/dom-utils.js';
 import { createSwapper } from './core/media-swapper.js';
 import { getProvider, hasProvider, listProviders, registerProvider } from './core/provider-registry.js';
@@ -213,7 +213,7 @@ async function instantiate(descriptor, options = {}, container = null) {
     container.appendChild(element);
   }
 
-  const capabilities = adapter ? getCapabilities(adapter) : { hasAdapter: false, hasNative: false, hasMediaSession: false, load: Boolean(customLoad), fullscreen: true };
+  const capabilities = adapter ? evaluateCapabilities(adapter) : { hasAdapter: false, hasNative: false, hasMediaSession: false, load: Boolean(customLoad), fullscreen: true };
   if (adapter) {
     adapter.capabilities = capabilities;
   }

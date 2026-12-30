@@ -1,5 +1,5 @@
 import { actions, ERROR_CODE } from '@sremote/shared/public';
-import { getCapabilities, instance, readSnapshot } from '@sremote/shared/internal';
+import { evaluateCapabilities, instance, readSnapshot } from '@sremote/shared/internal';
 import { executeResolvedTarget } from './exec-helper.js';
 
 export class AdapterDriver {
@@ -35,7 +35,7 @@ export class AdapterDriver {
         mediaType: 'adapter',
         status: 'ready',
         mediaState,
-        capabilities: this.getCapabilities(id),
+        capabilities: this.capabilities(id),
         tags: this.instanceManager?.tagManager?.getTags(id) || [],
         note: '',
         name: adapter?.name || id,
@@ -70,7 +70,7 @@ export class AdapterDriver {
 
     if (this.instanceManager?.registerInstance) {
       try {
-        this.instanceManager.registerInstance(targetId, wrapped, { isAdapter: true, capabilities: getCapabilities(wrapped) });
+        this.instanceManager.registerInstance(targetId, wrapped, { isAdapter: true, capabilities: evaluateCapabilities(wrapped) });
       } catch {}
     }
 
@@ -95,13 +95,13 @@ export class AdapterDriver {
     return true;
   }
 
-  getCapabilities(instanceId) {
+  capabilities(instanceId) {
     const ad = this.get(instanceId);
     if (!ad) return null;
-    return getCapabilities(ad);
+    return evaluateCapabilities(ad);
   }
 
-  getState(instanceId) {
+  status(instanceId) {
     const ad = this.get(instanceId);
     if (!ad) return null;
     return readSnapshot(ad);
