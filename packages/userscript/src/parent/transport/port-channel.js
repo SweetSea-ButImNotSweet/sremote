@@ -47,8 +47,12 @@ export function setupPort(ctx, { instanceId, port, initialLocation, initialOrigi
     mediaType: null,
     capabilities: null,
     lastSeen: Date.now(),
-    status: initialTransportState === ctx.TRANSPORT_STATE.CONNECTED ? 'ready' : 'connecting',
-    transportState: initialTransportState,
+    get status() {
+      return fsm.transportState === TransportState.CONNECTED ? 'ready' : fsm.transportState.toLowerCase();
+    },
+    get transportState() {
+      return fsm.transportState;
+    },
     fsm,
     iframeEl: iframeEl || assignedIframeIdMap.get(instanceId) || null,
     authenticated: false,
@@ -108,15 +112,22 @@ export function setupPort(ctx, { instanceId, port, initialLocation, initialOrigi
 
     // 2. Heartbeat Pong
     if (lowerAction === 'pong' && envelopeType === PUB_PACKET_TYPE.CONTROL) {
-      if (item.transportState === ctx.TRANSPORT_STATE.CONNECTING) {
-        item.transportState = ctx.TRANSPORT_STATE.CONNECTED;
-        item.status = 'ready';
+      if (item.authenticated && fsm.transportState === TransportState.CONNECTING) {
         fsm.transitionTransport(TransportState.CONNECTED);
         flushPendingCommands(instanceId, port, tagManager?.resolve);
       }
       if (data.state) item.state = data.state;
       if (data.mediaType) item.mediaType = data.mediaType;
       if (data.capabilities) item.capabilities = data.capabilities;
+      return;
+    }
+
+    // 2b. Forwarded iframe bridge message (CONTROL channel)
+    if (envelopeType === PUB_PACKET_TYPE.CONTROL && lowerAction === 'bridge_message') {
+      const bridgePayload = { source: 'iframe', instanceId, data: data.data, origin: data.origin, location: item.location };
+      emitGlobalEvent('iframe:message', bridgePayload);
+      emitGlobalEvent('message', bridgePayload);
+      ctx.onBridgeMessage(bridgePayload);
       return;
     }
 
@@ -143,8 +154,6 @@ export function setupPort(ctx, { instanceId, port, initialLocation, initialOrigi
     // 5. Handshake v5 ACK on Port
     if ((envelopeType === PUB_PACKET_TYPE.HANDSHAKE && lowerAction === 'ack') || lowerAction === 'accept') {
       item.authenticated = true;
-      item.transportState = ctx.TRANSPORT_STATE.CONNECTED;
-      item.status = 'ready';
       fsm.transitionTransport(TransportState.CONNECTED);
       if (typeof data.hasMedia === 'boolean') {
         item.hasMedia = data.hasMedia;
@@ -176,14 +185,6 @@ export function setupPort(ctx, { instanceId, port, initialLocation, initialOrigi
       fsm.transitionMedia(MediaState.PAUSED);
     } else if (lowerAction === 'ended') {
       fsm.transitionMedia(MediaState.ENDED);
-    }
-
-    if (lowerAction === 'bridge_message') {
-      const bridgePayload = { source: 'iframe', instanceId, data: data.data, origin: data.origin, location: item.location };
-      emitGlobalEvent('iframe:message', bridgePayload);
-      emitGlobalEvent('message', bridgePayload);
-      ctx.onBridgeMessage(bridgePayload);
-      return;
     }
 
     const forwardedPayload =

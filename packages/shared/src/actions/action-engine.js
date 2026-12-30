@@ -87,16 +87,16 @@ function canRun(target, action) {
  *
  * @param {string} action
  * @param {*} value
- * @returns {{ ok: boolean, id?: string, value?: *, code?: string, message?: string }}
+ * @returns {import('../public.d.ts').SRemoteActionResult}
  */
 function validateAction(action, value) {
   const id = resolveActionId(action);
   if (!id) {
-    return { ok: false, code: ERROR_CODE.UNKNOWN_ACTION, message: `Unknown action '${action}'` };
+    return fail(ERROR_CODE.UNKNOWN_ACTION, `Unknown action '${action}'`, { action: String(action || '') });
   }
   const def = getActionDef(id);
-  const check = def.validate ? def.validate(value) : { ok: true, value };
-  return check.ok ? { ok: true, id, value: check.value } : { ok: false, id, code: check.code, message: check.message };
+  const check = def.validate ? def.validate(value) : ok(value);
+  return check.ok ? { ...check, action: id } : { ...check, action: id };
 }
 
 /**
@@ -133,9 +133,9 @@ async function runAction(target, command, logger = null) {
   const check = validateAction(id, value);
   if (!check.ok) {
     if (logger?.warn) {
-      logger.warn(`[sremote:action] Invalid argument for '${id}' on [${instanceId}]: ${check.message}`);
+      logger.warn(`[sremote:action] Invalid argument for '${id}' on [${instanceId}]: ${check.error.message}`);
     }
-    return fail(check.code, check.message, meta);
+    return fail(check.error.code, check.error.message, meta);
   }
 
   const isAdp = isAdapter(target);
@@ -286,7 +286,7 @@ async function runMediaSession(mediaSession, action, value = undefined) {
 
   const check = validateAction(id, value);
   if (!check.ok) {
-    return fail(check.code, check.message, { action: id });
+    return fail(check.error.code, check.error.message, { action: id });
   }
 
   const invoke = (msAction, details) => {
@@ -301,11 +301,11 @@ async function runMediaSession(mediaSession, action, value = undefined) {
   if (id === 'toggle') {
     msAction = mediaSession.playbackState === 'playing' ? 'pause' : 'play';
   } else if (id === 'seek') {
-    const offset = Number(check.value) || 0;
+    const offset = Number(check.data) || 0;
     msAction = offset < 0 ? 'seekbackward' : 'seekforward';
     details = { seekOffset: Math.abs(offset) };
   } else if (id === 'seekTo') {
-    details = { seekTime: Number(check.value) || 0 };
+    details = { seekTime: Number(check.data) || 0 };
   }
 
   if (!msAction) {

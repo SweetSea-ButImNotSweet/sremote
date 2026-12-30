@@ -313,7 +313,7 @@ export class SRemoteClient {
     if (canonical) {
       const check = actions.validate(canonical, payload);
       if (!check.ok) {
-        return fail(check.code, check.message, { action: canonical });
+        return fail(check.error.code, check.error.message, { action: canonical });
       }
     }
 

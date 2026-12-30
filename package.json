@@ -29,7 +29,7 @@
     "docs:dev": "vitepress dev docs",
     "docs:build": "vitepress build docs",
     "docs:preview": "vitepress preview docs",
-    "test": "node --test tests/*.test.mjs"
+    "test": "node --test tests/*.test.mjs packages/shared/test/*.test.js packages/sdk/test/*.test.js packages/ready2use/test/*.test.js"
   },
   "keywords": [
     "userscript",

@@ -26,6 +26,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Enforced strict `@sremote/shared/public`, `@sremote/shared/internal`, and `@sremote/shared/css/*` subpath boundaries across all packages and pruned unused internal exports (`resolveMediaElement` re-export, `events.MEDIA_EVENTS`, `normalizeMediaSnapshot` barrel export, userscript `MEDIA_EVENTS` / `NS` exports, and unused `getCapabilities` import).
 
 ### Changed
+- **Core Contract Unification & Behavioral Consistency (`@sremote/shared`, `@sremote/sdk`, `@sremote/userscript`)**:
+  - Split `@sremote/shared` TypeScript declarations into `public.d.ts` and `internal.d.ts` (re-exported via `index.d.ts`, updated `package.json` exports and `scripts/check-api-docs.js`).
+  - Renamed `HierarchicalFSM` / `createFSM` to `ConnectionStateMachine` / `createConnectionStateMachine` and removed legacy `IFRAME_TRANSPORT_STATE` alias.
+  - Added `CONTROL_ACTIONS`, `DEFAULT_TIMEOUTS`, and `EVENT_CATALOG` (including `sremote:driver:ready` and `sremote:client:ping` in `system`) to `@sremote/shared/public`.
+  - Unified `SRemoteInstanceInfo` (`status` + `mediaState: SRemoteMediaState | null`) and `SRemoteSubscribeOptions` across `@sremote/shared/public`, `@sremote/sdk`, and `@sremote/userscript`.
+  - Added `bindMetadata` to `ACTION_REGISTRY`, `ACTION_MATRIX`, and `SREMOTE_ACTIONS`; standardized `ACTION_REGISTRY.*.validate()` and `actions.validate()` to return `ActionResult<T>`.
+  - Fixed `port-channel.js` to derive `status` / `transportState` from `ConnectionStateMachine`, wait for `item.authenticated` before flushing on `pong`, and handle `bridge_message` on the `CONTROL` path.
+  - Standardized multi-target fan-out in `userscript/src/parent/index.js` (`summarizeBatchResults`) to surface errors when any target fails, and enforced `INVALID_ARGUMENT` when no `target` is given with multiple active players across `AdapterDriver`, `DomDriver`, and `userscript`.
+  - Tightened `isNativeSRemoteInstance` guard in `@sremote/sdk`, unified `BridgeDriver` with `list()`/`status()`/`capabilities()`/`destroy()`, and wrapped iframe RPC `getCapabilities`/`getMediaInfo` in `ok(...)`.
+  - Fixed missing `getCapabilities` import in `userscript/src/parent/handlers/instances.js` and `logLevel: 0` (`SILENT`) coercion bug (`?? null`) in `userscript/src/core/storage.js`.
+  - Updated root `npm test` to run all workspace unit tests (`tests/*.test.mjs`, `packages/*/test/*.test.js`).
 - **`@sremote/shared`**:
   - Broke the `dom-hunter.js` ↔ `action-matrix.js` circular dependency by moving `resolveMediaElement` and unified `AdapterClaim` helpers (`claimAdapter`, `getAdapterClaim`) into `dom-hunter.js`.
   - Added unified `actions.runMediaSession()` powered by `ACTION_MATRIX.mediaSessionAction`.

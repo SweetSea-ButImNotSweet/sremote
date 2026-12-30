@@ -1,7 +1,7 @@
-import { ERROR_CODE } from '../protocol/result.js';
+import { ERROR_CODE, fail, ok } from '../protocol/result.js';
 
-const valid = value => ({ ok: true, value });
-const invalid = message => ({ ok: false, code: ERROR_CODE.INVALID_ARGUMENT, message });
+const valid = value => ok(value);
+const invalid = message => fail(ERROR_CODE.INVALID_ARGUMENT, message);
 
 const isFiniteNum = v => typeof v === 'number' && Number.isFinite(v);
 const isOptBool = v => v === undefined || typeof v === 'boolean';

@@ -48,13 +48,19 @@ export class MediaSessionDriver {
    * @param {Object} _context - Execution context
    * @returns {Promise<import('@sremote/shared/public').SRemoteActionResult>}
    */
-  async execute(actionName, payload, _context = {}) {
+  async execute(actionName, payload, context = {}) {
+    const canonical = actions.resolve(actionName) || String(actionName || '');
     if (!this.isAvailable()) {
-      return fail(ERROR_CODE.NO_MEDIA_FOUND, 'MediaSession API is unavailable', { action: String(actionName || '') });
+      return fail(ERROR_CODE.NO_MEDIA_FOUND, 'MediaSession API is unavailable', { action: canonical });
     }
     if (this.logger?.scope) {
-      this.logger.scope('action').log(`(MediaSessionDriver) Executing '${actionName}' via MediaSession`, payload);
+      this.logger.scope('action').log(`(MediaSessionDriver) Executing '${canonical}' via MediaSession`, payload);
     }
-    return actions.runMediaSession(navigator.mediaSession, actionName, payload);
+    const result = await actions.runMediaSession(navigator.mediaSession, canonical, payload);
+    return {
+      ...result,
+      action: canonical,
+      instanceId: context?.targetId ?? this.instanceId,
+    };
   }
 }

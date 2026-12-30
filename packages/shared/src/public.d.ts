@@ -246,7 +246,7 @@ export interface SRemoteActionDescriptor {
   readonly adapterMethods: readonly string[];
   readonly polyfillRequires: readonly (readonly string[])[];
   readonly emits: readonly string[];
-  validate(value: any): { ok: true; value: any } | { ok: false; code: SRemoteErrorCode; message: string };
+  validate(value: any): SRemoteActionResult;
 }
 
 export declare const ACTION_REGISTRY: Readonly<Record<SRemoteActionName, SRemoteActionDescriptor>>;
@@ -258,7 +258,7 @@ export declare const actions: {
   runMediaSession<T = any>(mediaSession: any, action: string, value?: any): Promise<SRemoteActionResult<T>>;
   can(target: any, action: string): boolean;
   resolve(action: string): SRemoteActionName | null;
-  validate(action: string, value?: any): { ok: boolean; id?: SRemoteActionName; value?: any; code?: SRemoteErrorCode; message?: string };
+  validate<T = any>(action: string, value?: any): SRemoteActionResult<T>;
   wrapAdapter(rawAdapter: any, options?: { instanceId?: string; onEmit?: (event: string, payload: any) => void; source?: string }): any;
 };
 

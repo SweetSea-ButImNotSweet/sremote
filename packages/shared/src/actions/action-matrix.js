@@ -746,4 +746,12 @@ export const ACTION_MATRIX = {
     mediaSessionAction: null,
     eventsToEmit: () => [{ event: 'provider:swapped' }],
   },
+
+  bindMetadata: {
+    executeAdapter: (targetAdapter, actionPayload) => tryAdapterMethods(targetAdapter, ['bindMetadata'], actionPayload),
+    polyfill: null,
+    executeNative: async () => ({ handled: false }),
+    mediaSessionAction: null,
+    eventsToEmit: null,
+  },
 };

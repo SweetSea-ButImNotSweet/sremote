@@ -149,6 +149,14 @@ export function initParentController() {
     return enqueuePendingCommand({ action: canonical, value, targetInstanceId: targetId, cmdId });
   }
 
+  function summarizeBatchResults({ results, action, instanceId, count, targets }) {
+    const firstError = results.find(result => result?.ok === false);
+    if (firstError) {
+      return { ...firstError, action, instanceId, count, ...(targets ? { targets } : {}), results };
+    }
+    return ok(true, { instanceId, count, ...(targets ? { targets } : {}), action, results });
+  }
+
   async function dispatchCommand(action, value, targetInput = null, key = null, cmdId = null) {
     const canonical = actions.resolve(action) || String(action || '');
     if (!validateDomainAccess(key)) {
@@ -160,7 +168,7 @@ export function initParentController() {
     if (canonical && actions.resolve(action)) {
       const check = actions.validate(canonical, value);
       if (!check.ok) {
-        return Promise.resolve(fail(check.code, check.message, { action: canonical, instanceId: targetInput }));
+        return Promise.resolve(fail(check.error.code, check.error.message, { action: canonical, instanceId: targetInput }));
       }
     }
 
@@ -172,9 +180,7 @@ export function initParentController() {
       }
       const entries = Array.from(instances.entries());
       const results = await Promise.all(entries.map(([id, inst]) => executeSingleTarget(canonical, value, id, inst, cmdId)));
-      const firstError = results.find(r => r?.ok === false);
-      if (firstError && results.every(r => r?.ok === false)) return firstError;
-      return ok(true, { instanceId: 'all', count: entries.length, action: canonical, results });
+      return summarizeBatchResults({ results, action: canonical, instanceId: 'all', count: entries.length });
     }
 
     // No target specified
@@ -205,9 +211,7 @@ export function initParentController() {
     if (resolvedIds.length > 1) {
       logger.scope('action').log(`(Userscript) Fan-out '${canonical}' to ${resolvedIds.length} targets`, { targetInput, resolvedIds });
       const results = await Promise.all(resolvedIds.map(id => executeSingleTarget(canonical, value, id, instances.get(id), cmdId)));
-      const firstError = results.find(r => r?.ok === false);
-      if (firstError && results.every(r => r?.ok === false)) return firstError;
-      return ok(true, { count: resolvedIds.length, targets: resolvedIds, action: canonical, results });
+      return summarizeBatchResults({ results, action: canonical, instanceId: targetInput, count: resolvedIds.length, targets: resolvedIds });
     }
 
     // Target not found yet: if no instances are connected yet, queue with raw targetInput so flush can match later

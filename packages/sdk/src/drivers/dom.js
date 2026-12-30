@@ -107,6 +107,12 @@ export class DomDriver {
   }
 
   resolveTarget(target) {
+    if (!target && typeof document !== 'undefined') {
+      const allMedia = dom.findAll();
+      if (allMedia.length > 1) {
+        return { ambiguous: true, count: allMedia.length };
+      }
+    }
     const el = dom.resolve(target);
     if (el) return { type: 'element', instance: el };
     return null;

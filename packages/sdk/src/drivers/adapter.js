@@ -155,6 +155,9 @@ export class AdapterDriver {
       return { instance: this.adaptersMap.get(target), instanceId: target };
     }
     if (!target && this.adaptersMap.size > 0) {
+      if (this.adaptersMap.size > 1) {
+        return { ambiguous: true, count: this.adaptersMap.size };
+      }
       const activeId = this.instanceManager?.getLatestActiveInstanceId?.() || this.instanceManager?.currentActiveInstanceId;
       return this._findConnectedAdapter(activeId);
     }

@@ -1,4 +1,4 @@
-import { actions, fail } from '@sremote/shared/public';
+import { actions, ERROR_CODE, fail } from '@sremote/shared/public';
 
 /**
  * Shared target-resolution and action-engine execution helper for AdapterDriver and DomDriver.
@@ -16,6 +16,13 @@ export async function executeResolvedTarget(driver, actionName, payload, context
   const canonical = actions.resolve(actionName) || actionName;
   if (!resolved) {
     return fail(config.notFoundCode, config.notFoundMessage(target), { action: canonical });
+  }
+  if (resolved.ambiguous) {
+    return fail(
+      ERROR_CODE.INVALID_ARGUMENT,
+      `Multiple medias detected (${resolved.count}); target (instanceId, tag, selector, element, or 'all') is required for command '${canonical}'`,
+      { action: canonical },
+    );
   }
 
   const instId = config.getInstanceId(resolved);
