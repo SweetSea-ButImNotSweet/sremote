@@ -22,7 +22,7 @@ export class AdapterDriver {
   get(instanceId) {
     if (instanceId) return this.adaptersMap.get(instanceId) || null;
     if (this.adaptersMap.size === 1) return Array.from(this.adaptersMap.values())[0] || null;
-    return Array.from(this.adaptersMap.values())[this.adaptersMap.size - 1] || null;
+    return null;
   }
 
   list() {

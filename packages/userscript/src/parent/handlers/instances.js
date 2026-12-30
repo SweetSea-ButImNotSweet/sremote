@@ -8,11 +8,25 @@ export function createInstancesHandlers({ instanceManager, transportManager = nu
 
   const resolveFirstId = target => {
     if (!target) {
-      return instanceManager.currentActiveInstanceId || (instances.size === 1 ? Array.from(instances.keys())[0] : null);
+      return instances.size === 1 ? Array.from(instances.keys())[0] : null;
     }
     const matched = tagManager?.resolve(target) || [];
     return matched[0] || (typeof target === 'string' && instances.has(target) ? target : null);
   };
+
+  const toInstanceInfo = (id, info) => ({
+    instanceId: id,
+    source: info.isTopMedia ? 'dom' : 'iframe',
+    mediaType: info.mediaType,
+    status: info.status || 'ready',
+    mediaState: info.state || null,
+    capabilities: info.capabilities || null,
+    tags: tagManager?.getTags(id) || [],
+    note: info.note || '',
+    location: info.location,
+    origin: info.origin,
+    lastSeen: info.lastSeen,
+  });
 
   const removeInstance = (instanceId, key) => {
     if (!validateDomainAccess(key)) {
@@ -56,20 +70,7 @@ export function createInstancesHandlers({ instanceManager, transportManager = nu
     return ids
       .map(id => {
         const info = instances.get(id);
-        if (!info) return null;
-        return {
-          instanceId: id,
-          source: 'iframe',
-          mediaType: info.mediaType,
-          status: info.status || 'ready',
-          mediaState: info.state || null,
-          capabilities: info.capabilities || null,
-          tags: tagManager?.getTags(id) || [],
-          note: info.note || '',
-          location: info.location,
-          origin: info.origin,
-          lastSeen: info.lastSeen,
-        };
+        return info ? toInstanceInfo(id, info) : null;
       })
       .filter(Boolean);
   };
@@ -124,20 +125,7 @@ export function createInstancesHandlers({ instanceManager, transportManager = nu
       logger.scope('auth').error('Blocked list()! Valid Passkey is required.');
       return [];
     }
-    const result = Array.from(instances.entries()).map(([id, info]) => ({
-      instanceId: id,
-      source: info.isTopMedia ? 'dom' : 'iframe',
-      mediaType: info.mediaType,
-      status: info.status || 'ready',
-      mediaState: info.state || null,
-      capabilities: info.capabilities || null,
-      tags: tagManager?.getTags(id) || [],
-      note: info.note || '',
-      location: info.location,
-      origin: info.origin,
-      lastSeen: info.lastSeen,
-    }));
-    return result;
+    return Array.from(instances.entries()).map(([id, info]) => toInstanceInfo(id, info));
   };
 
   const annotateInstances = (notesDict, key) => {

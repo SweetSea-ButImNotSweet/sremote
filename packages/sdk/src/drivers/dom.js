@@ -138,14 +138,21 @@ export class DomDriver {
     });
   }
 
+  _resolveSingleElement(target) {
+    if (!target && typeof document !== 'undefined' && dom.findAll().length > 1) {
+      return null;
+    }
+    return dom.resolve(target);
+  }
+
   status(target) {
-    const el = dom.resolve(target);
+    const el = this._resolveSingleElement(target);
     if (!el) return null;
     return readSnapshot(el);
   }
 
   capabilities(target) {
-    const el = dom.resolve(target);
+    const el = this._resolveSingleElement(target);
     if (!el) return null;
     return evaluateCapabilities(el);
   }
