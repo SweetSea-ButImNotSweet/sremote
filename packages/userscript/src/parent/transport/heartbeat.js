@@ -1,4 +1,4 @@
-import { packet } from '@sremote/shared/public';
+import { CONTROL_ACTIONS, DEFAULT_TIMEOUTS, packet } from '@sremote/shared/public';
 import { logger } from '../../config.js';
 
 export function startHeartbeat(ctx, { scheduleReap }) {
@@ -6,8 +6,6 @@ export function startHeartbeat(ctx, { scheduleReap }) {
 
   const heartbeatInterval = setInterval(() => {
     const now = Date.now();
-    const PING_THRESHOLD = 2000;
-    const DEAD_TIMEOUT = 30000;
     const isHidden = typeof document !== 'undefined' && document.hidden;
 
     for (const [id, item] of instances.entries()) {
@@ -22,18 +20,18 @@ export function startHeartbeat(ctx, { scheduleReap }) {
         continue;
       }
       const elapsed = now - (item.lastSeen || 0);
-      if (elapsed > DEAD_TIMEOUT && !isHidden) {
+      if (elapsed > DEFAULT_TIMEOUTS.deadTimeoutMs && !isHidden) {
         logger.scope('transport').warn(`Transport instance '${id}' timed out (${elapsed}ms). Terminating...`);
         ctx.terminateInstance(id, 'timeout');
-      } else if (elapsed > PING_THRESHOLD) {
+      } else if (elapsed > DEFAULT_TIMEOUTS.pingThresholdMs) {
         try {
-          item.port?.postMessage(packet.control('ping', null, id));
+          item.port?.postMessage(packet.control(CONTROL_ACTIONS.PING, null, id));
         } catch {
           ctx.terminateInstance(id, 'port_error');
         }
       }
     }
-  }, 1500);
+  }, DEFAULT_TIMEOUTS.heartbeatIntervalMs);
 
   const onVisibilityChange = () => {
     if (typeof document === 'undefined' || document.hidden) return;
@@ -42,7 +40,7 @@ export function startHeartbeat(ctx, { scheduleReap }) {
       if (item.isTopMedia) continue;
       item.lastSeen = now;
       try {
-        item.port?.postMessage(packet.control('ping', null, id));
+        item.port?.postMessage(packet.control(CONTROL_ACTIONS.PING, null, id));
       } catch {
         ctx.terminateInstance(id, 'port_error');
       }

@@ -50,7 +50,7 @@ function getRawStore() {
       permissions: raw.permissions && typeof raw.permissions === 'object' ? raw.permissions : {},
       auth: raw.auth && typeof raw.auth === 'object' ? raw.auth : {},
       preferences: {
-        logLevel: raw.preferences?.logLevel || null,
+        logLevel: raw.preferences?.logLevel ?? null,
         hiddenBadges: raw.preferences?.hiddenBadges && typeof raw.preferences.hiddenBadges === 'object' ? raw.preferences.hiddenBadges : {},
       },
     };

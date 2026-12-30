@@ -1,10 +1,10 @@
 import { actions, ERROR_CODE, fail, ok } from '@sremote/shared/public';
 import {
   ConnectionManager,
+  ConnectionStateMachine,
   createEventBus,
   dom,
   getGlobalLogLevel,
-  HierarchicalFSM,
   logger as sharedLogger,
   normalizeDialect,
   setGlobalLogLevel,
@@ -60,7 +60,7 @@ export class SRemoteClient {
     const domDriver = new DomDriver(driverOptions);
     const adapterDriver = new AdapterDriver({ ...driverOptions, instanceManager: domDriver.instanceManager, emitter: domDriver });
     const mediaSessionDriver = new MediaSessionDriver(driverOptions);
-    const fsm = options.fsm || new HierarchicalFSM();
+    const fsm = options.fsm || new ConnectionStateMachine();
     const connectionManager = new ConnectionManager({ ...this.options, logger: clientLogger, fsm });
 
     const internals = {

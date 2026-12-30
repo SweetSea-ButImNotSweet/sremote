@@ -93,12 +93,13 @@ export class DomDriver {
         const mediaState = readSnapshot(el);
         list.push({
           instanceId: id,
-          tags: this.instanceManager.tagManager?.getTags(id) || [],
-          mediaType: el.tagName ? el.tagName.toLowerCase() : 'video',
-          capabilities: getCapabilities(el),
-          status: 'ready',
-          state: mediaState,
           source: 'dom',
+          mediaType: el.tagName ? el.tagName.toLowerCase() : 'video',
+          status: 'ready',
+          mediaState,
+          capabilities: getCapabilities(el),
+          tags: this.instanceManager.tagManager?.getTags(id) || [],
+          note: '',
         });
       }
     }

@@ -12,7 +12,9 @@ import type {
   SRemoteEventName,
   SRemoteEventPayload,
   SRemoteInstanceData,
+  SRemoteInstanceInfo,
   SRemoteMediaState,
+  SRemoteSubscribeOptions,
   SubtitleDTO,
   TimeRangeSegmentDTO,
 } from '@sremote/shared/public';
@@ -32,7 +34,9 @@ export type {
   SRemoteEventName,
   SRemoteEventPayload,
   SRemoteInstanceData,
+  SRemoteInstanceInfo,
   SRemoteMediaState,
+  SRemoteSubscribeOptions,
   SubtitleDTO,
   TimeRangeSegmentDTO,
 };
@@ -40,11 +44,6 @@ export type {
 /**
  * Configuration options for initializing the SRemote client SDK.
  */
-export interface SRemoteSubscribeOptions {
-  key?: string | null;
-  dialect?: SRemoteEventDialect;
-  signal?: AbortSignal;
-}
 
 export interface SRemoteClientOptions {
   /**
@@ -125,20 +124,6 @@ export interface SRemoteClientOptions {
  * - `'unsupported'`: Userscript is missing and DOM fallback is unavailable.
  */
 export type SRemoteClientMode = 'detecting' | 'userscript' | 'dom-direct' | 'unsupported';
-
-/**
- * Connected media instance information item.
- */
-export interface SRemoteInstanceInfo {
-  instanceId: string;
-  location: string;
-  origin: string;
-  note?: string;
-  mediaType: string | null;
-  state: SRemoteMediaState | null;
-  capabilities?: SRemoteCapabilities | null;
-  status: 'ready' | 'connecting' | 'disconnected' | string;
-}
 
 /**
  * Custom Adapter interface for wrapping proprietary or 3rd-party player SDKs

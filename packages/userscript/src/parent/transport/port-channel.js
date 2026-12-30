@@ -1,5 +1,5 @@
 import { PACKET_TYPE as PUB_PACKET_TYPE, packet as pubPacket } from '@sremote/shared/public';
-import { createFSM, MediaState, TransportState } from '@sremote/shared/internal';
+import { createConnectionStateMachine, MediaState, TransportState } from '@sremote/shared/internal';
 import { logger } from '../../config.js';
 import { flushPendingCommands, pendingCmds } from '../queue.js';
 
@@ -36,7 +36,7 @@ export function setupPort(ctx, { instanceId, port, initialLocation, initialOrigi
   setCurrentActiveInstanceId(instanceId);
   if (port) ctx.portToInstanceMap.set(port, instanceId);
 
-  const fsm = createFSM({ transportState: initialTransportState === ctx.TRANSPORT_STATE.CONNECTED ? TransportState.CONNECTED : TransportState.CONNECTING });
+  const fsm = createConnectionStateMachine({ transportState: initialTransportState === ctx.TRANSPORT_STATE.CONNECTED ? TransportState.CONNECTED : TransportState.CONNECTING });
   const item = {
     port,
     location: initialLocation,

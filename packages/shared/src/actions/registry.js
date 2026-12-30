@@ -296,6 +296,18 @@ export const ACTION_REGISTRY = Object.freeze({
       return invalid('swap requires a non-empty URL string or options object');
     },
   }),
+
+  bindMetadata: Object.freeze({
+    id: 'bindMetadata',
+    aliases: ['bindmetadata'],
+    html5Aliases: [],
+    kind: 'command',
+    category: 'viewport',
+    adapterMethods: ['bindMetadata'],
+    polyfillRequires: [],
+    emits: [],
+    validate: v => (v && typeof v === 'object' ? valid(v) : invalid('bindMetadata requires a metadata object')),
+  }),
 });
 
 const ALIAS_MAP = new Map();

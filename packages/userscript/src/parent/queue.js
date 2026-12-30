@@ -1,4 +1,4 @@
-import { ERROR_CODE, fail, ok, packet } from '@sremote/shared/public';
+import { DEFAULT_TIMEOUTS, ERROR_CODE, fail, ok, packet } from '@sremote/shared/public';
 import { generateInstanceId } from '@sremote/shared/internal';
 import { logger } from '../config.js';
 
@@ -8,7 +8,7 @@ export const pendingCmds = new Map(); // cmdId -> { resolve, timer, action, inst
 /**
  * Enqueues a command waiting for an iframe port with a per-item timeout so callers never hang forever.
  */
-export function enqueuePendingCommand(entry, timeoutMs = 10000) {
+export function enqueuePendingCommand(entry, timeoutMs = DEFAULT_TIMEOUTS.pendingQueueMs) {
   return new Promise(resolve => {
     const item = { ...entry, timestamp: Date.now(), resolve, timer: null };
     item.timer = setTimeout(() => {
@@ -23,7 +23,7 @@ export function enqueuePendingCommand(entry, timeoutMs = 10000) {
 /**
  * Tracks and dispatches a command with a deterministic Command-ACK promise.
  */
-export function trackCmd(action, value, targetId, port, cmdId = null, timeoutMs = 3000) {
+export function trackCmd(action, value, targetId, port, cmdId = null, timeoutMs = DEFAULT_TIMEOUTS.commandAckMs) {
   const resolvedCmdId = cmdId || generateInstanceId('cmd');
   const env = packet.cmd(action, value, { id: resolvedCmdId, target: targetId, source: 'parent' });
 

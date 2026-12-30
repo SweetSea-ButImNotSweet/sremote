@@ -27,17 +27,18 @@ export class AdapterDriver {
 
   list() {
     const result = [];
-    for (const [id, ad] of this.adaptersMap.entries()) {
-      const mediaState = readSnapshot(ad);
+    for (const [id, adapter] of this.adaptersMap.entries()) {
+      const mediaState = readSnapshot(adapter);
       result.push({
         instanceId: id,
-        mediaType: 'adapter',
-        name: ad?.name || id,
-        adapter: ad,
         source: 'adapter',
-        capabilities: this.getCapabilities(id),
+        mediaType: 'adapter',
         status: 'ready',
-        state: mediaState,
+        mediaState,
+        capabilities: this.getCapabilities(id),
+        tags: this.instanceManager?.tagManager?.getTags(id) || [],
+        note: '',
+        name: adapter?.name || id,
       });
     }
     return result;

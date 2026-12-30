@@ -9,3 +9,4 @@ tarballs/
 repomix-output*
 docs/.vitepress/dist
 docs/.vitepress/cache
+AGENTS.md

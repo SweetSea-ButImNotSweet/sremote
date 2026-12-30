@@ -30,5 +30,5 @@ export {
 export { createInstanceManager, generateInstanceId, instance } from './instance-manager.js';
 export { getGlobalLogLevel, logger, setGlobalLogLevel } from './logger.js';
 export { ensureActionResult, ensureActionResult as toResult } from './protocol/result.js';
-export { createFSM, HierarchicalFSM, MediaState, TransportState } from './state/fsm.js';
+export { ConnectionStateMachine, createConnectionStateMachine, createFSM, HierarchicalFSM, MediaState, TransportState } from './state/fsm.js';
 export { createTagManager } from './tag-manager.js';

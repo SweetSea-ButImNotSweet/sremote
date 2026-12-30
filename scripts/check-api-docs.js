@@ -33,6 +33,8 @@ export function collectDocFiles(rootDir = defaultRootDir) {
     'packages/userscript/README.md',
     'packages/sdk/src/index.d.ts',
     'packages/shared/src/index.d.ts',
+    'packages/shared/src/public.d.ts',
+    'packages/shared/src/internal.d.ts',
   ];
 
   const apiDocsEn = collectMarkdownFiles(path.join(rootDir, 'docs', 'api'), rootDir);
@@ -49,7 +51,9 @@ export function runApiDocsAudit(rootDir = defaultRootDir) {
   const docFiles = collectDocFiles(rootDir);
   const allDocContent = docFiles.map(d => d.content).join('\n');
   const sdkDts = docFiles.find(d => d.path === 'packages/sdk/src/index.d.ts')?.content || '';
-  const sharedDts = docFiles.find(d => d.path === 'packages/shared/src/index.d.ts')?.content || '';
+  const sharedDts = ['packages/shared/src/index.d.ts', 'packages/shared/src/public.d.ts', 'packages/shared/src/internal.d.ts']
+    .map(p => docFiles.find(d => d.path === p)?.content || '')
+    .join('\n');
 
   const results = { passed: 0, warnings: [], scannedFiles: docFiles.map(d => d.path) };
 

@@ -97,7 +97,7 @@ export function createMediaController(options = {}) {
     const tag = media.tagName ? media.tagName.toLowerCase() : 'media';
     logger.scope('action').log(`(Userscript) Executing '${canonical}' via DOM <${tag}> [${instanceId}]`, { action: canonical, value: cmd.value, instanceId, id: cmd.id });
 
-    if (String(cmd.action || '').toLowerCase() === 'bindmetadata') {
+    if (canonical === 'bindMetadata') {
       handleBindMetadata({ metadata: cmd.value, sendMediaSessionState });
       return ok(true, { action: 'bindMetadata', id: cmd.id ?? null });
     }
@@ -119,7 +119,7 @@ export function createMediaController(options = {}) {
     const rawNorm = String(action || '').toLowerCase();
     const canonical = actions.resolve(action) || rawNorm;
 
-    if (rawNorm === 'bindmetadata') {
+    if (canonical === 'bindMetadata') {
       handleBindMetadata({ metadata: cmd?.value, sendMediaSessionState });
       return ok(true, { action: 'bindMetadata', id: cmd?.id ?? null });
     }

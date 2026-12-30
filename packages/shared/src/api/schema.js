@@ -53,6 +53,9 @@ export const API_SPEC = Object.freeze({
       register: { type: 'handler', handler: 'registerAdapter', args: ['adapter', 'instanceId', 'options'] },
       unregister: { type: 'handler', handler: 'unregisterAdapter', args: ['instanceId'] },
       get: { type: 'handler', handler: 'getCustomAdapter', args: ['instanceId'] },
+      has: { type: 'handler', handler: 'hasCustomAdapter', args: ['instanceId'] },
+      list: { type: 'handler', handler: 'listCustomAdapters', args: [] },
+      map: { type: 'property', handler: 'adaptersMap', args: [] },
     },
     rpc: {
       postMessage: { type: 'handler', handler: 'postWindowMessage', args: ['message', 'targetOrigin', 'from'] },

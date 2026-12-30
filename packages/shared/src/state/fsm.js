@@ -29,7 +29,7 @@ const VALID_MEDIA_TRANSITIONS = {
   [MediaState.ENDED]: [MediaState.PLAYING, MediaState.READY, MediaState.NO_MEDIA],
 };
 
-export class HierarchicalFSM {
+export class ConnectionStateMachine {
   constructor(initialOptions = {}) {
     this.transportState = initialOptions.transportState || TransportState.DISCONNECTED;
     this.mediaState = this.transportState === TransportState.CONNECTED ? initialOptions.mediaState || MediaState.NO_MEDIA : MediaState.NONE;
@@ -120,6 +120,9 @@ export class HierarchicalFSM {
   }
 }
 
-export function createFSM(initialOptions) {
-  return new HierarchicalFSM(initialOptions);
+export function createConnectionStateMachine(initialOptions) {
+  return new ConnectionStateMachine(initialOptions);
 }
+
+export const HierarchicalFSM = ConnectionStateMachine;
+export const createFSM = createConnectionStateMachine;

@@ -9,19 +9,19 @@ export function createRpcRegistry(options) {
   customRpcActions.set('getCapabilities', async () => {
     resolver.resolveActiveMedia();
     const capabilities = getIframeCapabilities(null, resolver.getActiveMedia(), resolver.resolveActiveMedia);
-    return {
+    return ok({
       capabilities,
       hasMedia: Boolean(resolver.getActiveMedia()),
       mediaType: resolver.getMediaType(),
       customActions: Array.from(customRpcActions.keys()),
       mediaSessionSupported: Boolean(navigator.mediaSession),
       hasCustomCSS: Boolean(IframeStyleEngine.getDynamicCSS()),
-    };
+    });
   });
 
   customRpcActions.set('getMediaInfo', async () => {
     resolver.resolveActiveMedia();
-    return { state: getVideoState(null, resolver.getActiveMedia(), resolver.resolveActiveMedia), title: document.title, url: location.href, mediaType: resolver.getMediaType() };
+    return ok({ state: getVideoState(null, resolver.getActiveMedia(), resolver.resolveActiveMedia), title: document.title, url: location.href, mediaType: resolver.getMediaType() });
   });
 
   customRpcActions.set('setIframeCSS', async params => {

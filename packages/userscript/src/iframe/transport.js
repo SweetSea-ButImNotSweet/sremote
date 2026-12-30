@@ -1,5 +1,5 @@
-import { createHandshakePacket, HANDSHAKE_STEPS } from '@sremote/shared/public';
-import { generateInstanceId } from '@sremote/shared/internal';
+import { createHandshakePacket, DEFAULT_TIMEOUTS, HANDSHAKE_STEPS } from '@sremote/shared/public';
+import { generateInstanceId, TransportState } from '@sremote/shared/internal';
 import { logger } from '../config.js';
 import { VERSION } from '../const.js';
 import { showConnectedIndicator } from '../ui/indicator-badge.js';
@@ -9,7 +9,7 @@ import { IframeStyleEngine } from './style-engine.js';
 /**
  * Transport Connection State for Iframe
  */
-export const IFRAME_TRANSPORT_STATE = Object.freeze({ DISCONNECTED: 'DISCONNECTED', CONNECTING: 'CONNECTING', CONNECTED: 'CONNECTED' });
+export const IFRAME_TRANSPORT_STATE = TransportState;
 
 /**
  * Clean & Resilient Iframe Transport Manager (SRemote Handshake v5).
@@ -81,16 +81,16 @@ export function createIframeTransport(options) {
     // Retransmit SYN if no SYN_ACK after 3.0s and still CONNECTING (max 3 retries)
     if (synTimer) clearTimeout(synTimer);
     synTimer = setTimeout(() => {
-      if (transportState === IFRAME_TRANSPORT_STATE.CONNECTING && synRetryCount < 3) {
+      if (transportState === IFRAME_TRANSPORT_STATE.CONNECTING && synRetryCount < DEFAULT_TIMEOUTS.synMaxRetries) {
         synRetryCount++;
-        log.log(`Retrying SYN (attempt ${synRetryCount}/3)...`);
+        log.log(`Retrying SYN (attempt ${synRetryCount}/${DEFAULT_TIMEOUTS.synMaxRetries})...`);
         sendSyn(false);
       } else if (transportState === IFRAME_TRANSPORT_STATE.CONNECTING) {
         log.warn('Handshake SYN timed out after max retries.');
         synRetryCount = 0;
         transportState = IFRAME_TRANSPORT_STATE.DISCONNECTED;
       }
-    }, 3000);
+    }, DEFAULT_TIMEOUTS.synRetryMs);
   }
 
   function handleSynAck(event, data) {

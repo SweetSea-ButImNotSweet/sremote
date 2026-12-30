@@ -1,4 +1,4 @@
-import { readSnapshot } from '@sremote/shared/internal';
+import { getCapabilities, readSnapshot } from '@sremote/shared/internal';
 
 /**
  * Creates instances domain handlers for parent API.
@@ -59,14 +59,16 @@ export function createInstancesHandlers({ instanceManager, transportManager = nu
         if (!info) return null;
         return {
           instanceId: id,
+          source: 'iframe',
+          mediaType: info.mediaType,
+          status: info.status || 'ready',
+          mediaState: info.state || null,
+          capabilities: info.capabilities || null,
+          tags: tagManager?.getTags(id) || [],
+          note: info.note || '',
           location: info.location,
           origin: info.origin,
-          note: info.note || '',
-          tags: tagManager?.getTags(id) || [],
-          mediaType: info.mediaType,
-          capabilities: info.capabilities || null,
-          state: info.state,
-          status: info.status || 'ready',
+          lastSeen: info.lastSeen,
         };
       })
       .filter(Boolean);
@@ -124,14 +126,16 @@ export function createInstancesHandlers({ instanceManager, transportManager = nu
     }
     const result = Array.from(instances.entries()).map(([id, info]) => ({
       instanceId: id,
+      source: info.isTopMedia ? 'dom' : 'iframe',
+      mediaType: info.mediaType,
+      status: info.status || 'ready',
+      mediaState: info.state || null,
+      capabilities: info.capabilities || null,
+      tags: tagManager?.getTags(id) || [],
+      note: info.note || '',
       location: info.location,
       origin: info.origin,
-      note: info.note || '',
-      tags: tagManager?.getTags(id) || [],
-      mediaType: info.mediaType,
-      capabilities: info.capabilities || null,
-      state: info.state,
-      status: info.status || 'ready',
+      lastSeen: info.lastSeen,
     }));
     return result;
   };

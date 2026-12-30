@@ -11,6 +11,60 @@ export const SREMOTE_EVENTS = Object.freeze({
   AUTOPLAY_BLOCKED: 'autoplay:blocked',
 });
 
+export const CONTROL_ACTIONS = Object.freeze({
+  PING: 'ping',
+  PONG: 'pong',
+  DISCONNECT: 'disconnect',
+  BRIDGE_POST: 'bridge_post',
+  BRIDGE_MESSAGE: 'bridge_message',
+});
+
+export const DEFAULT_TIMEOUTS = Object.freeze({
+  heartbeatIntervalMs: 1500,
+  pingThresholdMs: 2000,
+  deadTimeoutMs: 30000,
+  clientReadyMs: 2000,
+  commandAckMs: 3000,
+  pendingQueueMs: 10000,
+  synRetryMs: 3000,
+  synMaxRetries: 3,
+});
+
+export const EVENT_CATALOG = Object.freeze({
+  media: Object.freeze([
+    'play',
+    'pause',
+    'playing',
+    'ended',
+    'timeupdate',
+    'durationchange',
+    'volumechange',
+    'ratechange',
+    'seeking',
+    'seeked',
+    'progress',
+    'canplay',
+    'canplaythrough',
+    'waiting',
+    'stalled',
+    'emptied',
+    'abort',
+    'error',
+    'loadeddata',
+    'loadedmetadata',
+    'loadstart',
+    'suspend',
+    'encrypted',
+    'resize',
+    'fullscreenchange',
+    'webkitfullscreenchange',
+    'buffer:progress',
+  ]),
+  provider: Object.freeze(['provider:loading', 'provider:ready', 'provider:error', 'provider:swapped']),
+  lifecycle: Object.freeze(['accept', 'disconnect', 'noMedia', 'state', 'autoplay:blocked']),
+  system: Object.freeze(['sremote:state-change', 'sremote:disconnect', 'sremote:permission_decision', 'sremote:driver:ready', 'sremote:client:ping']),
+});
+
 /**
  * Canonical SRemote action identifiers derived from ACTION_REGISTRY.
  */

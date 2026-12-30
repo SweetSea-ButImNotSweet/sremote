@@ -5,5 +5,5 @@ export function isNativeSRemoteInstance(target) {
     if (target.isSremoteNative === true) return true;
     if (target[Symbol.for('__sremote_native_driver__')]) return true;
   } catch {}
-  return typeof target.execute === 'function' && typeof target.on === 'function';
+  return false;
 }

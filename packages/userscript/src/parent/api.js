@@ -1,3 +1,4 @@
+import { EVENT_CATALOG } from '@sremote/shared/public';
 import { logger, pageWindow } from '../config.js';
 import { VERSION } from '../const.js';
 import { createInstancesHandlers } from './handlers/instances.js';
@@ -88,6 +89,9 @@ export function createExportedApi({ instanceManager, dispatchCommand, validateDo
     }
   } catch {}
 
+  const driverReadyEventName = EVENT_CATALOG.system[3];
+  const clientPingEventName = EVENT_CATALOG.system[4];
+
   // Proactively dispatch 'sremote:driver:ready' and listen for late-loading SDK ping
   const dispatchReady = () => {
     try {
@@ -95,19 +99,19 @@ export function createExportedApi({ instanceManager, dispatchCommand, validateDo
         const driverDetail = { version: VERSION, isSremoteNative: true };
         const driverReadyEvent =
           typeof CustomEvent === 'function'
-            ? new CustomEvent('sremote:driver:ready', { detail: driverDetail })
-            : Object.assign(new Event('sremote:driver:ready'), { detail: driverDetail });
+            ? new CustomEvent(driverReadyEventName, { detail: driverDetail })
+            : Object.assign(new Event(driverReadyEventName), { detail: driverDetail });
         targetWin.dispatchEvent(driverReadyEvent);
       }
     } catch (err) {
-      logger.scope('bootstrap').warn('Failed to dispatch sremote:driver:ready event:', err);
+      logger.scope('bootstrap').warn(`Failed to dispatch ${driverReadyEventName} event:`, err);
     }
   };
 
   dispatchReady();
 
   try {
-    targetWin?.addEventListener?.('sremote:client:ping', dispatchReady);
+    targetWin?.addEventListener?.(clientPingEventName, dispatchReady);
   } catch {}
 
   logger.scope('bootstrap').log('SRemote Native Driver is ready');

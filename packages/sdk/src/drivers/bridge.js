@@ -98,16 +98,38 @@ export class BridgeDriver {
     return api.request(scope, action, payload, { targetId, passkey, cmdId: context?.cmdId ?? null });
   }
 
-  on(event, callback, key) {
-    const api = this.getApi(true);
-    if (typeof api.on !== 'function') throw new Error('[SRemote:BridgeDriver] Host does not support .on()');
-    return api.on(event, callback, this.getPasskey(key));
+  list(options = {}) {
+    return this.request('instances', 'list', null, options, []);
   }
 
-  off(event, callback, key) {
+  status(targetId, options = {}) {
+    return this.request('instances', 'status', null, { ...options, targetId }, null);
+  }
+
+  capabilities(targetId, options = {}) {
+    return this.request('instances', 'capabilities', null, { ...options, targetId }, null);
+  }
+
+  on(event, callback, keyOrOptions) {
+    const api = this.getApi(true);
+    if (typeof api.on !== 'function') throw new Error('[SRemote:BridgeDriver] Host does not support .on()');
+    const key = typeof keyOrOptions === 'object' && keyOrOptions !== null ? keyOrOptions.key : keyOrOptions;
+    const options = typeof keyOrOptions === 'object' && keyOrOptions !== null ? { ...keyOrOptions, key: this.getPasskey(key) } : this.getPasskey(key);
+    return api.on(event, callback, options);
+  }
+
+  off(event, callback, keyOrOptions) {
     const api = this.getApi();
     if (api && typeof api.off === 'function') {
+      const key = typeof keyOrOptions === 'object' && keyOrOptions !== null ? keyOrOptions.key : keyOrOptions;
       return api.off(event, callback, this.getPasskey(key));
+    }
+  }
+
+  destroy() {
+    const api = this.getApi();
+    if (api && typeof api.destroy === 'function') {
+      api.destroy();
     }
   }
 }
