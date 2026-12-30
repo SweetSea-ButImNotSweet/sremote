@@ -27,7 +27,7 @@ export const kinescope = {
     const IframePlayer = await loadKinescopeSdk();
     const width = options.width || '100%';
     const height = options.height || '100%';
-    const { hiddenWrapper, tempNode, cleanup } = createTempNode(instanceId, width, height);
+    const { tempNode, cleanup } = createTempNode(instanceId, width, height);
 
     const container = document.createElement('div');
     container.id = `sremote-kinescope-${instanceId}`;
@@ -43,7 +43,6 @@ export const kinescope = {
     }
 
     const element = tempNode.querySelector('iframe') || container;
-    if (element.parentNode === hiddenWrapper) hiddenWrapper.removeChild(element);
     cleanup();
     applyElementAttributes(element, width, height, instanceId);
 

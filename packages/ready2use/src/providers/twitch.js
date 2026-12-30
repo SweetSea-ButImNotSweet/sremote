@@ -9,7 +9,7 @@ export const twitch = {
     const width = options.width || '100%';
     const height = options.height || '100%';
 
-    const { hiddenWrapper, tempNode, cleanup } = createTempNode(instanceId, width, height);
+    const { tempNode, cleanup } = createTempNode(instanceId, width, height);
 
     const currentHost = typeof window !== 'undefined' ? window.location.hostname || 'localhost' : 'localhost';
     const parentList = Array.isArray(options.parent) ? options.parent : [options.parent || currentHost];
@@ -42,9 +42,6 @@ export const twitch = {
     });
 
     const iframe = tempNode.querySelector('iframe') || tempNode;
-    if (iframe?.parentNode === hiddenWrapper) {
-      hiddenWrapper.removeChild(iframe);
-    }
     cleanup();
 
     if (iframe) {

@@ -118,7 +118,7 @@ assert(dm?.options.videoId === 'x8abcdef', 'Dailymotion videoId extracted');
 
 const mc = resolveProviderFromUrl('https://www.mixcloud.com/spartacus/party-mix/');
 assert(mc?.providerName === 'mixcloud', 'Mixcloud URL resolved');
-assert(mc?.options.feedUrl.includes('party-mix'), 'Mixcloud feedUrl preserved');
+assert(mc?.options.url.includes('party-mix'), 'Mixcloud url preserved');
 
 // 7. Extra Platforms (Kick, Streamable, Apple Music, Bandcamp)
 console.log('\n7. Testing Kick, Streamable, Apple Music, Bandcamp:');
@@ -135,6 +135,14 @@ assert(apple?.providerName === 'applemusic', 'Apple Music URL resolved');
 
 const bandcamp = resolveProviderFromUrl('https://artist.bandcamp.com/album/album-name');
 assert(bandcamp?.providerName === 'bandcamp', 'Bandcamp URL resolved');
+
+const bandcampAlbumEmbed = resolveProviderFromUrl('https://bandcamp.com/EmbeddedPlayer/album=123456789/size=large/');
+assert(bandcampAlbumEmbed?.providerName === 'bandcamp', 'Bandcamp EmbeddedPlayer album URL resolved');
+assert(bandcampAlbumEmbed?.options.albumId === '123456789', 'Bandcamp EmbeddedPlayer albumId extracted');
+
+const bandcampTrackEmbed = resolveProviderFromUrl('https://bandcamp.com/EmbeddedPlayer/track=987654321/size=small/');
+assert(bandcampTrackEmbed?.providerName === 'bandcamp', 'Bandcamp EmbeddedPlayer track URL resolved');
+assert(bandcampTrackEmbed?.options.trackId === '987654321', 'Bandcamp EmbeddedPlayer trackId extracted');
 
 // 8. General Helpers & Unsupported URLs
 console.log('\n8. Testing Helpers & Invalid URLs:');

@@ -128,7 +128,7 @@ export function waitForIframeLoad(iframe, timeoutMs = 5000) {
  * @param {string} prefix
  * @param {number|string} [width='100%']
  * @param {number|string} [height='100%']
- * @returns {{ targetNode: HTMLDivElement, hiddenWrapper: HTMLDivElement|null, cleanup: () => void, detach: (el?: HTMLElement|null) => void }}
+ * @returns {{ targetNode: HTMLDivElement, hiddenWrapper: HTMLDivElement|null, cleanup: () => void }}
  */
 export function createHiddenMountTarget(options, instanceId, prefix, width = '100%', height = '100%') {
   if (options?.container) {
@@ -136,20 +136,11 @@ export function createHiddenMountTarget(options, instanceId, prefix, width = '10
     targetNode.id = `sremote-${prefix}-${instanceId}`;
     applyElementAttributes(targetNode, width, height, instanceId);
     options.container.appendChild(targetNode);
-    return { targetNode, hiddenWrapper: null, cleanup: () => {}, detach: () => {} };
+    return { targetNode, hiddenWrapper: null, cleanup: () => {} };
   }
 
   const { hiddenWrapper, tempNode, cleanup } = createTempNode(instanceId, width, height);
-  const detach = (el = tempNode) => {
-    try {
-      if (el?.parentNode === hiddenWrapper) {
-        hiddenWrapper.removeChild(el);
-      }
-    } catch {}
-    cleanup();
-  };
-
-  return { targetNode: tempNode, hiddenWrapper, cleanup, detach };
+  return { targetNode: tempNode, hiddenWrapper, cleanup };
 }
 
 /**

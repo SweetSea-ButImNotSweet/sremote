@@ -25,7 +25,7 @@ export const peertube = {
     const height = options.height || '100%';
     const videoUrl = options.videoUrl || options.url || options.videoId;
 
-    const { hiddenWrapper, tempNode, cleanup } = createTempNode(instanceId, width, height);
+    const { tempNode, cleanup } = createTempNode(instanceId, width, height);
 
     const iframe = document.createElement('iframe');
     iframe.id = `sremote-peertube-${instanceId}`;
@@ -41,15 +41,13 @@ export const peertube = {
       await Promise.race([player.ready, new Promise(resolve => setTimeout(resolve, options.timeout || 3500))]);
     }
 
-    if (iframe.parentNode === hiddenWrapper) {
-      hiddenWrapper.removeChild(iframe);
-    }
     cleanup();
 
     applyElementAttributes(iframe, width, height, instanceId);
 
     const destroy = () => {
       try {
+        adapter.destroy();
         cleanup();
       } catch {}
     };
@@ -58,6 +56,7 @@ export const peertube = {
     let duration = 0;
     let currentTime = 0;
     let volume = 1;
+    let isMuted = false;
     let playbackRate = 1;
 
     // Prefetch values
@@ -118,14 +117,16 @@ export const peertube = {
       },
       setVolume(vol) {
         volume = Number(vol);
+        isMuted = volume === 0;
         player?.setVolume?.(Math.min(1, Math.max(0, volume))).catch(() => {});
-        adapter.emit?.('volumechange', { state: { volume } });
+        adapter.emit?.('volumechange', { state: { volume, muted: isMuted } });
       },
       getMuted() {
-        return volume === 0;
+        return isMuted;
       },
       setMuted(muted) {
-        if (muted) {
+        isMuted = Boolean(muted);
+        if (isMuted) {
           player?.setVolume?.(0).catch(() => {});
           adapter.emit?.('volumechange', { state: { volume: 0, muted: true } });
         } else {
@@ -146,7 +147,7 @@ export const peertube = {
         return !isPlaying;
       },
       getState() {
-        return { paused: !isPlaying, currentTime, duration, volume, playbackRate };
+        return { paused: !isPlaying, currentTime, duration, volume, muted: isMuted, playbackRate };
       },
       destroy() {
         if (player && typeof player.removeEventListener === 'function') {

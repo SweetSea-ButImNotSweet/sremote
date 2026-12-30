@@ -2,23 +2,22 @@ import { applyElementAttributes, createTempNode } from '../core/dom-utils.js';
 import { createPlayerJsAdapter } from '../core/playerjs-adapter.js';
 
 function buildBunnyStreamEmbedUrl(options) {
+  let url;
   const rawUrl = options.url || options.embedUrl;
   if (rawUrl && /^https?:\/\//i.test(String(rawUrl).trim())) {
-    const u = new URL(String(rawUrl).trim());
-    if (u.hostname.includes('mediadelivery.net')) {
-      u.pathname = u.pathname.replace(/^\/play\//, '/embed/');
-      return u.toString();
+    url = new URL(String(rawUrl).trim());
+    if (url.hostname.includes('mediadelivery.net')) {
+      url.pathname = url.pathname.replace(/^\/play\//, '/embed/');
     }
-    return u.toString();
+  } else {
+    const libraryId = options.libraryId;
+    const videoId = options.videoId || options.guid;
+    if (!libraryId || !videoId) {
+      throw new Error('[sremote:bunnystream] Missing required source option (url, or libraryId + videoId).');
+    }
+    url = new URL(`https://player.mediadelivery.net/embed/${encodeURIComponent(libraryId)}/${encodeURIComponent(videoId)}`);
   }
 
-  const libraryId = options.libraryId;
-  const videoId = options.videoId || options.guid;
-  if (!libraryId || !videoId) {
-    throw new Error('[sremote:bunnystream] Missing required source option (url, or libraryId + videoId).');
-  }
-
-  const url = new URL(`https://player.mediadelivery.net/embed/${encodeURIComponent(libraryId)}/${encodeURIComponent(videoId)}`);
   if (options.autoplay) url.searchParams.set('autoplay', 'true');
   if (options.muted) url.searchParams.set('muted', 'true');
   if (options.loop) url.searchParams.set('loop', 'true');
@@ -35,7 +34,7 @@ export const bunnystream = {
   async setup(options, { instanceId }) {
     const width = options.width || '100%';
     const height = options.height || '100%';
-    const { hiddenWrapper, tempNode, cleanup } = createTempNode(instanceId, width, height);
+    const { tempNode, cleanup } = createTempNode(instanceId, width, height);
 
     const iframe = document.createElement('iframe');
     iframe.id = `sremote-bunnystream-${instanceId}`;
@@ -56,9 +55,6 @@ export const bunnystream = {
     tempNode.appendChild(iframe);
     await ready;
 
-    if (iframe.parentNode === hiddenWrapper) {
-      hiddenWrapper.removeChild(iframe);
-    }
     cleanup();
     applyElementAttributes(iframe, width, height, instanceId);
 

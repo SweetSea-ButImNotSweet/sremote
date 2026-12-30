@@ -38,7 +38,7 @@ export const loom = {
   async setup(options, { instanceId }) {
     const width = options.width || '100%';
     const height = options.height || '100%';
-    const { hiddenWrapper, tempNode, cleanup } = createTempNode(instanceId, width, height);
+    const { tempNode, cleanup } = createTempNode(instanceId, width, height);
 
     const iframe = document.createElement('iframe');
     iframe.id = `sremote-loom-${instanceId}`;
@@ -59,9 +59,6 @@ export const loom = {
     tempNode.appendChild(iframe);
     await ready;
 
-    if (iframe.parentNode === hiddenWrapper) {
-      hiddenWrapper.removeChild(iframe);
-    }
     cleanup();
     applyElementAttributes(iframe, width, height, instanceId);
 

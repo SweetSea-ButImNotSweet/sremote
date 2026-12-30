@@ -23,7 +23,7 @@ export const wistia = {
     const height = options.height || '100%';
     const hashedId = extractWistiaId(options);
 
-    const { hiddenWrapper, tempNode, cleanup } = createTempNode(instanceId, width, height);
+    const { tempNode, cleanup } = createTempNode(instanceId, width, height);
     const el = document.createElement('div');
     el.id = `sremote-wistia-${instanceId}`;
     el.className = `wistia_embed wistia_async_${hashedId}`;
@@ -45,7 +45,6 @@ export const wistia = {
       });
     });
 
-    if (el.parentNode === hiddenWrapper) hiddenWrapper.removeChild(el);
     cleanup();
     applyElementAttributes(el, width, height, instanceId);
 

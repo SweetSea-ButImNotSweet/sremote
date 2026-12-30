@@ -163,6 +163,8 @@ async function runTests() {
   const swappedEvt = capturedEvents.find(e => e.event === 'provider:swapped');
   assert(Boolean(swappedEvt), 'provider:swapped event was emitted');
   assert(swappedEvt?.payload?.inPlace === true, 'inPlace flag is true for same platform');
+  assert(Boolean(swappedEvt?.payload?.element), 'provider:swapped includes element on same platform');
+  assert(Boolean(swappedEvt?.payload?.capabilities), 'provider:swapped includes capabilities on same platform');
 
   console.log('\n4. Testing Hot DOM Swap (Cross-Platform):');
   capturedEvents.length = 0;
@@ -177,6 +179,8 @@ async function runTests() {
   assert(Boolean(crossSwapEvt), 'provider:swapped event fired on cross swap');
   assert(crossSwapEvt?.payload?.inPlace === false, 'inPlace flag is false for cross-platform swap');
   assert(crossSwapEvt?.payload?.provider === 'mock-video', 'swapped payload reports new provider name');
+  assert(Boolean(crossSwapEvt?.payload?.element), 'provider:swapped includes element on cross swap');
+  assert(Boolean(crossSwapEvt?.payload?.capabilities), 'provider:swapped includes capabilities on cross swap');
 
   console.log('\n5. Testing Top-Level ready2use.create() and ready2use.mount():');
   const autoCreated = await ready2use.create({ provider: 'mock-audio', videoId: 'track_123' });

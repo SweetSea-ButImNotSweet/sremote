@@ -101,7 +101,7 @@ const URL_RESOLVER_RULES = [
       const m = url.match(/vimeo\.com\/(?:video\/)?(\d+)/i);
       const videoId = m ? m[1] : null;
       const t = u.searchParams.get('t');
-      return { videoId, id: videoId, startTime: t ? parseTimeParam(t) : undefined };
+      return { videoId, startTime: t ? parseTimeParam(t) : undefined };
     },
   },
 
@@ -114,7 +114,7 @@ const URL_RESOLVER_RULES = [
       const m = url.match(/(?:video\/|embed\/video\/|dai\.ly\/)([a-zA-Z0-9]+)/);
       if (m) videoId = m[1];
       const start = u.searchParams.get('start');
-      return { videoId, id: videoId, startTime: start ? parseTimeParam(start) : undefined };
+      return { videoId, startTime: start ? parseTimeParam(start) : undefined };
     },
   },
 
@@ -139,7 +139,7 @@ const URL_RESOLVER_RULES = [
   },
 
   // 9. Mixcloud
-  { provider: 'mixcloud', regex: /mixcloud\.com\//i, parse: url => ({ feedUrl: url, url }) },
+  { provider: 'mixcloud', regex: /mixcloud\.com\//i, parse: url => ({ url }) },
 
   // 10. TikTok
   {
@@ -153,7 +153,7 @@ const URL_RESOLVER_RULES = [
   },
 
   // 11. Facebook
-  { provider: 'facebook', regex: /(?:facebook\.com\/(?:.*\/videos\/|watch\/\?v=)|fb\.watch\/)/i, parse: url => ({ url, href: url }) },
+  { provider: 'facebook', regex: /(?:facebook\.com\/(?:.*\/videos\/|watch\/\?v=)|fb\.watch\/)/i, parse: url => ({ url }) },
 
   // 12. Twitter / X
   {
@@ -161,7 +161,7 @@ const URL_RESOLVER_RULES = [
     regex: /(?:twitter\.com|x\.com)\/(?:#!\/)?(\w+)\/status\/(\d+)/i,
     parse: url => {
       const m = url.match(/status\/(\d+)/);
-      return { tweetId: m ? m[1] : null, id: m ? m[1] : null, url };
+      return { tweetId: m ? m[1] : null, url };
     },
   },
 
@@ -193,7 +193,19 @@ const URL_RESOLVER_RULES = [
   { provider: 'odysee', regex: /odysee\.com\//i, parse: url => ({ url }) },
 
   // 17. Bandcamp
-  { provider: 'bandcamp', regex: /bandcamp\.com\//i, parse: url => ({ url }) },
+  {
+    provider: 'bandcamp',
+    regex: /bandcamp\.com\//i,
+    parse: url => {
+      const albumMatch = url.match(/EmbeddedPlayer\/(?:.*\/)?album=(\d+)/i);
+      const trackMatch = url.match(/EmbeddedPlayer\/(?:.*\/)?track=(\d+)/i);
+      return {
+        ...(albumMatch ? { albumId: albumMatch[1] } : {}),
+        ...(trackMatch ? { trackId: trackMatch[1] } : {}),
+        url,
+      };
+    },
+  },
 
   // 18. Instagram
   {
@@ -268,7 +280,7 @@ const URL_RESOLVER_RULES = [
     parse: (url, u) => {
       const m = u.pathname.match(/\/(?:share|embed)\/([a-zA-Z0-9_-]+)/);
       const t = u.searchParams.get('t');
-      return { videoId: m ? m[1] : null, id: m ? m[1] : null, url, startTime: t ? parseTimeParam(t) : undefined };
+      return { videoId: m ? m[1] : null, url, startTime: t ? parseTimeParam(t) : undefined };
     },
   },
 

@@ -20,6 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Removed Legacy Shims & Deprecated APIs**:
   - Removed `SRemoteClient.mode` (`'userscript'` stub) and the `'userscript'` driver priority alias in `@sremote/sdk` (use `'bridge'` in `driverPriority`).
   - Removed `createRemoteProxy` (`remote-proxy.js`) from `@sremote/ready2use`: `mount()` and `create()` now return a real `@sremote/sdk` `FluentInstance` (`res.remote`) with `ACTION_REGISTRY` validation, `withCause` causality, and automatic survival across `swap()`.
+  - Removed unused `detach` from `createHiddenMountTarget()` (`dom-utils.js`), removed `sendMethod` from `createPlayerJsAdapter()` return object, and removed redundant URL resolver aliases (`mixcloud.feedUrl`, `facebook.href`, `vimeo.id`, `dailymotion.id`, `twitter.id`, `loom.id`).
   - Removed legacy Handshake v4 / `sremote:syn` / `synChallenge` / `assignedInstanceId` / `treatAlmostEndAsEndSetter` shims from `@sremote/userscript`.
   - Removed `stripPrefix` (`'sremote:'`) from `createCanonicalEventBus`, `rawAdapter.strict` (use `mode: 'raw'`), and duplicate `programmatic: true` from `ActionEngine`.
   - Standardized `@sremote/ready2use` providers: missing `source` (`videoId`/`url`) now throws explicitly in `youtube` and `tiktok` instead of falling back to demo IDs; `volume` is strictly normalized to `0..1` across providers.
@@ -42,6 +43,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Removed unused `instanceManager` properties (`broadcastToPorts`, `isSessionDenied`, `setSessionDenied`, `sessionDeniedOrigins`, `isOriginDenied`, `denyOrigin`, `clearDeniedOrigins`, `globalEventListeners`, `lastAcceptedData`/`lastStateData` getters, `getIframeCount`), `getHandshakeConfig()`, `ping { handshakeVerify: true }`, 120ms retry in `iframe/controller.js`, `MockMediaSession` unused `hasHandler()`/`setPositionState()`/DOM fallback, and no-op transport `ctx` fields (`blacklistedIframes`, `blacklistedSources`, `onMediaStateChange`, `onBridgeMessage`, `cancelReap`, `ctx.mediaPort`).
 - **`@sremote/ready2use`**:
   - Extracted shared `resolveProviderTarget()` in `core/url-resolver.js` for `index.js` and `core/media-swapper.js`, and ensured `destroy()` calls `remoteClient.destroy()` when `instantiate()` created a temporary local client.
+  - Fixed `bunnystream` and `sproutvideo` returning early on `options.url` (dropping `autoplay`, `muted`, `loop`, and `startTime` query parameters), and added `EmbeddedPlayer/(album|track)=ID/` parsing to `url-resolver.js` and `bandcamp.js` with clearer errors for slug URLs.
+  - Wired `startTime` in `dailymotion` (`playerOptions.startTime`) and `niconico` (deferred `seek` command in ms on `loadComplete`), removed dead `repeatMode = 'all'` in `niconico`, emitted `seeking`/`seeked`/`volumechange` on `niconico` setters, and added `muted` to `getState()` in `niconico` and `peertube`.
+  - Fixed listener leak in `peertube.destroy()` by calling `adapter.destroy()`, included `element` and `capabilities` in `provider:swapped` payloads (`media-swapper.js`), and removed dead `getVolume`/`getDuration`/`getCurrentTime`/`getMuted` branches and `listenerSeq` from `playerjs-adapter.js`.
+  - Removed unreachable `parentNode === hiddenWrapper` checks across 12 providers (`apivideo`, `bunnystream`, `gumlet`, `kinescope`, `loom`, `mux`, `peertube`, `sproutvideo`, `twitch`, `vdocipher`, `vidyard`, `wistia`).
   - Fixed missing `getCapabilities` import in `userscript/src/parent/handlers/instances.js` and `logLevel: 0` (`SILENT`) coercion bug (`?? null`) in `userscript/src/core/storage.js`.
   - Updated root `npm test` to run all workspace unit tests (`tests/*.test.mjs`, `packages/*/test/*.test.js`).
 - **`@sremote/shared`**:

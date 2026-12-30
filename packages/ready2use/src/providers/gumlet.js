@@ -33,7 +33,7 @@ export const gumlet = {
   async setup(options, { instanceId }) {
     const width = options.width || '100%';
     const height = options.height || '100%';
-    const { hiddenWrapper, tempNode, cleanup } = createTempNode(instanceId, width, height);
+    const { tempNode, cleanup } = createTempNode(instanceId, width, height);
 
     const iframe = document.createElement('iframe');
     iframe.id = `sremote-gumlet-${instanceId}`;
@@ -55,9 +55,6 @@ export const gumlet = {
     tempNode.appendChild(iframe);
     await ready;
 
-    if (iframe.parentNode === hiddenWrapper) {
-      hiddenWrapper.removeChild(iframe);
-    }
     cleanup();
     applyElementAttributes(iframe, width, height, instanceId);
 

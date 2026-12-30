@@ -6,15 +6,17 @@ import { applyElementAttributes, createTempNode } from '../core/dom-utils.js';
 import { loadSproutVideoSdk } from '../utils/sdk-loader.js';
 
 function buildSproutVideoEmbedUrl(options) {
+  let url;
   if (options.url && /^https?:\/\//i.test(String(options.url).trim())) {
-    return String(options.url).trim();
+    url = new URL(String(options.url).trim());
+  } else {
+    const videoId = options.videoId || options.id;
+    const securityToken = options.securityToken || options.token;
+    if (!videoId || !securityToken) {
+      throw new Error('[sremote:sproutvideo] Missing required source option (url, or videoId + securityToken).');
+    }
+    url = new URL(`https://videos.sproutvideo.com/embed/${encodeURIComponent(videoId)}/${encodeURIComponent(securityToken)}`);
   }
-  const videoId = options.videoId || options.id;
-  const securityToken = options.securityToken || options.token;
-  if (!videoId || !securityToken) {
-    throw new Error('[sremote:sproutvideo] Missing required source option (url, or videoId + securityToken).');
-  }
-  const url = new URL(`https://videos.sproutvideo.com/embed/${encodeURIComponent(videoId)}/${encodeURIComponent(securityToken)}`);
   if (options.autoplay) url.searchParams.set('autoPlay', 'true');
   if (options.loop) url.searchParams.set('loop', 'true');
   return url.toString();
@@ -27,7 +29,7 @@ export const sproutvideo = {
     const SV = await loadSproutVideoSdk();
     const width = options.width || '100%';
     const height = options.height || '100%';
-    const { hiddenWrapper, tempNode, cleanup } = createTempNode(instanceId, width, height);
+    const { tempNode, cleanup } = createTempNode(instanceId, width, height);
 
     const iframe = document.createElement('iframe');
     iframe.id = `sremote-sproutvideo-${instanceId}`;
@@ -50,7 +52,6 @@ export const sproutvideo = {
       });
     }
 
-    if (iframe.parentNode === hiddenWrapper) hiddenWrapper.removeChild(iframe);
     cleanup();
     applyElementAttributes(iframe, width, height, instanceId);
 

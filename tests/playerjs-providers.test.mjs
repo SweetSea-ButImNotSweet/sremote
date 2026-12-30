@@ -40,7 +40,8 @@ test('playerjs-adapter handles handshake, queued commands, events, origin filter
 
   try {
     const emitted = [];
-    const { adapter, ready, destroy } = createPlayerJsAdapter(iframe, { originCheck: origin => origin === 'https://player.mediadelivery.net', readyTimeout: 500 });
+    const { adapter, ready, destroy, sendMethod } = createPlayerJsAdapter(iframe, { originCheck: origin => origin === 'https://player.mediadelivery.net', readyTimeout: 500 });
+    assert.equal(sendMethod, undefined, 'internal sendMethod should not be exposed');
     adapter.emit = (ev, payload) => emitted.push({ ev, payload });
 
     // Queue command before ready

@@ -38,7 +38,7 @@ export function createSwapper(mountContext) {
 
       const currentProvider = mountContext.currentProvider;
       const currentResult = mountContext.currentResult;
-      const isSamePlatform = currentProvider && currentProvider.name === targetProviderName;
+      const isSamePlatform = currentProvider?.name === targetProviderName;
 
       // Strategy 1: Native In-Place Loading
       const loadFn = mountContext.load || currentResult?.load || currentResult?.adapter?.load;
@@ -46,7 +46,14 @@ export function createSwapper(mountContext) {
         const source = targetOptions.videoId || targetOptions.trackUrl || targetOptions.url || targetOptions.id || targetOptions;
         await loadFn(source, targetOptions);
 
-        const payload = { instanceId, provider: targetProviderName, options: targetOptions, inPlace: true };
+        const payload = {
+          instanceId,
+          provider: targetProviderName,
+          options: targetOptions,
+          inPlace: true,
+          element: currentResult?.element,
+          capabilities: currentResult?.capabilities,
+        };
         sremoteClient?.emit?.('provider:swapped', payload);
         currentResult.adapter?.emit?.('provider:swapped', payload);
         return currentResult;
@@ -85,7 +92,14 @@ export function createSwapper(mountContext) {
       mountContext.currentResult = newResult;
       mountContext.load = newResult.adapter?.load || newResult.load || null;
 
-      const payload = { instanceId, provider: targetProviderName, options: targetOptions, inPlace: false };
+      const payload = {
+        instanceId,
+        provider: targetProviderName,
+        options: targetOptions,
+        inPlace: false,
+        element: newResult?.element,
+        capabilities: newResult?.capabilities,
+      };
       sremoteClient?.emit?.('provider:ready', { provider: targetProviderName, instanceId, capabilities: newResult.capabilities, element: newResult.element, swap: true });
       sremoteClient?.emit?.('provider:swapped', payload);
       newResult.adapter?.emit?.('provider:swapped', payload);

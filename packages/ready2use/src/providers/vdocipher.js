@@ -25,7 +25,7 @@ export const vdocipher = {
     const VdoPlayer = await loadVdoCipherSdk();
     const width = options.width || '100%';
     const height = options.height || '100%';
-    const { hiddenWrapper, tempNode, cleanup } = createTempNode(instanceId, width, height);
+    const { tempNode, cleanup } = createTempNode(instanceId, width, height);
 
     const iframe = document.createElement('iframe');
     iframe.id = `sremote-vdocipher-${instanceId}`;
@@ -39,7 +39,6 @@ export const vdocipher = {
       player = VdoPlayer.getInstance(iframe);
     }
 
-    if (iframe.parentNode === hiddenWrapper) hiddenWrapper.removeChild(iframe);
     cleanup();
     applyElementAttributes(iframe, width, height, instanceId);
 

@@ -14,7 +14,14 @@ export const dailymotion = {
 
     const { targetNode, cleanup: cleanupTemp } = createHiddenMountTarget(options, instanceId, 'dailymotion', width, height);
 
-    const playerOptions = { video, params: { autoplay: options.autoplay ?? false, mute: options.mute ?? options.muted ?? false, ...options.params }, ...options.playerOptions };
+    const parsedStartTime = Number(options.startTime);
+    const hasStartTime = Number.isFinite(parsedStartTime) && parsedStartTime > 0;
+    const playerOptions = {
+      video,
+      ...(hasStartTime ? { startTime: parsedStartTime } : {}),
+      params: { autoplay: options.autoplay ?? false, mute: options.mute ?? options.muted ?? false, ...options.params },
+      ...options.playerOptions,
+    };
 
     const targetId = targetNode.id || `sremote-dailymotion-${instanceId}`;
     targetNode.id = targetId;

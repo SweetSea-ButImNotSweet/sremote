@@ -23,7 +23,7 @@ export const vidyard = {
     const height = options.height || '100%';
     const uuid = extractVidyardUuid(options);
 
-    const { hiddenWrapper, tempNode, cleanup } = createTempNode(instanceId, width, height);
+    const { tempNode, cleanup } = createTempNode(instanceId, width, height);
     const img = document.createElement('img');
     img.id = `sremote-vidyard-${instanceId}`;
     img.className = 'vidyard-player-embed';
@@ -56,7 +56,6 @@ export const vidyard = {
       }
     });
 
-    if (img.parentNode === hiddenWrapper) hiddenWrapper.removeChild(img);
     cleanup();
     applyElementAttributes(img, width, height, instanceId);
 

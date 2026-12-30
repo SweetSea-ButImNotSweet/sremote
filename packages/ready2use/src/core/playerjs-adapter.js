@@ -55,18 +55,16 @@ export function createPlayerJsAdapter(iframe, options = {}) {
   const supportedMethods = new Set();
   const supportedEvents = new Set();
   const pendingQueue = [];
-  let listenerSeq = 0;
 
   const getState = () => ({ paused: !isPlaying, currentTime, duration, volume: muted ? 0 : volume, muted, playbackRate: 1 });
 
-  const postRaw = (method, value, listener) => {
+  const postRaw = (method, value) => {
     if (destroyed) return;
     const win = iframe?.contentWindow;
     if (!win || typeof win.postMessage !== 'function') return;
 
     const payload = { context: PLAYERJS_CONTEXT, version: PLAYERJS_VERSION, method };
     if (value !== undefined) payload.value = value;
-    if (listener !== undefined) payload.listener = listener;
 
     const msg = stringify ? JSON.stringify(payload) : payload;
     try {
@@ -95,8 +93,7 @@ export function createPlayerJsAdapter(iframe, options = {}) {
   const subscribeEvents = () => {
     for (const ev of SUBSCRIBED_EVENTS) {
       if (supportedEvents.size === 0 || supportedEvents.has(ev)) {
-        listenerSeq += 1;
-        postRaw('addEventListener', ev, `sremote_l_${listenerSeq}`);
+        postRaw('addEventListener', ev);
       }
     }
   };
@@ -228,14 +225,6 @@ export function createPlayerJsAdapter(iframe, options = {}) {
       adapter.emit?.('timeupdate', { state: getState() });
     } else if (ev === 'error') {
       adapter.emit?.('error', { error: value, state: getState() });
-    } else if (data.method === 'getVolume' && typeof value === 'number') {
-      volume = clamp01(value / 100);
-    } else if (data.method === 'getDuration' && typeof value === 'number') {
-      duration = value;
-    } else if (data.method === 'getCurrentTime' && typeof value === 'number') {
-      currentTime = value;
-    } else if (data.method === 'getMuted' && typeof value === 'boolean') {
-      muted = value;
     }
   };
 
@@ -243,5 +232,5 @@ export function createPlayerJsAdapter(iframe, options = {}) {
     window.addEventListener('message', onMessage);
   }
 
-  return { adapter, ready, destroy: () => adapter.destroy(), sendMethod };
+  return { adapter, ready, destroy: () => adapter.destroy() };
 }
