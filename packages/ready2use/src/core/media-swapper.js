@@ -6,7 +6,7 @@
  */
 
 import { getProvider } from './provider-registry.js';
-import { resolveProviderFromUrl } from './url-resolver.js';
+import { resolveProviderTarget } from './url-resolver.js';
 
 /**
  * Creates an in-place media swapper bound to an active mount instance.
@@ -26,29 +26,11 @@ export function createSwapper(mountContext) {
     const { container, sremoteClient, localClient, instanceId, commonOptions = {} } = mountContext;
 
     try {
-      let targetProviderName = null;
-      let targetOptions = {};
-
-      if (typeof targetUrlOrOptions === 'string') {
-        const resolved = resolveProviderFromUrl(targetUrlOrOptions);
-        if (!resolved) {
-          throw new Error(`[SRemote:Ready2Use] Could not resolve provider from URL: '${targetUrlOrOptions}'`);
-        }
-        targetProviderName = resolved.providerName;
-        targetOptions = resolved.options;
-      } else if (targetUrlOrOptions && typeof targetUrlOrOptions === 'object') {
-        if (targetUrlOrOptions.url) {
-          const resolved = resolveProviderFromUrl(targetUrlOrOptions.url, targetUrlOrOptions);
-          if (resolved) {
-            targetProviderName = resolved.providerName;
-            targetOptions = resolved.options;
-          }
-        }
-        if (!targetProviderName) {
-          targetProviderName = targetUrlOrOptions.provider || mountContext.currentProvider?.name;
-          targetOptions = { ...targetUrlOrOptions };
-        }
-      }
+      const { providerName: targetProviderName, options: targetOptions } = resolveProviderTarget(
+        targetUrlOrOptions,
+        {},
+        mountContext.currentProvider?.name || null,
+      );
 
       if (!targetProviderName) {
         throw new Error('[SRemote:Ready2Use] Target provider or URL is required for swap()');

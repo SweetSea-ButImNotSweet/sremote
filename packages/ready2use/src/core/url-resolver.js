@@ -373,3 +373,34 @@ export function resolveProviderFromUrl(url, extraOptions = {}) {
 export function isSupportedMediaUrl(url) {
   return Boolean(resolveProviderFromUrl(url));
 }
+
+/**
+ * Resolves `{ providerName, options }` from a URL string, options object, or fallback provider name.
+ *
+ * @param {string|Object} input
+ * @param {Object} [options={}]
+ * @param {string|null} [defaultProviderName=null]
+ * @returns {{ providerName: string|null, options: Object }}
+ */
+export function resolveProviderTarget(input, options = {}, defaultProviderName = null) {
+  if (typeof input === 'string') {
+    const resolved = resolveProviderFromUrl(input, options);
+    if (!resolved) {
+      throw new Error(`[SRemote:Ready2Use] Could not resolve provider from URL: '${input}'`);
+    }
+    return resolved;
+  }
+
+  if (input && typeof input === 'object') {
+    if (input.url) {
+      const resolved = resolveProviderFromUrl(input.url, { ...input, ...options });
+      if (resolved) return resolved;
+    }
+    return {
+      providerName: input.provider || input.name || defaultProviderName,
+      options: { ...input, ...options },
+    };
+  }
+
+  return { providerName: defaultProviderName, options: { ...options } };
+}

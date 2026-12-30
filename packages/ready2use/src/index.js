@@ -3,7 +3,7 @@ import { evaluateCapabilities } from '@sremote/shared/internal';
 import { annotateElement, resolveElement } from './core/dom-utils.js';
 import { createSwapper } from './core/media-swapper.js';
 import { getProvider, hasProvider, listProviders, registerProvider } from './core/provider-registry.js';
-import { isSupportedMediaUrl, resolveProviderFromUrl } from './core/url-resolver.js';
+import { isSupportedMediaUrl, resolveProviderFromUrl, resolveProviderTarget } from './core/url-resolver.js';
 import { apivideo } from './providers/apivideo.js';
 import { applemusic } from './providers/applemusic.js';
 import { bandcamp } from './providers/bandcamp.js';
@@ -218,6 +218,7 @@ async function instantiate(descriptor, options = {}, container = null) {
   }
 
   const isLenient = typeof opts?.lenient === 'boolean' ? opts.lenient : Boolean(sremoteClient?.options?.lenient);
+  const ownsLocalClient = !opts._localClient && typeof sremoteClient?.select !== 'function';
   const remoteClient = opts._localClient || (typeof sremoteClient?.select === 'function' ? sremoteClient : createSRemote({ fallbackToDom: false, lenient: isLenient }));
   if (remoteClient !== sremoteClient && adapter) {
     remoteClient.adapters.register(adapter, instanceId);
@@ -247,6 +248,9 @@ async function instantiate(descriptor, options = {}, container = null) {
       sremoteClient?.adapters?.unregister?.(instanceId);
       if (remoteClient !== sremoteClient) {
         remoteClient.adapters.unregister(instanceId);
+      }
+      if (ownsLocalClient) {
+        remoteClient.destroy?.();
       }
     } catch {}
 
@@ -279,29 +283,7 @@ function resolveDescriptorAndOptions(providerOrUrlOrOptions, options = {}) {
     return { descriptor: providerOrUrlOrOptions, targetOptions: { ...options } };
   }
 
-  let targetProviderName = null;
-  let targetOptions = {};
-
-  if (typeof providerOrUrlOrOptions === 'string') {
-    const resolved = resolveProviderFromUrl(providerOrUrlOrOptions, options);
-    if (!resolved) {
-      throw new Error(`[SRemote:Ready2Use] Could not resolve provider from URL: '${providerOrUrlOrOptions}'`);
-    }
-    targetProviderName = resolved.providerName;
-    targetOptions = resolved.options;
-  } else if (providerOrUrlOrOptions && typeof providerOrUrlOrOptions === 'object') {
-    if (providerOrUrlOrOptions.url) {
-      const resolved = resolveProviderFromUrl(providerOrUrlOrOptions.url, providerOrUrlOrOptions);
-      if (resolved) {
-        targetProviderName = resolved.providerName;
-        targetOptions = resolved.options;
-      }
-    }
-    if (!targetProviderName) {
-      targetProviderName = providerOrUrlOrOptions.provider || providerOrUrlOrOptions.name;
-      targetOptions = { ...providerOrUrlOrOptions, ...options };
-    }
-  }
+  const { providerName: targetProviderName, options: targetOptions } = resolveProviderTarget(providerOrUrlOrOptions, options);
 
   const descriptor = getProvider(targetProviderName);
   if (!descriptor) {
