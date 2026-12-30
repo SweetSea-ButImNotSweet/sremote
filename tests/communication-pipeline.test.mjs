@@ -2,13 +2,27 @@ import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
 import test from 'node:test';
 import { BridgeDriver } from '../packages/sdk/src/drivers/bridge.js';
+import { AdapterDriver } from '../packages/sdk/src/drivers/adapter.js';
+import { MediaSessionDriver } from '../packages/sdk/src/drivers/mediasession.js';
 import { ERROR_CODE, ok } from '../packages/shared/src/index.js';
+import { classifyTarget, ConnectionManager, createConnectionStateMachine, TransportState } from '../packages/shared/src/internal.js';
 
 globalThis.HTMLMediaElement ??= class {
   play() {}
   pause() {}
 };
 globalThis.window ??= globalThis;
+globalThis.window.addEventListener ??= () => {};
+globalThis.window.removeEventListener ??= () => {};
+globalThis.window.dispatchEvent ??= () => true;
+globalThis.MutationObserver ??= class {
+  observe() {}
+  disconnect() {}
+};
+globalThis.document ??= {
+  addEventListener() {},
+  removeEventListener() {},
+};
 
 registerHooks({
   resolve(specifier, context, nextResolve) {
@@ -19,7 +33,15 @@ registerHooks({
   },
   load(url, context, nextLoad) {
     if (url === 'sremote:monkey-stub') {
-      return { shortCircuit: true, format: 'module', source: 'export const unsafeWindow = globalThis;' };
+      return {
+        shortCircuit: true,
+        format: 'module',
+        source:
+          'export const unsafeWindow = globalThis; export const GM_deleteValue = () => {}; export const GM_getValue = () => undefined; export const GM_listValues = () => []; export const GM_registerMenuCommand = () => {}; export const GM_setValue = () => {};',
+      };
+    }
+    if (url.includes('.css')) {
+      return { shortCircuit: true, format: 'module', source: 'export default "";' };
     }
     return nextLoad(url, context);
   },
@@ -29,6 +51,7 @@ const { enqueuePendingCommand, failPendingCommandsForInstance, failQueuedCommand
   '../packages/userscript/src/parent/queue.js'
 );
 const { executeSingleTarget } = await import('../packages/userscript/src/parent/dispatch.js');
+const { createParentTransport } = await import('../packages/userscript/src/parent/transport.js');
 
 test('enqueuePendingCommand resolves with TIMEOUT when no flush occurs', async () => {
   pendingCommandQueue.length = 0;
@@ -224,4 +247,82 @@ test('executeSingleTarget queues command when port exists but authenticated is f
   failQueuedCommands(ERROR_CODE.DISCONNECTED, 'test cleanup');
   const result = await pendingPromise;
   assert.equal(result.ok, false);
+});
+
+test('classifyTarget classifies default, all, element, selector, and id_or_tag consistently', () => {
+  assert.deepEqual(classifyTarget(null), { kind: 'default' });
+  assert.deepEqual(classifyTarget(''), { kind: 'default' });
+  assert.deepEqual(classifyTarget('all'), { kind: 'all' });
+  assert.deepEqual(classifyTarget('#hero'), { kind: 'selector', selector: '#hero' });
+  assert.deepEqual(classifyTarget('.player'), { kind: 'selector', selector: '.player' });
+  assert.deepEqual(classifyTarget('inst_1'), { kind: 'id_or_tag', value: 'inst_1' });
+  const fakeEl = { nodeType: 1, id: 'vid-1', getAttribute: () => null };
+  assert.deepEqual(classifyTarget(fakeEl), { kind: 'element', element: fakeEl, id: 'vid-1' });
+});
+
+test('terminateInstance transitions getter-only transportState FSM without throwing TypeError', async () => {
+  pendingCmds.clear();
+  const fsm = createConnectionStateMachine({ transportState: TransportState.CONNECTED });
+  let closed = false;
+  let removedReason = null;
+  const mockPort = {
+    postMessage() {},
+    close() {
+      closed = true;
+    },
+  };
+  const instances = new Map([
+    [
+      'inst_getter',
+      {
+        port: mockPort,
+        fsm,
+        get transportState() {
+          return fsm.transportState;
+        },
+      },
+    ],
+  ]);
+
+  const transport = createParentTransport({
+    instanceManager: {
+      instances,
+      iframeToAssignedIdMap: new WeakMap(),
+      removeInstance(id, reason) {
+        removedReason = reason;
+        instances.delete(id);
+      },
+    },
+  });
+
+  const cmdPromise = trackCmd('play', undefined, 'inst_getter', mockPort, 'cmd_term_1', 5000);
+  transport.terminateInstance('inst_getter', 'dom_removed');
+  transport.destroy();
+
+  const res = await cmdPromise;
+  assert.equal(closed, true);
+  assert.equal(removedReason, 'dom_removed');
+  assert.equal(fsm.transportState, TransportState.TERMINATED);
+  assert.equal(res.ok, false);
+  assert.equal(res.error.code, ERROR_CODE.DISCONNECTED);
+});
+
+test('ConnectionManager.terminate aborts in-flight connect timer and resolves false', async () => {
+  const cm = new ConnectionManager({ timeout: 5000, fallbackToDom: false });
+  const connectPromise = cm.connect({});
+  cm.terminate();
+  const connected = await connectPromise;
+  assert.equal(connected, false);
+  assert.equal(cm.fsm.transportState, TransportState.TERMINATED);
+});
+
+test('AdapterDriver and MediaSessionDriver resolveTarget return consistent shapes', () => {
+  const adapterDriver = new AdapterDriver();
+  adapterDriver.register({ play() {}, pause() {} }, 'ad_1');
+  assert.equal(adapterDriver.resolveTarget(null)?.instanceId, 'ad_1');
+  adapterDriver.register({ play() {}, pause() {} }, 'ad_2');
+  assert.deepEqual(adapterDriver.resolveTarget(null), { ambiguous: true, count: 2 });
+
+  const msDriver = new MediaSessionDriver();
+  assert.equal(msDriver.resolveTarget('non_existent'), null);
 });

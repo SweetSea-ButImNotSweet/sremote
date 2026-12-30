@@ -31,3 +31,4 @@ export { getGlobalLogLevel, logger, setGlobalLogLevel } from './logger.js';
 export { ensureActionResult, ensureActionResult as toResult } from './protocol/result.js';
 export { ConnectionStateMachine, createConnectionStateMachine, MediaState, TransportState } from './state/fsm.js';
 export { createTagManager } from './tag-manager.js';
+export { classifyTarget } from './target-resolver.js';

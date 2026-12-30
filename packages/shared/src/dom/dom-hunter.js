@@ -37,38 +37,19 @@ export function getAdapterClaim(el) {
  */
 function resolveMediaElement(target, doc = typeof document !== 'undefined' ? document : null) {
   if (!doc) return null;
+  if (!target) return doc.querySelector('video, audio');
 
-  if (!target) {
-    return doc.querySelector('video, audio');
-  }
-
-  if (typeof target === 'string') {
-    const el = doc.querySelector(target);
-    if (!el) return null;
-    if (el.tagName === 'VIDEO' || el.tagName === 'AUDIO') return el;
-    if (el.tagName === 'IFRAME') {
-      try {
-        return el.contentDocument?.querySelector('video, audio') ?? null;
-      } catch {
-        return null;
-      }
+  const el = typeof target === 'string' ? doc.querySelector(target) : target.nodeType === 1 ? target : null;
+  if (!el) return null;
+  if (el.tagName === 'VIDEO' || el.tagName === 'AUDIO') return el;
+  if (el.tagName === 'IFRAME') {
+    try {
+      return el.contentDocument?.querySelector('video, audio') ?? null;
+    } catch {
+      return null;
     }
-    return el.querySelector('video, audio');
   }
-
-  if (target.nodeType === 1) {
-    if (target.tagName === 'VIDEO' || target.tagName === 'AUDIO') return target;
-    if (target.tagName === 'IFRAME') {
-      try {
-        return target.contentDocument?.querySelector('video, audio') || null;
-      } catch {
-        return null;
-      }
-    }
-    return target.querySelector?.('video, audio') || null;
-  }
-
-  return null;
+  return el.querySelector?.('video, audio') ?? null;
 }
 
 /**

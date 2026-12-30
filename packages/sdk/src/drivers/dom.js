@@ -114,7 +114,10 @@ export class DomDriver {
       }
     }
     const el = dom.resolve(target);
-    if (el) return { type: 'element', instance: el };
+    if (el) {
+      const instanceId = el.getAttribute?.('data-sremote-id') || el.id || 'dom-media';
+      return { instance: el, instanceId };
+    }
     return null;
   }
 

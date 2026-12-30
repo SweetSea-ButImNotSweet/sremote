@@ -1,5 +1,5 @@
 import { actions, ERROR_CODE } from '@sremote/shared/public';
-import { evaluateCapabilities, instance, readSnapshot } from '@sremote/shared/internal';
+import { classifyTarget, evaluateCapabilities, instance, readSnapshot } from '@sremote/shared/internal';
 import { executeResolvedTarget } from './exec-helper.js';
 
 export class AdapterDriver {
@@ -111,7 +111,7 @@ export class AdapterDriver {
     const map = this.adaptersMap;
     if (map.size === 0) return null;
 
-    // Prune detached DOM nodes
+    // Prune detached DOM nodes; every remaining entry is guaranteed connected
     for (const [id, ad] of Array.from(map.entries())) {
       const el = ad?.mediaElement || ad?.element;
       if (typeof el?.isConnected !== 'undefined' && !el.isConnected) {
@@ -120,41 +120,21 @@ export class AdapterDriver {
     }
 
     if (map.size === 0) return null;
-
     if (preferredId && map.has(preferredId)) {
-      const ad = map.get(preferredId);
-      const el = ad?.mediaElement || ad?.element;
-      if (typeof el?.isConnected === 'undefined' || el.isConnected) {
-        return { instance: ad, instanceId: preferredId };
-      }
+      return { instance: map.get(preferredId), instanceId: preferredId };
     }
 
     const entries = Array.from(map.entries());
-    if (entries.length === 1) {
-      const [onlyId, onlyAd] = entries[0];
-      const el = onlyAd?.mediaElement || onlyAd?.element;
-      if (typeof el?.isConnected === 'undefined' || el.isConnected) {
-        return { instance: onlyAd, instanceId: onlyId };
-      }
-    }
-
-    for (let i = entries.length - 1; i >= 0; i--) {
-      const [id, ad] = entries[i];
-      const el = ad?.mediaElement || ad?.element;
-      if (typeof el?.isConnected === 'undefined' || el.isConnected) {
-        return { instance: ad, instanceId: id };
-      }
-    }
-
-    const latestEntry = entries[entries.length - 1];
-    return { instance: latestEntry[1], instanceId: latestEntry[0] };
+    const [latestId, latestAd] = entries[entries.length - 1];
+    return { instance: latestAd, instanceId: latestId };
   }
 
   resolveTarget(target) {
-    if (typeof target === 'string' && this.adaptersMap.has(target)) {
-      return { instance: this.adaptersMap.get(target), instanceId: target };
+    const classified = classifyTarget(target);
+    if (classified.kind === 'id_or_tag' && this.adaptersMap.has(classified.value)) {
+      return { instance: this.adaptersMap.get(classified.value), instanceId: classified.value };
     }
-    if (!target && this.adaptersMap.size > 0) {
+    if (classified.kind === 'default' && this.adaptersMap.size > 0) {
       if (this.adaptersMap.size > 1) {
         return { ambiguous: true, count: this.adaptersMap.size };
       }

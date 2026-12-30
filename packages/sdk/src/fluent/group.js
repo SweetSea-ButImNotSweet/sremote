@@ -2,8 +2,6 @@ import { installApiCommands } from '@sremote/shared/internal';
 import { FluentChainBase } from './base.js';
 import { FluentInstance } from './instance.js';
 
-const INTERNALS = Symbol.for('__sremote_internals__');
-
 /**
  * FluentGroupInstance
  *
@@ -40,15 +38,15 @@ export class FluentGroupInstance extends FluentChainBase {
     const instances = [];
     const s = this.selector;
 
-    // 1. If no selector is provided: target all active registered adapter instances
+    // 1. If no selector is provided: target all active registered instances (adapters, bridge, DOM)
     if (!s) {
-      const adapterDriver = this.client[INTERNALS]?.adapterDriver;
-      if (adapterDriver?.adaptersMap) {
-        for (const id of adapterDriver.adaptersMap.keys()) {
+      const listed = this.client.instances?.list?.() || [];
+      for (const item of listed) {
+        const id = typeof item === 'string' ? item : item?.instanceId;
+        if (id && !instances.some(i => i.target === id)) {
           instances.push(new FluentInstance(this.client, id, this.options));
         }
       }
-      // Also include active DOM elements discovered if any
       if (typeof document !== 'undefined') {
         const domElements = document.querySelectorAll('[data-sremote-id], video, audio, iframe[data-sremote-provider]');
         for (const el of domElements) {
@@ -66,15 +64,20 @@ export class FluentGroupInstance extends FluentChainBase {
       return s.map(target => new FluentInstance(this.client, target, this.options));
     }
 
-    // 3. If selector is a CSS selector string
-    if (typeof s === 'string' && typeof document !== 'undefined') {
-      try {
-        const elements = document.querySelectorAll(s);
-        if (elements.length > 0) {
-          return Array.from(elements).map(el => new FluentInstance(this.client, el, this.options));
-        }
-      } catch {}
-      // Fallback: treated as single target if not a valid DOM query
+    // 3. If selector is a tag name or CSS selector string
+    if (typeof s === 'string') {
+      const tagged = this.client.instances?.getByTag?.(s) || [];
+      if (tagged.length > 0) {
+        return tagged.map(item => new FluentInstance(this.client, item.instanceId || item, this.options));
+      }
+      if (typeof document !== 'undefined') {
+        try {
+          const elements = document.querySelectorAll(s);
+          if (elements.length > 0) {
+            return Array.from(elements).map(el => new FluentInstance(this.client, el, this.options));
+          }
+        } catch {}
+      }
       return [new FluentInstance(this.client, s, this.options)];
     }
 

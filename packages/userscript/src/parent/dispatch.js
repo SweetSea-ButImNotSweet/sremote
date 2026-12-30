@@ -12,9 +12,6 @@ function summarizeBatchResults({ results, action, instanceId, count, targets }) 
 }
 
 async function executeTopMediaAction({ mediaElement, action, value }) {
-  if (!mediaElement) {
-    return fail(ERROR_CODE.NO_MEDIA_FOUND, 'No top-level media element found', { action });
-  }
   const hasSource = dom.hasSource(mediaElement);
   if (['play', 'seek', 'stop'].includes(action) && !hasSource) {
     return fail(ERROR_CODE.NO_MEDIA_FOUND, `Top DOM media has no source for '${action}'`, { action });
@@ -79,7 +76,7 @@ export async function executeSingleTarget({ canonical, value, targetId, target, 
   }
 
   logger.log(`%c[SRemote:queue] Instance '${targetId || 'pending'}' is connecting or awaiting ACK. Queueing '${canonical}'...`, 'color: #f59e0b;');
-  triggerPendingWakeup?.();
+  triggerPendingWakeup();
   return enqueuePendingCommand({ action: canonical, value, targetInstanceId: targetId, cmdId: commandId });
 }
 
@@ -118,7 +115,7 @@ export function createCommandDispatcher({ instanceManager, validateDomainAccess,
 
     if (targetInput === 'all') {
       if (instances.size === 0) {
-        triggerPendingWakeup?.();
+        triggerPendingWakeup();
         return enqueuePendingCommand({ action: canonical, value, targetInstanceId: null, cmdId: commandId });
       }
       const entries = Array.from(instances.keys());
@@ -128,7 +125,7 @@ export function createCommandDispatcher({ instanceManager, validateDomainAccess,
 
     if (!targetInput) {
       if (instances.size === 0) {
-        triggerPendingWakeup?.();
+        triggerPendingWakeup();
         return enqueuePendingCommand({ action: canonical, value, targetInstanceId: null, cmdId: commandId });
       }
       if (instances.size === 1) {
@@ -151,7 +148,7 @@ export function createCommandDispatcher({ instanceManager, validateDomainAccess,
     }
 
     if (instances.size === 0) {
-      triggerPendingWakeup?.();
+      triggerPendingWakeup();
       return enqueuePendingCommand({ action: canonical, value, targetInstanceId: targetInput, cmdId: commandId });
     }
 

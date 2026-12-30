@@ -1,5 +1,6 @@
 import { actions, ERROR_CODE, fail, ok } from '@sremote/shared/public';
 import {
+  classifyTarget,
   ConnectionManager,
   ConnectionStateMachine,
   createEventBus,
@@ -278,15 +279,16 @@ export class SRemoteClient {
           picked.push(mediaSessionDriver);
         }
       } else if (norm === 'dom' && domDriver) {
-        if (typeof targetOrId === 'object' && targetOrId instanceof (typeof Element !== 'undefined' ? Element : Object)) {
-          if (!isCrossOriginIframe(targetOrId)) picked.push(domDriver);
-        } else if (typeof targetOrId === 'string' && (targetOrId.startsWith('#') || targetOrId.startsWith('.'))) {
-          const matchedEl = typeof document !== 'undefined' ? document.querySelector(targetOrId) : null;
+        const classified = classifyTarget(targetOrId);
+        if (classified.kind === 'element') {
+          if (!isCrossOriginIframe(classified.element)) picked.push(domDriver);
+        } else if (classified.kind === 'selector') {
+          const matchedEl = typeof document !== 'undefined' ? document.querySelector(classified.selector) : null;
           if (!isCrossOriginIframe(matchedEl)) picked.push(domDriver);
-        } else if (!targetOrId && this.options.fallbackToDom && domDriver.resolveTarget(null)) {
+        } else if (classified.kind === 'default' && this.options.fallbackToDom && domDriver.resolveTarget(null)) {
           picked.push(domDriver);
         }
-      } else if (norm === 'bridge' && bridgeDriver?.isAvailable()) {
+      } else if (norm === 'bridge' && bridgeDriver.isAvailable()) {
         picked.push(bridgeDriver);
       }
     }
@@ -490,22 +492,17 @@ export class SRemoteClient {
 
   #resolveDriverQuery(method, targetOrId, key) {
     const { adapterDriver, bridgeDriver, domDriver } = this[SREMOTE_INTERNALS];
-    if (adapterDriver) {
-      if (typeof targetOrId === 'string' && adapterDriver.has(targetOrId)) {
-        return adapterDriver[method](targetOrId);
-      }
-      if (!targetOrId && adapterDriver.isAvailable()) {
-        return adapterDriver[method]();
-      }
+    if (typeof targetOrId === 'string' && adapterDriver.has(targetOrId)) {
+      return adapterDriver[method](targetOrId);
+    }
+    if (!targetOrId && adapterDriver.isAvailable()) {
+      return adapterDriver[method]();
     }
 
     if (bridgeDriver.isAvailable()) {
       return bridgeDriver.request('instances', method, null, { targetId: targetOrId, passkey: key || this.options.passkey }, null);
     }
-    if (domDriver) {
-      return domDriver[method](targetOrId);
-    }
-    return null;
+    return domDriver[method](targetOrId);
   }
 
   // --- Global Lifecycle & Events ---
@@ -553,7 +550,7 @@ export class SRemoteClient {
                   event: event === '*' ? 'state' : event,
                   state: curStatus,
                   source: 'cache-replay',
-                  instanceId: adapterDriver?.list?.()[0] || domDriver?.lastActiveInstanceId || 'dom-media',
+                  instanceId: adapterDriver.list()[0]?.instanceId || domDriver.lastActiveInstanceId || 'dom-media',
                 };
                 setTimeout(() => {
                   try {
@@ -627,6 +624,13 @@ export class SRemoteClient {
   destroy() {
     const internals = this[SREMOTE_INTERNALS];
     internals.logger.debug('Destroying SRemoteClient instance...');
+    const queued = internals.commandQueue.splice(0, internals.commandQueue.length);
+    for (const item of queued) {
+      if (item.timer) clearTimeout(item.timer);
+      item.failResolve?.(new Error('SRemoteClient destroyed'));
+    }
+    internals.connectionManager?.terminate();
+
     if (typeof internals.unbindDomDriver === 'function') {
       try {
         internals.unbindDomDriver();

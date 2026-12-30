@@ -1,4 +1,5 @@
 import { actions, ERROR_CODE, fail } from '@sremote/shared/public';
+import { evaluateCapabilities } from '@sremote/shared/internal';
 
 export class MediaSessionDriver {
   constructor(options = {}) {
@@ -32,13 +33,26 @@ export class MediaSessionDriver {
   }
 
   resolveTarget(target) {
-    if (target === 'mediasession' || target === this.instanceId) {
-      return true;
+    if (!this.isAvailable()) return null;
+    if (target === 'mediasession' || target === this.instanceId || (!target && this.isEligible())) {
+      return { instance: navigator.mediaSession, instanceId: this.instanceId };
     }
-    if (!target && this.isEligible()) {
-      return true;
-    }
-    return false;
+    return null;
+  }
+
+  status() {
+    if (!this.isAvailable()) return null;
+    const ms = navigator.mediaSession;
+    return {
+      paused: ms.playbackState !== 'playing',
+      playbackState: ms.playbackState || 'none',
+      metadata: ms.metadata || null,
+    };
+  }
+
+  capabilities() {
+    if (!this.isAvailable()) return null;
+    return { ...evaluateCapabilities(null), hasMediaSession: true };
   }
 
   /**

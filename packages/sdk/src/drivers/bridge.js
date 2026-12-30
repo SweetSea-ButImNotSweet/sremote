@@ -20,13 +20,7 @@ export class BridgeDriver {
   }
 
   isAvailable() {
-    if (typeof globalThis !== 'undefined') {
-      const nativeDriver = globalThis[Symbol.for('__sremote_native_driver__')];
-      if (nativeDriver && isNativeSRemoteInstance(nativeDriver)) {
-        return true;
-      }
-    }
-    return false;
+    return Boolean(this.getApi());
   }
 
   getApi(required = false) {

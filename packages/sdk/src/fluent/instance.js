@@ -1,4 +1,4 @@
-import { installApiCommands } from '@sremote/shared/internal';
+import { classifyTarget, installApiCommands } from '@sremote/shared/internal';
 import { FluentChainBase } from './base.js';
 
 const INTERNALS = Symbol.for('__sremote_internals__');
@@ -47,29 +47,24 @@ export class FluentInstance extends FluentChainBase {
       return this._resolvedInstanceId;
     }
 
-    const t = this.target;
-    if (!t) return null;
-
-    // Direct DOM element
-    if (typeof t === 'object' && t?.nodeType === 1) {
-      const existingId = t.getAttribute?.('data-sremote-id') || t.id;
-      if (existingId) {
-        this._resolvedInstanceId = existingId;
-        return existingId;
+    const classified = classifyTarget(this.target);
+    if (classified.kind === 'element') {
+      if (classified.id) {
+        this._resolvedInstanceId = classified.id;
+        return classified.id;
       }
-      return t;
+      return classified.element;
     }
 
-    if (typeof t === 'string') {
-      // 1. Check if it's already an active instanceId in AdapterDriver
-      if (this.client[INTERNALS].adapterDriver?.has(t)) {
-        this._resolvedInstanceId = t;
-        return t;
+    if (classified.kind === 'id_or_tag' || classified.kind === 'selector') {
+      const raw = classified.value || classified.selector;
+      if (this.client[INTERNALS].adapterDriver?.has(raw)) {
+        this._resolvedInstanceId = raw;
+        return raw;
       }
-      // 2. Check if it's a CSS selector
-      if (typeof document !== 'undefined') {
+      if (classified.kind === 'selector' && typeof document !== 'undefined') {
         try {
-          const el = document.querySelector(t);
+          const el = document.querySelector(classified.selector);
           if (el) {
             const elId = el.getAttribute?.('data-sremote-id') || el.id;
             if (elId) {
@@ -80,9 +75,8 @@ export class FluentInstance extends FluentChainBase {
           }
         } catch {}
       }
-      // Fallback: treated as an instanceId string directly
-      this._resolvedInstanceId = t;
-      return t;
+      this._resolvedInstanceId = raw;
+      return raw;
     }
 
     return null;

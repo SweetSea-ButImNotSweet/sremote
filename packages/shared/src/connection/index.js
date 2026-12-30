@@ -13,6 +13,7 @@ export class ConnectionManager {
     this.logger = options.logger || null;
     this.fsm = options.fsm || new ConnectionStateMachine();
     this._readyPromise = null;
+    this._abortInFlight = null;
   }
 
   get state() {
@@ -54,9 +55,17 @@ export class ConnectionManager {
       const cleanup = () => {
         if (timer) clearTimeout(timer);
         this._completeConnection = null;
+        this._abortInFlight = null;
         if (typeof window !== 'undefined' && typeof window.removeEventListener === 'function') {
           window.removeEventListener('sremote:driver:ready', onReadyEvent);
         }
+      };
+
+      this._abortInFlight = () => {
+        if (resolved) return;
+        resolved = true;
+        cleanup();
+        resolve(false);
       };
 
       const completeConnection = (mode, reason) => {
@@ -141,12 +150,14 @@ export class ConnectionManager {
   }
 
   disconnect() {
+    this._abortInFlight?.();
     this._readyPromise = null;
     this._completeConnection = null;
     this.fsm.transitionTransport(TransportState.DISCONNECTED);
   }
 
   terminate() {
+    this._abortInFlight?.();
     this._readyPromise = null;
     this._completeConnection = null;
     this.fsm.transitionTransport(TransportState.TERMINATED);

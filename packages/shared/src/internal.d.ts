@@ -186,3 +186,10 @@ export declare function withCause<T>(instanceId: string, source: string, fn: () 
 export declare function getCause(instanceId?: string): string | null;
 export declare function wrapAdapter(rawAdapter: any, options?: { instanceId?: string; onEmit?: (event: string, payload: any) => void; source?: string }): any;
 export declare function installApiCommands(target: any, spec: any, executor: (action: string, payload?: any) => any): void;
+export declare function classifyTarget(target: any): {
+  kind: 'default' | 'all' | 'element' | 'selector' | 'id_or_tag';
+  element?: Element;
+  id?: string | null;
+  selector?: string;
+  value?: string;
+};

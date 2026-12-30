@@ -66,12 +66,13 @@ function canMediaSessionHandle(canonical) {
 }
 
 async function resolveActiveMediaWithRetry(resolver) {
-  resolver?.resolveActiveMedia?.();
-  if (!resolver?.getActiveMedia?.()) {
+  if (!resolver) return { media: null, mediaType: null };
+  resolver.resolveActiveMedia?.();
+  if (!resolver.getActiveMedia?.()) {
     await new Promise(resolve => setTimeout(resolve, 120));
-    resolver?.resolveActiveMedia?.();
+    resolver.resolveActiveMedia?.();
   }
-  return { media: resolver?.getActiveMedia?.() || null, mediaType: resolver?.getMediaType?.() || null };
+  return { media: resolver.getActiveMedia?.() || null, mediaType: resolver.getMediaType?.() || null };
 }
 
 /**
@@ -95,7 +96,7 @@ export function createMediaController(options = {}) {
 
     const { media, mediaType } = await resolveActiveMediaWithRetry(resolver);
 
-    if (mediaType === 'adapter' && media && typeof media === 'object') {
+    if (mediaType === 'adapter' && media) {
       logger.scope('action').log(`(Userscript) Executing '${canonical}' via Adapter [${media.name || instanceId}]`, { action: canonical, value: command.value, instanceId, id: command.id });
       return actions.run(media, { ...command, action: canonical, target: instanceId, source: 'userscript' }, logger);
     }

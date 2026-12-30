@@ -1,10 +1,9 @@
 import { ERROR_CODE, packet } from '@sremote/shared/public';
+import { TransportState } from '@sremote/shared/internal';
 import { failPendingCommandsForInstance } from './queue.js';
 import { createDomLifecycle } from './transport/dom-lifecycle.js';
 import { createHandshakeHandler } from './transport/handshake.js';
 import { startHeartbeat } from './transport/heartbeat.js';
-
-const TRANSPORT_STATE = Object.freeze({ DISCONNECTED: 'DISCONNECTED', CONNECTING: 'CONNECTING', CONNECTED: 'CONNECTED', TERMINATED: 'TERMINATED' });
 
 /**
  * Parent Transport Coordinator (Handshake v5).
@@ -15,7 +14,7 @@ export function createParentTransport({ instanceManager, isHelloInitiated = () =
   const handshakeConfig = { css: null, treatAlmostEndAsEnd: null };
 
   const ctx = {
-    TRANSPORT_STATE,
+    TRANSPORT_STATE: TransportState,
     instanceManager,
     isHelloInitiated,
     onMediaStateChange,
@@ -34,7 +33,7 @@ export function createParentTransport({ instanceManager, isHelloInitiated = () =
   function terminateInstance(instanceId, reason = 'disconnected') {
     const item = instances.get(instanceId);
     if (!item) return;
-    item.transportState = TRANSPORT_STATE.TERMINATED;
+    item.fsm?.transitionTransport?.(TransportState.TERMINATED);
     try {
       item.port?.postMessage(packet.control('disconnect', { reason, instanceId }, instanceId));
     } catch {}
