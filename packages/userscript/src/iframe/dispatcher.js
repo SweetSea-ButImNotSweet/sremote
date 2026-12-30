@@ -1,7 +1,7 @@
 import { actions, ERROR_CODE, fail, HANDSHAKE_STEPS, isHandshakePacket, ok, PACKET_TYPE, packet } from '@sremote/shared/public';
 import { logger } from '../config.js';
 import { getIframeCapabilities, getVideoState } from './controller.js';
-import { IFRAME_TRANSPORT_STATE } from './transport.js';
+import { TransportState } from '@sremote/shared/internal';
 
 /**
  * Creates the flat WirePacket dispatcher for MessagePort and Window channels.
@@ -126,7 +126,7 @@ export function createIframeDispatcher(options) {
       if (step === HANDSHAKE_STEPS.SYN_ACK) {
         handshake.handleSynAck(event, raw.data);
       } else if (step === HANDSHAKE_STEPS.DISCOVER) {
-        if (handshake.transportState === IFRAME_TRANSPORT_STATE.DISCONNECTED) handshake.sendSyn(false);
+        if (handshake.transportState === TransportState.DISCONNECTED) handshake.sendSyn(false);
       } else if (step === HANDSHAKE_STEPS.RESET) {
         handshake.resetConnection?.('parent_reset_packet');
         handshake.sendSyn(true);

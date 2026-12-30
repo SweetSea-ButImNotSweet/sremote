@@ -146,8 +146,6 @@ export declare class ConnectionStateMachine {
 }
 
 export declare function createConnectionStateMachine(initialOptions?: any): ConnectionStateMachine;
-export declare const HierarchicalFSM: typeof ConnectionStateMachine;
-export declare const createFSM: typeof createConnectionStateMachine;
 
 export declare class ConnectionManager {
   constructor(options?: any);

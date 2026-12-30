@@ -123,6 +123,3 @@ export class ConnectionStateMachine {
 export function createConnectionStateMachine(initialOptions) {
   return new ConnectionStateMachine(initialOptions);
 }
-
-export const HierarchicalFSM = ConnectionStateMachine;
-export const createFSM = createConnectionStateMachine;

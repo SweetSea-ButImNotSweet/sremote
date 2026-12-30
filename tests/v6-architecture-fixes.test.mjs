@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { ACTION_MATRIX, actions, createFSM, dom, ERROR_CODE, TransportState } from '../packages/shared/src/index.js';
+import { ACTION_MATRIX, actions, createConnectionStateMachine, dom, ERROR_CODE, TransportState } from '../packages/shared/src/index.js';
 import { resolveProviderFromUrl } from '../packages/ready2use/src/core/url-resolver.js';
 
 test('v6: ACTION_MATRIX.fullscreen.eventsToEmit emits fullscreen:false on exit', async () => {
@@ -22,25 +22,25 @@ test('v6: ACTION_MATRIX.fullscreen.eventsToEmit emits fullscreen:false on exit',
   }
 });
 
-test('v6: HierarchicalFSM.canExecute uses ACTION_REGISTRY and destroy() notifies listeners', () => {
-  const fsm = createFSM({ transportState: TransportState.CONNECTED });
-  assert.equal(fsm.canExecute('play'), false);
-  assert.equal(fsm.canExecute('load'), true);
+test('v6: ConnectionStateMachine.canExecute uses ACTION_REGISTRY and destroy() notifies listeners', () => {
+  const stateMachine = createConnectionStateMachine({ transportState: TransportState.CONNECTED });
+  assert.equal(stateMachine.canExecute('play'), false);
+  assert.equal(stateMachine.canExecute('load'), true);
 
   let notified = null;
-  fsm.onChange((_state, evt) => {
-    notified = evt;
+  stateMachine.onChange((_state, event) => {
+    notified = event;
   });
-  fsm.destroy();
-  assert.equal(fsm.transportState, TransportState.TERMINATED);
+  stateMachine.destroy();
+  assert.equal(stateMachine.transportState, TransportState.TERMINATED);
   assert.equal(notified?.to, TransportState.TERMINATED);
 });
 
 test('v6: dom.claimAdapter and dom.getAdapterClaim share consistent AdapterClaim shape', () => {
-  const el = {};
+  const element = {};
   const adapter = { play() {} };
-  dom.claimAdapter(el, 'inst_42', adapter);
-  assert.deepEqual(dom.getAdapterClaim(el), { instanceId: 'inst_42', adapter });
+  dom.claimAdapter(element, 'inst_42', adapter);
+  assert.deepEqual(dom.getAdapterClaim(element), { instanceId: 'inst_42', adapter });
 });
 
 test('v6: actions.runMediaSession executes play, seek, seekTo, and toggle cleanly', async () => {

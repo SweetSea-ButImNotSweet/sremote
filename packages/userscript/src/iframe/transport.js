@@ -9,16 +9,6 @@ import { IframeStyleEngine } from './style-engine.js';
 /**
  * Transport Connection State for Iframe
  */
-export const IFRAME_TRANSPORT_STATE = TransportState;
-
-/**
- * Clean & Resilient Iframe Transport Manager (SRemote Handshake v5).
- * Implements deterministic 3-way handshake:
- * 1. sendSyn(): Generates unique sessionId, sends 'SYN' to window.top.
- * 2. handleSynAck(): Validates (event.source === window.top && sessionId match).
- *    Binds dedicated MessagePort, applies initial configs, sends 'ACK' directly over MessagePort.
- * 3. Idempotent: Ignores duplicate SYN requests when already CONNECTED.
- */
 export function createIframeTransport(options) {
   const {
     ctx,
@@ -32,7 +22,7 @@ export function createIframeTransport(options) {
   } = options;
 
   let primaryAuthorizedOrigin = null;
-  let transportState = IFRAME_TRANSPORT_STATE.DISCONNECTED;
+  let transportState = TransportState.DISCONNECTED;
   let currentSessionId = generateInstanceId('sess');
   let synTimer = null;
   let synRetryCount = 0;
@@ -42,11 +32,11 @@ export function createIframeTransport(options) {
       return;
     }
 
-    if (transportState === IFRAME_TRANSPORT_STATE.CONNECTED && !force) {
+    if (transportState === TransportState.CONNECTED && !force) {
       return;
     }
 
-    transportState = IFRAME_TRANSPORT_STATE.CONNECTING;
+    transportState = TransportState.CONNECTING;
     if (force || !currentSessionId) {
       currentSessionId = generateInstanceId('sess');
     }
@@ -81,14 +71,14 @@ export function createIframeTransport(options) {
     // Retransmit SYN if no SYN_ACK after 3.0s and still CONNECTING (max 3 retries)
     if (synTimer) clearTimeout(synTimer);
     synTimer = setTimeout(() => {
-      if (transportState === IFRAME_TRANSPORT_STATE.CONNECTING && synRetryCount < DEFAULT_TIMEOUTS.synMaxRetries) {
+      if (transportState === TransportState.CONNECTING && synRetryCount < DEFAULT_TIMEOUTS.synMaxRetries) {
         synRetryCount++;
         log.log(`Retrying SYN (attempt ${synRetryCount}/${DEFAULT_TIMEOUTS.synMaxRetries})...`);
         sendSyn(false);
-      } else if (transportState === IFRAME_TRANSPORT_STATE.CONNECTING) {
+      } else if (transportState === TransportState.CONNECTING) {
         log.warn('Handshake SYN timed out after max retries.');
         synRetryCount = 0;
-        transportState = IFRAME_TRANSPORT_STATE.DISCONNECTED;
+        transportState = TransportState.DISCONNECTED;
       }
     }, DEFAULT_TIMEOUTS.synRetryMs);
   }
@@ -118,7 +108,7 @@ export function createIframeTransport(options) {
     // 3. Check permission decision if provided
     const payload = data.payload || data;
     if (payload.allowed === false) {
-      transportState = IFRAME_TRANSPORT_STATE.DISCONNECTED;
+      transportState = TransportState.DISCONNECTED;
       log.warn('Connection rejected by top parent.');
       return;
     }
@@ -163,7 +153,7 @@ export function createIframeTransport(options) {
     }
 
     synRetryCount = 0;
-    transportState = IFRAME_TRANSPORT_STATE.CONNECTED;
+    transportState = TransportState.CONNECTED;
     notifyState();
     showConnectedIndicator(callerOrigin, primaryAuthorizedOrigin);
 
@@ -177,7 +167,7 @@ export function createIframeTransport(options) {
       synTimer = null;
     }
     closeMediaPort();
-    transportState = IFRAME_TRANSPORT_STATE.DISCONNECTED;
+    transportState = TransportState.DISCONNECTED;
     synRetryCount = 0;
     currentSessionId = null;
     notifyState();

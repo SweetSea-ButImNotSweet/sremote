@@ -1,4 +1,4 @@
-import { HierarchicalFSM, MediaState, TransportState } from '../state/fsm.js';
+import { ConnectionStateMachine, MediaState, TransportState } from '../state/fsm.js';
 
 /**
  * ConnectionManager
@@ -11,7 +11,7 @@ export class ConnectionManager {
     this.options = { timeout: 2000, fallbackToDom: true, ...options };
 
     this.logger = options.logger || null;
-    this.fsm = options.fsm || new HierarchicalFSM();
+    this.fsm = options.fsm || new ConnectionStateMachine();
     this._readyPromise = null;
   }
 
