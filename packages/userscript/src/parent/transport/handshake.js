@@ -87,15 +87,6 @@ export function createHandshakeHandler(ctx) {
       }
     }
 
-    if (iframeEl && ctx.blacklistedIframes.has(iframeEl)) {
-      synLog.warn(`Dropped SYN from blacklisted iframe element: ${instanceId}`);
-      return;
-    }
-    if (event.source && ctx.blacklistedSources.has(event.source)) {
-      synLog.warn(`Dropped SYN from blacklisted window source: ${instanceId}`);
-      return;
-    }
-
     if (event.source && typeof event.source === 'object') {
       try {
         ctx.sourceWindowToInstanceMap.set(event.source, instanceId);

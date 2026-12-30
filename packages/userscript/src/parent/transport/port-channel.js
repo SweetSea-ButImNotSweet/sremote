@@ -60,7 +60,6 @@ function handleControlPacket({ ctx, instanceId, item, port, lowerAction, data })
     const bridgePayload = { source: 'iframe', instanceId, data: data.data, origin: data.origin, location: item.location };
     emitGlobalEvent('iframe:message', bridgePayload);
     emitGlobalEvent('message', bridgePayload);
-    ctx.onBridgeMessage(bridgePayload);
     return true;
   }
 
@@ -90,7 +89,6 @@ function handleMediaEvent({ ctx, instanceId, item, action, lowerAction, data }) 
     if (item.state && typeof item.state === 'object') {
       item.state = { ...item.state, paused: true };
     }
-    ctx.onMediaStateChange({ instanceId, hasMedia: false, event: lowerAction });
     emitGlobalEvent('noMedia', { instanceId, hasMedia: false, reason: data.reason || 'detached', event: 'noMedia' });
     return;
   }
@@ -114,10 +112,6 @@ function handleMediaEvent({ ctx, instanceId, item, action, lowerAction, data }) 
 
   const forwardedPayload = typeof data === 'object' && data !== null ? { ...data, instanceId, event: data.event || action } : { value: data, instanceId, event: action };
   emitGlobalEvent(action, forwardedPayload);
-
-  if (data.state) {
-    ctx.onMediaStateChange({ instanceId, state: data.state, mediaType: data.mediaType || item.mediaType, event: action });
-  }
 }
 
 function evictReplacedIframe({ ctx, instanceId, iframeEl, newLocationOrOrigin }) {

@@ -9,7 +9,7 @@ import { startHeartbeat } from './transport/heartbeat.js';
  * Parent Transport Coordinator (Handshake v5).
  * Orchestrates handshake, MessagePort channel, DOM lifecycle, and heartbeat.
  */
-export function createParentTransport({ instanceManager, isHelloInitiated = () => false, onMediaStateChange = () => {}, onBridgeMessage = () => {} }) {
+export function createParentTransport({ instanceManager, isHelloInitiated = () => false }) {
   const { instances, removeInstance } = instanceManager;
   const handshakeConfig = { css: null, treatAlmostEndAsEnd: null };
 
@@ -17,13 +17,9 @@ export function createParentTransport({ instanceManager, isHelloInitiated = () =
     TRANSPORT_STATE: TransportState,
     instanceManager,
     isHelloInitiated,
-    onMediaStateChange,
-    onBridgeMessage,
     handshakeConfig,
     portToInstanceMap: new WeakMap(),
     sourceWindowToInstanceMap: new WeakMap(),
-    blacklistedIframes: new WeakSet(),
-    blacklistedSources: new WeakSet(),
     pendingSynQueue: new Map(),
     terminateInstance: null,
   };

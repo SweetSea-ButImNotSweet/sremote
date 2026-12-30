@@ -86,7 +86,6 @@ export function createDomLifecycle(ctx, { discover }) {
 
   return {
     scheduleReap,
-    cancelReap,
     destroy: () => {
       if (scanDebounceTimer) clearTimeout(scanDebounceTimer);
       observer.disconnect();

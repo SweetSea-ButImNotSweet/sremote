@@ -147,12 +147,6 @@ export function initIframeAgent() {
     set instanceId(id) {
       instanceId = id;
     },
-    get mediaPort() {
-      return mediaPort;
-    },
-    set mediaPort(p) {
-      mediaPort = p;
-    },
     get configuredVolume() {
       return configuredVolume;
     },
@@ -182,7 +176,6 @@ export function initIframeAgent() {
   const { bindVideoEvents, destroy: destroyEventEmitter } = createMediaEventEmitter({ ctx });
   const resolver = createMediaResolver(createdMediaPool, bindVideoEvents);
   ctx.resolver = resolver;
-  mockMediaSessionInstance.setResolver(resolver);
 
   const executeControl = createMediaController({ ctx });
   const rpcRegistry = createRpcRegistry({ ctx });
