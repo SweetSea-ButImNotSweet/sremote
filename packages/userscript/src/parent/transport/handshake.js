@@ -1,7 +1,8 @@
-import { createHandshakePacket, HANDSHAKE_STEPS, isHandshakePacket, packet } from '@sremote/shared/public';
+import { createHandshakePacket, ERROR_CODE, HANDSHAKE_STEPS, isHandshakePacket, packet } from '@sremote/shared/public';
 import { generateInstanceId } from '@sremote/shared/internal';
 import { logger } from '../../config.js';
 import { createPermissionDialog } from '../../ui/permission-dialog.js';
+import { failQueuedCommands } from '../queue.js';
 import { setupPort } from './port-channel.js';
 
 function findIframeBySource(ctx, sourceWindow, root = document) {
@@ -38,6 +39,27 @@ function findIframeBySource(ctx, sourceWindow, root = document) {
   return null;
 }
 
+function resolvePreAssignedId(iframeEl, iframeToAssignedIdMap) {
+  if (!iframeEl) return null;
+  const directId = iframeEl.getAttribute('data-sremote-id') || iframeToAssignedIdMap.get(iframeEl) || iframeEl.id || null;
+  if (directId) return directId;
+
+  if (iframeEl.name && typeof iframeEl.name === 'string') {
+    const nameMatch = iframeEl.name.match(/(?:sremote_id|data-sremote-id)=([^&;\s]+)/i);
+    if (nameMatch) return decodeURIComponent(nameMatch[1]);
+  }
+  const closestWithId = iframeEl.closest?.('[data-sremote-id]');
+  return closestWithId ? closestWithId.getAttribute('data-sremote-id') : null;
+}
+
+function sendSynReject({ source, sessionId, instanceId, iframeOrigin }) {
+  try {
+    const rejectPacket = createHandshakePacket({ step: HANDSHAKE_STEPS.SYN_ACK, sessionId, instanceId, payload: { allowed: false, parentOrigin: location.origin } });
+    source.postMessage(rejectPacket, iframeOrigin && iframeOrigin !== 'null' ? iframeOrigin : '*');
+  } catch {}
+  failQueuedCommands(ERROR_CODE.AUTH_FAILED, 'Permission denied by user');
+}
+
 export function createHandshakeHandler(ctx) {
   const { instances, assignedIframeIdMap, iframeToAssignedIdMap, setCurrentActiveInstanceId } = ctx.instanceManager;
 
@@ -50,19 +72,7 @@ export function createHandshakeHandler(ctx) {
     const sessionId = data.sessionId || generateInstanceId('sess');
     const payload = data.payload && typeof data.payload === 'object' ? data.payload : {};
     const iframeEl = findIframeBySource(ctx, event.source);
-
-    let preAssignedId = (iframeEl && (iframeEl.getAttribute('data-sremote-id') || iframeToAssignedIdMap.get(iframeEl))) || null;
-    if (!preAssignedId && iframeEl?.id) preAssignedId = iframeEl.id;
-    if (!preAssignedId && iframeEl?.name && typeof iframeEl.name === 'string') {
-      const nameMatch = iframeEl.name.match(/(?:sremote_id|data-sremote-id)=([^&;\s]+)/i);
-      if (nameMatch) preAssignedId = decodeURIComponent(nameMatch[1]);
-    }
-    if (!preAssignedId && iframeEl?.closest) {
-      const closestWithId = iframeEl.closest('[data-sremote-id]');
-      if (closestWithId) preAssignedId = closestWithId.getAttribute('data-sremote-id');
-    }
-
-    const instanceId = preAssignedId || data.instanceId || generateInstanceId();
+    const instanceId = resolvePreAssignedId(iframeEl, iframeToAssignedIdMap) || data.instanceId || generateInstanceId();
     const iframeLoc = payload.location || '';
     const iframeOrigin = event.origin && event.origin !== 'null' ? event.origin : payload.origin || '*';
 
@@ -143,12 +153,7 @@ export function createHandshakeHandler(ctx) {
       }
     };
 
-    const rejectSyn = () => {
-      try {
-        const rejectPacket = createHandshakePacket({ step: HANDSHAKE_STEPS.SYN_ACK, sessionId, instanceId, payload: { allowed: false, parentOrigin: location.origin } });
-        event.source.postMessage(rejectPacket, iframeOrigin && iframeOrigin !== 'null' ? iframeOrigin : '*');
-      } catch {}
-    };
+    const rejectSyn = () => sendSynReject({ source: event.source, sessionId, instanceId, iframeOrigin });
 
     const processSyn = () => {
       createPermissionDialog({

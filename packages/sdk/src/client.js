@@ -323,7 +323,12 @@ export class SRemoteClient {
       logger.debug(`[Auto-Queue] Enqueuing '${actionKey}' while connecting...`);
       return new Promise((resolve, reject) => {
         const queueTimeout = this.options.queueTimeout || Math.max(10000, (this.options.timeout || 2000) * 2);
-        const failResolve = (code, err) => resolve(fail(code, String(err?.message || err), { action: actionKey }));
+        const failResolve = (code, err) => {
+          clearTimeout(timeoutTimer);
+          const idx = commandQueue.findIndex(q => q.timer === timeoutTimer);
+          if (idx !== -1) commandQueue.splice(idx, 1);
+          resolve(fail(code, String(err?.message || err), { action: actionKey }));
+        };
         const timeoutTimer = setTimeout(() => {
           const idx = commandQueue.findIndex(q => q.timer === timeoutTimer);
           if (idx !== -1) {
@@ -358,6 +363,7 @@ export class SRemoteClient {
       source: 'sdk-client',
       timestamp: Date.now(),
       ...context,
+      isCanonical: Boolean(canonical),
     };
 
     const targetLabel = targetOrId ? ` (target: ${typeof targetOrId === 'string' ? targetOrId : 'custom'})` : '';

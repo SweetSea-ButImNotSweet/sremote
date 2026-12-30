@@ -15,26 +15,44 @@ import { createRpcRegistry } from './rpc.js';
 import { IframeStyleEngine } from './style-engine.js';
 import { createIframeTransport } from './transport.js';
 
+function resolveTopOrigin() {
+  try {
+    if (window.top?.location?.origin) return window.top.location.origin;
+  } catch {}
+  if (location.ancestorOrigins?.length > 0) {
+    return location.ancestorOrigins[location.ancestorOrigins.length - 1];
+  }
+  if (document.referrer) {
+    try {
+      return new URL(document.referrer).origin;
+    } catch {}
+  }
+  return null;
+}
+
+function readSelfAssignedId() {
+  try {
+    if (window.name && typeof window.name === 'string') {
+      const nameMatch = window.name.match(/(?:sremote_id|data-sremote-id)=([^&;\s]+)/i);
+      if (nameMatch) return decodeURIComponent(nameMatch[1]);
+    }
+    if (location.hash) {
+      const hashMatch = location.hash.match(/[#&]sremote_id=([^&]+)/i);
+      if (hashMatch) return decodeURIComponent(hashMatch[1]);
+    }
+    if (location.search) {
+      const searchMatch = location.search.match(/[?&]sremote_id=([^&]+)/i);
+      if (searchMatch) return decodeURIComponent(searchMatch[1]);
+    }
+  } catch {}
+  return null;
+}
+
 export function initIframeAgent() {
   // ==========================================
   // PHASE 1: Environment, Security & State Setup
   // ==========================================
-  let topOrigin = null;
-  try {
-    if (window.top?.location?.origin) {
-      topOrigin = window.top.location.origin;
-    }
-  } catch {}
-
-  if (!topOrigin && location.ancestorOrigins && location.ancestorOrigins.length > 0) {
-    topOrigin = location.ancestorOrigins[location.ancestorOrigins.length - 1];
-  }
-
-  if (!topOrigin && document.referrer) {
-    try {
-      topOrigin = new URL(document.referrer).origin;
-    } catch {}
-  }
+  const topOrigin = resolveTopOrigin();
 
   const normTop = normalizeOrigin(topOrigin);
 
@@ -53,21 +71,7 @@ export function initIframeAgent() {
 
   logger.log(`%c[sremote v${VERSION}] Injected into frame:`, 'background: #0284c7; color: #fff; font-weight: bold; padding: 2px 6px;', location.href);
 
-  let selfAssignedId = null;
-  try {
-    if (window.name && typeof window.name === 'string') {
-      const nameMatch = window.name.match(/(?:sremote_id|data-sremote-id)=([^&;\s]+)/i);
-      if (nameMatch) selfAssignedId = decodeURIComponent(nameMatch[1]);
-    }
-    if (!selfAssignedId && location.hash) {
-      const hashMatch = location.hash.match(/[#&]sremote_id=([^&]+)/i);
-      if (hashMatch) selfAssignedId = decodeURIComponent(hashMatch[1]);
-    }
-    if (!selfAssignedId && location.search) {
-      const searchMatch = location.search.match(/[?&]sremote_id=([^&]+)/i);
-      if (searchMatch) selfAssignedId = decodeURIComponent(searchMatch[1]);
-    }
-  } catch {}
+  const selfAssignedId = readSelfAssignedId();
 
   let instanceId = selfAssignedId || generateInstanceId();
   let mediaPort = null;
@@ -128,7 +132,7 @@ export function initIframeAgent() {
       case 'audio':
         emitToParent(action || 'state', {
           ...(specificValue !== undefined ? { value: specificValue } : {}),
-          state: getVideoState(null, resolver.getActiveMedia(), resolver.resolveActiveMedia),
+          state: getVideoState(resolver),
         });
         break;
       default:

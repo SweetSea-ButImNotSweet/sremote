@@ -26,7 +26,7 @@ export function createMediaEventEmitter(options) {
         const activeResolver = getResolver();
         activeResolver?.setActiveMedia(video);
         activeResolver?.setMediaType(video.tagName ? video.tagName.toLowerCase() : 'video');
-        const state = getVideoState(video, activeResolver?.getActiveMedia(), activeResolver?.resolveActiveMedia) || payload?.state;
+        const state = getVideoState(activeResolver, video) || payload?.state;
         emitToParent(evtName, {
           causedBy: payload?.causedBy ?? null,
           state,

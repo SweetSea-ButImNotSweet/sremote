@@ -8,7 +8,7 @@ export function createRpcRegistry(options) {
 
   customRpcActions.set('getCapabilities', async () => {
     resolver.resolveActiveMedia();
-    const capabilities = getIframeCapabilities(null, resolver.getActiveMedia(), resolver.resolveActiveMedia);
+    const capabilities = getIframeCapabilities(resolver);
     return ok({
       capabilities,
       hasMedia: Boolean(resolver.getActiveMedia()),
@@ -21,7 +21,7 @@ export function createRpcRegistry(options) {
 
   customRpcActions.set('getMediaInfo', async () => {
     resolver.resolveActiveMedia();
-    return ok({ state: getVideoState(null, resolver.getActiveMedia(), resolver.resolveActiveMedia), title: document.title, url: location.href, mediaType: resolver.getMediaType() });
+    return ok({ state: getVideoState(resolver), title: document.title, url: location.href, mediaType: resolver.getMediaType() });
   });
 
   customRpcActions.set('setIframeCSS', async params => {

@@ -13,7 +13,7 @@ import { actions, ERROR_CODE, fail } from '@sremote/shared/public';
 export async function executeResolvedTarget(driver, actionName, payload, context = {}, config) {
   const target = context?.targetId ?? null;
   const resolved = driver.resolveTarget(target);
-  const canonical = actions.resolve(actionName) || actionName;
+  const canonical = context?.isCanonical ? actionName : actions.resolve(actionName) || actionName;
   if (!resolved) {
     return fail(config.notFoundCode, config.notFoundMessage(target), { action: canonical });
   }

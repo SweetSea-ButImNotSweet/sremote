@@ -25,7 +25,10 @@ registerHooks({
   },
 });
 
-const { enqueuePendingCommand, flushPendingCommands, pendingCmds, pendingCommandQueue, trackCmd } = await import('../packages/userscript/src/parent/queue.js');
+const { enqueuePendingCommand, failPendingCommandsForInstance, failQueuedCommands, flushPendingCommands, pendingCmds, pendingCommandQueue, trackCmd } = await import(
+  '../packages/userscript/src/parent/queue.js'
+);
+const { executeSingleTarget } = await import('../packages/userscript/src/parent/dispatch.js');
 
 test('enqueuePendingCommand resolves with TIMEOUT when no flush occurs', async () => {
   pendingCommandQueue.length = 0;
@@ -151,4 +154,74 @@ test('flushPendingCommands resolves superseded non-playback commands instead of 
   assert.ok(p2 instanceof Promise);
   for (const req of pendingCmds.values()) clearTimeout(req.timer);
   pendingCmds.clear();
+});
+
+test('failPendingCommandsForInstance resolves only matching in-flight commands with DISCONNECTED', async () => {
+  pendingCmds.clear();
+  const mockPort = { postMessage() {} };
+  const targetPromise = trackCmd('play', undefined, 'inst_drop', mockPort, 'cmd_drop_1', 5000);
+  const otherPromise = trackCmd('pause', undefined, 'inst_keep', mockPort, 'cmd_keep_1', 5000);
+
+  failPendingCommandsForInstance('inst_drop', ERROR_CODE.DISCONNECTED, 'Instance dropped');
+
+  const droppedResult = await targetPromise;
+  assert.equal(droppedResult.ok, false);
+  assert.equal(droppedResult.error.code, ERROR_CODE.DISCONNECTED);
+  assert.equal(droppedResult.instanceId, 'inst_drop');
+  assert.equal(pendingCmds.has('cmd_drop_1'), false);
+  assert.equal(pendingCmds.has('cmd_keep_1'), true);
+
+  const otherEntry = pendingCmds.get('cmd_keep_1');
+  clearTimeout(otherEntry.timer);
+  pendingCmds.delete('cmd_keep_1');
+  otherEntry.resolve(ok(true, { instanceId: 'inst_keep', action: 'pause' }));
+  assert.equal((await otherPromise).ok, true);
+});
+
+test('failQueuedCommands resolves pending queue immediately with AUTH_FAILED', async () => {
+  pendingCommandQueue.length = 0;
+  const queuedPromise = enqueuePendingCommand({ action: 'play', value: undefined, targetInstanceId: 'inst_denied', cmdId: 'cmd_denied_1' }, 5000);
+
+  failQueuedCommands(ERROR_CODE.AUTH_FAILED, 'Permission denied by user');
+
+  const result = await queuedPromise;
+  assert.equal(result.ok, false);
+  assert.equal(result.error.code, ERROR_CODE.AUTH_FAILED);
+  assert.equal(pendingCommandQueue.length, 0);
+});
+
+test('executeSingleTarget queues command when port exists but authenticated is false', async () => {
+  pendingCommandQueue.length = 0;
+  pendingCmds.clear();
+
+  let postedCount = 0;
+  let wakeupCount = 0;
+  const unauthTarget = {
+    port: {
+      postMessage() {
+        postedCount++;
+      },
+    },
+    authenticated: false,
+  };
+
+  const pendingPromise = executeSingleTarget({
+    canonical: 'play',
+    value: undefined,
+    targetId: 'inst_connecting',
+    target: unauthTarget,
+    commandId: 'cmd_pre_ack',
+    assignedIframeIdMap: new Map(),
+    triggerPendingWakeup: () => {
+      wakeupCount++;
+    },
+  });
+
+  assert.equal(postedCount, 0);
+  assert.equal(wakeupCount, 1);
+  assert.equal(pendingCommandQueue.length, 1);
+
+  failQueuedCommands(ERROR_CODE.DISCONNECTED, 'test cleanup');
+  const result = await pendingPromise;
+  assert.equal(result.ok, false);
 });

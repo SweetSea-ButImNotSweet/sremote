@@ -101,3 +101,26 @@ export function flushPendingCommands(forInstanceId, port, resolveTargets = null)
   pendingCommandQueue.length = 0;
   for (const r of remaining) pendingCommandQueue.push(r);
 }
+
+/**
+ * Immediately fails and clears all in-flight commands awaiting ACK for a disconnected/terminated instance.
+ */
+export function failPendingCommandsForInstance(instanceId, code = ERROR_CODE.DISCONNECTED, message = `Instance '${instanceId}' disconnected`) {
+  for (const [commandId, entry] of Array.from(pendingCmds.entries())) {
+    if (entry.instanceId !== instanceId) continue;
+    clearTimeout(entry.timer);
+    pendingCmds.delete(commandId);
+    entry.resolve?.(fail(code, message, { instanceId, action: entry.action }));
+  }
+}
+
+/**
+ * Immediately fails and clears queued commands waiting for handshake when permission is denied or aborted.
+ */
+export function failQueuedCommands(code = ERROR_CODE.AUTH_FAILED, message = 'Permission denied by user') {
+  const items = pendingCommandQueue.splice(0, pendingCommandQueue.length);
+  for (const item of items) {
+    if (item.timer) clearTimeout(item.timer);
+    item.resolve?.(fail(code, message, { instanceId: item.targetInstanceId, action: item.action }));
+  }
+}

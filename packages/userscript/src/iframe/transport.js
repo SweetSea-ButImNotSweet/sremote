@@ -54,8 +54,8 @@ export function createIframeTransport(options) {
         version: VERSION,
         hasMedia: hasActiveMedia,
         mediaType: resolver.getMediaType() || (hasActiveMedia ? 'video' : 'idle'),
-        capabilities: getIframeCapabilities(null, resolver.getActiveMedia(), resolver.resolveActiveMedia),
-        state: getVideoState(null, resolver.getActiveMedia(), resolver.resolveActiveMedia),
+        capabilities: getIframeCapabilities(resolver),
+        state: getVideoState(resolver),
       },
     });
 
@@ -145,7 +145,7 @@ export function createIframeTransport(options) {
         step: HANDSHAKE_STEPS.ACK,
         sessionId: currentSessionId,
         instanceId: instanceIdGetter() || null,
-        payload: { status: 'ESTABLISHED', hasMedia: Boolean(resolver.getActiveMedia()), state: getVideoState(null, resolver.getActiveMedia(), resolver.resolveActiveMedia) },
+        payload: { status: 'ESTABLISHED', hasMedia: Boolean(resolver.getActiveMedia()), state: getVideoState(resolver) },
       });
       port.postMessage(ackPacket);
     } catch (err) {

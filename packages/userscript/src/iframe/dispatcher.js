@@ -44,12 +44,13 @@ export function createIframeDispatcher(options) {
       return;
     }
 
-    if (!actions.resolve(action)) {
+    const canonical = actions.resolve(action);
+    if (!canonical) {
       replyErr(port, id, ERROR_CODE.METHOD_NOT_FOUND, `Action '${action}' not found in iframe`, action);
       return;
     }
 
-    const res = await executeControl(cmd);
+    const res = await executeControl(cmd, canonical);
     if (!res?.ok) {
       if (res?.error?.code === ERROR_CODE.NO_MEDIA_FOUND) {
         logger.warn(`[sremote] Command '${action}' failed: No media element or MediaSession handler found in frame.`);
@@ -58,13 +59,13 @@ export function createIframeDispatcher(options) {
         emitToParent('autoplay:blocked', {
           error: res.error?.code || ERROR_CODE.NOT_ALLOWED_ERROR,
           message: res.error?.message || 'Autoplay blocked by browser policy',
-          state: getVideoState(null, resolver.getActiveMedia(), resolver.resolveActiveMedia),
+          state: getVideoState(resolver),
         });
       }
     }
 
     resolver.resolveActiveMedia();
-    const state = getVideoState(null, resolver.getActiveMedia(), resolver.resolveActiveMedia);
+    const state = getVideoState(resolver);
     reply(port, id, { ...res, state });
   }
 
@@ -96,8 +97,8 @@ export function createIframeDispatcher(options) {
 
     if (action === 'ping') {
       resolver.resolveActiveMedia();
-      const state = getVideoState(null, resolver.getActiveMedia(), resolver.resolveActiveMedia);
-      const capabilities = getIframeCapabilities(null, resolver.getActiveMedia(), resolver.resolveActiveMedia);
+      const state = getVideoState(resolver);
+      const capabilities = getIframeCapabilities(resolver);
       try {
         port.postMessage(
           packet.control(
