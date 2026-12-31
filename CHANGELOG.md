@@ -78,6 +78,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Player.js Ready Timeout Deadlock** (`ready2use/core/playerjs-adapter.js`): Flushes `pendingQueue` and stops queueing after `readyTimeout` instead of deadlocking indefinitely; removed optimistic synchronous `seeking`/`seeked`/`volumechange` emissions.
 - **Queue Deduplication Promise Leak** (`userscript/parent/queue.js`): Non-playback commands superseded during `flushPendingCommands` now resolve instead of leaking.
 - **DOM & URL Helpers**: Removed invalid `WeakSet.clear()` in `top-media.js`, fixed `parseTimeParam()` returning `0` on invalid strings in `url-resolver.js`, replaced `setInterval` with `MutationObserver` in `pollForElement()` (and dropped unused `_intervalMs` param), removed unused `options.providerName` JSDoc from `createPlayerJsAdapter()`, added `timeoutMs` to `loadScript()`, and fixed `domDriver.resolveTarget(null)` in `sdk/src/client.js`.
+- **Provider Hardening & Cleanup (`@sremote/ready2use`)**:
+  - Replaced hardcoded fallback IDs in `bilibili` (`BV1nTkRzLE5w`) and `niconico` (`so46693656`) with explicit `throw new Error(...)` when source options are missing.
+  - Changed `playerjs-adapter.js` `supports()` to return `false` (instead of optimistic `true`) when supported methods/events are unknown or timed out; removed dead `providerName` option and appended `iframe` before creating `createPlayerJsAdapter()` in `bunnystream`, `gumlet`, `loom`, and `mux`.
+  - Preserved `this` context via `loadFn.call(loadOwner, ...)` in `media-swapper.js`.
+  - Guarded `?.()` promise chains (`?.()?.then?.()` / `?.()?.catch?.()`) in `apivideo`, `peertube`, and `vimeo`.
+  - Added `Number.isFinite` guards in `setVolume` across `apivideo`, `dailymotion`, `facebook`, `kinescope`, `peertube`, `sproutvideo`, `twitch`, `vdocipher`, `vidyard`, `vimeo`, and `wistia` (including `volumechange` listener), and in `setCurrentTime` for `spotify` and `youtube`.
+  - Fixed `spotify` `setCurrentTime` only setting `isSeeking = true` when `EmbedController.seek` exists, guarded `SC?.Widget?.Events` in `soundcloud`, called `player?.destroy?.()` in `sproutvideo` `adapter.destroy()`, moved `subscriptions`/`boundHandlers` declarations before `adapter` to remove TDZ risk (`facebook`, `mixcloud`, `dailymotion`, `vimeo`), and ensured top-level `destroy()` invokes `adapter.destroy()` for direct `setup()` calls (`facebook`, `mixcloud`, `dailymotion`, `tiktok`, `twitch`, `vimeo`, `youtube`).
 
 ---
 

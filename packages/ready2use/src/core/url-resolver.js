@@ -199,11 +199,7 @@ const URL_RESOLVER_RULES = [
     parse: url => {
       const albumMatch = url.match(/EmbeddedPlayer\/(?:.*\/)?album=(\d+)/i);
       const trackMatch = url.match(/EmbeddedPlayer\/(?:.*\/)?track=(\d+)/i);
-      return {
-        ...(albumMatch ? { albumId: albumMatch[1] } : {}),
-        ...(trackMatch ? { trackId: trackMatch[1] } : {}),
-        url,
-      };
+      return { ...(albumMatch ? { albumId: albumMatch[1] } : {}), ...(trackMatch ? { trackId: trackMatch[1] } : {}), url };
     },
   },
 
@@ -408,10 +404,7 @@ export function resolveProviderTarget(input, options = {}, defaultProviderName =
       const resolved = resolveProviderFromUrl(input.url, { ...input, ...options });
       if (resolved) return resolved;
     }
-    return {
-      providerName: input.provider || input.name || defaultProviderName,
-      options: { ...input, ...options },
-    };
+    return { providerName: input.provider || input.name || defaultProviderName, options: { ...input, ...options } };
   }
 
   return { providerName: defaultProviderName, options: { ...options } };

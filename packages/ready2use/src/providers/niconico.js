@@ -5,7 +5,10 @@ export const niconico = {
   async setup(options, { instanceId }) {
     const width = options.width || '100%';
     const height = options.height || '100%';
-    const watchId = options.watchId || options.videoId || options.id || 'so46693656';
+    const watchId = options.watchId || options.videoId || options.id;
+    if (!watchId) {
+      throw new Error('[sremote:niconico] Missing required source option (watchId, videoId, or id).');
+    }
     const playerId = `niconico-player-${instanceId}`;
 
     const iframe = document.createElement('iframe');

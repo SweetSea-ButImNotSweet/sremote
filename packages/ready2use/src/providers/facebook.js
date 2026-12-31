@@ -53,6 +53,7 @@ function createFacebookAdapter(player) {
     }
   };
 
+  const subscriptions = [];
   const adapter = {
     interventions: { autoEmit: false },
     play() {
@@ -82,8 +83,10 @@ function createFacebookAdapter(player) {
       return typeof player?.getVolume === 'function' ? player.getVolume() : volume;
     },
     setVolume(vol) {
-      volume = Number(vol);
-      player?.setVolume?.(Math.min(1, Math.max(0, volume)));
+      const nextVolume = Number(vol);
+      if (!Number.isFinite(nextVolume)) return;
+      volume = Math.min(1, Math.max(0, nextVolume));
+      player?.setVolume?.(volume);
       adapter.emit?.('volumechange', { state: { ...updateSnapshot(), volume } });
     },
     getMuted() {
@@ -117,7 +120,6 @@ function createFacebookAdapter(player) {
     },
   };
 
-  const subscriptions = [];
   const subscribe = (event, handler) => {
     if (player && typeof player.subscribe === 'function') {
       try {
@@ -217,12 +219,16 @@ export const facebook = {
         applyElementAttributes(element, width, height, instanceId);
 
         const resolvedPlayer = nativePlayer || playerInstance || { container: element, videoUrl };
+        const adapter = createFacebookAdapter(resolvedPlayer);
         resolve({
           player: resolvedPlayer,
           element,
           iframe: iframe || (element?.tagName === 'IFRAME' ? element : null),
-          adapter: createFacebookAdapter(resolvedPlayer),
-          destroy: () => cleanup(),
+          adapter,
+          destroy: () => {
+            adapter.destroy();
+            cleanup();
+          },
         });
       };
 

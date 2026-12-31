@@ -46,17 +46,13 @@ export const loom = {
     iframe.allowFullscreen = true;
     iframe.src = buildLoomEmbedUrl(options);
 
+    tempNode.appendChild(iframe);
     const {
       adapter,
       ready,
       destroy: destroyAdapter,
-    } = createPlayerJsAdapter(iframe, {
-      providerName: 'loom',
-      originCheck: origin => !origin || /^https:\/\/(?:www\.)?loom\.com$/i.test(origin),
-      readyTimeout: options.timeout || 3500,
-    });
+    } = createPlayerJsAdapter(iframe, { originCheck: origin => !origin || /^https:\/\/(?:www\.)?loom\.com$/i.test(origin), readyTimeout: options.timeout || 3500 });
 
-    tempNode.appendChild(iframe);
     await ready;
 
     cleanup();

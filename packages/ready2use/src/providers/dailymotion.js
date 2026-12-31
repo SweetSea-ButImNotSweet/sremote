@@ -40,6 +40,9 @@ export const dailymotion = {
 
     const destroy = () => {
       try {
+        adapter.destroy();
+      } catch {}
+      try {
         if (player && typeof player.destroy === 'function') {
           player.destroy();
         }
@@ -54,6 +57,7 @@ export const dailymotion = {
     let volume = 1;
     let isMuted = false;
 
+    const boundHandlers = [];
     const adapter = {
       interventions: { autoEmit: false },
       play() {
@@ -83,8 +87,10 @@ export const dailymotion = {
         return volume;
       },
       setVolume(vol) {
-        volume = Number(vol);
-        player?.setVolume?.(Math.min(1, Math.max(0, volume)));
+        const nextVolume = Number(vol);
+        if (!Number.isFinite(nextVolume)) return;
+        volume = Math.min(1, Math.max(0, nextVolume));
+        player?.setVolume?.(volume);
       },
       getMuted() {
         return isMuted;
@@ -148,7 +154,6 @@ export const dailymotion = {
       },
     };
 
-    const boundHandlers = [];
     const bindEvent = (eventName, handler) => {
       if (eventName && player && typeof player.on === 'function') {
         player.on(eventName, handler);

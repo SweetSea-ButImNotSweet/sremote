@@ -46,6 +46,7 @@ export const mixcloud = {
         .catch(() => {});
     }
 
+    const boundHandlers = [];
     const adapter = {
       interventions: { autoEmit: false },
       play() {
@@ -105,7 +106,6 @@ export const mixcloud = {
       },
     };
 
-    const boundHandlers = [];
     const bindEvent = (evObj, fn) => {
       if (evObj && typeof evObj.on === 'function') {
         evObj.on(fn);
@@ -136,6 +136,6 @@ export const mixcloud = {
       });
     }
 
-    return { player: widget, element: iframe, adapter };
+    return { player: widget, element: iframe, adapter, destroy: () => adapter.destroy() };
   },
 };

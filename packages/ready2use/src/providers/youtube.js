@@ -162,6 +162,7 @@ function createYouTubeAdapter(player, context) {
     setCurrentTime(seconds) {
       if (player && typeof player.seekTo === 'function') {
         const target = Number(seconds);
+        if (!Number.isFinite(target)) return;
         isSeeking = true;
         const state = { ...updateStateSnapshot(), currentTime: target };
         adapter.emit?.('seeking', { state });
@@ -360,20 +361,26 @@ export const youtube = {
 
             const el = iframe || targetNode;
             const resolvedIframe = iframe || (targetNode?.tagName === 'IFRAME' ? targetNode : null);
-            const buildResult = () => ({
-              player,
-              element: el,
-              iframe: resolvedIframe,
-              adapter: createYouTubeAdapter(player, { ...context, element: el, iframe: resolvedIframe }),
-              destroy: () => {
-                try {
-                  if (player && typeof player.destroy === 'function') {
-                    player.destroy();
-                  }
-                } catch {}
-                cleanupTemp();
-              },
-            });
+            const buildResult = () => {
+              const adapter = createYouTubeAdapter(player, { ...context, element: el, iframe: resolvedIframe });
+              return {
+                player,
+                element: el,
+                iframe: resolvedIframe,
+                adapter,
+                destroy: () => {
+                  try {
+                    adapter.destroy();
+                  } catch {}
+                  try {
+                    if (player && typeof player.destroy === 'function') {
+                      player.destroy();
+                    }
+                  } catch {}
+                  cleanupTemp();
+                },
+              };
+            };
 
             try {
               if (player.getDuration && player.getDuration() > 0) {

@@ -46,6 +46,9 @@ export const vimeo = {
 
     const destroy = () => {
       try {
+        adapter.destroy();
+      } catch {}
+      try {
         if (player && typeof player.destroy === 'function') {
           player.destroy();
         }
@@ -69,13 +72,14 @@ export const vimeo = {
         .catch(() => {});
     }
 
+    const boundHandlers = [];
     const adapter = {
       interventions: { autoEmit: false },
       play() {
-        player?.play?.().catch(() => {});
+        player?.play?.()?.catch?.(() => {});
       },
       pause() {
-        player?.pause?.().catch(() => {});
+        player?.pause?.()?.catch?.(() => {});
       },
       stop() {
         if (player && typeof player.pause === 'function' && typeof player.setCurrentTime === 'function') {
@@ -86,7 +90,9 @@ export const vimeo = {
         }
       },
       setCurrentTime(seconds) {
-        player?.setCurrentTime?.(Number(seconds)).catch(() => {});
+        const target = Number(seconds);
+        if (!Number.isFinite(target)) return;
+        player?.setCurrentTime?.(target)?.catch?.(() => {});
       },
       getCurrentTime() {
         return currentTime;
@@ -98,32 +104,34 @@ export const vimeo = {
         return volume;
       },
       setVolume(vol) {
-        volume = Number(vol);
-        player?.setVolume?.(Math.min(1, Math.max(0, volume))).catch(() => {});
+        const nextVolume = Number(vol);
+        if (!Number.isFinite(nextVolume)) return;
+        volume = Math.min(1, Math.max(0, nextVolume));
+        player?.setVolume?.(volume)?.catch?.(() => {});
       },
       getMuted() {
         return isMuted;
       },
       setMuted(muted) {
         isMuted = Boolean(muted);
-        player?.setMuted?.(isMuted).catch(() => {});
+        player?.setMuted?.(isMuted)?.catch?.(() => {});
       },
       getPlaybackRate() {
         return playbackRate;
       },
       setPlaybackRate(rate) {
         playbackRate = Number(rate);
-        player?.setPlaybackRate?.(playbackRate).catch(() => {});
+        player?.setPlaybackRate?.(playbackRate)?.catch?.(() => {});
       },
       paused() {
         return isPaused;
       },
       repeat(mode) {
         const loop = mode === 'one' || mode === 'all' || mode === true;
-        player?.setLoop?.(loop).catch(() => {});
+        player?.setLoop?.(loop)?.catch?.(() => {});
       },
       setQuality(level) {
-        player?.setQuality?.(String(level)).catch(() => {});
+        player?.setQuality?.(String(level))?.catch?.(() => {});
       },
       async getQualities() {
         if (player && typeof player.getQualities === 'function') {
@@ -139,9 +147,9 @@ export const vimeo = {
       setSubtitle(track) {
         if (!player) return;
         if (!track || track === 'off') {
-          player.disableTextTrack?.().catch(() => {});
+          player.disableTextTrack?.()?.catch?.(() => {});
         } else {
-          player.enableTextTrack?.(String(track)).catch(() => {});
+          player.enableTextTrack?.(String(track))?.catch?.(() => {});
         }
       },
       async getSubtitles() {
@@ -156,7 +164,7 @@ export const vimeo = {
         return [];
       },
       load(videoId) {
-        player?.loadVideo?.(videoId).catch(() => {});
+        player?.loadVideo?.(videoId)?.catch?.(() => {});
       },
       getState() {
         return { paused: isPaused, currentTime, duration, volume, muted: isMuted, playbackRate };
@@ -173,7 +181,6 @@ export const vimeo = {
       },
     };
 
-    const boundHandlers = [];
     const bindEvent = (eventName, handler) => {
       if (player && typeof player.on === 'function') {
         player.on(eventName, handler);

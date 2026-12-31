@@ -46,7 +46,11 @@ export const soundcloud = {
         resolve();
       };
       const timer = setTimeout(done, 2000);
-      widget.bind(SC.Widget.Events.READY, done);
+      if (SC?.Widget?.Events?.READY) {
+        widget.bind(SC.Widget.Events.READY, done);
+      } else {
+        done();
+      }
     });
 
     const destroy = () => {
@@ -147,38 +151,49 @@ export const soundcloud = {
       },
     };
 
-    if (SC && widget && typeof widget.bind === 'function') {
-      widget.bind(SC.Widget.Events.PLAY, () => {
-        isPlaying = true;
-        adapter.emit?.('play', { state: { paused: false, currentTime, duration } });
-      });
+    const events = SC?.Widget?.Events;
+    if (events && widget && typeof widget.bind === 'function') {
+      if (events.PLAY) {
+        widget.bind(events.PLAY, () => {
+          isPlaying = true;
+          adapter.emit?.('play', { state: { paused: false, currentTime, duration } });
+        });
+      }
 
-      widget.bind(SC.Widget.Events.PAUSE, () => {
-        isPlaying = false;
-        adapter.emit?.('pause', { state: { paused: true, currentTime, duration } });
-      });
+      if (events.PAUSE) {
+        widget.bind(events.PAUSE, () => {
+          isPlaying = false;
+          adapter.emit?.('pause', { state: { paused: true, currentTime, duration } });
+        });
+      }
 
-      widget.bind(SC.Widget.Events.PLAY_PROGRESS, data => {
-        currentTime = (data?.currentPosition || 0) / 1000;
-        if (data?.duration) duration = data.duration / 1000;
-        adapter.emit?.('timeupdate', { state: { paused: !isPlaying, currentTime, duration } });
-      });
+      if (events.PLAY_PROGRESS) {
+        widget.bind(events.PLAY_PROGRESS, data => {
+          currentTime = (data?.currentPosition || 0) / 1000;
+          if (data?.duration) duration = data.duration / 1000;
+          adapter.emit?.('timeupdate', { state: { paused: !isPlaying, currentTime, duration } });
+        });
+      }
 
-      widget.bind(SC.Widget.Events.SEEK, data => {
-        currentTime = (data?.currentPosition || 0) / 1000;
-        adapter.emit?.('seeked', { state: { paused: !isPlaying, currentTime, duration } });
-        adapter.emit?.('timeupdate', { state: { paused: !isPlaying, currentTime, duration } });
-      });
+      if (events.SEEK) {
+        widget.bind(events.SEEK, data => {
+          currentTime = (data?.currentPosition || 0) / 1000;
+          adapter.emit?.('seeked', { state: { paused: !isPlaying, currentTime, duration } });
+          adapter.emit?.('timeupdate', { state: { paused: !isPlaying, currentTime, duration } });
+        });
+      }
 
-      widget.bind(SC.Widget.Events.FINISH, () => {
-        if (repeatMode === 'one') {
-          widget.seekTo(0);
-          widget.play();
-          return;
-        }
-        isPlaying = false;
-        adapter.emit?.('ended', { state: { paused: true, ended: true, currentTime: duration, duration } });
-      });
+      if (events.FINISH) {
+        widget.bind(events.FINISH, () => {
+          if (repeatMode === 'one') {
+            widget.seekTo(0);
+            widget.play();
+            return;
+          }
+          isPlaying = false;
+          adapter.emit?.('ended', { state: { paused: true, ended: true, currentTime: duration, duration } });
+        });
+      }
     }
 
     return { player: widget, element: iframe, adapter, destroy };

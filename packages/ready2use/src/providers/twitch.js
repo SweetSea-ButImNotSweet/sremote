@@ -50,6 +50,9 @@ export const twitch = {
 
     const destroy = () => {
       try {
+        adapter.destroy?.();
+      } catch {}
+      try {
         if (player && typeof player.destroy === 'function') {
           player.destroy();
         }
@@ -91,7 +94,9 @@ export const twitch = {
         return player?.getVolume ? player.getVolume() : 1;
       },
       setVolume(vol) {
-        const v = Math.min(1, Math.max(0, Number(vol)));
+        const nextVolume = Number(vol);
+        if (!Number.isFinite(nextVolume)) return;
+        const v = Math.min(1, Math.max(0, nextVolume));
         player?.setVolume?.(v);
         adapter.emit?.('volumechange', { state: { ...adapter.getState(), volume: v } });
       },

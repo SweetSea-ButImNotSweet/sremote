@@ -88,7 +88,9 @@ export const apivideo = {
         return muted ? 0 : volume;
       },
       setVolume(vol) {
-        volume = Math.min(1, Math.max(0, Number(vol)));
+        const nextVolume = Number(vol);
+        if (!Number.isFinite(nextVolume)) return;
+        volume = Math.min(1, Math.max(0, nextVolume));
         muted = volume === 0;
         player?.setVolume?.(volume);
         adapter.emit?.('volumechange', { state: getState() });
@@ -116,10 +118,10 @@ export const apivideo = {
     if (player && typeof player.addEventListener === 'function') {
       player
         .getDuration?.()
-        .then(d => {
+        ?.then?.(d => {
           if (typeof d === 'number') duration = d;
         })
-        .catch(() => {});
+        ?.catch?.(() => {});
       player.addEventListener('play', () => {
         isPlaying = true;
         adapter.emit?.('play', { state: getState() });

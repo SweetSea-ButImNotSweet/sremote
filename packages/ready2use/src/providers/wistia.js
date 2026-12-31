@@ -87,7 +87,9 @@ export const wistia = {
         return muted ? 0 : volume;
       },
       setVolume(vol) {
-        volume = Math.min(1, Math.max(0, Number(vol)));
+        const nextVolume = Number(vol);
+        if (!Number.isFinite(nextVolume)) return;
+        volume = Math.min(1, Math.max(0, nextVolume));
         muted = volume === 0;
         video?.volume?.(volume);
         adapter.emit?.('volumechange', { state: getState() });
@@ -144,7 +146,9 @@ export const wistia = {
         adapter.emit?.('timeupdate', { state: getState() });
       });
       video.bind('volumechange', v => {
-        volume = Math.min(1, Math.max(0, Number(v)));
+        const nextVolume = Number(v);
+        if (!Number.isFinite(nextVolume)) return;
+        volume = Math.min(1, Math.max(0, nextVolume));
         muted = volume === 0;
         adapter.emit?.('volumechange', { state: getState() });
       });

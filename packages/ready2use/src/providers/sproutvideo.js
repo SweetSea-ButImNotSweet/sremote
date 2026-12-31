@@ -93,7 +93,9 @@ export const sproutvideo = {
         return muted ? 0 : volume;
       },
       setVolume(vol) {
-        volume = Math.min(1, Math.max(0, Number(vol)));
+        const nextVolume = Number(vol);
+        if (!Number.isFinite(nextVolume)) return;
+        volume = Math.min(1, Math.max(0, nextVolume));
         muted = volume === 0;
         player?.setVolume?.(volume);
         adapter.emit?.('volumechange', { state: getState() });
@@ -110,7 +112,11 @@ export const sproutvideo = {
         return !isPlaying;
       },
       getState,
-      destroy() {},
+      destroy() {
+        try {
+          player?.destroy?.();
+        } catch {}
+      },
     };
 
     if (player && typeof player.bind === 'function') {

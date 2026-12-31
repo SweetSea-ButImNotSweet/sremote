@@ -132,8 +132,8 @@ export function createPlayerJsAdapter(iframe, options = {}) {
   const adapter = {
     interventions: { autoEmit: false },
     supports(type, name) {
-      if (type === 'method') return supportedMethods.size === 0 || supportedMethods.has(name);
-      if (type === 'event') return supportedEvents.size === 0 || supportedEvents.has(name);
+      if (type === 'method') return supportedMethods.has(name);
+      if (type === 'event') return supportedEvents.has(name);
       return false;
     },
     play() {

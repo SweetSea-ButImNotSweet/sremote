@@ -133,6 +133,6 @@ export const tiktok = {
       window.addEventListener('message', messageHandler);
     }
 
-    return { player: { iframe }, element: iframe, adapter };
+    return { player: { iframe }, element: iframe, adapter, destroy: () => adapter.destroy() };
   },
 };

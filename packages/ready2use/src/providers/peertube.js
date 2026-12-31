@@ -63,36 +63,36 @@ export const peertube = {
     if (player) {
       player
         .getDuration?.()
-        .then(d => {
+        ?.then?.(d => {
           duration = d || 0;
         })
-        .catch(() => {});
+        ?.catch?.(() => {});
       player
         .getVolume?.()
-        .then(v => {
+        ?.then?.(v => {
           volume = v || 1;
         })
-        .catch(() => {});
+        ?.catch?.(() => {});
       player
         .getPlaybackRate?.()
-        .then(r => {
+        ?.then?.(r => {
           playbackRate = r || 1;
         })
-        .catch(() => {});
+        ?.catch?.(() => {});
     }
 
     const adapter = {
       interventions: { autoEmit: false },
       play() {
-        player?.play?.().catch(() => {});
+        player?.play?.()?.catch?.(() => {});
       },
       pause() {
-        player?.pause?.().catch(() => {});
+        player?.pause?.()?.catch?.(() => {});
       },
       stop() {
         if (player) {
-          player.pause?.().catch(() => {});
-          player.seek?.(0).catch(() => {});
+          player.pause?.()?.catch?.(() => {});
+          player.seek?.(0)?.catch?.(() => {});
         }
       },
       setCurrentTime(seconds) {
@@ -100,11 +100,11 @@ export const peertube = {
         adapter.emit?.('seeking', { state: { paused: !isPlaying, currentTime: target, duration, volume, playbackRate } });
         player
           ?.seek?.(target)
-          .then(() => {
+          ?.then?.(() => {
             currentTime = target;
             adapter.emit?.('seeked', { state: { paused: !isPlaying, currentTime: target, duration, volume, playbackRate } });
           })
-          .catch(() => {});
+          ?.catch?.(() => {});
       },
       getCurrentTime() {
         return currentTime;
@@ -116,9 +116,11 @@ export const peertube = {
         return volume;
       },
       setVolume(vol) {
-        volume = Number(vol);
+        const nextVolume = Number(vol);
+        if (!Number.isFinite(nextVolume)) return;
+        volume = Math.min(1, Math.max(0, nextVolume));
         isMuted = volume === 0;
-        player?.setVolume?.(Math.min(1, Math.max(0, volume))).catch(() => {});
+        player?.setVolume?.(volume)?.catch?.(() => {});
         adapter.emit?.('volumechange', { state: { volume, muted: isMuted } });
       },
       getMuted() {
@@ -127,11 +129,11 @@ export const peertube = {
       setMuted(muted) {
         isMuted = Boolean(muted);
         if (isMuted) {
-          player?.setVolume?.(0).catch(() => {});
+          player?.setVolume?.(0)?.catch?.(() => {});
           adapter.emit?.('volumechange', { state: { volume: 0, muted: true } });
         } else {
           const v = volume || 1;
-          player?.setVolume?.(v).catch(() => {});
+          player?.setVolume?.(v)?.catch?.(() => {});
           adapter.emit?.('volumechange', { state: { volume: v, muted: false } });
         }
       },
@@ -140,7 +142,7 @@ export const peertube = {
       },
       setPlaybackRate(rate) {
         playbackRate = Number(rate);
-        player?.setPlaybackRate?.(playbackRate).catch(() => {});
+        player?.setPlaybackRate?.(playbackRate)?.catch?.(() => {});
         adapter.emit?.('ratechange', { state: { playbackRate } });
       },
       paused() {

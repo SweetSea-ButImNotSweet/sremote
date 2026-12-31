@@ -42,17 +42,13 @@ export const gumlet = {
     iframe.referrerPolicy = 'origin';
     iframe.src = buildGumletEmbedUrl(options);
 
+    tempNode.appendChild(iframe);
     const {
       adapter,
       ready,
       destroy: destroyAdapter,
-    } = createPlayerJsAdapter(iframe, {
-      providerName: 'gumlet',
-      originCheck: origin => !origin || /^https:\/\/(?:play\.)?gumlet\.io$/i.test(origin),
-      readyTimeout: options.timeout || 3500,
-    });
+    } = createPlayerJsAdapter(iframe, { originCheck: origin => !origin || /^https:\/\/(?:play\.)?gumlet\.io$/i.test(origin), readyTimeout: options.timeout || 3500 });
 
-    tempNode.appendChild(iframe);
     await ready;
 
     cleanup();

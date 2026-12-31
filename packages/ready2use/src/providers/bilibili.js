@@ -40,7 +40,7 @@ function buildBilibiliUrl(options = {}) {
   } else if (aid) {
     params.set('aid', String(aid).replace(/^av/i, ''));
   } else {
-    params.set('bvid', 'BV1nTkRzLE5w');
+    throw new Error('[sremote:bilibili] Missing required source option (bvid, aid, videoId, id, or url).');
   }
 
   if (opts.cid) params.set('cid', opts.cid);

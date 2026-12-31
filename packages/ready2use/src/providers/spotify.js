@@ -39,10 +39,12 @@ function createSpotifyAdapter(EmbedController) {
       }
     },
     setCurrentTime(seconds) {
+      if (typeof EmbedController?.seek !== 'function') return;
       const target = Number(seconds);
+      if (!Number.isFinite(target)) return;
       isSeeking = true;
       adapter.emit?.('seeking', { state: { paused: isPaused, currentTime: target, duration } });
-      return EmbedController?.seek?.(target);
+      return EmbedController.seek(target);
     },
     getCurrentTime() {
       return position;

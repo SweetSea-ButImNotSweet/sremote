@@ -26,11 +26,7 @@ export function createSwapper(mountContext) {
     const { container, sremoteClient, localClient, instanceId, commonOptions = {} } = mountContext;
 
     try {
-      const { providerName: targetProviderName, options: targetOptions } = resolveProviderTarget(
-        targetUrlOrOptions,
-        {},
-        mountContext.currentProvider?.name || null,
-      );
+      const { providerName: targetProviderName, options: targetOptions } = resolveProviderTarget(targetUrlOrOptions, {}, mountContext.currentProvider?.name || null);
 
       if (!targetProviderName) {
         throw new Error('[SRemote:Ready2Use] Target provider or URL is required for swap()');
@@ -41,10 +37,11 @@ export function createSwapper(mountContext) {
       const isSamePlatform = currentProvider?.name === targetProviderName;
 
       // Strategy 1: Native In-Place Loading
-      const loadFn = mountContext.load || currentResult?.load || currentResult?.adapter?.load;
+      const loadOwner = mountContext.load ? mountContext : currentResult?.load ? currentResult : currentResult?.adapter?.load ? currentResult.adapter : null;
+      const loadFn = loadOwner?.load;
       if (isSamePlatform && typeof loadFn === 'function') {
         const source = targetOptions.videoId || targetOptions.trackUrl || targetOptions.url || targetOptions.id || targetOptions;
-        await loadFn(source, targetOptions);
+        await loadFn.call(loadOwner, source, targetOptions);
 
         const payload = {
           instanceId,
@@ -92,14 +89,7 @@ export function createSwapper(mountContext) {
       mountContext.currentResult = newResult;
       mountContext.load = newResult.adapter?.load || newResult.load || null;
 
-      const payload = {
-        instanceId,
-        provider: targetProviderName,
-        options: targetOptions,
-        inPlace: false,
-        element: newResult?.element,
-        capabilities: newResult?.capabilities,
-      };
+      const payload = { instanceId, provider: targetProviderName, options: targetOptions, inPlace: false, element: newResult?.element, capabilities: newResult?.capabilities };
       sremoteClient?.emit?.('provider:ready', { provider: targetProviderName, instanceId, capabilities: newResult.capabilities, element: newResult.element, swap: true });
       sremoteClient?.emit?.('provider:swapped', payload);
       newResult.adapter?.emit?.('provider:swapped', payload);
