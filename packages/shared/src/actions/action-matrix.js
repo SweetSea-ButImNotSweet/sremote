@@ -189,10 +189,13 @@ export const ACTION_MATRIX = {
       }
       return { handled: false };
     },
-    executeNative: async mediaElement => {
+    executeNative: async (mediaElement, _payload, options) => {
       const isPaused = getNativeMediaProp(mediaElement, 'paused', true);
       if (isPaused) {
-        await safePlayMedia(mediaElement);
+        const res = await safePlayMedia(mediaElement, options);
+        if (res && typeof res === 'object' && res.ok === false) {
+          return { handled: false, error: res.error?.code || ERROR_CODE.NOT_ALLOWED_ERROR, message: res.error?.message, autoplayBlocked: Boolean(res.autoplayBlocked) };
+        }
         return { handled: true, result: true, specificEvent: 'play' };
       } else {
         safePauseMedia(mediaElement);

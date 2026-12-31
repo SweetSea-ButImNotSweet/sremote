@@ -96,7 +96,7 @@ function validateAction(action, value) {
   }
   const def = getActionDef(id);
   const check = def.validate ? def.validate(value) : ok(value);
-  return check.ok ? { ...check, action: id } : { ...check, action: id };
+  return { ...check, action: id };
 }
 
 /**
@@ -291,14 +291,13 @@ async function runMediaSession(mediaSession, action, value = undefined) {
     return false;
   };
 
-  let msAction = entry.mediaSessionAction;
+  let msAction = typeof entry.mediaSessionAction === 'function' ? entry.mediaSessionAction(check.data) : entry.mediaSessionAction;
   let details;
 
   if (id === 'toggle') {
     msAction = mediaSession.playbackState === 'playing' ? 'pause' : 'play';
   } else if (id === 'seek') {
     const offset = Number(check.data) || 0;
-    msAction = offset < 0 ? 'seekbackward' : 'seekforward';
     details = { seekOffset: Math.abs(offset) };
   } else if (id === 'seekTo') {
     details = { seekTime: Number(check.data) || 0 };

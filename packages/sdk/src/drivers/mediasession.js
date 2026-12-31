@@ -63,10 +63,14 @@ export class MediaSessionDriver {
     if (!this.isAvailable()) {
       return fail(ERROR_CODE.NO_MEDIA_FOUND, 'MediaSession API is unavailable', { action: canonical });
     }
+    const ms = navigator.mediaSession;
+    if (typeof ms.invoke !== 'function' && typeof ms.callActionHandler !== 'function') {
+      return fail(ERROR_CODE.UNSUPPORTED_ACTION, 'Native navigator.mediaSession does not support direct action invocation', { action: canonical });
+    }
     if (this.logger?.scope) {
       this.logger.scope('action').log(`(MediaSessionDriver) Executing '${canonical}' via MediaSession`, payload);
     }
-    const result = await actions.runMediaSession(navigator.mediaSession, canonical, payload);
+    const result = await actions.runMediaSession(ms, canonical, payload);
     return { ...result, action: canonical, instanceId: context?.targetId ?? this.instanceId };
   }
 }

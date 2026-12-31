@@ -232,5 +232,5 @@ export function createPlayerJsAdapter(iframe, options = {}) {
     window.addEventListener('message', onMessage);
   }
 
-  return { adapter, ready, destroy: () => adapter.destroy() };
+  return { adapter, ready, destroy: adapter.destroy };
 }

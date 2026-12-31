@@ -99,8 +99,8 @@ export function evaluateCapabilities(target) {
         Boolean(document.fullscreenEnabled || target.requestFullscreen || target.webkitRequestFullscreen || target.webkitEnterFullscreen)) ||
       hasFn('requestFullscreen') ||
       hasFn('fullscreen'),
-    quality: hasFn('setQuality') || hasFn('quality'),
-    subtitles: Boolean(hasNative && target.textTracks?.length > 0) || hasFn('setSubtitle') || hasFn('subtitle') || hasFn('getSubtitles'),
+    quality: hasFn('setQuality'),
+    subtitles: Boolean(hasNative && target.textTracks?.length > 0) || hasFn('setSubtitle') || hasFn('getSubtitles'),
     shuffle: hasFn('setShuffle') || hasFn('shuffle'),
     repeat: hasNative || hasFn('setRepeat') || hasFn('repeat'),
     next: hasFn('next'),

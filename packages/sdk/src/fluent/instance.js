@@ -35,7 +35,7 @@ export class FluentInstance extends FluentChainBase {
    */
   get state() {
     const target = this.resolveTarget();
-    return this.client[INTERNALS].resolveStatus(typeof target === 'string' ? target : null, this.options.key) || {};
+    return this.client[INTERNALS].resolveStatus(target, this.options.key) || {};
   }
 
   /**
@@ -299,11 +299,6 @@ export class FluentInstance extends FluentChainBase {
       }
     }
 
-    // If instanceId is already resolved and strictly differs from incoming event
-    if (this._resolvedInstanceId && this._resolvedInstanceId !== instId) {
-      return false;
-    }
-
     return false;
   }
 
@@ -346,8 +341,6 @@ export class FluentInstance extends FluentChainBase {
         if (wrappedHandler) {
           this.client.off(evKey, wrappedHandler);
           wrappedMap.delete(handler);
-        } else {
-          this.client.off(evKey, handler);
         }
       } else {
         for (const wrappedHandler of wrappedMap.values()) {
@@ -355,8 +348,6 @@ export class FluentInstance extends FluentChainBase {
         }
         wrappedMap.clear();
       }
-    } else {
-      this.client.off(evKey, handler);
     }
     return this;
   }

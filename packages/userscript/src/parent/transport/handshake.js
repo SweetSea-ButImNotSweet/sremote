@@ -164,7 +164,7 @@ export function createHandshakeHandler(ctx) {
       for (const [sId, item] of ctx.pendingSynQueue.entries()) {
         if (item.timestamp && now - item.timestamp > 60000) ctx.pendingSynQueue.delete(sId);
       }
-      ctx.pendingSynQueue.set(sessionId, { processSyn, completeSynAck, rejectSyn, timestamp: now });
+      ctx.pendingSynQueue.set(sessionId, { processSyn, timestamp: now });
       return;
     }
 
@@ -185,24 +185,29 @@ export function createHandshakeHandler(ctx) {
       return;
     }
 
+    const targets = new Set();
     try {
       const iframes = document.querySelectorAll('iframe');
       for (let i = 0; i < iframes.length; i++) {
-        try {
-          iframes[i].contentWindow?.postMessage(discoverPacket, '*');
-        } catch {}
+        const win = iframes[i].contentWindow;
+        if (win) targets.add(win);
       }
     } catch {}
 
     try {
       if (typeof window !== 'undefined' && window.frames) {
         for (let i = 0; i < window.frames.length; i++) {
-          try {
-            window.frames[i].postMessage(discoverPacket, '*');
-          } catch {}
+          const win = window.frames[i];
+          if (win) targets.add(win);
         }
       }
     } catch {}
+
+    for (const win of targets) {
+      try {
+        win.postMessage(discoverPacket, '*');
+      } catch {}
+    }
   }
 
   function flushPendingSyns() {

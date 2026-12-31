@@ -15,6 +15,7 @@ export function disconnectShadowObservers() {
     } catch {}
   }
   shadowObservers.clear();
+  knownShadowRoots.clear();
 }
 
 export function setupMediaHooks({ trackMediaElement, onElementAdded }) {
@@ -149,7 +150,21 @@ export function setupMediaHooks({ trackMediaElement, onElementAdded }) {
         pageWindow.addEventListener('loadeddata', onAnyMediaActivity, true);
       } catch {}
     }
+
+    return () => {
+      try {
+        window.removeEventListener('play', onAnyMediaActivity, true);
+        window.removeEventListener('loadeddata', onAnyMediaActivity, true);
+      } catch {}
+      if (pageWindow && pageWindow !== window) {
+        try {
+          pageWindow.removeEventListener('play', onAnyMediaActivity, true);
+          pageWindow.removeEventListener('loadeddata', onAnyMediaActivity, true);
+        } catch {}
+      }
+    };
   } catch (e) {
     logger.warn('[sremote] Media constructors hook warning:', e);
+    return () => {};
   }
 }

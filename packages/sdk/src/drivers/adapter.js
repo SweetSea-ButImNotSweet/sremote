@@ -91,7 +91,14 @@ export class AdapterDriver {
       }
       return deleted;
     }
-    this.adaptersMap.clear();
+    for (const id of Array.from(this.adaptersMap.keys())) {
+      this.adaptersMap.delete(id);
+      if (this.instanceManager?.unregisterInstance) {
+        try {
+          this.instanceManager.unregisterInstance(id);
+        } catch {}
+      }
+    }
     return true;
   }
 

@@ -145,6 +145,37 @@ export function createInstanceManager(options = {}) {
     return eventBus.off(event, handler);
   }
 
+  function registerInstance(instanceId, adapterOrInfo, meta = {}) {
+    if (!instanceId) return;
+    const existing = instances.get(instanceId) || {};
+    const entry = {
+      ...existing,
+      instanceId,
+      isAdapter: Boolean(meta.isAdapter),
+      mediaType: meta.mediaType || (meta.isAdapter ? 'adapter' : existing.mediaType || 'video'),
+      status: meta.status || existing.status || 'ready',
+      capabilities: meta.capabilities ?? existing.capabilities ?? null,
+      adapter: meta.isAdapter ? adapterOrInfo : existing.adapter,
+      lastSeen: Date.now(),
+    };
+    instances.set(instanceId, entry);
+    const el = adapterOrInfo?.mediaElement || adapterOrInfo?.element || meta.element;
+    if (el) {
+      tagManager.syncElement(instanceId, el);
+    }
+    return entry;
+  }
+
+  function unregisterInstance(instanceId) {
+    if (!instanceId) return false;
+    const existed = instances.delete(instanceId);
+    tagManager.cleanupInstance(instanceId);
+    if (currentActiveInstanceId === instanceId) {
+      currentActiveInstanceId = null;
+    }
+    return existed;
+  }
+
   function removeInstance(instanceId, reason = 'disconnected') {
     const item = instances.get(instanceId);
     if (!item) return;
@@ -189,6 +220,8 @@ export function createInstanceManager(options = {}) {
     emitGlobalEvent,
     on,
     off,
+    registerInstance,
+    unregisterInstance,
     removeInstance,
   };
 }

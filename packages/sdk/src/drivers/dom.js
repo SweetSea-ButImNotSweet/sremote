@@ -21,6 +21,7 @@ export class DomDriver {
     }
 
     this.trackedMediaElements = new WeakSet();
+    this._unbindFns = new Set();
     this.treatAlmostEndAsEnd = Boolean(options.treatAlmostEndAsEnd);
 
     // Auto-discover existing media in document when enabled
@@ -31,10 +32,6 @@ export class DomDriver {
 
   get lastActiveInstanceId() {
     return this.instanceManager.currentActiveInstanceId;
-  }
-
-  set lastActiveInstanceId(id) {
-    this.instanceManager.setCurrentActiveInstanceId(id);
   }
 
   initDomAutoTracking() {
@@ -60,13 +57,16 @@ export class DomDriver {
       this.logger.debug(`DOM auto-tracking attached to media element:`, mediaEl, `(id: ${instId})`);
     }
 
-    events.bind(
+    const unbind = events.bind(
       mediaEl,
       (evtName, payload) => {
         this.emit(evtName, payload);
       },
       { instanceId: instId, source: 'dom', treatAlmostEndAsEnd: this.treatAlmostEndAsEnd },
     );
+    if (typeof unbind === 'function') {
+      this._unbindFns.add(unbind);
+    }
   }
 
   tag(target, tagName) {
@@ -177,6 +177,12 @@ export class DomDriver {
       } catch {}
       this._mediaWatcher = null;
     }
+    for (const unbind of this._unbindFns) {
+      try {
+        unbind();
+      } catch {}
+    }
+    this._unbindFns.clear();
     this._eventBus.destroy();
   }
 }

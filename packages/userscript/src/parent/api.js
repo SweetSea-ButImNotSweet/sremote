@@ -42,8 +42,10 @@ export function createExportedApi({ instanceManager, dispatchCommand, validateDo
 
     if (scope === 'lifecycle') {
       switch (action) {
-        case 'hello':
-          return lifecycleHandlers.broadcastHello(payload, passkey);
+        case 'hello': {
+          const helloOptions = { ...(payload && typeof payload === 'object' ? payload : {}), ...(passkey && !payload?.key ? { key: passkey } : {}) };
+          return lifecycleHandlers.broadcastHello(helloOptions);
+        }
         case 'lock':
           return lifecycleHandlers.lockSession(passkey);
         default:

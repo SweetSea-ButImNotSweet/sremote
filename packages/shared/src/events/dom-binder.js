@@ -1,4 +1,5 @@
 import { ALMOST_END_MIN_DURATION_SEC, ALMOST_END_RESET_THRESHOLD_SEC, ALMOST_END_THRESHOLD_SEC, MEDIA_EVENTS, PROGRESS_THROTTLE_MS, TIMEUPDATE_THROTTLE_MS } from './constants.js';
+import { toCanonical } from './dialect.js';
 import { toEvent } from './event-factory.js';
 import { captureMediaSnapshot, setMediaDiagnostics } from './snapshot.js';
 
@@ -34,7 +35,8 @@ export function bindDomMedia(media, onEvent, options = {}) {
   const boundListeners = [];
 
   const dispatchStandardizedEvent = (evtName, eventObj = null) => {
-    const ev = toEvent(evtName, { source, instanceId, mediaType: media.tagName?.toLowerCase() ?? 'video', state: captureMediaSnapshot(media), originalEvent: eventObj });
+    const canonicalName = toCanonical(evtName, 'html5');
+    const ev = toEvent(canonicalName, { source, instanceId, mediaType: media.tagName?.toLowerCase() ?? 'video', state: captureMediaSnapshot(media), originalEvent: eventObj });
     onEvent(ev.event, ev);
   };
 

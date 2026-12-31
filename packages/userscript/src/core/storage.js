@@ -200,19 +200,6 @@ export const Storage = {
   },
 
   // 5. Cleanup & Maintenance
-  clearPersistentStore() {
-    rawStorage.remove(ROOT_STORE_KEY);
-  },
-
-  clearIPCData() {
-    const keys = rawStorage.list();
-    for (const k of keys) {
-      if (typeof k === 'string' && (k.startsWith('sremote:ipc:') || k.startsWith('sremote:query_req') || k.startsWith('sremote:report:'))) {
-        rawStorage.remove(k);
-      }
-    }
-  },
-
   clearAll() {
     const allKeys = rawStorage.list();
     for (const k of allKeys) {

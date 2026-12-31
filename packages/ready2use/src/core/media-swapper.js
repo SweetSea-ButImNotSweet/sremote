@@ -61,7 +61,7 @@ export function createSwapper(mountContext) {
 
       try {
         if (typeof currentResult?.destroy === 'function') {
-          currentResult.destroy();
+          currentResult.destroy({ keepLocalClient: true });
         }
       } catch {}
 

@@ -82,8 +82,6 @@ export function initIframeAgent() {
   let observer = null;
   let livenessScheduled = null;
 
-  IframeStyleEngine.init('');
-
   // ==========================================
   // PHASE 2: Base Communication & Notification Core
   // ==========================================
@@ -190,7 +188,7 @@ export function initIframeAgent() {
   ctx.bindPort = bindPort;
 
   const handshake = createIframeTransport({ ctx });
-  const dispatcher = createIframeDispatcher({ ctx, rpcRegistry, executeControl, mockMediaSessionInstance, handshake });
+  const dispatcher = createIframeDispatcher({ ctx, rpcRegistry, executeControl, handshake });
 
   // ==========================================
   // PHASE 5: Media Detection, Observer & Lifecycle
@@ -221,7 +219,7 @@ export function initIframeAgent() {
 
   // Hook constructors & MediaSession early
   hookMediaSession();
-  setupMediaHooks({
+  const teardownMediaHooks = setupMediaHooks({
     trackMediaElement,
     onElementAdded: () => {
       checkActiveMediaLiveness();
@@ -289,6 +287,7 @@ export function initIframeAgent() {
       }
       try {
         observer?.disconnect();
+        teardownMediaHooks?.();
         disconnectShadowObservers();
         destroyEventEmitter();
       } catch {}

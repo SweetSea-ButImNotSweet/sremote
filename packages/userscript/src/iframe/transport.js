@@ -170,7 +170,6 @@ export function createIframeTransport(options) {
     transportState = TransportState.DISCONNECTED;
     synRetryCount = 0;
     currentSessionId = null;
-    notifyState();
     log.log(`Transport connection reset (${reason}).`);
   }
 

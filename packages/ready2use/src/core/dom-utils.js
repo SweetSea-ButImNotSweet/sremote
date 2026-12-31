@@ -182,7 +182,6 @@ export function waitForIframeHandshake({ iframe, origin, predicate, timeoutMs = 
       window.addEventListener('message', onMsg);
     }
 
-    waitForIframeLoad(iframe, Math.max(0, timeoutMs - 500)).then(onDone);
     timer = setTimeout(onDone, timeoutMs);
   });
 }

@@ -399,10 +399,6 @@ export function loadMusicKitSdk() {
       resolve(window.MusicKit);
     };
 
-    if (window.MusicKit) {
-      return resolve(window.MusicKit);
-    }
-
     document.addEventListener('musickitloaded', onLoaded);
 
     loadScript('https://js-cdn.music.apple.com/musickit/v3/musickit.js').catch(err => {

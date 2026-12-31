@@ -240,7 +240,7 @@ async function instantiate(descriptor, options = {}, container = null) {
   remote.swap = swapper;
 
   let isDestroyed = false;
-  const destroy = () => {
+  const destroyInstance = ({ keepLocalClient = false } = {}) => {
     if (isDestroyed) return;
     isDestroyed = true;
 
@@ -249,7 +249,7 @@ async function instantiate(descriptor, options = {}, container = null) {
       if (remoteClient !== sremoteClient) {
         remoteClient.adapters.unregister(instanceId);
       }
-      if (ownsLocalClient) {
+      if (ownsLocalClient && !keepLocalClient) {
         remoteClient.destroy?.();
       }
     } catch {}
@@ -269,6 +269,19 @@ async function instantiate(descriptor, options = {}, container = null) {
     try {
       element?.parentNode?.removeChild(element);
     } catch {}
+  };
+
+  const destroy = options => {
+    if (mountContext.currentResult && mountContext.currentResult !== result) {
+      mountContext.currentResult.destroy(options);
+      if (ownsLocalClient && !options?.keepLocalClient) {
+        try {
+          remoteClient.destroy?.();
+        } catch {}
+      }
+      return;
+    }
+    return destroyInstance(options);
   };
 
   const result = { name, element, iframe, adapter, remote, player, instanceId, capabilities, destroy, swap: swapper };

@@ -1,4 +1,4 @@
-import { dom, evaluateCapabilities, events, generateInstanceId, readSnapshot, TIMEUPDATE_LOG_THROTTLE_MS, TIMEUPDATE_THROTTLE_MS } from '@sremote/shared/internal';
+import { dom, evaluateCapabilities, events, generateInstanceId, readSnapshot, TIMEUPDATE_LOG_THROTTLE_MS } from '@sremote/shared/internal';
 import { logger } from '../config.js';
 
 /**
@@ -71,7 +71,6 @@ export function setupTopMediaTracker(instanceManager, options = {}) {
       instanceManager.setCurrentActiveInstanceId(customId);
     }
 
-    let lastTimeupdate = 0;
     let lastTimeupdateLog = 0;
 
     // Standard event listener binding without prototype hooking
@@ -86,14 +85,6 @@ export function setupTopMediaTracker(instanceManager, options = {}) {
 
         const now = Date.now();
         instanceInfo.lastSeen = now;
-
-        // Throttle high-frequency timeupdate events to avoid event flood and CPU jank
-        if (evtName === 'timeupdate') {
-          if (now - lastTimeupdate < TIMEUPDATE_THROTTLE_MS) {
-            return;
-          }
-          lastTimeupdate = now;
-        }
 
         if (payload?.state) {
           instanceInfo.state = payload.state;

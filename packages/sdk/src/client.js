@@ -149,7 +149,8 @@ export class SRemoteClient {
         if (bridgeDriver.isAvailable()) {
           return bridgeDriver.request('instances', 'getByTag', tagName, { passkey: this.options.passkey }, []);
         }
-        return domDriver.getByTag(tagName);
+        const ids = domDriver.instanceManager.tagManager?.getByTag(tagName) || [];
+        return this.instances.list().filter(item => ids.includes(item.instanceId));
       },
       query: () => this.instances.list(),
       note: dict => {
@@ -624,6 +625,11 @@ export class SRemoteClient {
     }
     internals.eventBus?.destroy();
 
+    if (internals.adapterDriver && typeof internals.adapterDriver.unregister === 'function') {
+      try {
+        internals.adapterDriver.unregister();
+      } catch {}
+    }
     if (internals.domDriver && typeof internals.domDriver.destroy === 'function') {
       try {
         internals.domDriver.destroy();
