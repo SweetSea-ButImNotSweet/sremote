@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
 import test from 'node:test';
-import { BridgeDriver } from '../packages/sdk/src/drivers/bridge.js';
 import { AdapterDriver } from '../packages/sdk/src/drivers/adapter.js';
+import { BridgeDriver } from '../packages/sdk/src/drivers/bridge.js';
 import { MediaSessionDriver } from '../packages/sdk/src/drivers/mediasession.js';
 import { ERROR_CODE, ok } from '../packages/shared/src/index.js';
-import { classifyTarget, ConnectionManager, createConnectionStateMachine, TransportState } from '../packages/shared/src/internal.js';
+import { ConnectionManager, classifyTarget, createConnectionStateMachine, instance, TransportState } from '../packages/shared/src/internal.js';
+import { createHostBridge } from '../packages/userscript/src/parent/host-bridge.js';
 
 globalThis.HTMLMediaElement ??= class {
   play() {}
@@ -104,23 +105,21 @@ test('trackCmd fails with DISCONNECTED when port.postMessage throws', async () =
   assert.equal(pendingCmds.size, 0);
 });
 
-test('BridgeDriver.execute forwards cmdId to host bridge and does not expose emit()', async () => {
-  let receivedCtx = null;
-  const symbolKey = Symbol.for('__sremote_native_driver__');
-  const prev = globalThis[symbolKey];
+test('BridgeDriver.execute and invoke forward commandId to host bridge and do not expose emit()', async () => {
+  let receivedInvoke = null;
+  const hostKey = '__SREMOTE_HOST__';
+  const prev = globalThis[hostKey];
 
-  globalThis[symbolKey] = {
-    isSremoteNative: true,
-    [symbolKey]: true,
-    on() {
+  globalThis[hostKey] = {
+    getCapabilities() {
+      return { host: 'electron', version: '6.0.0', logLevel: 1 };
+    },
+    subscribe() {
       return () => {};
     },
-    execute(action, payload, ctx) {
-      receivedCtx = { action, payload, ctx };
-      return ok(true, { action });
-    },
-    request(scope, action, payload, ctx) {
-      return { scope, action, payload, ctx };
+    async invoke(method, payload, context) {
+      receivedInvoke = { method, payload, context };
+      return ok(true, { method });
     },
   };
 
@@ -128,18 +127,20 @@ test('BridgeDriver.execute forwards cmdId to host bridge and does not expose emi
     const driver = new BridgeDriver({ passkey: 'secret' });
     assert.equal(typeof driver.emit, 'undefined');
     assert.equal(typeof driver.call, 'undefined');
+    assert.deepEqual(driver.getCapabilities(), { host: 'electron', version: '6.0.0', logLevel: 1 });
 
-    const res = await driver.execute('play', undefined, { targetId: 'inst_1', cmdId: 'cmd_bridge_99' });
+    const res = await driver.execute('play', undefined, { targetId: 'inst_1', commandId: 'cmd_bridge_99' });
     assert.equal(res.ok, true);
-    assert.deepEqual(receivedCtx, { action: 'play', payload: undefined, ctx: { targetId: 'inst_1', passkey: 'secret', cmdId: 'cmd_bridge_99' } });
+    assert.deepEqual(receivedInvoke, { method: 'play', payload: null, context: { targetId: 'inst_1', passkey: 'secret', commandId: 'cmd_bridge_99' } });
 
-    const reqRes = driver.request('instances', 'tag', 'hero', { targetId: 'inst_1' });
-    assert.deepEqual(reqRes, { scope: 'instances', action: 'tag', payload: 'hero', ctx: { targetId: 'inst_1', passkey: 'secret', cmdId: null } });
+    const removeRes = await driver.invoke('instances.remove', null, { targetId: 'inst_1' });
+    assert.equal(removeRes.ok, true);
+    assert.deepEqual(receivedInvoke, { method: 'instances.remove', payload: null, context: { targetId: 'inst_1', passkey: 'secret', commandId: null } });
   } finally {
     if (prev === undefined) {
-      delete globalThis[symbolKey];
+      delete globalThis[hostKey];
     } else {
-      globalThis[symbolKey] = prev;
+      globalThis[hostKey] = prev;
     }
   }
 });
@@ -313,4 +314,44 @@ test('AdapterDriver and MediaSessionDriver resolveTarget return consistent shape
 
   const msDriver = new MediaSessionDriver();
   assert.equal(msDriver.resolveTarget('non_existent'), null);
+});
+
+test('ParentKernel transitions standby -> active -> destroyed and HostBridge enforces auth', async () => {
+  globalThis.location ??= { hostname: 'example.com', origin: 'https://example.com', href: 'https://example.com/' };
+  const { createParentKernel } = await import('../packages/userscript/src/parent/kernel.js');
+  const instanceManager = instance.createManager();
+  const kernel = createParentKernel({ instanceManager, validateDomainAccess: key => key === 'valid-key' });
+
+  try {
+    assert.equal(kernel.state, 'standby');
+
+    let cleanedUp = false;
+    kernel.onDestroy(() => {
+      cleanedUp = true;
+    });
+
+    const silentLogger = { level: 1, scope: () => ({ log: () => {}, warn: () => {}, error: () => {} }) };
+    const bridge = createHostBridge({ kernel, logger: silentLogger, version: '6.0.0' });
+    assert.deepEqual(bridge.getCapabilities(), { host: 'userscript', version: '6.0.0', logLevel: 1 });
+
+    const denied = await bridge.invoke('instances.list', null, { passkey: 'wrong' });
+    assert.equal(denied.ok, false);
+    assert.equal(denied.error.code, ERROR_CODE.AUTH_FAILED);
+
+    const helloRes = await bridge.invoke('lifecycle.hello', { trackParent: false }, { passkey: 'valid-key' });
+    assert.equal(helloRes.ok, true);
+    assert.equal(helloRes.data, true);
+    assert.equal(kernel.state, 'active');
+
+    const lockRes = await bridge.invoke('lifecycle.lock', null, { passkey: 'session-key' });
+    assert.equal(lockRes.ok, true);
+    assert.equal(instanceManager.isSessionLocked, true);
+
+    kernel.destroy();
+    assert.equal(kernel.state, 'destroyed');
+    assert.equal(cleanedUp, true);
+    assert.equal(kernel.activate(), false);
+  } finally {
+    kernel.destroy();
+  }
 });

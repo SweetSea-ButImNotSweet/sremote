@@ -1,5 +1,6 @@
 import MODAL_CSS from '@sremote/shared/css/modal.css?raw';
 import THEME_CSS from '@sremote/shared/css/theme.css?raw';
+import { HOST_BRIDGE_KEY, HOST_EVENTS } from '@sremote/shared/public';
 import INSTALL_CSS from './install-modal.css?raw';
 
 const COMBINED_INSTALL_CSS = `${THEME_CSS}\n${MODAL_CSS}\n${INSTALL_CSS}`;
@@ -88,7 +89,7 @@ export function showInstallModal(options = {}) {
       autoCloseTimer = null;
     }
     if (typeof window !== 'undefined') {
-      window.removeEventListener('sremote:driver:ready', handleDetected);
+      window.removeEventListener(HOST_EVENTS.READY, handleDetected);
     }
     try {
       dialog.close();
@@ -286,12 +287,12 @@ export function showInstallModal(options = {}) {
     }
   }
 
-  // Check if driver or userscript is already present
+  // Check if host bridge is already present
   if (autoDetect && typeof window !== 'undefined') {
-    if (window[Symbol.for('__sremote_native_driver__')] || window.sremote?.isSremoteNative) {
+    if (globalThis[HOST_BRIDGE_KEY]) {
       handleDetected();
     } else {
-      window.addEventListener('sremote:driver:ready', handleDetected, { once: true });
+      window.addEventListener(HOST_EVENTS.READY, handleDetected, { once: true });
     }
   }
 

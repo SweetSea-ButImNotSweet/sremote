@@ -1,9 +1,7 @@
-export function isNativeSRemoteInstance(target) {
+export function isSRemoteHostBridge(target) {
   if (!target || typeof target !== 'object') return false;
   if (target[Symbol.for('__sremote_source__')] === 'sdk') return false;
-  try {
-    if (target.isSremoteNative === true) return true;
-    if (target[Symbol.for('__sremote_native_driver__')]) return true;
-  } catch {}
-  return false;
+  return typeof target.getCapabilities === 'function' && typeof target.invoke === 'function' && typeof target.subscribe === 'function';
 }
+
+export const isNativeSRemoteInstance = isSRemoteHostBridge;

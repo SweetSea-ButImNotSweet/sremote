@@ -15,7 +15,7 @@ describe('VitePress SdklessSandbox component & pages', () => {
     const vueSrc = fs.readFileSync(path.join(rootDir, 'docs/.vitepress/components/SdklessSandbox.vue'), 'utf-8');
     assert.match(vueSrc, /const TOTAL_SLOTS = 6;/);
     assert.match(vueSrc, /withBase\('\/demo-frames\/sample-player\.html'\)/);
-    assert.match(vueSrc, /sremote:driver:ready/);
+    assert.match(vueSrc, /sremote:host:ready/);
     assert.equal(fs.existsSync(path.join(rootDir, 'docs/sdkless-demo.md')), true);
     assert.equal(fs.existsSync(path.join(rootDir, 'docs/vi/sdkless-demo.md')), true);
     assert.equal(fs.existsSync(path.join(rootDir, 'docs/public/demo-frames/sample-player.html')), true);

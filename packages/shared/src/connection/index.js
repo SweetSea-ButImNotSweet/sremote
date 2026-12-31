@@ -1,3 +1,4 @@
+import { HOST_EVENTS } from '../constants.js';
 import { ConnectionStateMachine, TransportState } from '../state/fsm.js';
 
 /**
@@ -54,7 +55,7 @@ export class ConnectionManager {
         this._completeConnection = null;
         this._abortInFlight = null;
         if (typeof window !== 'undefined' && typeof window.removeEventListener === 'function') {
-          window.removeEventListener('sremote:driver:ready', onReadyEvent);
+          window.removeEventListener(HOST_EVENTS.READY, onReadyEvent);
         }
       };
 
@@ -91,12 +92,12 @@ export class ConnectionManager {
 
       // 2. Event-driven handshake with active ping
       if (typeof window !== 'undefined') {
-        window.addEventListener('sremote:driver:ready', onReadyEvent, { once: true });
+        window.addEventListener(HOST_EVENTS.READY, onReadyEvent, { once: true });
 
-        // Ping Userscript if it loaded before SDK
+        // Ping Host if it loaded before SDK
         try {
-          const pingEvt = typeof CustomEvent === 'function' ? new CustomEvent('sremote:client:ping') : new Event('sremote:client:ping');
-          window.dispatchEvent(pingEvt);
+          const pingEvent = typeof CustomEvent === 'function' ? new CustomEvent(HOST_EVENTS.PING) : new Event(HOST_EVENTS.PING);
+          window.dispatchEvent(pingEvent);
         } catch {}
       }
 

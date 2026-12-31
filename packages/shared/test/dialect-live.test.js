@@ -1,5 +1,5 @@
 import { createSRemote } from '../../sdk/dist/index.mjs';
-import { createLifecycleHandlers } from '../../userscript/src/parent/handlers/lifecycle.js';
+import { createHostBridge } from '../../userscript/src/parent/host-bridge.js';
 import { CANONICAL_EVENTS, EVENT_DIALECT_TABLE, normalizeDialect, resolveCanonicalEvents, toCanonical, toDialectEvent } from '../src/events/dialect.js';
 import { normalizeMediaSnapshot } from '../src/events/snapshot.js';
 import { actions, captureMediaSnapshot, createCanonicalEventBus, instance, toEvent } from '../src/index.js';
@@ -237,22 +237,21 @@ async function runTests() {
   assert(reentrantOtherHits === 1, 'Re-entrant off() during dispatch does not break sibling listener iteration');
   bus.destroy();
 
-  // 11. Userscript Lifecycle Delegation
-  console.log('\nTest 11: Userscript lifecycle handler delegates dialect events through InstanceManager');
+  // 11. Userscript HostBridge Subscribe Delegation
+  console.log('\nTest 11: Userscript HostBridge.subscribe delegates dialect events through InstanceManager');
   const usMgr = instance.createManager();
-  const lifecycle = createLifecycleHandlers({
-    instanceManager: usMgr,
-    validateDomainAccess: () => true,
-    dispatchCommand: async () => {},
-    logger: { scope: () => ({ log: () => {}, error: () => {} }) },
+  const hostBridge = createHostBridge({
+    kernel: { instanceManager: usMgr, transportManager: null, validateDomainAccess: () => true, activate: () => true, dispatchCommand: async () => {} },
+    logger: { level: 1, scope: () => ({ log: () => {}, error: () => {}, warn: () => {} }) },
+    version: '6.0.0',
   });
   let usDropHits = 0;
-  const unbindUs = lifecycle.onEvent('drop', () => usDropHits++);
+  const unbindUs = hostBridge.subscribe('drop', () => usDropHits++);
   usMgr.emitGlobalEvent('play', { instanceId: 'us_1' });
-  assert(usDropHits === 1, 'Userscript lifecycle.onEvent("drop") receives "play" via InstanceManager bus');
+  assert(usDropHits === 1, 'Userscript hostBridge.subscribe("drop") receives "play" via InstanceManager bus');
   unbindUs();
   usMgr.emitGlobalEvent('play', { instanceId: 'us_1' });
-  assert(usDropHits === 1, 'Userscript lifecycle unbind removes dialect listener cleanly');
+  assert(usDropHits === 1, 'Userscript hostBridge unsubscribe removes dialect listener cleanly');
 
   console.log('\n====================================================');
   console.log(`Results: ${passed} passed, ${failed} failed`);

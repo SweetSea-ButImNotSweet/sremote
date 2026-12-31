@@ -1,14 +1,12 @@
-import { instance } from '@sremote/shared/internal';
 import { logger } from '../config.js';
 import { VERSION } from '../const.js';
 import { t } from '../core/i18n.js';
 import { GM, Storage } from '../core/storage.js';
 import { normalizeOrigin } from '../core/utils.js';
-import { createExportedApi } from './api.js';
-import { createCommandDispatcher } from './dispatch.js';
+import { exportUserscriptHostBridge } from './exporter.js';
+import { createHostBridge } from './host-bridge.js';
+import { createParentKernel } from './kernel.js';
 import { registerMenuCommands } from './menu.js';
-import { setupTopMediaTracker } from './top-media.js';
-import { createParentTransport } from './transport.js';
 
 function registerBlockedPageMenu(currentOrigin, normOrigin) {
   try {
@@ -37,24 +35,6 @@ function syncStoredLogLevel() {
   } catch {}
 }
 
-function createAccessValidator(instanceManager) {
-  return function validateDomainAccess(providedKey = null) {
-    const hostDomain = location.hostname || 'this_domain';
-    const authConfig = Storage.auth.get(hostDomain);
-
-    if (authConfig.locked && authConfig.passkey) {
-      const cleanKey = providedKey ? String(providedKey).trim() : null;
-      return Boolean(cleanKey && cleanKey === authConfig.passkey);
-    }
-
-    if (instanceManager.isSessionLocked) {
-      return instanceManager.verifySessionPasskey(providedKey);
-    }
-
-    return true;
-  };
-}
-
 export function initParentController() {
   const currentOrigin = location.origin;
   const normOrigin = normalizeOrigin(currentOrigin);
@@ -67,42 +47,17 @@ export function initParentController() {
       'color: #f87171; font-size: 13px; font-weight: bold;',
     );
     registerBlockedPageMenu(currentOrigin, normOrigin);
-    return;
+    return null;
   }
 
   registerMenuCommands();
   logger.log(`%c[sremote v${VERSION}] Parent Controller Initialized`, 'background: #0f172a; color: #38bdf8; font-weight: bold; padding: 2px 6px;');
   syncStoredLogLevel();
 
-  const instanceManager = instance.createManager();
-  let hasInitiatedHello = false;
-  let transportManager = null;
+  const kernel = createParentKernel();
+  const hostBridge = createHostBridge({ kernel, logger, version: VERSION });
+  const cleanupExport = exportUserscriptHostBridge(hostBridge, { version: VERSION, logger });
+  kernel.onDestroy(cleanupExport);
 
-  const triggerPendingWakeup = (targetWindow = null) => {
-    hasInitiatedHello = true;
-    try {
-      transportManager?.flushPendingSyns();
-      transportManager?.discover(targetWindow);
-    } catch {}
-  };
-
-  const topMediaTracker = setupTopMediaTracker(instanceManager);
-  const validateDomainAccess = createAccessValidator(instanceManager);
-  const dispatchCommand = createCommandDispatcher({ instanceManager, validateDomainAccess, triggerPendingWakeup });
-
-  transportManager = createParentTransport({ instanceManager, isHelloInitiated: () => hasInitiatedHello });
-
-  createExportedApi({
-    instanceManager,
-    dispatchCommand,
-    validateDomainAccess,
-    topMediaTracker,
-    transportManager,
-    onHelloInitiated: () => {
-      hasInitiatedHello = true;
-      try {
-        transportManager.flushPendingSyns();
-      } catch {}
-    },
-  });
+  return { kernel, hostBridge };
 }

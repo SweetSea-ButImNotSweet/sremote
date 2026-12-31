@@ -219,15 +219,11 @@ export class FluentInstance extends FluentChainBase {
   }
 
   getIframe() {
-    const { bridgeDriver } = this.client[INTERNALS];
-    if (bridgeDriver.isAvailable()) {
-      return bridgeDriver.request('instances', 'getIframe', null, { targetId: this.resolveTarget(), passkey: this.options.key || this.client.options.passkey }, null);
-    }
-    return null;
+    return this.client[INTERNALS].getIframe(this.resolveTarget(), this.options.key || this.client.options.passkey);
   }
 
   destroy() {
-    return this._enqueue(() => {
+    return this._enqueue(async () => {
       const target = this.resolveTarget();
       const { adapterDriver, instanceManager, bridgeDriver } = this.client[INTERNALS];
       const removedAdapter = adapterDriver ? adapterDriver.unregister(target) : false;
@@ -235,7 +231,8 @@ export class FluentInstance extends FluentChainBase {
         instanceManager.removeInstance?.(target, 'eager_destroy');
       }
       if (bridgeDriver.isAvailable()) {
-        return bridgeDriver.request('instances', 'remove', null, { targetId: target, passkey: this.options.key || this.client.options.passkey }, false);
+        const result = await bridgeDriver.invoke('instances.remove', null, { targetId: target, passkey: this.options.key || this.client.options.passkey });
+        return Boolean(result?.ok && result.data !== false);
       }
       return true;
     });

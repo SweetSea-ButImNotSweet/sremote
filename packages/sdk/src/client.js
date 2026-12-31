@@ -1,17 +1,17 @@
-import { actions, ERROR_CODE, fail, ok } from '@sremote/shared/public';
 import {
-  classifyTarget,
   ConnectionManager,
   ConnectionStateMachine,
+  classifyTarget,
   createEventBus,
   dom,
   getGlobalLogLevel,
   instance,
-  logger as sharedLogger,
   normalizeDialect,
   setGlobalLogLevel,
+  logger as sharedLogger,
   toEvent,
 } from '@sremote/shared/internal';
+import { actions, ERROR_CODE, fail, ok } from '@sremote/shared/public';
 import { AdapterDriver } from './drivers/adapter.js';
 import { BridgeDriver } from './drivers/bridge.js';
 import { DomDriver } from './drivers/dom.js';
@@ -62,11 +62,9 @@ export class SRemoteClient {
     const clientLogger = sharedLogger.create({ prefix: 'wrapper', level: initialLogLevel, defaultLevel: sharedLogger.LEVELS.ERROR });
 
     const driverOptions = { ...this.options, logger: clientLogger };
-    const bridgeDriver = new BridgeDriver(driverOptions);
     const instanceManager = instance.createManager({ ns: 'sremote:', logger: clientLogger });
-    const domDriver = this.options.scanDOM
-      ? new DomDriver({ ...driverOptions, instanceManager, autoTrack: !bridgeDriver.isAvailable() })
-      : null;
+    const bridgeDriver = new BridgeDriver({ ...driverOptions, instanceManager });
+    const domDriver = this.options.scanDOM ? new DomDriver({ ...driverOptions, instanceManager, autoTrack: !bridgeDriver.isAvailable() }) : null;
     const adapterDriver = new AdapterDriver({ ...driverOptions, instanceManager });
     const mediaSessionDriver = new MediaSessionDriver(driverOptions);
     const fsm = options.fsm || new ConnectionStateMachine();
@@ -94,21 +92,17 @@ export class SRemoteClient {
       requestFullscreen: (targetOrId, key) => this.#requestFullscreen(targetOrId, key),
       exitFullscreen: (targetOrId, key) => this.#exitFullscreen(targetOrId, key),
       isFullscreen: (targetOrId, key) => this.#isFullscreen(targetOrId, key),
-      tag: (target, tagName, key) => {
-        if (bridgeDriver.isAvailable()) {
-          return bridgeDriver.request('instances', 'tag', tagName, { targetId: target, passkey: key || this.options.passkey }, false);
-        }
-        return Boolean(instanceManager.tagManager?.tag(target, tagName));
-      },
-      untag: (tagName, target = null, key = null) => {
-        if (bridgeDriver.isAvailable()) {
-          return bridgeDriver.request('instances', 'untag', tagName, { targetId: target, passkey: key || this.options.passkey }, false);
-        }
-        return Boolean(instanceManager.tagManager?.untag(tagName, target));
-      },
-      getIframe: (target, key) => {
-        if (bridgeDriver.isAvailable()) {
-          return bridgeDriver.request('instances', 'getIframe', null, { targetId: target, passkey: key || this.options.passkey }, null);
+      tag: (target, tagName) => Boolean(instanceManager.tagManager?.tag(target, tagName)),
+      untag: (tagName, target = null) => Boolean(instanceManager.tagManager?.untag(tagName, target)),
+      getIframe: target => {
+        if (typeof document === 'undefined') return null;
+        const resolvedId = target ? instanceManager.resolve(target) || (typeof target === 'string' ? target : null) : instanceManager.getLatestActiveInstanceId?.();
+        if (resolvedId) {
+          const entry = instanceManager.instances.get(resolvedId);
+          const el = entry?.element || entry?.iframeEl;
+          if (el?.isConnected && el.tagName === 'IFRAME') return el;
+          const byAttr = document.querySelector(`iframe[data-sremote-id="${resolvedId}"]`);
+          if (byAttr) return byAttr;
         }
         return null;
       },
@@ -120,32 +114,8 @@ export class SRemoteClient {
     this.#initEventHub();
 
     this.instances = {
-      list: () => {
-        const result = [];
-        const seenIds = new Set();
-
-        for (const item of instanceManager.list()) {
-          seenIds.add(item.instanceId);
-          result.push(item);
-        }
-
-        if (bridgeDriver.isAvailable()) {
-          const userList = bridgeDriver.list({ passkey: this.options.passkey }) || [];
-          for (const item of userList) {
-            const id = typeof item === 'string' ? item : item.instanceId;
-            if (id && !seenIds.has(id)) {
-              seenIds.add(id);
-              result.push(item);
-            }
-          }
-        }
-
-        return result;
-      },
+      list: () => instanceManager.list(),
       getByTag: tagName => {
-        if (bridgeDriver.isAvailable()) {
-          return bridgeDriver.request('instances', 'getByTag', tagName, { passkey: this.options.passkey }, []);
-        }
         const ids = instanceManager.tagManager?.getByTag(tagName) || [];
         return ids.map(id => instanceManager.toInfo(id)).filter(Boolean);
       },
@@ -154,9 +124,6 @@ export class SRemoteClient {
           for (const [id, note] of Object.entries(dict)) {
             instanceManager.setNote(id, note);
           }
-        }
-        if (bridgeDriver.isAvailable()) {
-          bridgeDriver.request('instances', 'note', dict, { passkey: this.options.passkey });
         }
       },
     };
@@ -181,7 +148,7 @@ export class SRemoteClient {
     };
 
     this.rpc = {
-      postMessage: (msg, origin, from) => bridgeDriver.request('window', 'postMessage', { message: msg, targetOrigin: origin, from }, { passkey: this.options.passkey }, false),
+      postMessage: (msg, origin, from) => bridgeDriver.invoke('window.postMessage', { message: msg, targetOrigin: origin, from }, { passkey: this.options.passkey }),
       onMessage: handler => this.on('iframe:message', handler),
     };
   }
@@ -221,7 +188,8 @@ export class SRemoteClient {
         this.#syncLogLevel();
         this.#bindBridgeEvents();
         try {
-          bridgeDriver.request('lifecycle', 'hello', { trackParent: true }, { passkey: this.options.passkey });
+          await bridgeDriver.invoke('lifecycle.hello', { trackParent: true }, { passkey: this.options.passkey });
+          await bridgeDriver.hydrateInstances({ passkey: this.options.passkey });
         } catch {}
       }
 
@@ -510,15 +478,18 @@ export class SRemoteClient {
     await this.ready();
     const { bridgeDriver } = this[SREMOTE_INTERNALS];
     if (bridgeDriver.isAvailable()) {
-      return bridgeDriver.request('lifecycle', 'hello', options, { passkey: this.options.passkey }, false);
+      const result = await bridgeDriver.invoke('lifecycle.hello', options, { passkey: this.options.passkey });
+      await bridgeDriver.hydrateInstances({ passkey: this.options.passkey });
+      return Boolean(result?.ok && result.data !== false);
     }
     return false;
   }
 
-  lock() {
+  async lock() {
     const { bridgeDriver } = this[SREMOTE_INTERNALS];
     if (bridgeDriver.isAvailable()) {
-      return bridgeDriver.request('lifecycle', 'lock', null, { passkey: this.options.passkey }, false);
+      const result = await bridgeDriver.invoke('lifecycle.lock', null, { passkey: this.options.passkey });
+      return Boolean(result?.ok && result.data !== false);
     }
     return false;
   }
@@ -537,9 +508,7 @@ export class SRemoteClient {
             if (!internals.unbindBridgeDriver) {
               this.#bindBridgeEvents();
             }
-            try {
-              bridgeDriver.request('lifecycle', 'hello', { trackParent: true }, { passkey: key || this.options.passkey });
-            } catch {}
+            bridgeDriver.invoke('lifecycle.hello', { trackParent: true }, { passkey: key || this.options.passkey }).catch(() => {});
           }
 
           try {
@@ -586,13 +555,23 @@ export class SRemoteClient {
 
   #bindBridgeEvents() {
     const internals = this[SREMOTE_INTERNALS];
-    const { bridgeDriver, logger } = internals;
+    const { bridgeDriver, instanceManager, logger } = internals;
     if (bridgeDriver.isAvailable() && !internals.unbindBridgeDriver) {
       try {
-        internals.unbindBridgeDriver = bridgeDriver.on(
+        internals.unbindBridgeDriver = bridgeDriver.subscribe(
           '*',
           payload => {
             const ev = payload?.event;
+            const instanceId = payload?.instanceId;
+            if (instanceId) {
+              if (ev === 'accept' && !instanceManager.instances.has(instanceId)) {
+                instanceManager.register(instanceId, { ...payload, source: payload.source || 'bridge' });
+              } else if (ev === 'state' && payload?.state) {
+                instanceManager.updateState(instanceId, payload.state, { silent: true });
+              } else if (ev === 'disconnect') {
+                instanceManager.removeInstance(instanceId, payload?.reason || 'disconnected');
+              }
+            }
             if (ev) {
               internals.dispatchClientEvent(ev, payload);
             }

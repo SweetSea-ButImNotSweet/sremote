@@ -10,6 +10,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [6.0.0] - Unreleased
 
 ### ⚠️ Breaking Changes
+- **Cross-Platform Host-SDK Bridge & Two-Phase Parent Kernel (`@sremote/userscript`, `@sremote/sdk`, `@sremote/shared`)**:
+  - Replaced `Symbol.for('__sremote_native_driver__')` + `createExportedApi()` (`api.js` and `handlers/{instances,lifecycle,rpc}.js`) and `sremote:driver:ready` / `sremote:client:ping` with `HOST_BRIDGE_KEY` (`'__SREMOTE_HOST__'`), `HOST_EVENTS` (`sremote:host:ready` / `sremote:host:ping`), and a unified 3-method async `SRemoteHostBridge` contract (`getCapabilities`, `invoke`, `subscribe`) compatible with Userscript, Electron `contextBridge`, and Tauri IPC.
+  - Rebuilt `initParentController()` around `createParentKernel()` (`standby` -> `active` -> `destroyed` lifecycle, lazy `topMediaTracker`, centralized teardown) and `exportUserscriptHostBridge()` (`exporter.js`), slimming `createHostBridge()` (`host-bridge.js`) down to essential SDK-only endpoints (`instances.list`, `instances.remove`, `lifecycle.hello`, `lifecycle.lock`, `window.postMessage`, plus `dispatchCommand`) with centralized `validateDomainAccess` enforcement.
+  - Updated `BridgeDriver` (`packages/sdk/src/drivers/bridge.js`), `SRemoteClient` (`client.js`), `FluentInstance`, `ConnectionManager`, `install-modal.js`, and `SdklessSandbox.vue` to use async `invoke()`, hydrate/sync the local `instanceManager` cache via `subscribe('*', ...)`, and resolve `getIframe()` DOM-locally.
 - **Unified Signal Protocol (`WirePacket` / `SRemoteCommand` / `SRemoteEvent`)**:
   - Replaced legacy `{ id, type, action, payload, meta }` envelopes with flat `{ type, data }` `WirePacket` across `MessagePort` and `postMessage` (`packet.parse()` now strictly rejects legacy envelopes).
   - Updated `createHandshakePacket()` / `isHandshakePacket()` to emit and validate flat `{ type: 'HANDSHAKE', data: { step, sessionId, instanceId?, payload? } }` without `protocol` or `version`.

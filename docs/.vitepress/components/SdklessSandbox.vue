@@ -285,13 +285,13 @@ onMounted(async () => {
     console.warn('[SdklessSandbox] Failed to load @sremote/sdk:', err);
   }
 
-  window.addEventListener('sremote:driver:ready', onDriverReady);
+  window.addEventListener('sremote:host:ready', onDriverReady);
   if (slots[0]?.url) loadSlot(slots[0]);
 });
 
 onBeforeUnmount(() => {
   if (typeof window !== 'undefined') {
-    window.removeEventListener('sremote:driver:ready', onDriverReady);
+    window.removeEventListener('sremote:host:ready', onDriverReady);
   }
   try {
     unbindAll?.();

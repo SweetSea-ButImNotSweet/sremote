@@ -56,8 +56,12 @@ export const EVENT_CATALOG = Object.freeze({
   ]),
   provider: Object.freeze(['provider:loading', 'provider:ready', 'provider:error', 'provider:swapped']),
   lifecycle: Object.freeze(['accept', 'disconnect', 'noMedia', 'state', 'autoplay:blocked']),
-  system: Object.freeze(['sremote:state-change', 'sremote:disconnect', 'sremote:permission_decision', 'sremote:driver:ready', 'sremote:client:ping']),
+  system: Object.freeze(['sremote:state-change', 'sremote:disconnect', 'sremote:permission_decision', 'sremote:host:ready', 'sremote:host:ping']),
 });
+
+export const HOST_BRIDGE_KEY = '__SREMOTE_HOST__';
+
+export const HOST_EVENTS = Object.freeze({ READY: 'sremote:host:ready', PING: 'sremote:host:ping' });
 
 /**
  * Canonical SRemote action identifiers derived from ACTION_REGISTRY.
