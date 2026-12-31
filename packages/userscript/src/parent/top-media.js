@@ -1,4 +1,4 @@
-import { dom, evaluateCapabilities, events, generateInstanceId, readSnapshot, TIMEUPDATE_LOG_THROTTLE_MS } from '@sremote/shared/internal';
+import { dom, evaluateCapabilities, events, readSnapshot, TIMEUPDATE_LOG_THROTTLE_MS } from '@sremote/shared/internal';
 import { logger } from '../config.js';
 
 /**
@@ -27,12 +27,11 @@ export function setupTopMediaTracker(instanceManager, options = {}) {
     if (!dom.isValid(mediaEl) || trackedElements.has(mediaEl) || isElementClaimed(mediaEl)) return;
     trackedElements.add(mediaEl);
 
-    const customId = mediaEl.getAttribute?.('data-sremote-id') || mediaEl.id || generateInstanceId('top_media');
     const mediaType = mediaEl.tagName ? mediaEl.tagName.toLowerCase() : 'video';
     const initialCapabilities = evaluateCapabilities(mediaEl);
     const initialState = readSnapshot(mediaEl);
 
-    const instanceInfo = instanceManager.register(customId, {
+    const instanceInfo = instanceManager.register(mediaEl, {
       source: 'dom',
       location: typeof location !== 'undefined' ? location.href : '',
       origin: typeof location !== 'undefined' ? location.origin : '',
@@ -48,24 +47,24 @@ export function setupTopMediaTracker(instanceManager, options = {}) {
     });
 
     if (instances.size > 0) {
-      for (const [oldId, oldInst] of Array.from(instances.entries())) {
-        if (oldId !== customId) {
+      for (const [oldKey, oldInst] of Array.from(instances.entries())) {
+        if (oldKey !== mediaEl) {
           const oldEl = oldInst?.mediaElement || oldInst?.iframeEl;
           if (mediaEl && oldEl && (oldEl === mediaEl || oldEl.contains?.(mediaEl) || mediaEl.contains?.(oldEl))) {
             continue;
           }
           // Replace stale disconnected top-media DOM node
           if (oldInst?.isTopMedia && oldEl && !oldEl.isConnected) {
-            logger.log(`%c[SRemote:lifecycle] Replacing stale disconnected top-media: ${oldId} -> ${customId}`, 'color: #f59e0b;');
-            instanceManager.removeInstance(oldId, 'replaced_by_new_instance');
+            logger.log('%c[SRemote:lifecycle] Replacing stale disconnected top-media', 'color: #f59e0b;');
+            instanceManager.removeInstance(oldKey, 'replaced_by_new_instance');
           }
         }
       }
     }
 
-    topMediaElementsMap.set(customId, mediaEl);
+    topMediaElementsMap.set(mediaEl, mediaEl);
     if (!instanceManager.currentActiveInstanceId) {
-      instanceManager.setCurrentActiveInstanceId(customId);
+      instanceManager.setCurrentActiveInstanceId(mediaEl);
     }
 
     let lastTimeupdateLog = 0;
@@ -76,7 +75,7 @@ export function setupTopMediaTracker(instanceManager, options = {}) {
       (evtName, payload) => {
         // Late check in case element was claimed by an adapter after initial tracking
         if (isElementClaimed(mediaEl)) {
-          untrackElement(customId);
+          untrackElement(mediaEl);
           return;
         }
 
@@ -89,7 +88,7 @@ export function setupTopMediaTracker(instanceManager, options = {}) {
 
         if (evtName === 'play' || evtName === 'playing') {
           if (dom.hasSource(mediaEl)) {
-            instanceManager.setCurrentActiveInstanceId(customId);
+            instanceManager.setCurrentActiveInstanceId(mediaEl);
           }
         }
 
@@ -99,11 +98,11 @@ export function setupTopMediaTracker(instanceManager, options = {}) {
         }
         emitGlobalEvent(evtName, payload);
       },
-      { instanceId: customId, source: 'top-dom', mediaType },
+      { target: mediaEl, element: mediaEl, source: 'top-dom', mediaType },
     );
 
-    unbindFns.set(customId, unbind);
-    emitGlobalEvent('accept', { source: 'top-dom', instanceId: customId, mediaType, location: location.href, origin: location.origin, event: 'accept' });
+    unbindFns.set(mediaEl, unbind);
+    emitGlobalEvent('accept', { source: 'top-dom', target: mediaEl, element: mediaEl, mediaType, location: location.href, origin: location.origin, event: 'accept' });
   }
 
   function untrackElement(customId) {

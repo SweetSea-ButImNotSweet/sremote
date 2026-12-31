@@ -50,9 +50,9 @@ const testAdapter = {
   },
   capabilities: { play: true, pause: true, volume: true, seek: true },
 };
-const created = await ready2use.create({ name: 'test-mock', setup: () => ({ adapter: testAdapter }) }, { instanceId: 'audit-id', register: false });
+const created = await ready2use.create({ name: 'test-mock', setup: () => ({ adapter: testAdapter }) }, { tag: 'audit-id', register: false });
 const remote = created.remote;
-assert(created.instanceId === 'audit-id', 'Created instanceId matches');
+assert(created.adapter === testAdapter, 'Created adapter matches');
 assert(created.capabilities.play === true, 'Created capabilities match');
 
 // Test Fluent Chaining & Thenable contract
@@ -203,11 +203,11 @@ console.log('\n3. Auditing SDK-less & Custom Plain Object Providers:');
   };
   const sdklessProvider = {
     name: 'custom-sdkless',
-    async setup(_opts, { instanceId }) {
+    async setup(_opts, { domKey }) {
       const attrs = new Map();
       const el = {
         tagName: 'IFRAME',
-        id: instanceId,
+        id: domKey,
         setAttribute(k, v) {
           attrs.set(k, v);
         },

@@ -21,13 +21,13 @@ function normalizeThreadsUrl(input, options = {}) {
 
 export const threads = {
   name: 'threads',
-  async setup(options, { instanceId }) {
+  async setup(options, { domKey }) {
     await loadThreadsSdk();
     const width = options.width || '540px';
     const height = options.height || 'auto';
     const postUrl = normalizeThreadsUrl(options.postUrl || options.url || options.id || options.videoId, options);
 
-    const { hiddenWrapper, tempNode, cleanup } = createTempNode(instanceId, width, height);
+    const { hiddenWrapper, tempNode, cleanup } = createTempNode(domKey, width, height);
 
     const blockquote = document.createElement('blockquote');
     blockquote.className = 'text-post-media';
@@ -67,7 +67,7 @@ export const threads = {
     }
     cleanup();
 
-    applyElementAttributes(element, width, height, instanceId);
+    applyElementAttributes(element, width, height, domKey);
 
     return { player: { postUrl, element, iframe }, element, iframe: iframe || (element?.tagName === 'IFRAME' ? element : null), adapter: null, destroy: () => cleanup() };
   },

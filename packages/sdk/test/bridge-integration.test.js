@@ -164,11 +164,11 @@ async function runTests() {
 
   const instanceFromSelector = client.select('#my-video-frame');
   const selectorResult = await instanceFromSelector.play();
-  assert(selectorResult?.instanceId === 'custom-assigned-id', `Selector resolved element custom ID: ${selectorResult?.instanceId}`);
+  assert(selectorResult?.instanceId === mockIframe, `Selector resolved element target: ${selectorResult?.instanceId}`);
 
   const directElementInstance = client.select(mockIframe);
   const directResult = await directElementInstance.play();
-  assert(directResult?.instanceId === 'custom-assigned-id', `Direct HTMLIFrameElement resolved target: ${directResult?.instanceId}`);
+  assert(directResult?.instanceId === mockIframe, `Direct HTMLIFrameElement resolved target: ${directResult?.instanceId}`);
 
   // ----------------------------------------------------
   // TEST 4: Session Lock & Passkey Contract

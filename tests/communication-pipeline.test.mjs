@@ -238,15 +238,17 @@ test('executeSingleTarget queues command when port exists but authenticated is f
   assert.equal(result.ok, false);
 });
 
-test('classifyTarget classifies default, all, element, selector, and id_or_tag consistently', () => {
+test('classifyTarget classifies default, all, element, selector, tag, and adapter consistently', () => {
   assert.deepEqual(classifyTarget(null), { kind: 'default' });
   assert.deepEqual(classifyTarget(''), { kind: 'default' });
   assert.deepEqual(classifyTarget('all'), { kind: 'all' });
   assert.deepEqual(classifyTarget('#hero'), { kind: 'selector', selector: '#hero' });
   assert.deepEqual(classifyTarget('.player'), { kind: 'selector', selector: '.player' });
-  assert.deepEqual(classifyTarget('inst_1'), { kind: 'id_or_tag', value: 'inst_1' });
+  assert.deepEqual(classifyTarget('hero'), { kind: 'tag', value: 'hero' });
   const fakeEl = { nodeType: 1, id: 'vid-1', getAttribute: () => null };
-  assert.deepEqual(classifyTarget(fakeEl), { kind: 'element', element: fakeEl, id: 'vid-1' });
+  assert.deepEqual(classifyTarget(fakeEl), { kind: 'element', element: fakeEl });
+  const fakeAdapter = { play() {} };
+  assert.deepEqual(classifyTarget(fakeAdapter), { kind: 'adapter', adapter: fakeAdapter });
 });
 
 test('terminateInstance transitions getter-only transportState FSM without throwing TypeError', async () => {
@@ -307,14 +309,16 @@ test('ConnectionManager.terminate aborts in-flight connect timer and resolves fa
 
 test('AdapterDriver and MediaSessionDriver resolve() and inspect() follow unified driver contract', async () => {
   const adapterDriver = new AdapterDriver();
-  adapterDriver.register({ play() {}, pause() {}, getState: () => ({ paused: true, currentTime: 5, duration: 20 }) }, 'ad_1');
-  assert.equal(adapterDriver.resolve(null)?.instanceId, 'ad_1');
-  adapterDriver.instanceManager.tagManager.tag('ad_1', 'hero');
-  assert.equal(adapterDriver.resolve('hero')?.instanceId, 'ad_1');
+  const ad1 = { play() {}, pause() {}, getState: () => ({ paused: true, currentTime: 5, duration: 20 }) };
+  const ad2 = { play() {}, pause() {} };
+  adapterDriver.register(ad1, 'hero');
+  assert.equal(adapterDriver.resolve(null)?.targetKey, ad1);
+  assert.equal(adapterDriver.resolve('hero')?.targetKey, ad1);
+  assert.equal(adapterDriver.resolve(ad1)?.targetKey, ad1);
   assert.equal(adapterDriver.inspect('hero')?.state?.currentTime, 5);
   assert.equal(adapterDriver.inspect('hero')?.capabilities?.play, true);
 
-  adapterDriver.register({ play() {}, pause() {} }, 'ad_2');
+  adapterDriver.register(ad2);
   assert.deepEqual(adapterDriver.resolve(null), { ambiguous: true, count: 2 });
 
   const msDriver = new MediaSessionDriver();
@@ -337,7 +341,7 @@ test('MediaSessionDriver hooks navigator.mediaSession.setActionHandler and passe
     });
 
     const resolved = msDriver.resolve(null);
-    assert.equal(resolved?.instanceId, 'mediasession-direct');
+    assert.equal(resolved?.targetKey, 'mediasession-direct');
     assert.equal(msDriver.inspect(null)?.capabilities?.play, true);
 
     const playRes = await msDriver.execute({ action: 'play', target: null, validated: true });
@@ -366,24 +370,21 @@ test('SRemoteClient skips DomDriver when scanDOM is false and delivers adapter e
   client.on('play', evt => receivedEvents.push(evt));
 
   let played = false;
-  const adapterId = client.adapters.register(
-    {
-      play() {
-        played = true;
-        this.emit('play');
-      },
-      pause() {},
+  const rawAdapter = {
+    play() {
+      played = true;
+      this.emit('play');
     },
-    'ad_1hop',
-  );
+    pause() {},
+  };
+  const handle = client.adapters.register(rawAdapter, 'ad_1hop');
   client.instances.list();
-  client.select(adapterId);
 
-  const res = await client.select(adapterId).play();
+  const res = await handle.play();
   assert.equal(res.ok, true);
   assert.equal(played, true);
   assert.equal(receivedEvents.length >= 1, true);
-  assert.equal(receivedEvents[0].instanceId, 'ad_1hop');
+  assert.equal(receivedEvents[0].target, rawAdapter);
 
   client.destroy();
 });

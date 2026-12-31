@@ -1,45 +1,45 @@
 import { ERROR_CODE, fail, isActionResult, ok, packet } from '@sremote/shared/public';
 
 function resolveIframeElement(instanceManager, target) {
-  const instanceId = instanceManager.resolve(target);
-  if (!instanceId) return null;
-  const entry = instanceManager.instances.get(instanceId);
+  const key = instanceManager.resolve(target);
+  if (!key) return null;
+  const entry = instanceManager.instances.get(key);
   const element = entry?.element || entry?.iframeEl;
   if (element?.isConnected) return element;
-  return instanceManager.assignedIframeIdMap.get(instanceId) || null;
+  return null;
 }
 
 function sendWindowMessage({ instanceManager, logger, payload, targetId }) {
-  const resolvedId = targetId || instanceManager.getLatestActiveInstanceId();
+  const resolvedKey = targetId ? instanceManager.resolve(targetId) : instanceManager.getLatestActiveInstanceId();
   const message = payload?.message;
   const targetOrigin = typeof payload?.targetOrigin === 'string' ? payload.targetOrigin : '*';
   const fromSource = String(payload?.from || 'parent').toLowerCase();
 
   if (fromSource === 'parent') {
-    const iframeElement = resolveIframeElement(instanceManager, resolvedId);
+    const iframeElement = resolveIframeElement(instanceManager, resolvedKey);
     if (iframeElement?.contentWindow && typeof iframeElement.contentWindow.postMessage === 'function') {
       try {
         iframeElement.contentWindow.postMessage(message, targetOrigin);
-        return ok(true, { instanceId: resolvedId, channel: 'window.postMessage' });
+        return ok(true, { target: iframeElement, channel: 'window.postMessage' });
       } catch (error) {
         logger.scope('rpc').warn('Error posting message from parent to iframe window:', error);
-        return fail(ERROR_CODE.COMMAND_FAILED, String(error?.message || error), { instanceId: resolvedId });
+        return fail(ERROR_CODE.COMMAND_FAILED, String(error?.message || error), { target: iframeElement });
       }
     }
   }
 
-  const target = resolvedId ? instanceManager.instances.get(resolvedId) : null;
+  const target = resolvedKey ? instanceManager.instances.get(resolvedKey) : null;
   if (!target?.port) {
-    logger.scope('rpc').warn(`Cannot post message: No active connection for instance '${resolvedId || 'unknown'}'`);
-    return fail(ERROR_CODE.DISCONNECTED, `No active connection for instance '${resolvedId || 'unknown'}'`, { instanceId: resolvedId });
+    logger.scope('rpc').warn('Cannot post message: No active connection for target');
+    return fail(ERROR_CODE.DISCONNECTED, 'No active connection for target');
   }
 
   try {
-    target.port.postMessage(packet.control('bridge_post', { payload: message, targetOrigin }, resolvedId));
-    return ok(true, { instanceId: resolvedId, channel: 'messagePort' });
+    target.port.postMessage(packet.control('bridge_post', { payload: message, targetOrigin }, target.channelToken || null));
+    return ok(true, { target: target.target, channel: 'messagePort' });
   } catch (error) {
     logger.scope('rpc').warn('Error in postWindowMessage via MessagePort bridge:', error);
-    return fail(ERROR_CODE.COMMAND_FAILED, String(error?.message || error), { instanceId: resolvedId });
+    return fail(ERROR_CODE.COMMAND_FAILED, String(error?.message || error), { target: target.target });
   }
 }
 

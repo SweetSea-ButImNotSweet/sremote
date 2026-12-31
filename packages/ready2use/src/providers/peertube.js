@@ -19,16 +19,16 @@ function normalizePeerTubeEmbedUrl(url) {
 
 export const peertube = {
   name: 'peertube',
-  async setup(options, { instanceId }) {
+  async setup(options, { domKey }) {
     const PeerTubePlayer = await loadPeerTubeSdk();
     const width = options.width || '100%';
     const height = options.height || '100%';
     const videoUrl = options.videoUrl || options.url || options.videoId;
 
-    const { tempNode, cleanup } = createTempNode(instanceId, width, height);
+    const { tempNode, cleanup } = createTempNode(domKey, width, height);
 
     const iframe = document.createElement('iframe');
-    iframe.id = `sremote-peertube-${instanceId}`;
+    iframe.id = `sremote-peertube-${domKey}`;
     iframe.allow = 'autoplay; fullscreen; encrypted-media';
     iframe.allowFullscreen = true;
     iframe.src = normalizePeerTubeEmbedUrl(videoUrl);
@@ -43,7 +43,7 @@ export const peertube = {
 
     cleanup();
 
-    applyElementAttributes(iframe, width, height, instanceId);
+    applyElementAttributes(iframe, width, height, domKey);
 
     const destroy = () => {
       try {

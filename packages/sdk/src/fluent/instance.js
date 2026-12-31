@@ -188,6 +188,11 @@ export class FluentInstance extends FluentChainBase {
     return this._enqueue(() => this._controller.manage('destroy', this.target, null, this.options.key || this.client.options.passkey));
   }
 
+  note(text) {
+    this._controller.manage('note', this.target, text, this.options.key);
+    return this;
+  }
+
   tag(tagName) {
     this._controller.manage('tag', this.target, tagName, this.options.key);
     return this;
@@ -199,27 +204,27 @@ export class FluentInstance extends FluentChainBase {
   }
 
   _matchesTarget(payload) {
-    const instanceId = payload?.instanceId;
-    if (!instanceId || !this.target) return true;
+    const payloadTarget = payload?.target;
+    const payloadElement = payload?.element;
+    if ((!payloadTarget && !payloadElement) || !this.target) return true;
+
+    if (this.target === payloadTarget || this.target === payloadElement) {
+      return true;
+    }
 
     if (typeof this.target === 'string') {
-      if (this.target === instanceId) return true;
       if (Array.isArray(payload?.tags) && payload.tags.includes(this.target)) return true;
       const tagged = this.client.instances?.getByTag?.(this.target);
-      if (Array.isArray(tagged) && tagged.some(item => item.instanceId === instanceId)) return true;
+      if (Array.isArray(tagged) && tagged.some(item => item.target === payloadTarget || item.element === payloadElement)) return true;
       if (typeof document !== 'undefined') {
         try {
           const el = document.querySelector(this.target);
-          if (el && (el.getAttribute('data-sremote-id') === instanceId || el.id === instanceId)) {
+          if (el && (el === payloadElement || el === payloadTarget)) {
             return true;
           }
         } catch {}
       }
       return false;
-    }
-
-    if (typeof this.target === 'object' && this.target.nodeType === 1) {
-      return this.target.getAttribute?.('data-sremote-id') === instanceId || this.target.id === instanceId;
     }
 
     return false;

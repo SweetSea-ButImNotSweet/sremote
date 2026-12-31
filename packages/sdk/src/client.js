@@ -104,31 +104,40 @@ export class SRemoteClient {
     this.instances = {
       list: () => instanceManager.list(),
       getByTag: tagName => {
-        const ids = instanceManager.tagManager?.getByTag(tagName) || [];
-        return ids.map(id => instanceManager.toInfo(id)).filter(Boolean);
+        const keys = instanceManager.tagManager?.getByTag(tagName) || [];
+        return keys.map(key => instanceManager.toInfo(key)).filter(Boolean);
       },
-      note: dict => {
-        if (typeof dict === 'object' && dict) {
-          for (const [id, note] of Object.entries(dict)) {
-            instanceManager.setNote(id, note);
+      note: (targetOrDict, maybeNote) => {
+        if (maybeNote !== undefined) {
+          return instanceManager.setNote(targetOrDict, maybeNote);
+        }
+        if (targetOrDict instanceof Map) {
+          for (const [key, noteText] of targetOrDict.entries()) {
+            instanceManager.setNote(key, noteText);
+          }
+        } else if (typeof targetOrDict === 'object' && targetOrDict) {
+          for (const [key, noteText] of Object.entries(targetOrDict)) {
+            instanceManager.setNote(key, noteText);
           }
         }
+        return true;
       },
     };
 
     this.adapters = {
-      register: (adapter, instanceId, adapterOptions) => {
-        const registeredId = adapterDriver.register(adapter, instanceId, adapterOptions);
+      register: (adapter, optionsOrTag) => {
+        const registered = adapterDriver.register(adapter, optionsOrTag);
+        if (!registered) return null;
         connectionManager.notifyAdapterAvailable('Local adapter registered');
         this.#flushQueue();
-        return registeredId;
+        return this.select(registered);
       },
-      unregister: instanceId => {
-        clientLogger.log(`Unregistering adapter for instance: ${instanceId}`);
-        return adapterDriver.unregister(instanceId);
+      unregister: target => {
+        clientLogger.log('Unregistering adapter');
+        return adapterDriver.unregister(target);
       },
-      get: instanceId => adapterDriver.get(instanceId),
-      has: instanceId => adapterDriver.has(instanceId),
+      get: target => adapterDriver.get(target),
+      has: target => adapterDriver.has(target),
       list: () => adapterDriver.list(),
       get map() {
         return adapterDriver.adaptersMap;
@@ -330,7 +339,7 @@ export class SRemoteClient {
       const command = {
         action: effectiveAction,
         value: effectivePayload,
-        target: resolved?.instanceId ?? targetOrId,
+        target: resolved?.targetKey ?? resolved?.instanceId ?? targetOrId,
         resolved,
         passkey,
         commandId,
@@ -357,7 +366,8 @@ export class SRemoteClient {
    * @returns {FluentInstance}
    */
   select(target = null, options = {}) {
-    return new FluentInstance(this, target, options, this[SREMOTE_INTERNALS].controller);
+    const resolvedTarget = target instanceof FluentInstance ? target.target : target;
+    return new FluentInstance(this, resolvedTarget, options, this[SREMOTE_INTERNALS].controller);
   }
 
   /**
@@ -372,14 +382,17 @@ export class SRemoteClient {
 
   #getIframe(target = null) {
     if (typeof document === 'undefined') return null;
+    if (target && typeof target === 'object' && target.nodeType === 1 && target.tagName === 'IFRAME') {
+      return target.isConnected ? target : null;
+    }
     const { instanceManager } = this[SREMOTE_INTERNALS];
-    const resolvedId = target ? instanceManager.resolve(target) || (typeof target === 'string' ? target : null) : instanceManager.getLatestActiveInstanceId?.();
-    if (!resolvedId) return null;
+    const resolvedKey = target ? instanceManager.resolve(target) : instanceManager.getLatestActiveKey?.();
+    if (!resolvedKey) return null;
 
-    const entry = instanceManager.instances.get(resolvedId);
+    const entry = instanceManager.instances.get(resolvedKey);
     const element = entry?.element || entry?.iframeEl;
     if (element?.isConnected && element.tagName === 'IFRAME') return element;
-    return document.querySelector(`iframe[data-sremote-id="${resolvedId}"]`);
+    return null;
   }
 
   #resolveHostFullscreenElement(targetOrId = null) {
@@ -396,8 +409,6 @@ export class SRemoteClient {
       try {
         const byId = typeof document.getElementById === 'function' ? document.getElementById(targetOrId) : null;
         if (byId) return byId;
-        const byAttr = document.querySelector(`[data-sremote-id="${targetOrId}"]`);
-        if (byAttr) return byAttr;
         const el = document.querySelector(targetOrId);
         if (el) return el;
       } catch {}
@@ -451,6 +462,9 @@ export class SRemoteClient {
 
   #manage(operation, targetOrId = null, payload = null, passkey = null) {
     const { instanceManager } = this[SREMOTE_INTERNALS];
+    if (operation === 'note') {
+      return Boolean(instanceManager.setNote(targetOrId, payload));
+    }
     if (operation === 'tag') {
       return Boolean(instanceManager.tagManager?.tag(targetOrId, payload));
     }
@@ -468,13 +482,13 @@ export class SRemoteClient {
 
   async #destroyInstance(targetOrId, passkey) {
     const { adapterDriver, bridgeDriver, instanceManager } = this[SREMOTE_INTERNALS];
-    const resolvedId = instanceManager.resolve(targetOrId) || (typeof targetOrId === 'string' ? targetOrId : null);
-    const removedAdapter = resolvedId && adapterDriver ? adapterDriver.unregister(resolvedId) : false;
-    if (!removedAdapter && resolvedId) {
-      instanceManager.removeInstance?.(resolvedId, 'eager_destroy');
+    const resolvedKey = instanceManager.resolve(targetOrId);
+    const removedAdapter = adapterDriver ? adapterDriver.unregister(resolvedKey || targetOrId) : false;
+    if (!removedAdapter && resolvedKey) {
+      instanceManager.removeInstance?.(resolvedKey, 'eager_destroy');
     }
     if (bridgeDriver.isAvailable()) {
-      const result = await bridgeDriver.invoke('instances.remove', null, { targetId: resolvedId || targetOrId, passkey: passkey || this.options.passkey });
+      const result = await bridgeDriver.invoke('instances.remove', null, { targetId: resolvedKey || targetOrId, passkey: passkey || this.options.passkey });
       return Boolean(result?.ok && result.data !== false);
     }
     return true;
@@ -499,7 +513,7 @@ export class SRemoteClient {
 
     for (const { driver, resolved } of pipeline) {
       if (resolved?.ambiguous) continue;
-      const inspection = driver.inspect(resolved?.instanceId ?? targetOrId, { passkey });
+      const inspection = driver.inspect(resolved?.targetKey ?? resolved?.instanceId ?? targetOrId, { passkey });
       if (inspection?.[field] != null) {
         return inspection[field];
       }
@@ -550,11 +564,13 @@ export class SRemoteClient {
             if ((event === 'state' || event === 'accept' || event === '*') && !bridgeDriver.isAvailable()) {
               const curStatus = this.#resolveDriverQuery('state');
               if (curStatus) {
+                const firstInfo = adapterDriver.list()[0];
                 const replayPayload = {
                   event: event === '*' ? 'state' : event,
                   state: curStatus,
                   source: 'cache-replay',
-                  instanceId: adapterDriver.list()[0]?.instanceId || domDriver?.lastActiveInstanceId || 'dom-media',
+                  target: firstInfo?.target || domDriver?.lastActiveTarget || null,
+                  element: firstInfo?.element || null,
                 };
                 setTimeout(() => {
                   try {
@@ -591,14 +607,14 @@ export class SRemoteClient {
           '*',
           payload => {
             const ev = payload?.event;
-            const instanceId = payload?.instanceId;
-            if (instanceId) {
-              if (ev === 'accept' && !instanceManager.instances.has(instanceId)) {
-                instanceManager.register(instanceId, { ...payload, source: payload.source || 'bridge' });
+            const targetKey = payload?.target || payload?.element || payload?.instanceId;
+            if (targetKey) {
+              if (ev === 'accept' && !instanceManager.has(targetKey)) {
+                instanceManager.register(targetKey, { ...payload, source: payload.source || 'bridge' });
               } else if (ev === 'state' && payload?.state) {
-                instanceManager.updateState(instanceId, payload.state, { silent: true });
+                instanceManager.updateState(targetKey, payload.state, { silent: true });
               } else if (ev === 'disconnect') {
-                instanceManager.removeInstance(instanceId, payload?.reason || 'disconnected');
+                instanceManager.removeInstance(targetKey, payload?.reason || 'disconnected');
               }
             }
             if (ev) {

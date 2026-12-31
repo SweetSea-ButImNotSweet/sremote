@@ -15,8 +15,8 @@ export declare const dom: {
   isElementFullscreen(el?: Element | null): boolean;
   requestFullscreen(el: Element | null): Promise<boolean>;
   exitFullscreen(mediaElement?: Element | null): Promise<boolean>;
-  claimAdapter(el: any, instanceId: string, adapter?: any): void;
-  getAdapterClaim(el: any): { instanceId: string; adapter: any } | null;
+  claimAdapter(el: any, adapter?: any): void;
+  getAdapterClaim(el: any): { adapter: any } | null;
 };
 
 export declare const events: {
@@ -58,34 +58,35 @@ export interface InstanceManagerOptions {
 }
 
 export interface InstanceManager {
-  instances: Map<string, any>;
-  assignedIframeIdMap: Map<string, any>;
-  iframeToAssignedIdMap: WeakMap<any, string>;
+  instances: Map<any, any>;
+  channelMap: Map<string, any>;
+  elementToKeyMap: WeakMap<Element, any>;
   eventBus: ReturnType<typeof createCanonicalEventBus>;
-  currentActiveInstanceId: string | null;
-  setCurrentActiveInstanceId: (id: string | null) => void;
+  currentActiveInstanceId: any;
+  setCurrentActiveInstanceId: (target: any) => void;
   isSessionLocked: boolean;
   verifySessionPasskey: (candidateKey?: string | null) => boolean;
   setSessionLocked: (locked: boolean, passkey?: string | null) => void;
-  getLatestActiveInstanceId: () => string | null;
+  getLatestActiveInstanceId: () => any;
+  getLatestActiveKey: () => any;
   tagManager: TagManager;
   emitGlobalEvent: (event: string, payload?: any) => void;
   on: (event: string, handler: (payload: any) => void, keyOrOptions?: string | { key?: string | null; dialect?: SRemoteEventDialect; signal?: AbortSignal } | null) => () => void;
   off: (event: string, handler?: (payload: any) => void) => void;
-  removeInstance: (instanceId: string, reason?: string) => void;
+  removeInstance: (target: any, reason?: string) => void;
 }
 
 export interface TagManager {
   tag: (target: any, tagName: string) => boolean;
   untag: (tagName: string, target?: any) => boolean;
-  getByTag: (tagName: string) => string[];
-  getTags: (instanceId: string) => string[];
-  resolve: (target: any) => string[];
-  syncElement: (instanceId: string, el: any) => void;
-  cleanupInstance: (instanceId: string) => void;
+  getByTag: (tagName: string) => any[];
+  getTags: (targetKey: any) => string[];
+  resolve: (target: any) => any[];
+  syncElement: (targetKey: any, el: any) => void;
+  cleanupInstance: (targetKey: any) => void;
 }
 
-export declare function createTagManager(options?: { instances?: Map<string, any>; iframeToAssignedIdMap?: WeakMap<any, string> }): TagManager;
+export declare function createTagManager(options?: { instances?: Map<any, any>; elementToKeyMap?: WeakMap<Element, any> }): TagManager;
 
 export declare const LOG_LEVELS: { readonly INHERIT: -1; readonly SILENT: 0; readonly ERROR: 1; readonly INFO: 2; readonly DEBUG: 3 };
 
@@ -167,17 +168,18 @@ export declare function withCause<T>(instanceId: string, source: string, fn: () 
 export declare function getCause(instanceId?: string): string | null;
 export declare function wrapAdapter(rawAdapter: any, options?: { instanceId?: string; onEmit?: (event: string, payload: any) => void; source?: string }): any;
 export declare function classifyTarget(target: any): {
-  kind: 'default' | 'all' | 'element' | 'selector' | 'id_or_tag';
+  kind: 'default' | 'all' | 'element' | 'selector' | 'tag' | 'adapter';
   element?: Element;
-  id?: string | null;
   selector?: string;
   value?: string;
+  adapter?: Record<string, any>;
 };
 export declare function normalizeTarget(target: any): {
   __normalizedTarget: true;
-  kind: 'default' | 'all' | 'element' | 'selector' | 'id_or_tag';
-  id: string | null;
+  kind: 'default' | 'all' | 'element' | 'selector' | 'tag' | 'adapter';
+  tag: string | null;
   element: Element | null;
   selector: string | null;
+  adapter: Record<string, any> | null;
   raw: any;
 };

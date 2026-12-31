@@ -17,15 +17,15 @@ function extractVidyardUuid(options) {
 export const vidyard = {
   name: 'vidyard',
   experimental: true,
-  async setup(options, { instanceId }) {
+  async setup(options, { domKey }) {
     const vidyardEmbed = await loadVidyardSdk();
     const width = options.width || '100%';
     const height = options.height || '100%';
     const uuid = extractVidyardUuid(options);
 
-    const { tempNode, cleanup } = createTempNode(instanceId, width, height);
+    const { tempNode, cleanup } = createTempNode(domKey, width, height);
     const img = document.createElement('img');
-    img.id = `sremote-vidyard-${instanceId}`;
+    img.id = `sremote-vidyard-${domKey}`;
     img.className = 'vidyard-player-embed';
     img.src = `https://play.vidyard.com/${encodeURIComponent(uuid)}.jpg`;
     img.setAttribute('data-uuid', uuid);
@@ -57,7 +57,7 @@ export const vidyard = {
     });
 
     cleanup();
-    applyElementAttributes(img, width, height, instanceId);
+    applyElementAttributes(img, width, height, domKey);
 
     let isPlaying = false;
     let currentTime = 0;

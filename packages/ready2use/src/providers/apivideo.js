@@ -22,14 +22,14 @@ function buildApiVideoEmbedUrl(options) {
 export const apivideo = {
   name: 'apivideo',
   experimental: true,
-  async setup(options, { instanceId }) {
+  async setup(options, { domKey }) {
     const PlayerSdk = await loadApiVideoSdk();
     const width = options.width || '100%';
     const height = options.height || '100%';
-    const { tempNode, cleanup } = createTempNode(instanceId, width, height);
+    const { tempNode, cleanup } = createTempNode(domKey, width, height);
 
     const iframe = document.createElement('iframe');
-    iframe.id = `sremote-apivideo-${instanceId}`;
+    iframe.id = `sremote-apivideo-${domKey}`;
     iframe.allow = 'autoplay; fullscreen; encrypted-media; picture-in-picture';
     iframe.allowFullscreen = true;
     iframe.src = buildApiVideoEmbedUrl(options);
@@ -48,7 +48,7 @@ export const apivideo = {
     }
 
     cleanup();
-    applyElementAttributes(iframe, width, height, instanceId);
+    applyElementAttributes(iframe, width, height, domKey);
 
     let isPlaying = false;
     let currentTime = 0;

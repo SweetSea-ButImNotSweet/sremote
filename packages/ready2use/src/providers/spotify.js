@@ -100,7 +100,7 @@ function createSpotifyAdapter(EmbedController) {
 
 export const spotify = {
   name: 'spotify',
-  async setup(options, { instanceId }) {
+  async setup(options, { domKey }) {
     const IFrameAPI = await loadSpotifySdk();
     const width = options.width || '100%';
     const height = options.height || (options.compact ? '152' : '352');
@@ -109,7 +109,7 @@ export const spotify = {
       throw new Error('[sremote:spotify] Missing required source option (uri or url).');
     }
 
-    const { targetNode, cleanup: cleanupTemp } = createHiddenMountTarget(options, instanceId, 'spotify', width, height);
+    const { targetNode, cleanup: cleanupTemp } = createHiddenMountTarget(options, domKey, 'spotify', width, height);
 
     return new Promise((resolve, reject) => {
       let isResolved = false;
@@ -120,11 +120,11 @@ export const spotify = {
 
         const iframe =
           (targetNode && typeof targetNode.querySelector === 'function' ? targetNode.querySelector('iframe') : null) ||
-          document.querySelector(`#sremote-spotify-${instanceId} iframe`) ||
+          document.querySelector(`#sremote-spotify-${domKey} iframe`) ||
           targetNode;
 
         if (iframe) {
-          applyElementAttributes(iframe, width, height, instanceId);
+          applyElementAttributes(iframe, width, height, domKey);
         }
 
         resolve({

@@ -23,14 +23,14 @@ function buildKinescopeEmbedUrl(options) {
 export const kinescope = {
   name: 'kinescope',
   experimental: true,
-  async setup(options, { instanceId }) {
+  async setup(options, { domKey }) {
     const IframePlayer = await loadKinescopeSdk();
     const width = options.width || '100%';
     const height = options.height || '100%';
-    const { tempNode, cleanup } = createTempNode(instanceId, width, height);
+    const { tempNode, cleanup } = createTempNode(domKey, width, height);
 
     const container = document.createElement('div');
-    container.id = `sremote-kinescope-${instanceId}`;
+    container.id = `sremote-kinescope-${domKey}`;
     tempNode.appendChild(container);
 
     let player = null;
@@ -44,7 +44,7 @@ export const kinescope = {
 
     const element = tempNode.querySelector('iframe') || container;
     cleanup();
-    applyElementAttributes(element, width, height, instanceId);
+    applyElementAttributes(element, width, height, domKey);
 
     let isPlaying = false;
     let currentTime = 0;

@@ -38,8 +38,8 @@ test('v6: ConnectionStateMachine enforces valid transport and media transitions'
 test('v6: dom.claimAdapter and dom.getAdapterClaim share consistent AdapterClaim shape', () => {
   const element = {};
   const adapter = { play() {} };
-  dom.claimAdapter(element, 'inst_42', adapter);
-  assert.deepEqual(dom.getAdapterClaim(element), { instanceId: 'inst_42', adapter });
+  dom.claimAdapter(element, adapter);
+  assert.deepEqual(dom.getAdapterClaim(element), { adapter });
 });
 
 test('v6: actions.runMediaSession executes play, seek, seekTo, and toggle cleanly', async () => {

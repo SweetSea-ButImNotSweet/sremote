@@ -21,16 +21,23 @@ export function resolveElement(target) {
   return null;
 }
 
+let domNodeCounter = 0;
+
+export function nextDomKey(prefix = 'player') {
+  domNodeCounter += 1;
+  return `${prefix}-${domNodeCounter}`;
+}
+
 /**
  * Creates a hidden temporary container for player SDK initialization
- * @param {string} instanceId
+ * @param {string} [domKey]
  * @param {number|string} [width='100%']
  * @param {number|string} [height='100%']
  * @returns {{ hiddenWrapper: HTMLDivElement, tempNode: HTMLDivElement, cleanup: () => void }}
  */
-export function createTempNode(instanceId, width = '100%', height = '100%') {
+export function createTempNode(domKey = nextDomKey('temp'), width = '100%', height = '100%') {
   const tempNode = document.createElement('div');
-  tempNode.id = `sremote-temp-node-${instanceId}`;
+  tempNode.id = `sremote-temp-node-${domKey}`;
   tempNode.style.width = typeof width === 'number' ? `${width}px` : width;
   tempNode.style.height = typeof height === 'number' ? `${height}px` : height;
 
@@ -60,20 +67,8 @@ export function createTempNode(instanceId, width = '100%', height = '100%') {
  * @param {number|string} [height='100%']
  * @param {string} [instanceId]
  */
-export function applyElementAttributes(el, width = '100%', height = '100%', instanceId = null) {
+export function applyElementAttributes(el, width = '100%', height = '100%') {
   if (!el) return;
-  if (instanceId) {
-    el.setAttribute('data-sremote-id', instanceId);
-    if (el.tagName === 'IFRAME') {
-      try {
-        if (!el.name) {
-          el.name = `sremote_id=${instanceId}`;
-        } else if (!el.name.includes('sremote_id=')) {
-          el.name = `${el.name};sremote_id=${instanceId}`;
-        }
-      } catch {}
-    }
-  }
   if (width !== undefined) {
     el.style.width = typeof width === 'number' ? `${width}px` : width;
   }
@@ -130,16 +125,17 @@ export function waitForIframeLoad(iframe, timeoutMs = 5000) {
  * @param {number|string} [height='100%']
  * @returns {{ targetNode: HTMLDivElement, hiddenWrapper: HTMLDivElement|null, cleanup: () => void }}
  */
-export function createHiddenMountTarget(options, instanceId, prefix, width = '100%', height = '100%') {
+export function createHiddenMountTarget(options, domKey, prefix, width = '100%', height = '100%') {
+  const key = domKey || nextDomKey(prefix);
   if (options?.container) {
     const targetNode = document.createElement('div');
-    targetNode.id = `sremote-${prefix}-${instanceId}`;
-    applyElementAttributes(targetNode, width, height, instanceId);
+    targetNode.id = `sremote-${prefix}-${key}`;
+    applyElementAttributes(targetNode, width, height);
     options.container.appendChild(targetNode);
     return { targetNode, hiddenWrapper: null, cleanup: () => {} };
   }
 
-  const { hiddenWrapper, tempNode, cleanup } = createTempNode(instanceId, width, height);
+  const { hiddenWrapper, tempNode, cleanup } = createTempNode(key, width, height);
   return { targetNode: tempNode, hiddenWrapper, cleanup };
 }
 
@@ -238,17 +234,20 @@ export function pollForElement(container, selector, timeoutMs = 4000) {
 export async function createSimpleIframe(
   name,
   options,
-  instanceId,
-  { src, width = '100%', height = '100%', allow = 'autoplay; fullscreen', allowFullscreen = true, border = null },
+  domKeyOrConfig,
+  maybeConfig,
 ) {
+  const config = typeof domKeyOrConfig === 'object' && domKeyOrConfig !== null ? domKeyOrConfig : maybeConfig;
+  const domKey = typeof domKeyOrConfig === 'string' ? domKeyOrConfig : nextDomKey(name);
+  const { src, width = '100%', height = '100%', allow = 'autoplay; fullscreen', allowFullscreen = true, border = null } = config;
   const iframe = document.createElement('iframe');
-  iframe.id = `sremote-${name}-${instanceId}`;
+  iframe.id = `sremote-${name}-${domKey}`;
   iframe.allow = allow;
   if (allowFullscreen) iframe.allowFullscreen = true;
   if (border !== null) iframe.style.border = border;
   iframe.src = src;
 
-  applyElementAttributes(iframe, options.width || width, options.height || height, instanceId);
+  applyElementAttributes(iframe, options.width || width, options.height || height);
   await waitForIframeLoad(iframe, options.timeout || 4000);
   return iframe;
 }
@@ -256,14 +255,12 @@ export async function createSimpleIframe(
 /**
  * Attaches SRemote DOM metadata attributes and adapter reference to the element.
  * @param {HTMLElement|null} element
- * @param {string} instanceId
  * @param {string} providerName
  * @param {Object|null} adapter
  * @param {boolean} [bare=false]
  */
-export function annotateElement(element, instanceId, providerName, adapter, bare = false) {
+export function annotateElement(element, providerName, adapter, bare = false) {
   if (!element) return;
-  element.setAttribute('data-sremote-id', instanceId);
   element.setAttribute('data-sremote-provider', providerName);
   if (element.tagName === 'IFRAME') {
     try {
@@ -280,7 +277,7 @@ export function annotateElement(element, instanceId, providerName, adapter, bare
     } catch {}
   }
   if (adapter) {
-    dom.claimAdapter(element, instanceId, adapter);
+    dom.claimAdapter(element, adapter);
   }
   if (bare) {
     try {

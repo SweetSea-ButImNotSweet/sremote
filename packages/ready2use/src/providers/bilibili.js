@@ -62,12 +62,12 @@ function buildBilibiliUrl(options = {}) {
 
 export const bilibili = {
   name: 'bilibili',
-  async setup(options, { instanceId }) {
+  async setup(options, { domKey }) {
     const width = options.width || '100%';
     const height = options.height || '100%';
 
     const iframe = document.createElement('iframe');
-    iframe.id = `sremote-bilibili-${instanceId}`;
+    iframe.id = `sremote-bilibili-${domKey}`;
     iframe.allow = 'autoplay; encrypted-media; fullscreen';
     iframe.allowFullscreen = true;
     iframe.style.border = 'none';
@@ -76,7 +76,7 @@ export const bilibili = {
     }
     iframe.src = buildBilibiliUrl(options);
 
-    applyElementAttributes(iframe, width, height, instanceId);
+    applyElementAttributes(iframe, width, height, domKey);
     await waitForIframeLoad(iframe, options.timeout || 4000);
 
     return { player: { iframe, options }, element: iframe, adapter: null };

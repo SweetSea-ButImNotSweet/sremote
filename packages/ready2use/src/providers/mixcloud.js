@@ -3,7 +3,7 @@ import { loadMixcloudSdk } from '../utils/sdk-loader.js';
 
 export const mixcloud = {
   name: 'mixcloud',
-  async setup(options, { instanceId }) {
+  async setup(options, { domKey }) {
     const Mixcloud = await loadMixcloudSdk();
     const width = options.width || '100%';
     const height = options.height || (options.mini ? '60' : '120');
@@ -17,11 +17,11 @@ export const mixcloud = {
     const light = options.light ?? true;
 
     const iframe = document.createElement('iframe');
-    iframe.id = `sremote-mixcloud-${instanceId}`;
+    iframe.id = `sremote-mixcloud-${domKey}`;
     iframe.allow = 'autoplay';
     iframe.src = `https://player-widget.mixcloud.com/widget/iframe/?feed=${encodeURIComponent(feed)}&hide_cover=${hideCover ? 1 : 0}&mini=${mini ? 1 : 0}&light=${light ? 1 : 0}&autoplay=${autoPlay ? 1 : 0}`;
 
-    applyElementAttributes(iframe, width, height, instanceId);
+    applyElementAttributes(iframe, width, height, domKey);
 
     if (options.container) {
       options.container.appendChild(iframe);

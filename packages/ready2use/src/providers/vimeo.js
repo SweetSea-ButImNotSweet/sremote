@@ -3,7 +3,7 @@ import { loadVimeoSdk } from '../utils/sdk-loader.js';
 
 export const vimeo = {
   name: 'vimeo',
-  async setup(options, { instanceId }) {
+  async setup(options, { domKey }) {
     const Vimeo = await loadVimeoSdk();
     const width = options.width || '100%';
     const height = options.height || '100%';
@@ -32,13 +32,13 @@ export const vimeo = {
     const loop = (options.loop ?? options.repeat) ? 1 : 0;
 
     const iframe = document.createElement('iframe');
-    iframe.id = `sremote-vimeo-${instanceId}`;
-    iframe.src = `https://player.vimeo.com/video/${videoId}?autoplay=${autoplay}&muted=${muted}&loop=${loop}&api=1#sremote_id=${instanceId}`;
+    iframe.id = `sremote-vimeo-${domKey}`;
+    iframe.src = `https://player.vimeo.com/video/${videoId}?autoplay=${autoplay}&muted=${muted}&loop=${loop}&api=1`;
     iframe.allow = 'autoplay; fullscreen; picture-in-picture; encrypted-media';
     iframe.allowFullscreen = true;
     iframe.style.border = 'none';
 
-    applyElementAttributes(iframe, width, height, instanceId);
+    applyElementAttributes(iframe, width, height, domKey);
 
     const player = new Vimeo.Player(iframe);
 

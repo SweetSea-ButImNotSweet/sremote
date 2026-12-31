@@ -161,8 +161,7 @@ function hasAdapterMethods(adapter) {
 async function instantiate(descriptor, options = {}, container = null) {
   const name = descriptor?.name || 'custom-provider';
   const opts = typeof options === 'string' ? { videoId: options } : { ...options };
-  const instanceId =
-    opts.instanceId && typeof opts.instanceId === 'string' ? opts.instanceId.trim() : `${name}-player-${++providerCounter}-${Math.random().toString(36).slice(2, 7)}`;
+  const domKey = `${name}-${++providerCounter}`;
 
   const shouldRegister = opts.register !== false && opts.autoRegister !== false;
   const sremoteClient = shouldRegister ? resolveSRemote(opts) : null;
@@ -173,14 +172,14 @@ async function instantiate(descriptor, options = {}, container = null) {
     } catch {}
   };
 
-  emitLifecycle('provider:loading', { provider: name, instanceId, options: opts });
+  emitLifecycle('provider:loading', { provider: name, options: opts });
 
   let setupRes;
   const earlyEvents = [];
   try {
     let boundEmit = (ev, p) => earlyEvents.push([ev, p]);
     const initOptions = container ? { ...opts, container } : opts;
-    setupRes = await descriptor.setup(initOptions, { instanceId, container, options: opts, emit: (ev, p) => boundEmit(ev, p) });
+    setupRes = await descriptor.setup(initOptions, { domKey, container, options: opts, emit: (ev, p) => boundEmit(ev, p) });
     if (setupRes?.adapter) {
       boundEmit = attachEventBus(setupRes.adapter).emit;
       for (const [ev, p] of earlyEvents) {
@@ -188,7 +187,7 @@ async function instantiate(descriptor, options = {}, container = null) {
       }
     }
   } catch (err) {
-    emitLifecycle('provider:error', { provider: name, instanceId, error: err, diagnostics: { message: err?.message, name: err?.name } });
+    emitLifecycle('provider:error', { provider: name, error: err, diagnostics: { message: err?.message, name: err?.name } });
     throw err;
   }
 
@@ -211,24 +210,24 @@ async function instantiate(descriptor, options = {}, container = null) {
     adapter.capabilities = capabilities;
   }
 
-  annotateElement(element, instanceId, name, adapter, opts.bare);
+  annotateElement(element, name, adapter, opts.bare);
 
+  const registerOpts = opts.tag ? { tag: opts.tag } : undefined;
   if (sremoteClient && adapter && typeof sremoteClient?.adapters?.register === 'function') {
-    sremoteClient.adapters.register(adapter, instanceId);
+    sremoteClient.adapters.register(adapter, registerOpts);
   }
 
   const isLenient = typeof opts?.lenient === 'boolean' ? opts.lenient : Boolean(sremoteClient?.options?.lenient);
   const ownsLocalClient = !opts._localClient && typeof sremoteClient?.select !== 'function';
   const remoteClient = opts._localClient || (typeof sremoteClient?.select === 'function' ? sremoteClient : createSRemote({ scanDOM: false, lenient: isLenient }));
   if (remoteClient !== sremoteClient && adapter) {
-    remoteClient.adapters.register(adapter, instanceId);
+    remoteClient.adapters.register(adapter, registerOpts);
   }
 
   const mountContext = {
     container,
     currentProvider: descriptor,
     currentResult: null,
-    instanceId,
     sremoteClient,
     localClient: remoteClient !== sremoteClient ? remoteClient : null,
     load: customLoad,
@@ -236,7 +235,7 @@ async function instantiate(descriptor, options = {}, container = null) {
     mountProvider: (nextContainer, nextDescriptor, nextOpts) => instantiate(nextDescriptor, nextOpts, nextContainer),
   };
   const swapper = createSwapper(mountContext);
-  const remote = remoteClient.select(instanceId, { lenient: isLenient });
+  const remote = remoteClient.select(adapter || element, { lenient: isLenient });
   remote.swap = swapper;
 
   let isDestroyed = false;
@@ -245,9 +244,11 @@ async function instantiate(descriptor, options = {}, container = null) {
     isDestroyed = true;
 
     try {
-      sremoteClient?.adapters?.unregister?.(instanceId);
-      if (remoteClient !== sremoteClient) {
-        remoteClient.adapters.unregister(instanceId);
+      if (adapter) {
+        sremoteClient?.adapters?.unregister?.(adapter);
+        if (remoteClient !== sremoteClient) {
+          remoteClient.adapters.unregister(adapter);
+        }
       }
       if (ownsLocalClient && !keepLocalClient) {
         remoteClient.destroy?.();
@@ -284,9 +285,9 @@ async function instantiate(descriptor, options = {}, container = null) {
     return destroyInstance(options);
   };
 
-  const result = { name, element, iframe, adapter, remote, player, instanceId, capabilities, destroy, swap: swapper };
+  const result = { name, element, iframe, adapter, remote, player, capabilities, destroy, swap: swapper };
   mountContext.currentResult = result;
-  emitLifecycle('provider:ready', { provider: name, instanceId, capabilities, element });
+  emitLifecycle('provider:ready', { provider: name, target: adapter || element, capabilities, element });
 
   return result;
 }

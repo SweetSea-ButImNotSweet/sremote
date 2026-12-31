@@ -9,7 +9,7 @@ function extractTikTokId(input) {
 
 export const tiktok = {
   name: 'tiktok',
-  async setup(options, { instanceId }) {
+  async setup(options, { domKey }) {
     const width = options.width || '100%';
     const height = options.height || '600px';
     const videoId = extractTikTokId(options.videoId || options.id || options.url);
@@ -18,12 +18,12 @@ export const tiktok = {
     }
 
     const iframe = document.createElement('iframe');
-    iframe.id = `sremote-tiktok-${instanceId}`;
+    iframe.id = `sremote-tiktok-${domKey}`;
     iframe.allow = 'autoplay; fullscreen; encrypted-media';
     iframe.allowFullscreen = true;
     iframe.src = `https://www.tiktok.com/player/v1/${videoId}?music_info=${options.musicInfo !== false ? 1 : 0}&description=${options.description !== false ? 1 : 0}&autoplay=${options.autoplay ? 1 : 0}`;
 
-    applyElementAttributes(iframe, width, height, instanceId);
+    applyElementAttributes(iframe, width, height, domKey);
 
     await waitForIframeHandshake({ iframe, origin: 'https://www.tiktok.com', predicate: data => Boolean(data?.['x-tiktok-player']), timeoutMs: options.timeout || 4000 });
 

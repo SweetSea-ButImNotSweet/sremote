@@ -21,9 +21,9 @@ function buildStreamableEmbedUrl(input) {
 
 export const streamable = {
   name: 'streamable',
-  async setup(options, { instanceId }) {
+  async setup(options, { domKey }) {
     const shortcode = options.shortcode || options.code || options.url || options.videoId;
-    const iframe = await createSimpleIframe('streamable', options, instanceId, { src: buildStreamableEmbedUrl(shortcode), allow: 'autoplay; fullscreen; encrypted-media' });
+    const iframe = await createSimpleIframe('streamable', options, domKey, { src: buildStreamableEmbedUrl(shortcode), allow: 'autoplay; fullscreen; encrypted-media' });
     return {
       element: iframe,
       adapter: null,

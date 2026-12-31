@@ -3,7 +3,7 @@ import { loadDailymotionSdk } from '../utils/sdk-loader.js';
 
 export const dailymotion = {
   name: 'dailymotion',
-  async setup(options, { instanceId }) {
+  async setup(options, { domKey }) {
     const dailymotionSdk = await loadDailymotionSdk();
     const width = options.width || '100%';
     const height = options.height || '100%';
@@ -12,7 +12,7 @@ export const dailymotion = {
       throw new Error('[sremote:dailymotion] Missing required source option (video or videoId).');
     }
 
-    const { targetNode, cleanup: cleanupTemp } = createHiddenMountTarget(options, instanceId, 'dailymotion', width, height);
+    const { targetNode, cleanup: cleanupTemp } = createHiddenMountTarget(options, domKey, 'dailymotion', width, height);
 
     const parsedStartTime = Number(options.startTime);
     const hasStartTime = Number.isFinite(parsedStartTime) && parsedStartTime > 0;
@@ -23,7 +23,7 @@ export const dailymotion = {
       ...options.playerOptions,
     };
 
-    const targetId = targetNode.id || `sremote-dailymotion-${instanceId}`;
+    const targetId = targetNode.id || `sremote-dailymotion-${domKey}`;
     targetNode.id = targetId;
 
     const player = await dailymotionSdk.createPlayer(targetId, playerOptions);
@@ -32,10 +32,10 @@ export const dailymotion = {
     const finalElement = iframe || targetNode;
 
     if (iframe) {
-      applyElementAttributes(iframe, width, height, instanceId);
+      applyElementAttributes(iframe, width, height, domKey);
     }
     if (targetNode) {
-      applyElementAttributes(targetNode, width, height, instanceId);
+      applyElementAttributes(targetNode, width, height, domKey);
     }
 
     const destroy = () => {

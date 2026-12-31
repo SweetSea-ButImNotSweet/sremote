@@ -25,14 +25,14 @@ function buildSproutVideoEmbedUrl(options) {
 export const sproutvideo = {
   name: 'sproutvideo',
   experimental: true,
-  async setup(options, { instanceId }) {
+  async setup(options, { domKey }) {
     const SV = await loadSproutVideoSdk();
     const width = options.width || '100%';
     const height = options.height || '100%';
-    const { tempNode, cleanup } = createTempNode(instanceId, width, height);
+    const { tempNode, cleanup } = createTempNode(domKey, width, height);
 
     const iframe = document.createElement('iframe');
-    iframe.id = `sremote-sproutvideo-${instanceId}`;
+    iframe.id = `sremote-sproutvideo-${domKey}`;
     iframe.className = 'sproutvideo-player';
     iframe.allow = 'autoplay; fullscreen; encrypted-media';
     iframe.allowFullscreen = true;
@@ -53,7 +53,7 @@ export const sproutvideo = {
     }
 
     cleanup();
-    applyElementAttributes(iframe, width, height, instanceId);
+    applyElementAttributes(iframe, width, height, domKey);
 
     let isPlaying = false;
     let currentTime = 0;

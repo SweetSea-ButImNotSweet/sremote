@@ -1,30 +1,30 @@
 import { logger } from '../../config.js';
 
 export function createDomLifecycle(ctx, { discover }) {
-  const { instances, iframeToAssignedIdMap } = ctx.instanceManager;
+  const { instances } = ctx.instanceManager;
   const GRACE_PERIOD_MS = 300;
   const pendingReapTimers = new Map();
   let scanDebounceTimer = null;
 
-  function scheduleReap(assignedId) {
-    if (!assignedId || !instances.has(assignedId)) return;
-    if (pendingReapTimers.has(assignedId)) clearTimeout(pendingReapTimers.get(assignedId));
+  function scheduleReap(targetKey) {
+    if (!targetKey || !instances.has(targetKey)) return;
+    if (pendingReapTimers.has(targetKey)) clearTimeout(pendingReapTimers.get(targetKey));
     const timer = setTimeout(() => {
-      pendingReapTimers.delete(assignedId);
-      const inst = instances.get(assignedId);
+      pendingReapTimers.delete(targetKey);
+      const inst = instances.get(targetKey);
       if (inst?.iframeEl && !inst.iframeEl.isConnected) {
-        logger.scope('lifecycle').log(`Iframe confirmed removed after grace period: ${assignedId}`);
-        ctx.terminateInstance(assignedId, 'dom_removed');
+        logger.scope('lifecycle').log('Iframe confirmed removed after grace period');
+        ctx.terminateInstance(targetKey, 'dom_removed');
       }
     }, GRACE_PERIOD_MS);
-    pendingReapTimers.set(assignedId, timer);
+    pendingReapTimers.set(targetKey, timer);
   }
 
-  function cancelReap(assignedId) {
-    if (pendingReapTimers.has(assignedId)) {
-      clearTimeout(pendingReapTimers.get(assignedId));
-      pendingReapTimers.delete(assignedId);
-      logger.scope('lifecycle').log(`Iframe re-attached within grace period: ${assignedId}. Preserving connection.`);
+  function cancelReap(targetKey) {
+    if (pendingReapTimers.has(targetKey)) {
+      clearTimeout(pendingReapTimers.get(targetKey));
+      pendingReapTimers.delete(targetKey);
+      logger.scope('lifecycle').log('Iframe re-attached within grace period. Preserving connection.');
     }
   }
 
@@ -37,15 +37,13 @@ export function createDomLifecycle(ctx, { discover }) {
         if (node.nodeType !== 1) continue;
         if (node.tagName === 'IFRAME') {
           hasNewIframe = true;
-          const assignedId = iframeToAssignedIdMap.get(node) || node.getAttribute?.('data-sremote-id');
-          if (assignedId) cancelReap(assignedId);
+          if (instances.has(node)) cancelReap(node);
         } else if (node.querySelectorAll) {
           const subIframes = node.querySelectorAll('iframe');
           if (subIframes.length > 0) {
             hasNewIframe = true;
             for (let j = 0; j < subIframes.length; j++) {
-              const assignedId = iframeToAssignedIdMap.get(subIframes[j]) || subIframes[j].getAttribute?.('data-sremote-id');
-              if (assignedId) cancelReap(assignedId);
+              if (instances.has(subIframes[j])) cancelReap(subIframes[j]);
             }
           }
         }
@@ -55,14 +53,11 @@ export function createDomLifecycle(ctx, { discover }) {
         const node = m.removedNodes[i];
         if (node.nodeType !== 1) continue;
         if (node.tagName === 'IFRAME') {
-          const assignedId = iframeToAssignedIdMap.get(node) || node.getAttribute?.('data-sremote-id');
-          if (assignedId && instances.has(assignedId)) scheduleReap(assignedId);
+          if (instances.has(node)) scheduleReap(node);
         } else if (node.querySelectorAll) {
           const subIframes = node.querySelectorAll('iframe');
           for (let j = 0; j < subIframes.length; j++) {
-            const subIfr = subIframes[j];
-            const assignedId = iframeToAssignedIdMap.get(subIfr) || subIfr.getAttribute?.('data-sremote-id');
-            if (assignedId && instances.has(assignedId)) scheduleReap(assignedId);
+            if (instances.has(subIframes[j])) scheduleReap(subIframes[j]);
           }
         }
       }

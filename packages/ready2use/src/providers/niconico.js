@@ -2,14 +2,14 @@ import { applyElementAttributes, waitForIframeHandshake } from '../core/dom-util
 
 export const niconico = {
   name: 'niconico',
-  async setup(options, { instanceId }) {
+  async setup(options, { domKey }) {
     const width = options.width || '100%';
     const height = options.height || '100%';
     const watchId = options.watchId || options.videoId || options.id;
     if (!watchId) {
       throw new Error('[sremote:niconico] Missing required source option (watchId, videoId, or id).');
     }
-    const playerId = `niconico-player-${instanceId}`;
+    const playerId = `niconico-player-${domKey}`;
 
     const iframe = document.createElement('iframe');
     iframe.id = playerId;
@@ -18,7 +18,7 @@ export const niconico = {
     iframe.src = `https://embed.nicovideo.jp/watch/${watchId}?jsapi=1&playerId=${playerId}&autoplay=${options.autoplay ? 1 : 0}`;
     iframe.referrerPolicy = 'no-referrer-when-downgrade';
 
-    applyElementAttributes(iframe, width, height, instanceId);
+    applyElementAttributes(iframe, width, height, domKey);
 
     await waitForIframeHandshake({
       iframe,

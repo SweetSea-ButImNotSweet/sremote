@@ -31,7 +31,8 @@ export interface SRemoteSubscribeOptions {
 }
 
 export interface SRemoteInstanceInfo {
-  instanceId: string;
+  target: Element | Record<string, any> | string;
+  element: Element | null;
   source: InstanceSource;
   mediaType: 'video' | 'audio' | 'adapter' | 'mediasession' | 'idle' | string;
   status: InstanceStatus | string;
@@ -118,7 +119,8 @@ export interface SRemoteCommand<T = any> {
 export interface SRemoteEvent<T = any> {
   eventId: number;
   event: string;
-  instanceId: string;
+  target?: Element | Record<string, any> | null;
+  element?: Element | null;
   source: string;
   causedBy: string | null;
   mediaType: string;
@@ -222,7 +224,7 @@ export interface SRemoteActionResult<T = any> {
   data: T | null;
   error: SRemoteError | null;
   action?: string;
-  instanceId?: string | null;
+  target?: Element | Record<string, any> | string | null;
   state?: SRemoteMediaState | null;
   source?: string;
   autoplayBlocked?: boolean;

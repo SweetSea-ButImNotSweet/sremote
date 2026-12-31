@@ -2,7 +2,7 @@
  * In-Place Media Swapper for SRemote Ready2Use
  * Coordinates seamless media replacement on a mount point,
  * reusing native APIs when on the same platform, or hot-swapping DOM nodes
- * across platforms while preserving instance ID and remote references.
+ * across platforms.
  */
 
 import { getProvider } from './provider-registry.js';
@@ -23,7 +23,7 @@ export function createSwapper(mountContext) {
     }
 
     isSwapping = true;
-    const { container, sremoteClient, localClient, instanceId, commonOptions = {} } = mountContext;
+    const { container, sremoteClient, localClient, commonOptions = {} } = mountContext;
 
     try {
       const { providerName: targetProviderName, options: targetOptions } = resolveProviderTarget(targetUrlOrOptions, {}, mountContext.currentProvider?.name || null);
@@ -44,10 +44,10 @@ export function createSwapper(mountContext) {
         await loadFn.call(loadOwner, source, targetOptions);
 
         const payload = {
-          instanceId,
           provider: targetProviderName,
           options: targetOptions,
           inPlace: true,
+          target: currentResult?.adapter || currentResult?.element,
           element: currentResult?.element,
           capabilities: currentResult?.capabilities,
         };
@@ -57,7 +57,7 @@ export function createSwapper(mountContext) {
       }
 
       // Strategy 2: Hot DOM Swapping
-      sremoteClient?.emit?.('provider:loading', { provider: targetProviderName, instanceId, options: targetOptions, swap: true });
+      sremoteClient?.emit?.('provider:loading', { provider: targetProviderName, options: targetOptions, swap: true });
 
       try {
         if (typeof currentResult?.destroy === 'function') {
@@ -77,7 +77,6 @@ export function createSwapper(mountContext) {
       const mergedOptions = {
         ...commonOptions,
         ...targetOptions,
-        instanceId,
         container,
         ...(sremoteClient ? { sremote: sremoteClient } : {}),
         ...(localClient ? { _localClient: localClient } : {}),
@@ -89,8 +88,21 @@ export function createSwapper(mountContext) {
       mountContext.currentResult = newResult;
       mountContext.load = newResult.adapter?.load || newResult.load || null;
 
-      const payload = { instanceId, provider: targetProviderName, options: targetOptions, inPlace: false, element: newResult?.element, capabilities: newResult?.capabilities };
-      sremoteClient?.emit?.('provider:ready', { provider: targetProviderName, instanceId, capabilities: newResult.capabilities, element: newResult.element, swap: true });
+      const payload = {
+        provider: targetProviderName,
+        options: targetOptions,
+        inPlace: false,
+        target: newResult?.adapter || newResult?.element,
+        element: newResult?.element,
+        capabilities: newResult?.capabilities,
+      };
+      sremoteClient?.emit?.('provider:ready', {
+        provider: targetProviderName,
+        target: newResult?.adapter || newResult?.element,
+        capabilities: newResult.capabilities,
+        element: newResult.element,
+        swap: true,
+      });
       sremoteClient?.emit?.('provider:swapped', payload);
       newResult.adapter?.emit?.('provider:swapped', payload);
 

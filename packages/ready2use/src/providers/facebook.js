@@ -170,14 +170,14 @@ function createFacebookAdapter(player) {
 
 export const facebook = {
   name: 'facebook',
-  async setup(options, { instanceId }) {
+  async setup(options, { domKey }) {
     const width = options.width || '500px';
     const height = options.height || 'auto';
     const rawUrl = options.videoUrl || options.url || options.id || options.videoId || '';
     const videoUrl = normalizeFacebookUrl(rawUrl);
-    const fbDomId = `sremote-facebook-video-${instanceId}`;
+    const fbDomId = `sremote-facebook-video-${domKey}`;
 
-    const { hiddenWrapper, tempNode, cleanup } = createTempNode(instanceId, width, height);
+    const { hiddenWrapper, tempNode, cleanup } = createTempNode(domKey, width, height);
 
     const fbVideo = document.createElement('div');
     fbVideo.id = fbDomId;
@@ -216,7 +216,7 @@ export const facebook = {
         }
         cleanup();
 
-        applyElementAttributes(element, width, height, instanceId);
+        applyElementAttributes(element, width, height, domKey);
 
         const resolvedPlayer = nativePlayer || playerInstance || { container: element, videoUrl };
         const adapter = createFacebookAdapter(resolvedPlayer);

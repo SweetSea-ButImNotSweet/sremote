@@ -36,16 +36,15 @@ export class FluentGroupInstance extends FluentChainBase {
     if (!s) {
       const listed = this.client.instances?.list?.() || [];
       for (const item of listed) {
-        const id = typeof item === 'string' ? item : item?.instanceId;
-        if (id && !instances.some(i => i.target === id)) {
-          instances.push(new FluentInstance(this.client, id, this.options));
+        const key = item?.target || item?.element;
+        if (key && !instances.some(i => i.target === key)) {
+          instances.push(new FluentInstance(this.client, key, this.options));
         }
       }
       if (typeof document !== 'undefined') {
-        const domElements = document.querySelectorAll('[data-sremote-id], video, audio, iframe[data-sremote-provider]');
+        const domElements = document.querySelectorAll('video, audio, iframe[data-sremote-provider]');
         for (const el of domElements) {
-          const id = el.getAttribute('data-sremote-id') || el.id;
-          if (!instances.some(i => i.target === id || i.target === el)) {
+          if (!instances.some(i => i.target === el)) {
             instances.push(new FluentInstance(this.client, el, this.options));
           }
         }

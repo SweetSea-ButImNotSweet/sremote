@@ -3,7 +3,7 @@
  * and tag managers share identical target semantics without duplicate parsing.
  *
  * @param {*} target
- * @returns {{ kind: 'default' | 'all' | 'element' | 'selector' | 'id_or_tag', element?: Element, id?: string|null, selector?: string, value?: string }}
+ * @returns {{ kind: 'default' | 'all' | 'element' | 'selector' | 'tag' | 'adapter', element?: Element, selector?: string, value?: string, adapter?: Object }}
  */
 export function classifyTarget(target) {
   if (!target) {
@@ -14,9 +14,11 @@ export function classifyTarget(target) {
     return { kind: 'all' };
   }
 
-  if (typeof target === 'object' && target.nodeType === 1) {
-    const id = target.getAttribute?.('data-sremote-id') || target.id || null;
-    return { kind: 'element', element: target, id };
+  if (typeof target === 'object') {
+    if (target.nodeType === 1) {
+      return { kind: 'element', element: target };
+    }
+    return { kind: 'adapter', adapter: target };
   }
 
   if (typeof target === 'string') {
@@ -26,7 +28,7 @@ export function classifyTarget(target) {
     if (trimmed.startsWith('#') || trimmed.startsWith('.') || trimmed.includes('[') || trimmed.includes(' ')) {
       return { kind: 'selector', selector: trimmed };
     }
-    return { kind: 'id_or_tag', value: trimmed };
+    return { kind: 'tag', value: trimmed };
   }
 
   return { kind: 'default' };
@@ -37,7 +39,7 @@ export function classifyTarget(target) {
  * returning an idempotent descriptor consumed by all drivers without duplicate DOM queries.
  *
  * @param {*} target
- * @returns {{ __normalizedTarget: true, kind: 'default' | 'all' | 'element' | 'selector' | 'id_or_tag', id: string|null, element: Element|null, selector: string|null, raw: * }}
+ * @returns {{ __normalizedTarget: true, kind: 'default' | 'all' | 'element' | 'selector' | 'tag' | 'adapter', tag: string|null, element: Element|null, selector: string|null, adapter: Object|null, raw: * }}
  */
 export function normalizeTarget(target) {
   if (target && typeof target === 'object' && target.__normalizedTarget === true) {
@@ -46,7 +48,27 @@ export function normalizeTarget(target) {
 
   const classified = classifyTarget(target);
   if (classified.kind === 'element') {
-    return { __normalizedTarget: true, kind: 'element', id: classified.id || null, element: classified.element || null, selector: null, raw: target };
+    return {
+      __normalizedTarget: true,
+      kind: 'element',
+      tag: null,
+      element: classified.element || null,
+      selector: null,
+      adapter: null,
+      raw: target,
+    };
+  }
+
+  if (classified.kind === 'adapter') {
+    return {
+      __normalizedTarget: true,
+      kind: 'adapter',
+      tag: null,
+      element: null,
+      selector: null,
+      adapter: classified.adapter || null,
+      raw: target,
+    };
   }
 
   if (classified.kind === 'selector') {
@@ -56,13 +78,36 @@ export function normalizeTarget(target) {
         matchedElement = document.querySelector(classified.selector);
       } catch {}
     }
-    const elementId = matchedElement?.getAttribute?.('data-sremote-id') || matchedElement?.id || null;
-    return { __normalizedTarget: true, kind: 'selector', id: elementId, element: matchedElement, selector: classified.selector, raw: target };
+    return {
+      __normalizedTarget: true,
+      kind: 'selector',
+      tag: null,
+      element: matchedElement,
+      selector: classified.selector,
+      adapter: null,
+      raw: target,
+    };
   }
 
-  if (classified.kind === 'id_or_tag') {
-    return { __normalizedTarget: true, kind: 'id_or_tag', id: classified.value || null, element: null, selector: null, raw: target };
+  if (classified.kind === 'tag') {
+    return {
+      __normalizedTarget: true,
+      kind: 'tag',
+      tag: classified.value || null,
+      element: null,
+      selector: null,
+      adapter: null,
+      raw: target,
+    };
   }
 
-  return { __normalizedTarget: true, kind: classified.kind, id: null, element: null, selector: null, raw: target };
+  return {
+    __normalizedTarget: true,
+    kind: classified.kind,
+    tag: null,
+    element: null,
+    selector: null,
+    adapter: null,
+    raw: target,
+  };
 }

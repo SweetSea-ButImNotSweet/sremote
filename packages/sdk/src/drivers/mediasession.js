@@ -88,8 +88,8 @@ export class MediaSessionDriver {
   resolve(target) {
     if (!this.isAvailable()) return null;
     const descriptor = normalizeTarget(target);
-    if (descriptor.id === 'mediasession' || descriptor.id === this.instanceId || (descriptor.kind === 'default' && this.isEligible())) {
-      return { instance: this._mockSession, instanceId: this.instanceId };
+    if (descriptor.tag === 'mediasession' || descriptor.tag === this.instanceId || (descriptor.kind === 'default' && this.isEligible())) {
+      return { instance: this._mockSession, targetKey: this.instanceId };
     }
     return null;
   }

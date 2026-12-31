@@ -28,8 +28,8 @@ function buildBandcampEmbedUrl(options = {}) {
 
 export const bandcamp = {
   name: 'bandcamp',
-  async setup(options, { instanceId }) {
-    const iframe = await createSimpleIframe('bandcamp', options, instanceId, {
+  async setup(options, { domKey }) {
+    const iframe = await createSimpleIframe('bandcamp', options, domKey, {
       src: buildBandcampEmbedUrl(options),
       height: options.size === 'small' ? '42px' : '120px',
       allow: 'autoplay',

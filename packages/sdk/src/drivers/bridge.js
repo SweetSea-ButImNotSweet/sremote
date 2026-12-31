@@ -86,8 +86,8 @@ export class BridgeDriver {
   resolve(target) {
     if (!this.isAvailable()) return null;
     const descriptor = normalizeTarget(target);
-    const instanceId = descriptor.id || descriptor.selector || this.instanceManager?.getLatestActiveInstanceId?.() || 'bridge-default';
-    return { instanceId, instance: null };
+    const targetKey = descriptor.element || descriptor.adapter || descriptor.tag || descriptor.selector || this.instanceManager?.getLatestActiveKey?.() || null;
+    return { targetKey, instance: null };
   }
 
   inspect(target) {
@@ -99,7 +99,7 @@ export class BridgeDriver {
   }
 
   async execute(command) {
-    const targetId = command?.target ?? command?.resolved?.instanceId ?? null;
+    const targetId = command?.resolved?.targetKey ?? command?.target ?? null;
     return this.invoke(command?.action, command?.value, { targetId, passkey: command?.passkey, commandId: command?.commandId });
   }
 
@@ -142,9 +142,9 @@ export class BridgeDriver {
     const result = await this.invoke('instances.list', null, options);
     const items = result?.ok && Array.isArray(result.data) ? result.data : [];
     for (const item of items) {
-      const id = typeof item === 'string' ? item : item?.instanceId;
-      if (id && !this.instanceManager.instances.has(id)) {
-        this.instanceManager.register(id, { ...item, source: item.source || 'bridge' });
+      const key = item?.target || item?.element || (typeof item === 'string' ? item : item?.instanceId);
+      if (key && !this.instanceManager.has(key)) {
+        this.instanceManager.register(key, { ...item, source: item.source || 'bridge' });
       }
     }
     return items;

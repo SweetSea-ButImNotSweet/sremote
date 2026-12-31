@@ -4,12 +4,12 @@ import { loadTwitchSdk } from '../utils/sdk-loader.js';
 export const twitch = {
   name: 'twitch',
   async setup(options, context) {
-    const { instanceId } = context;
+    const { domKey } = context;
     const Twitch = await loadTwitchSdk();
     const width = options.width || '100%';
     const height = options.height || '100%';
 
-    const { tempNode, cleanup } = createTempNode(instanceId, width, height);
+    const { tempNode, cleanup } = createTempNode(domKey, width, height);
 
     const currentHost = typeof window !== 'undefined' ? window.location.hostname || 'localhost' : 'localhost';
     const parentList = Array.isArray(options.parent) ? options.parent : [options.parent || currentHost];
@@ -45,7 +45,7 @@ export const twitch = {
     cleanup();
 
     if (iframe) {
-      applyElementAttributes(iframe, width, height, instanceId);
+      applyElementAttributes(iframe, width, height, domKey);
     }
 
     const destroy = () => {

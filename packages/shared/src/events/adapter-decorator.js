@@ -21,9 +21,17 @@ import { evaluateCapabilities } from './validator.js';
 export function wrapAdapter(rawAdapter, options = {}) {
   if (!rawAdapter || typeof rawAdapter !== 'object') return null;
 
-  const { instanceId, onEmit, source = 'adapter' } = options;
+  const { onEmit, source = 'adapter' } = options;
   const adapter = Object.create(rawAdapter);
   const originalEmit = typeof rawAdapter.emit === 'function' ? rawAdapter.emit.bind(rawAdapter) : null;
+  const targetMediaEl =
+    rawAdapter.mediaElement && (rawAdapter.mediaElement.tagName === 'VIDEO' || rawAdapter.mediaElement.tagName === 'AUDIO')
+      ? rawAdapter.mediaElement
+      : rawAdapter.element && (rawAdapter.element.tagName === 'VIDEO' || rawAdapter.element.tagName === 'AUDIO')
+        ? rawAdapter.element
+        : null;
+  const eventTarget = rawAdapter;
+  const eventElement = targetMediaEl || rawAdapter.element || rawAdapter.iframe || null;
 
   // Interventions & Mode configuration
   const isRaw = rawAdapter.mode === 'raw' || options.mode === 'raw';
@@ -68,7 +76,15 @@ export function wrapAdapter(rawAdapter, options = {}) {
 
       const state = captureMediaSnapshot(adapter);
       const canonical = toCanonical(event, rawAdapter.eventDialect || options.sourceDialect || 'html5');
-      const fullPayload = toEvent(canonical, { source, instanceId, mediaType: 'adapter', ...(state ? { state } : {}), ...payloadObj });
+      const fullPayload = toEvent(canonical, {
+        source,
+        target: eventTarget,
+        ...(options.instanceId ? { instanceId: options.instanceId } : {}),
+        ...(eventElement ? { element: eventElement } : {}),
+        mediaType: 'adapter',
+        ...(state ? { state } : {}),
+        ...payloadObj,
+      });
       const ev = fullPayload.event;
       lastAdapterEmitTimeMap.set(ev, now);
 
@@ -91,7 +107,8 @@ export function wrapAdapter(rawAdapter, options = {}) {
           try {
             const statePayload = toEvent('state', {
               source,
-              instanceId,
+              target: eventTarget,
+              ...(eventElement ? { element: eventElement } : {}),
               mediaType: 'adapter',
               triggerEvent: ev,
               causedBy: fullPayload.causedBy,
@@ -109,16 +126,8 @@ export function wrapAdapter(rawAdapter, options = {}) {
 
   adapter.capabilities ??= evaluateCapabilities(adapter);
 
-  // Setup Selective DOM Fallback if a native HTMLMediaElement is attached to the adapter
-  const targetMediaEl =
-    rawAdapter.mediaElement && (rawAdapter.mediaElement.tagName === 'VIDEO' || rawAdapter.mediaElement.tagName === 'AUDIO')
-      ? rawAdapter.mediaElement
-      : rawAdapter.element && (rawAdapter.element.tagName === 'VIDEO' || rawAdapter.element.tagName === 'AUDIO')
-        ? rawAdapter.element
-        : null;
-
   if (targetMediaEl) {
-    claimAdapter(targetMediaEl, instanceId, adapter);
+    claimAdapter(targetMediaEl, adapter);
 
     if (rawAdapter.fallbackEvents !== false && adapter.interventions.domFallback) {
       const allowedFallbackEvents = Array.isArray(rawAdapter.fallbackEvents)
@@ -142,13 +151,13 @@ export function wrapAdapter(rawAdapter, options = {}) {
           }
 
           const state = captureMediaSnapshot(adapter) || payload.state;
-          const forwarded = { ...payload, source: 'adapter-dom-fallback', instanceId, state };
+          const forwarded = { ...payload, source: 'adapter-dom-fallback', target: eventTarget, element: targetMediaEl, state };
           defaultLogger.scope('event').debug(`Adapter fallback emit -> ${evtName}`, forwarded);
           try {
             onEmit?.(evtName, forwarded);
           } catch {}
         },
-        { instanceId, source: 'adapter-dom-fallback', events: allowedFallbackEvents, excludedEvents: declaredHandledEvents },
+        { target: eventTarget, element: targetMediaEl, source: 'adapter-dom-fallback', events: allowedFallbackEvents, excludedEvents: declaredHandledEvents },
       );
     }
   }

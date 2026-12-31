@@ -5,27 +5,28 @@ export const ADAPTER_CLAIM_SYM = Symbol.for('__sremote_adapter__');
 /**
  * Marks a DOM element as claimed by an SRemote adapter.
  * @param {Element|null|undefined} el
- * @param {string} instanceId
+ * @param {Object|string|null} [adapterOrId=null]
  * @param {Object|null} [adapter=null]
  */
-export function claimAdapter(el, instanceId, adapter = null) {
+export function claimAdapter(el, adapterOrId = null, adapter = null) {
   if (!el || typeof el !== 'object') return;
+  const resolvedAdapter = typeof adapterOrId === 'object' && adapterOrId !== null ? adapterOrId : adapter;
   try {
-    el[ADAPTER_CLAIM_SYM] = { instanceId: String(instanceId || ''), adapter: adapter || null };
+    el[ADAPTER_CLAIM_SYM] = { adapter: resolvedAdapter || null };
   } catch {}
 }
 
 /**
  * Reads the adapter claim on a DOM element, if any.
  * @param {Element|null|undefined} el
- * @returns {{ instanceId: string, adapter: Object|null }|null}
+ * @returns {{ adapter: Object|null }|null}
  */
 export function getAdapterClaim(el) {
   const claim = el?.[ADAPTER_CLAIM_SYM];
   if (!claim) return null;
-  if (typeof claim === 'object' && 'instanceId' in claim) return claim;
-  if (typeof claim === 'string') return { instanceId: claim, adapter: null };
-  return { instanceId: '', adapter: claim };
+  if (typeof claim === 'object' && 'adapter' in claim) return { adapter: claim.adapter || null };
+  if (typeof claim === 'object') return { adapter: claim };
+  return { adapter: null };
 }
 
 /**

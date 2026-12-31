@@ -333,7 +333,7 @@ function createYouTubeAdapter(player, context) {
 export const youtube = {
   name: 'youtube',
   async setup(options, context) {
-    const { instanceId } = context;
+    const { domKey } = context;
     const YT = await loadYouTubeIframeApi();
     const width = options.width || '100%';
     const height = options.height || '100%';
@@ -342,7 +342,7 @@ export const youtube = {
       throw new Error('[sremote:youtube] Missing required source option (videoId or url)');
     }
 
-    const { targetNode, cleanup: cleanupTemp } = createHiddenMountTarget(options, instanceId, 'youtube', width, height);
+    const { targetNode, cleanup: cleanupTemp } = createHiddenMountTarget(options, domKey, 'youtube', width, height);
 
     return new Promise((resolve, reject) => {
       let player = null;
@@ -356,7 +356,7 @@ export const youtube = {
           onReady: () => {
             const iframe = player.getIFrame ? player.getIFrame() : document.getElementById(targetNode.id);
             if (iframe) {
-              applyElementAttributes(iframe, width, height, instanceId);
+              applyElementAttributes(iframe, width, height, domKey);
             }
 
             const el = iframe || targetNode;

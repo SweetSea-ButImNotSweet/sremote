@@ -17,15 +17,15 @@ function extractWistiaId(options) {
 export const wistia = {
   name: 'wistia',
   experimental: true,
-  async setup(options, { instanceId }) {
+  async setup(options, { domKey }) {
     await loadWistiaSdk();
     const width = options.width || '100%';
     const height = options.height || '100%';
     const hashedId = extractWistiaId(options);
 
-    const { tempNode, cleanup } = createTempNode(instanceId, width, height);
+    const { tempNode, cleanup } = createTempNode(domKey, width, height);
     const el = document.createElement('div');
-    el.id = `sremote-wistia-${instanceId}`;
+    el.id = `sremote-wistia-${domKey}`;
     el.className = `wistia_embed wistia_async_${hashedId}`;
     el.style.width = '100%';
     el.style.height = '100%';
@@ -46,7 +46,7 @@ export const wistia = {
     });
 
     cleanup();
-    applyElementAttributes(el, width, height, instanceId);
+    applyElementAttributes(el, width, height, domKey);
 
     let isPlaying = false;
     let currentTime = 0;

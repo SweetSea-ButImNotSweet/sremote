@@ -26,18 +26,18 @@ async function executeTopMediaAction({ mediaElement, action, value }) {
   }
 }
 
-async function tryParentFullscreen({ canonical, value, targetId, target, assignedIframeIdMap }) {
+async function tryParentFullscreen({ canonical, value, target, targetKey }) {
   if (canonical !== 'enterFullscreen' && canonical !== 'exitFullscreen' && canonical !== 'fullscreen') {
     return null;
   }
-  const iframeElement = target?.iframeEl || (targetId ? assignedIframeIdMap.get(targetId) : null);
+  const iframeElement = target?.iframeEl || target?.element || (targetKey?.nodeType === 1 ? targetKey : null);
   const shouldEnter = canonical === 'enterFullscreen' || (canonical === 'fullscreen' && (typeof value === 'boolean' ? value : !dom.getFullscreenElement()));
 
   if (shouldEnter && iframeElement) {
     try {
       if (await dom.requestFullscreen(iframeElement)) {
         if (target?.state) target.state = { ...target.state, fullscreen: true };
-        return ok(true, { instanceId: targetId, source: 'parent-iframe-fullscreen', action: canonical });
+        return ok(true, { target: target?.target || iframeElement, source: 'parent-iframe-fullscreen', action: canonical });
       }
     } catch (error) {
       logger.debug('[sremote:fullscreen] Parent iframe.requestFullscreen failed, forwarding to iframe port:', error);
@@ -49,7 +49,7 @@ async function tryParentFullscreen({ canonical, value, targetId, target, assigne
     try {
       if (await dom.exitFullscreen()) {
         if (target?.state) target.state = { ...target.state, fullscreen: false };
-        return ok(true, { instanceId: targetId, source: 'parent-iframe-fullscreen', action: canonical });
+        return ok(true, { target: target?.target || iframeElement, source: 'parent-iframe-fullscreen', action: canonical });
       }
     } catch {}
   }
@@ -60,14 +60,14 @@ async function tryParentFullscreen({ canonical, value, targetId, target, assigne
 /**
  * Executes a single resolved target using top-DOM media, parent-first fullscreen, authenticated MessagePort, or pending queue.
  */
-export async function executeSingleTarget({ canonical, value, targetId, target, commandId = null, assignedIframeIdMap, triggerPendingWakeup }) {
+export async function executeSingleTarget({ canonical, value, targetId, target, commandId = null, triggerPendingWakeup }) {
   if (target?.isTopMedia && target.mediaElement) {
     const result = await executeTopMediaAction({ mediaElement: target.mediaElement, action: canonical, value });
-    return { ...result, instanceId: targetId, source: 'top-dom' };
+    return { ...result, target: target.mediaElement, source: 'top-dom' };
   }
 
   if (canonical === 'enterFullscreen' || canonical === 'exitFullscreen' || canonical === 'fullscreen') {
-    const fullscreenResult = await tryParentFullscreen({ canonical, value, targetId, target, assignedIframeIdMap });
+    const fullscreenResult = await tryParentFullscreen({ canonical, value, target, targetKey: targetId });
     if (fullscreenResult) return fullscreenResult;
   }
 
@@ -75,7 +75,7 @@ export async function executeSingleTarget({ canonical, value, targetId, target, 
     return trackCmd(canonical, value, targetId, target.port, commandId);
   }
 
-  logger.log(`%c[SRemote:queue] Instance '${targetId || 'pending'}' is connecting or awaiting ACK. Queueing '${canonical}'...`, 'color: #f59e0b;');
+  logger.log(`%c[SRemote:queue] Target is connecting or awaiting ACK. Queueing '${canonical}'...`, 'color: #f59e0b;');
   triggerPendingWakeup();
   return enqueuePendingCommand({ action: canonical, value, targetInstanceId: targetId, cmdId: commandId });
 }
@@ -84,10 +84,10 @@ export async function executeSingleTarget({ canonical, value, targetId, target, 
  * Creates the parent command dispatcher with single-pass canonical resolution and validation.
  */
 export function createCommandDispatcher({ instanceManager, validateDomainAccess, triggerPendingWakeup }) {
-  const { instances, assignedIframeIdMap, tagManager } = instanceManager;
+  const { instances, tagManager } = instanceManager;
 
-  const dispatchSingle = (canonical, value, targetId, commandId) =>
-    executeSingleTarget({ canonical, value, targetId, target: instances.get(targetId), commandId, assignedIframeIdMap, triggerPendingWakeup });
+  const dispatchSingle = (canonical, value, targetKey, commandId) =>
+    executeSingleTarget({ canonical, value, targetId: targetKey, target: instances.get(targetKey), commandId, triggerPendingWakeup });
 
   return async function dispatchCommand(action, value, targetInput = null, key = null, commandId = null) {
     const resolvedAction = actions.resolve(action);

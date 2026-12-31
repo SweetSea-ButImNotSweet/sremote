@@ -19,9 +19,9 @@ export interface BaseProviderOptions {
   height?: number | string;
 
   /**
-   * Optional custom SRemote instance ID.
+   * Optional tag to attach to the registered player.
    */
-  instanceId?: string;
+  tag?: string;
 
   /**
    * Optional custom SRemote client instance.
@@ -54,7 +54,6 @@ export interface BaseProviderOptions {
  * Unified fluent remote control interface for player instance.
  */
 export interface PlayerRemoteControl extends PromiseLike<PlayerRemoteControl> {
-  readonly instanceId: string;
   readonly adapter: SRemoteCustomAdapter;
   readonly capabilities: SRemoteCapabilities;
 
@@ -135,11 +134,6 @@ export interface ProviderCreateResult<TPlayer = any> {
   player: TPlayer;
 
   /**
-   * The assigned SRemote instance ID.
-   */
-  instanceId: string;
-
-  /**
    * The evaluated capabilities for this provider/player.
    */
   capabilities: SRemoteCapabilities;
@@ -175,7 +169,7 @@ export interface ProviderDescriptor<TOptions extends BaseProviderOptions = BaseP
   readonly name: string;
   setup(
     options: TOptions,
-    context: { instanceId: string; container: HTMLElement | null; options: TOptions; emit: (event: string, payload?: any) => void },
+    context: { domKey: string; container: HTMLElement | null; options: TOptions; emit: (event: string, payload?: any) => void },
   ): Promise<ProviderSetupResult<TPlayer>>;
 }
 

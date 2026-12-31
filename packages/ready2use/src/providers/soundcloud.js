@@ -15,7 +15,7 @@ function normalizeSoundCloudTrackUrl(rawUrl) {
 
 export const soundcloud = {
   name: 'soundcloud',
-  async setup(options, { instanceId }) {
+  async setup(options, { domKey }) {
     const SC = await loadSoundCloudSdk();
     const width = options.width || '100%';
     const height = options.height || (options.visual ? '300' : '166');
@@ -28,11 +28,11 @@ export const soundcloud = {
     const visual = options.visual ?? false;
 
     const iframe = document.createElement('iframe');
-    iframe.id = `sremote-sc-${instanceId}`;
+    iframe.id = `sremote-sc-${domKey}`;
     iframe.allow = 'autoplay';
-    iframe.src = `https://w.soundcloud.com/player/?url=${encodeURIComponent(normalizedTrackUrl)}&color=${encodeURIComponent(options.color || '#ff5500')}&auto_play=${autoPlay}&visual=${visual}&hide_cover=${Boolean(options.hideCover)}&show_teaser=${Boolean(options.showTeaser)}#sremote_id=${instanceId}`;
+    iframe.src = `https://w.soundcloud.com/player/?url=${encodeURIComponent(normalizedTrackUrl)}&color=${encodeURIComponent(options.color || '#ff5500')}&auto_play=${autoPlay}&visual=${visual}&hide_cover=${Boolean(options.hideCover)}&show_teaser=${Boolean(options.showTeaser)}`;
 
-    applyElementAttributes(iframe, width, height, instanceId);
+    applyElementAttributes(iframe, width, height, domKey);
 
     if (options.container && iframe.parentNode !== options.container) {
       options.container.appendChild(iframe);
