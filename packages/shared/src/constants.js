@@ -1,5 +1,7 @@
 import { ACTION_REGISTRY } from './actions/registry.js';
 
+export const ADAPTER_CLAIM_SYM = Symbol.for('__sremote_adapter__');
+
 function toUpperSnake(id) {
   return id.replace(/([a-z0-9])([A-Z])/g, '$1_$2').toUpperCase();
 }

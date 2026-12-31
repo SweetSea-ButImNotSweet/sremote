@@ -153,10 +153,7 @@ export class AdapterDriver {
     if (!resolved || resolved.ambiguous || !resolved.instance) {
       return null;
     }
-    return {
-      state: readSnapshot(resolved.instance),
-      capabilities: evaluateCapabilities(resolved.instance),
-    };
+    return { state: readSnapshot(resolved.instance), capabilities: evaluateCapabilities(resolved.instance) };
   }
 
   async execute(command) {
@@ -166,17 +163,13 @@ export class AdapterDriver {
       return fail(ERROR_CODE.INSTANCE_NOT_FOUND, `Adapter target '${command?.target || 'default'}' not found`, { action });
     }
     if (resolved.ambiguous) {
-      return fail(
-        ERROR_CODE.INVALID_ARGUMENT,
-        `Multiple medias detected (${resolved.count}); target (element, tag, selector, or 'all') is required for command '${action}'`,
-        { action },
-      );
+      return fail(ERROR_CODE.INVALID_ARGUMENT, `Multiple medias detected (${resolved.count}); target (element, tag, selector, or 'all') is required for command '${action}'`, {
+        action,
+      });
     }
 
     if (this.logger?.scope) {
-      this.logger.scope('action').log(`(AdapterDriver) Executing '${action}' via Adapter [${resolved.instance?.name || 'adapter'}]`, {
-        payload: command?.value,
-      });
+      this.logger.scope('action').log(`(AdapterDriver) Executing '${action}' via Adapter [${resolved.instance?.name || 'adapter'}]`, { payload: command?.value });
     }
 
     return actions.run(

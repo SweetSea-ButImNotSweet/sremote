@@ -1,4 +1,4 @@
-import './const.js';
+import './core/const.js';
 import { initIframeAgent } from './iframe/index.js';
 import { initParentController } from './parent/index.js';
 

@@ -1,7 +1,6 @@
-import { logger } from '../../config.js';
+import { logger } from '../../core/config.js';
 
-export function createDomLifecycle(ctx, { discover }) {
-  const { instances } = ctx.instanceManager;
+export function createDomLifecycle({ instances, isHelloInitiated, terminateInstance, discover }) {
   const GRACE_PERIOD_MS = 300;
   const pendingReapTimers = new Map();
   let scanDebounceTimer = null;
@@ -14,7 +13,7 @@ export function createDomLifecycle(ctx, { discover }) {
       const inst = instances.get(targetKey);
       if (inst?.iframeEl && !inst.iframeEl.isConnected) {
         logger.scope('lifecycle').log('Iframe confirmed removed after grace period');
-        ctx.terminateInstance(targetKey, 'dom_removed');
+        terminateInstance(targetKey, 'dom_removed');
       }
     }, GRACE_PERIOD_MS);
     pendingReapTimers.set(targetKey, timer);
@@ -63,7 +62,7 @@ export function createDomLifecycle(ctx, { discover }) {
       }
     }
 
-    if (hasNewIframe && ctx.isHelloInitiated()) {
+    if (hasNewIframe && isHelloInitiated()) {
       if (scanDebounceTimer) clearTimeout(scanDebounceTimer);
       scanDebounceTimer = setTimeout(() => {
         logger.scope('lifecycle').log('New iframe detected in DOM. Auto-scanning with discover...');

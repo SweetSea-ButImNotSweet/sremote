@@ -11,7 +11,6 @@ export class DomDriver {
 
     this.trackedMediaElements = new WeakSet();
     this._unbindFns = new Set();
-    this.treatAlmostEndAsEnd = Boolean(options.treatAlmostEndAsEnd);
 
     if (this.enabled && options.autoTrack !== false && typeof document !== 'undefined') {
       this.initDomAutoTracking();
@@ -47,7 +46,7 @@ export class DomDriver {
       (eventName, payload) => {
         this.instanceManager?.emitGlobalEvent?.(eventName, payload);
       },
-      { target: mediaElement, element: mediaElement, source: 'dom', treatAlmostEndAsEnd: this.treatAlmostEndAsEnd },
+      { target: mediaElement, element: mediaElement, source: 'dom' },
     );
     if (typeof unbind === 'function') {
       this._unbindFns.add(unbind);
@@ -60,12 +59,7 @@ export class DomDriver {
       const mediaElements = dom.findAll();
       for (const element of mediaElements) {
         if (!dom.getAdapterClaim(element) && !this.instanceManager.has(element)) {
-          this.instanceManager.register(element, {
-            source: 'dom',
-            mediaType: element.tagName ? element.tagName.toLowerCase() : 'video',
-            element,
-            status: 'ready',
-          });
+          this.instanceManager.register(element, { source: 'dom', mediaType: element.tagName ? element.tagName.toLowerCase() : 'video', element, status: 'ready' });
         }
       }
     }
@@ -127,10 +121,7 @@ export class DomDriver {
     if (!resolved || resolved.ambiguous || !resolved.instance) {
       return null;
     }
-    return {
-      state: readSnapshot(resolved.instance),
-      capabilities: evaluateCapabilities(resolved.instance),
-    };
+    return { state: readSnapshot(resolved.instance), capabilities: evaluateCapabilities(resolved.instance) };
   }
 
   async execute(command) {
@@ -140,18 +131,14 @@ export class DomDriver {
       return fail(ERROR_CODE.NO_MEDIA_FOUND, `No DOM media element found for target '${command?.target || 'default'}'`, { action });
     }
     if (resolved.ambiguous) {
-      return fail(
-        ERROR_CODE.INVALID_ARGUMENT,
-        `Multiple medias detected (${resolved.count}); target (element, tag, selector, or 'all') is required for command '${action}'`,
-        { action },
-      );
+      return fail(ERROR_CODE.INVALID_ARGUMENT, `Multiple medias detected (${resolved.count}); target (element, tag, selector, or 'all') is required for command '${action}'`, {
+        action,
+      });
     }
 
     if (this.logger?.scope) {
       const tagName = resolved.instance?.tagName ? resolved.instance.tagName.toLowerCase() : 'element';
-      this.logger.scope('action').log(`(DomDriver) Executing '${action}' via In-Page DOM <${tagName}>`, {
-        payload: command?.value,
-      });
+      this.logger.scope('action').log(`(DomDriver) Executing '${action}' via In-Page DOM <${tagName}>`, { payload: command?.value });
     }
 
     return actions.run(

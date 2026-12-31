@@ -1,5 +1,5 @@
 import { applyElementAttributes } from '../core/dom-utils.js';
-import { loadVimeoSdk } from '../utils/sdk-loader.js';
+import { loadVimeoSdk } from '../core/sdk-loader.js';
 
 export const vimeo = {
   name: 'vimeo',

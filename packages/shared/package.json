@@ -9,6 +9,7 @@
     ".": { "types": "./src/index.d.ts", "default": "./src/index.js" },
     "./public": { "types": "./src/public.d.ts", "default": "./src/public.js" },
     "./internal": { "types": "./src/internal.d.ts", "default": "./src/internal.js" },
+    "./dom": { "types": "./src/dom.d.ts", "default": "./src/dom.js" },
     "./css/*": "./src/css/*",
     "./src/css/*": "./src/css/*"
   }

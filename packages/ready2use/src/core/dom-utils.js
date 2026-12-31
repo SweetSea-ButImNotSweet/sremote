@@ -231,12 +231,7 @@ export function pollForElement(container, selector, timeoutMs = 4000) {
  * @param {Object} config
  * @returns {Promise<HTMLIFrameElement>}
  */
-export async function createSimpleIframe(
-  name,
-  options,
-  domKeyOrConfig,
-  maybeConfig,
-) {
+export async function createSimpleIframe(name, options, domKeyOrConfig, maybeConfig) {
   const config = typeof domKeyOrConfig === 'object' && domKeyOrConfig !== null ? domKeyOrConfig : maybeConfig;
   const domKey = typeof domKeyOrConfig === 'string' ? domKeyOrConfig : nextDomKey(name);
   const { src, width = '100%', height = '100%', allow = 'autoplay; fullscreen', allowFullscreen = true, border = null } = config;

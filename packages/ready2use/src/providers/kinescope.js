@@ -2,7 +2,7 @@
  * @experimental Unverified B2B provider — written based on official Kinescope documentation as-is.
  */
 import { applyElementAttributes, createTempNode } from '../core/dom-utils.js';
-import { loadKinescopeSdk } from '../utils/sdk-loader.js';
+import { loadKinescopeSdk } from '../core/sdk-loader.js';
 
 function buildKinescopeEmbedUrl(options) {
   const input = options.videoId || options.id || options.url;

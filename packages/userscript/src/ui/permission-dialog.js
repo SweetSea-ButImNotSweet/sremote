@@ -1,4 +1,4 @@
-import { logger } from '../config.js';
+import { logger } from '../core/config.js';
 import { t } from '../core/i18n.js';
 import { Storage } from '../core/storage.js';
 import { checkPermission, normalizeOrigin } from '../core/utils.js';

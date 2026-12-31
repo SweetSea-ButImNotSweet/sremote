@@ -1,5 +1,5 @@
 import { applyElementAttributes, createTempNode, pollForElement } from '../core/dom-utils.js';
-import { loadInstagramSdk } from '../utils/sdk-loader.js';
+import { loadInstagramSdk } from '../core/sdk-loader.js';
 
 function normalizeInstagramUrl(input) {
   if (!input) {

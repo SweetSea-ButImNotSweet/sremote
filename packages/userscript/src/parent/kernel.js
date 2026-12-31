@@ -46,14 +46,13 @@ export function createParentKernel(options = {}) {
     if (state === 'destroyed') return false;
     state = 'active';
 
-    const { target = null, css = null, treatAlmostEndAsEnd = null, trackParent } = activateOptions;
+    const { target = null, trackParent } = activateOptions;
     if (trackParent === true) {
       ensureTopMediaTracker().start();
     } else if (trackParent === false && topMediaTracker) {
       topMediaTracker.stop();
     }
 
-    transportManager.updateHandshakeConfig({ css, treatAlmostEndAsEnd });
     transportManager.flushPendingSyns();
     transportManager.discover(target);
     return true;

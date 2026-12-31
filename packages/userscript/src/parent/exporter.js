@@ -1,5 +1,5 @@
 import { HOST_BRIDGE_KEY, HOST_EVENTS } from '@sremote/shared/public';
-import { pageWindow } from '../config.js';
+import { pageWindow } from '../core/config.js';
 
 function defineNonEnumerableHost(target, bridge) {
   if (!target || typeof target !== 'object') return false;

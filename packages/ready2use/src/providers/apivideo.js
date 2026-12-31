@@ -2,7 +2,7 @@
  * @experimental Unverified B2B provider — written based on official api.video documentation as-is.
  */
 import { applyElementAttributes, createTempNode } from '../core/dom-utils.js';
-import { loadApiVideoSdk } from '../utils/sdk-loader.js';
+import { loadApiVideoSdk } from '../core/sdk-loader.js';
 
 function buildApiVideoEmbedUrl(options) {
   const input = options.videoId || options.id || options.url;

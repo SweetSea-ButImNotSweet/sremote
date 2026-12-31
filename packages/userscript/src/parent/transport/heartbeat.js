@@ -1,8 +1,7 @@
 import { CONTROL_ACTIONS, DEFAULT_TIMEOUTS, packet } from '@sremote/shared/public';
-import { logger } from '../../config.js';
+import { logger } from '../../core/config.js';
 
-export function startHeartbeat(ctx, { scheduleReap }) {
-  const { instances, removeInstance } = ctx.instanceManager;
+export function startHeartbeat({ instances, removeInstance, terminateInstance, scheduleReap }) {
 
   const heartbeatInterval = setInterval(() => {
     const now = Date.now();
@@ -22,12 +21,12 @@ export function startHeartbeat(ctx, { scheduleReap }) {
       const elapsed = now - (item.lastSeen || 0);
       if (elapsed > DEFAULT_TIMEOUTS.deadTimeoutMs && !isHidden) {
         logger.scope('transport').warn(`Transport instance '${id}' timed out (${elapsed}ms). Terminating...`);
-        ctx.terminateInstance(id, 'timeout');
+        terminateInstance(id, 'timeout');
       } else if (elapsed > DEFAULT_TIMEOUTS.pingThresholdMs) {
         try {
           item.port?.postMessage(packet.control(CONTROL_ACTIONS.PING, null, id));
         } catch {
-          ctx.terminateInstance(id, 'port_error');
+          terminateInstance(id, 'port_error');
         }
       }
     }
@@ -42,7 +41,7 @@ export function startHeartbeat(ctx, { scheduleReap }) {
       try {
         item.port?.postMessage(packet.control(CONTROL_ACTIONS.PING, null, id));
       } catch {
-        ctx.terminateInstance(id, 'port_error');
+        terminateInstance(id, 'port_error');
       }
     }
   };

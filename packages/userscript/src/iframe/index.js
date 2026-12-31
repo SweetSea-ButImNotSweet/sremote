@@ -1,7 +1,7 @@
 import { packet } from '@sremote/shared/public';
 import { generateInstanceId, setNative, toEvent } from '@sremote/shared/internal';
-import { logger } from '../config.js';
-import { VERSION } from '../const.js';
+import { logger } from '../core/config.js';
+import { VERSION } from '../core/const.js';
 import { Storage } from '../core/storage.js';
 import { checkPermission, normalizeOrigin } from '../core/utils.js';
 import { hideConnectedIndicator, showConnectedIndicator } from '../ui/indicator-badge.js';
@@ -78,7 +78,6 @@ export function initIframeAgent() {
   let configuredVolume = null;
   let configuredMuted = null;
   const createdMediaPool = new WeakSet();
-  let treatAlmostEndAsEnd = false;
   let observer = null;
   let livenessScheduled = null;
 
@@ -156,12 +155,6 @@ export function initIframeAgent() {
     },
     set configuredMuted(m) {
       configuredMuted = m;
-    },
-    get treatAlmostEndAsEnd() {
-      return treatAlmostEndAsEnd;
-    },
-    set treatAlmostEndAsEnd(v) {
-      treatAlmostEndAsEnd = v;
     },
     closeMediaPort,
     emitToParent,

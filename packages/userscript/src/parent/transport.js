@@ -11,19 +11,6 @@ import { startHeartbeat } from './transport/heartbeat.js';
  */
 export function createParentTransport({ instanceManager, isHelloInitiated = () => false }) {
   const { instances, removeInstance } = instanceManager;
-  const handshakeConfig = { css: null, treatAlmostEndAsEnd: null };
-
-  const ctx = {
-    TRANSPORT_STATE: TransportState,
-    instanceManager,
-    isHelloInitiated,
-    handshakeConfig,
-    sourceWindowToInstanceMap: new WeakMap(),
-    pendingSynQueue: new Map(),
-    terminateInstance: null,
-  };
-
-  let domLifecycle = null;
 
   function terminateInstance(instanceId, reason = 'disconnected') {
     const item = instances.get(instanceId);
@@ -39,19 +26,11 @@ export function createParentTransport({ instanceManager, isHelloInitiated = () =
     removeInstance(instanceId, reason);
   }
 
-  ctx.terminateInstance = terminateInstance;
-
-  const handshake = createHandshakeHandler(ctx);
-  domLifecycle = createDomLifecycle(ctx, { discover: handshake.discover });
-  const stopHeartbeat = startHeartbeat(ctx, { scheduleReap: domLifecycle.scheduleReap });
-
-  function updateHandshakeConfig(cfg = {}) {
-    if (typeof cfg.css === 'string' || cfg.css === null) handshakeConfig.css = cfg.css;
-    if (typeof cfg.treatAlmostEndAsEnd === 'boolean' || cfg.treatAlmostEndAsEnd === null) handshakeConfig.treatAlmostEndAsEnd = cfg.treatAlmostEndAsEnd;
-  }
+  const handshake = createHandshakeHandler({ instanceManager, isHelloInitiated, terminateInstance });
+  const domLifecycle = createDomLifecycle({ instances, isHelloInitiated, terminateInstance, discover: handshake.discover });
+  const stopHeartbeat = startHeartbeat({ instances, removeInstance, terminateInstance, scheduleReap: domLifecycle.scheduleReap });
 
   return {
-    updateHandshakeConfig,
     discover: handshake.discover,
     flushPendingSyns: handshake.flushPendingSyns,
     terminateInstance,
@@ -59,7 +38,6 @@ export function createParentTransport({ instanceManager, isHelloInitiated = () =
       handshake.destroy();
       stopHeartbeat();
       domLifecycle.destroy();
-      ctx.pendingSynQueue.clear();
     },
   };
 }

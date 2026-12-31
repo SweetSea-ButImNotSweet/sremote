@@ -20,6 +20,7 @@ v6.0.0 replaces public string `instanceId` and `data-sremote-id` with **Element 
 | **Instance Notes** | `sremote.instances.note({ [id]: 'Main Video' })` | `sremote('#slot-1').note('Main Video')` *(or `sremote.instances.note(target, 'Main Video')`)* |
 | **Events & `instances.list()`** | `payload.instanceId` / `info.instanceId` | `payload.target` / `payload.element` and `info.target` / `info.element` |
 | **Ready2Use** | `const { instanceId, remote } = await ready2use.mount(el, url, { instanceId: 'slot_1' })` | `const { element, adapter, remote } = await ready2use.mount(el, url, { tag: 'slot_1' })` |
+| **Almost-End & Handshake CSS** | `sremote({ treatAlmostEndAsEnd: true })` / `sremote.hello({ css })` | `sremote.on('almostend', ...)` and `sremote(target).css(cssString)` *(post-connect RPC)* |
 
 ### ⚠️ Breaking Changes
 - **Element-First Identity (Removed Public `instanceId` & `data-sremote-id`)**:
@@ -41,7 +42,8 @@ v6.0.0 replaces public string `instanceId` and `data-sremote-id` with **Element 
 - **Removed Legacy Shims & Deprecated APIs**:
   - Removed `SRemoteClient.mode` (`'userscript'` stub), `'userscript'` driver priority alias (use `'bridge'`), `createRemoteProxy` (`remote-proxy.js` in `@sremote/ready2use`), Handshake v4 / `sremote:syn` / `synChallenge` / `assignedInstanceId` shims, `rawAdapter.strict` (use `mode: 'raw'`), and redundant URL resolver aliases.
   - Standardized `@sremote/ready2use` providers: missing `source` (`videoId`/`url`) throws explicitly in `youtube`, `tiktok`, `bilibili`, and `niconico`; `volume` is strictly normalized to `0..1`.
-  - Enforced `@sremote/shared/public`, `@sremote/shared/internal`, and `@sremote/shared/css/*` subpath boundaries and pruned unused internal exports.
+  - Enforced `@sremote/shared/public`, `@sremote/shared/internal`, `@sremote/shared/dom`, and `@sremote/shared/css/*` subpath boundaries and pruned unused internal exports.
+  - Removed `treatAlmostEndAsEnd` (across `@sremote/shared`, `@sremote/sdk`, and `@sremote/userscript`; listen to `'almostend'` directly instead) and removed handshake-time `css` injection from `hello()` (use `sremote(target).css(...)` / `sremote.all().css(...)` via RPC after connection).
 
 ### Changed
 - **Core Contract Unification (`@sremote/shared`, `@sremote/sdk`, `@sremote/userscript`)**:

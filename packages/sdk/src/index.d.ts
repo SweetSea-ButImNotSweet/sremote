@@ -72,12 +72,6 @@ export interface SRemoteClientOptions {
   passkey?: string | null;
 
   /**
-   * Whether to treat the last ~0.8s before the end of media playback as the ended event.
-   * @default false
-   */
-  treatAlmostEndAsEnd?: boolean;
-
-  /**
    * Default lenient mode for fluent chains (`select()` / `all()`). When `true`, failed commands log a warning instead of throwing.
    * @default false
    */
@@ -178,11 +172,9 @@ export interface SRemoteCustomAdapter {
  * Options for `sremote.hello()` discovery broadcast.
  */
 export interface SRemoteHelloOptions {
-  treatAlmostEndAsEnd?: boolean;
   trackParent?: boolean;
   target?: Window;
   key?: string;
-  css?: string;
   [key: string]: any;
 }
 

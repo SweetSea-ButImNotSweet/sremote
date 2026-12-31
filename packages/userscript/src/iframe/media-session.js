@@ -1,4 +1,4 @@
-import { logger, pageWindow } from '../config.js';
+import { logger, pageWindow } from '../core/config.js';
 
 class MockMediaMetadata {
   constructor(init = {}) {

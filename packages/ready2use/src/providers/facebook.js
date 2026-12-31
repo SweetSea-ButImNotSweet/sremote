@@ -1,5 +1,5 @@
 import { applyElementAttributes, createTempNode } from '../core/dom-utils.js';
-import { loadFacebookSdk } from '../utils/sdk-loader.js';
+import { loadFacebookSdk } from '../core/sdk-loader.js';
 
 /**
  * Normalizes Facebook video URLs (standard video, watch, reels, fb.watch).

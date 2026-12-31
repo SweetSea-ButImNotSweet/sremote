@@ -1,6 +1,7 @@
+import { ADAPTER_CLAIM_SYM } from '../constants.js';
 import { hasMediaSource, isValidMedia } from '../events/index.js';
 
-export const ADAPTER_CLAIM_SYM = Symbol.for('__sremote_adapter__');
+export { ADAPTER_CLAIM_SYM };
 
 /**
  * Marks a DOM element as claimed by an SRemote adapter.

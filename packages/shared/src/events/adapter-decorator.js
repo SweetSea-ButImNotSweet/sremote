@@ -2,7 +2,7 @@ import { claimAdapter } from '../dom/dom-hunter.js';
 import { defaultLogger } from '../logger.js';
 import { MEDIA_EVENTS, SAFE_FALLBACK_EVENTS, STATE_CHANGING_EVENTS, TIMEUPDATE_LOG_THROTTLE_MS } from './constants.js';
 import { toCanonical } from './dialect.js';
-import { bindDomMedia } from './dom-binder.js';
+import { bindDomMedia } from '../dom/dom-binder.js';
 import { toEvent } from './event-factory.js';
 import { captureMediaSnapshot } from './snapshot.js';
 import { evaluateCapabilities } from './validator.js';

@@ -233,11 +233,7 @@ export function createInstanceManager(options = {}) {
       capabilities = { ...evaluateCapabilities(null), hasNative: Boolean(info.mediaType === 'video' || info.mediaType === 'audio') };
     }
 
-    const status = info.fsm?.transportState
-      ? info.fsm.transportState === 'CONNECTED'
-        ? 'ready'
-        : String(info.fsm.transportState).toLowerCase()
-      : info.status || 'ready';
+    const status = info.fsm?.transportState ? (info.fsm.transportState === 'CONNECTED' ? 'ready' : String(info.fsm.transportState).toLowerCase()) : info.status || 'ready';
 
     return {
       target: info.adapter || element || targetKey,

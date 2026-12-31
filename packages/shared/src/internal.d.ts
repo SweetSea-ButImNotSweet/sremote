@@ -26,7 +26,6 @@ export declare const events: {
     options?: {
       instanceId?: string;
       source?: string;
-      treatAlmostEndAsEnd?: boolean;
       useRVFC?: boolean;
       events?: readonly string[] | string[];
       excludedEvents?: readonly string[] | string[] | Set<string> | null;

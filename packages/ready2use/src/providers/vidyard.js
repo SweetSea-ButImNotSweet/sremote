@@ -2,7 +2,7 @@
  * @experimental Unverified B2B provider — written based on official Vidyard documentation as-is.
  */
 import { applyElementAttributes, createTempNode } from '../core/dom-utils.js';
-import { loadVidyardSdk } from '../utils/sdk-loader.js';
+import { loadVidyardSdk } from '../core/sdk-loader.js';
 
 function extractVidyardUuid(options) {
   const input = options.uuid || options.videoId || options.id || options.url;

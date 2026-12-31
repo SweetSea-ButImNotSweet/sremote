@@ -1,5 +1,5 @@
 import { applyElementAttributes, createTempNode, pollForElement } from '../core/dom-utils.js';
-import { loadThreadsSdk } from '../utils/sdk-loader.js';
+import { loadThreadsSdk } from '../core/sdk-loader.js';
 
 function normalizeThreadsUrl(input, options = {}) {
   if (!input) {

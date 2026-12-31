@@ -28,6 +28,7 @@ const BARREL_FILES = new Set([
   'packages/shared/src/index.js',
   'packages/shared/src/public.js',
   'packages/shared/src/internal.js',
+  'packages/shared/src/dom.js',
   'packages/sdk/src/index.js',
   'packages/sdk/src/drivers/index.js',
   'packages/sdk/src/fluent/index.js',

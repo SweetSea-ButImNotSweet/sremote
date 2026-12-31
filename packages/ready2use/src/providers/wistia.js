@@ -2,7 +2,7 @@
  * @experimental Unverified B2B provider — written based on official Wistia documentation as-is.
  */
 import { applyElementAttributes, createTempNode } from '../core/dom-utils.js';
-import { loadWistiaSdk } from '../utils/sdk-loader.js';
+import { loadWistiaSdk } from '../core/sdk-loader.js';
 
 function extractWistiaId(options) {
   const input = options.hashedId || options.videoId || options.id || options.url;

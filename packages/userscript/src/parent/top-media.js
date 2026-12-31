@@ -1,5 +1,5 @@
 import { dom, evaluateCapabilities, events, readSnapshot, TIMEUPDATE_LOG_THROTTLE_MS } from '@sremote/shared/internal';
-import { logger } from '../config.js';
+import { logger } from '../core/config.js';
 
 /**
  * Sets up lightweight auto-tracking of <video> and <audio> elements on the Top DOM.

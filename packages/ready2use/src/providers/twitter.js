@@ -1,5 +1,5 @@
 import { applyElementAttributes, createTempNode } from '../core/dom-utils.js';
-import { loadTwitterSdk } from '../utils/sdk-loader.js';
+import { loadTwitterSdk } from '../core/sdk-loader.js';
 
 function extractTweetId(input) {
   if (!input) {

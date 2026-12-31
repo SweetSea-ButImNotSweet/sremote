@@ -1,5 +1,5 @@
 import { applyElementAttributes } from '../core/dom-utils.js';
-import { loadMixcloudSdk } from '../utils/sdk-loader.js';
+import { loadMixcloudSdk } from '../core/sdk-loader.js';
 
 export const mixcloud = {
   name: 'mixcloud',

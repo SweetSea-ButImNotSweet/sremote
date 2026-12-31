@@ -1,5 +1,5 @@
 import { applyElementAttributes, createTempNode } from '../core/dom-utils.js';
-import { loadTwitchSdk } from '../utils/sdk-loader.js';
+import { loadTwitchSdk } from '../core/sdk-loader.js';
 
 export const twitch = {
   name: 'twitch',

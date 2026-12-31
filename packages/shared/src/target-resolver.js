@@ -48,27 +48,11 @@ export function normalizeTarget(target) {
 
   const classified = classifyTarget(target);
   if (classified.kind === 'element') {
-    return {
-      __normalizedTarget: true,
-      kind: 'element',
-      tag: null,
-      element: classified.element || null,
-      selector: null,
-      adapter: null,
-      raw: target,
-    };
+    return { __normalizedTarget: true, kind: 'element', tag: null, element: classified.element || null, selector: null, adapter: null, raw: target };
   }
 
   if (classified.kind === 'adapter') {
-    return {
-      __normalizedTarget: true,
-      kind: 'adapter',
-      tag: null,
-      element: null,
-      selector: null,
-      adapter: classified.adapter || null,
-      raw: target,
-    };
+    return { __normalizedTarget: true, kind: 'adapter', tag: null, element: null, selector: null, adapter: classified.adapter || null, raw: target };
   }
 
   if (classified.kind === 'selector') {
@@ -78,36 +62,12 @@ export function normalizeTarget(target) {
         matchedElement = document.querySelector(classified.selector);
       } catch {}
     }
-    return {
-      __normalizedTarget: true,
-      kind: 'selector',
-      tag: null,
-      element: matchedElement,
-      selector: classified.selector,
-      adapter: null,
-      raw: target,
-    };
+    return { __normalizedTarget: true, kind: 'selector', tag: null, element: matchedElement, selector: classified.selector, adapter: null, raw: target };
   }
 
   if (classified.kind === 'tag') {
-    return {
-      __normalizedTarget: true,
-      kind: 'tag',
-      tag: classified.value || null,
-      element: null,
-      selector: null,
-      adapter: null,
-      raw: target,
-    };
+    return { __normalizedTarget: true, kind: 'tag', tag: classified.value || null, element: null, selector: null, adapter: null, raw: target };
   }
 
-  return {
-    __normalizedTarget: true,
-    kind: classified.kind,
-    tag: null,
-    element: null,
-    selector: null,
-    adapter: null,
-    raw: target,
-  };
+  return { __normalizedTarget: true, kind: classified.kind, tag: null, element: null, selector: null, adapter: null, raw: target };
 }

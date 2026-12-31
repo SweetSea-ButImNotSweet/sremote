@@ -3,7 +3,7 @@
  * NOTE: SproutVideo's Player API requires HTTPS and will not operate on `file://`.
  */
 import { applyElementAttributes, createTempNode } from '../core/dom-utils.js';
-import { loadSproutVideoSdk } from '../utils/sdk-loader.js';
+import { loadSproutVideoSdk } from '../core/sdk-loader.js';
 
 function buildSproutVideoEmbedUrl(options) {
   let url;

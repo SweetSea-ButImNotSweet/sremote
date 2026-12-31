@@ -1,5 +1,5 @@
 import { actions, ERROR_CODE, fail, HANDSHAKE_STEPS, isHandshakePacket, ok, PACKET_TYPE, packet } from '@sremote/shared/public';
-import { logger } from '../config.js';
+import { logger } from '../core/config.js';
 import { getIframeCapabilities, getVideoState } from './controller.js';
 import { TransportState } from '@sremote/shared/internal';
 

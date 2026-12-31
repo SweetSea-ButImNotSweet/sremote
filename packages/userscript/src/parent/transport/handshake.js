@@ -1,15 +1,14 @@
 import { createHandshakePacket, ERROR_CODE, HANDSHAKE_STEPS, isHandshakePacket } from '@sremote/shared/public';
-import { generateInstanceId } from '@sremote/shared/internal';
-import { logger } from '../../config.js';
+import { generateInstanceId, TransportState } from '@sremote/shared/internal';
+import { logger } from '../../core/config.js';
 import { createPermissionDialog } from '../../ui/permission-dialog.js';
 import { failQueuedCommands } from '../queue.js';
 import { setupPort } from './port-channel.js';
 
-function findIframeBySource(ctx, sourceWindow) {
+function findIframeBySource(instances, sourceWindowToInstanceMap, sourceWindow) {
   if (!sourceWindow || typeof document === 'undefined') return null;
-  const { instances } = ctx.instanceManager;
 
-  const cachedKey = ctx.sourceWindowToInstanceMap.get(sourceWindow);
+  const cachedKey = sourceWindowToInstanceMap.get(sourceWindow);
   if (cachedKey) {
     const cachedEl = cachedKey?.nodeType === 1 ? cachedKey : instances.get(cachedKey)?.iframeEl;
     if (cachedEl?.isConnected) return cachedEl;
@@ -38,8 +37,10 @@ function sendSynReject({ source, sessionId, channelToken, iframeOrigin }) {
   failQueuedCommands(ERROR_CODE.AUTH_FAILED, 'Permission denied by user');
 }
 
-export function createHandshakeHandler(ctx) {
-  const { instances, setCurrentActiveInstanceId } = ctx.instanceManager;
+export function createHandshakeHandler({ instanceManager, isHelloInitiated, terminateInstance }) {
+  const { instances, setCurrentActiveInstanceId } = instanceManager;
+  const sourceWindowToInstanceMap = new WeakMap();
+  const pendingSynQueue = new Map();
 
   const onWindowMessage = event => {
     if (event.source === window) return;
@@ -49,7 +50,7 @@ export function createHandshakeHandler(ctx) {
 
     const sessionId = data.sessionId || generateInstanceId('sess');
     const payload = data.payload && typeof data.payload === 'object' ? data.payload : {};
-    const iframeEl = findIframeBySource(ctx, event.source);
+    const iframeEl = findIframeBySource(instances, sourceWindowToInstanceMap, event.source);
     if (!iframeEl) {
       logger.scope('handshake').debug('Ignored SYN from nested or detached iframe (nested iframes are not supported).');
       return;
@@ -65,12 +66,12 @@ export function createHandshakeHandler(ctx) {
 
     if (event.source && typeof event.source === 'object') {
       try {
-        ctx.sourceWindowToInstanceMap.set(event.source, targetKey);
+        sourceWindowToInstanceMap.set(event.source, targetKey);
       } catch {}
     }
 
     const existingInst = instances.get(targetKey);
-    if (existingInst?.sessionId === sessionId && existingInst.transportState === ctx.TRANSPORT_STATE.CONNECTED) {
+    if (existingInst?.sessionId === sessionId && existingInst.transportState === TransportState.CONNECTED) {
       synLog.log(`Iframe already connected with sessionId '${sessionId}'. Re-handshake skipped.`);
       return;
     }
@@ -83,16 +84,19 @@ export function createHandshakeHandler(ctx) {
       }
 
       const channel = new MessageChannel();
-      setupPort(ctx, {
-        targetKey,
-        channelToken,
-        port: channel.port1,
-        initialLocation: iframeLoc,
-        initialOrigin: iframeOrigin,
-        iframeEl,
-        initialTransportState: ctx.TRANSPORT_STATE.CONNECTING,
-        sessionId,
-      });
+      setupPort(
+        { instanceManager, terminateInstance },
+        {
+          targetKey,
+          channelToken,
+          port: channel.port1,
+          initialLocation: iframeLoc,
+          initialOrigin: iframeOrigin,
+          iframeEl,
+          initialTransportState: TransportState.CONNECTING,
+          sessionId,
+        },
+      );
 
       const inst = instances.get(targetKey);
       if (inst) {
@@ -110,7 +114,7 @@ export function createHandshakeHandler(ctx) {
         step: HANDSHAKE_STEPS.SYN_ACK,
         sessionId,
         instanceId: channelToken,
-        payload: { allowed: true, parentOrigin: location.origin, config: { css: ctx.handshakeConfig.css || null, treatAlmostEndAsEnd: ctx.handshakeConfig.treatAlmostEndAsEnd } },
+        payload: { allowed: true, parentOrigin: location.origin },
       });
 
       try {
@@ -135,13 +139,13 @@ export function createHandshakeHandler(ctx) {
       });
     };
 
-    if (!ctx.isHelloInitiated()) {
+    if (!isHelloInitiated()) {
       synLog.log(`Deferred SYN from ${iframeOrigin} until top window calls sremote.hello()`);
       const now = Date.now();
-      for (const [sId, item] of ctx.pendingSynQueue.entries()) {
-        if (item.timestamp && now - item.timestamp > 60000) ctx.pendingSynQueue.delete(sId);
+      for (const [sId, item] of pendingSynQueue.entries()) {
+        if (item.timestamp && now - item.timestamp > 60000) pendingSynQueue.delete(sId);
       }
-      ctx.pendingSynQueue.set(sessionId, { processSyn, timestamp: now });
+      pendingSynQueue.set(sessionId, { processSyn, timestamp: now });
       return;
     }
 
@@ -152,7 +156,7 @@ export function createHandshakeHandler(ctx) {
     const discoverPacket = createHandshakePacket({
       step: HANDSHAKE_STEPS.DISCOVER,
       sessionId: generateInstanceId('disc'),
-      payload: { parentOrigin: location.origin, config: { css: ctx.handshakeConfig.css || null, treatAlmostEndAsEnd: ctx.handshakeConfig.treatAlmostEndAsEnd } },
+      payload: { parentOrigin: location.origin },
     });
 
     if (targetWindow && typeof targetWindow.postMessage === 'function') {
@@ -188,11 +192,11 @@ export function createHandshakeHandler(ctx) {
   }
 
   function flushPendingSyns() {
-    if (ctx.pendingSynQueue.size === 0) return;
+    if (pendingSynQueue.size === 0) return;
     const synLog = logger.scope('handshake');
-    synLog.log(`Flushing ${ctx.pendingSynQueue.size} pending SYN handshake(s) as hello() was called.`);
-    const items = Array.from(ctx.pendingSynQueue.values());
-    ctx.pendingSynQueue.clear();
+    synLog.log(`Flushing ${pendingSynQueue.size} pending SYN handshake(s) as hello() was called.`);
+    const items = Array.from(pendingSynQueue.values());
+    pendingSynQueue.clear();
     items.forEach(item => {
       try {
         item.processSyn();
@@ -204,5 +208,12 @@ export function createHandshakeHandler(ctx) {
 
   window.addEventListener('message', onWindowMessage);
 
-  return { discover, flushPendingSyns, destroy: () => window.removeEventListener('message', onWindowMessage) };
+  return {
+    discover,
+    flushPendingSyns,
+    destroy: () => {
+      window.removeEventListener('message', onWindowMessage);
+      pendingSynQueue.clear();
+    },
+  };
 }

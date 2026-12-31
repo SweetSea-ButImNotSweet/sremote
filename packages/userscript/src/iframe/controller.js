@@ -1,6 +1,6 @@
 import { evaluateCapabilities, readSnapshot } from '@sremote/shared/internal';
 import { actions, ERROR_CODE, fail, ok } from '@sremote/shared/public';
-import { logger, pageWindow } from '../config.js';
+import { logger, pageWindow } from '../core/config.js';
 import { mockMediaSessionInstance } from './media-session.js';
 
 /**

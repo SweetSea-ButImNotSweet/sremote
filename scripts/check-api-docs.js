@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { API_SPEC } from '../packages/shared/src/api/schema.js';
+import { API_SPEC } from '../packages/shared/src/protocol/schema.js';
 import { SREMOTE_ACTIONS, SREMOTE_EVENTS } from '../packages/shared/src/constants.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -92,7 +92,7 @@ export function runApiDocsAudit(rootDir = defaultRootDir) {
     checkItem('SREMOTE_EVENTS', key, true, false);
   }
 
-  const expectedOptions = ['fallbackToDom', 'timeout', 'passkey', 'treatAlmostEndAsEnd', 'trackParent', 'target', 'key', 'css', 'eventDialect'];
+  const expectedOptions = ['fallbackToDom', 'timeout', 'passkey', 'trackParent', 'target', 'key', 'eventDialect'];
   for (const opt of expectedOptions) {
     checkItem('Client/Hello Option', opt, true, false);
   }

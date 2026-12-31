@@ -74,11 +74,9 @@ function createMethodRegistry({ kernel, logger }) {
           const options = payload && typeof payload === 'object' ? payload : {};
           const activated = kernel.activate({
             target: options.target || null,
-            css: typeof options.css === 'string' ? options.css : null,
-            treatAlmostEndAsEnd: typeof options.treatAlmostEndAsEnd === 'boolean' ? options.treatAlmostEndAsEnd : null,
             trackParent: typeof options.trackParent === 'boolean' ? options.trackParent : undefined,
           });
-          logger.scope('hello').log('Parent initiated hello discovery ->', { hasTarget: Boolean(options.target), hasCss: Boolean(options.css) });
+          logger.scope('hello').log('Parent initiated hello discovery ->', { hasTarget: Boolean(options.target) });
           return ok(activated);
         },
       },

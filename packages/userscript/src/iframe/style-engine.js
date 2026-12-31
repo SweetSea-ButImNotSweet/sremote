@@ -1,4 +1,4 @@
-import { logger } from '../config.js';
+import { logger } from '../core/config.js';
 
 export const IframeStyleEngine = (function initIframeStyleEngine() {
   let dynamicCssText = '';

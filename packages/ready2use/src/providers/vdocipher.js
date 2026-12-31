@@ -2,7 +2,7 @@
  * @experimental Unverified B2B provider — written based on official VdoCipher documentation as-is.
  */
 import { applyElementAttributes, createTempNode } from '../core/dom-utils.js';
-import { loadVdoCipherSdk } from '../utils/sdk-loader.js';
+import { loadVdoCipherSdk } from '../core/sdk-loader.js';
 
 function buildVdoCipherEmbedUrl(options) {
   if (options.url && /^https?:\/\//i.test(String(options.url).trim())) {

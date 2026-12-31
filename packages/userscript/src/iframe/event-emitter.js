@@ -6,12 +6,7 @@ import { getVideoState } from './controller.js';
  * Delegates event binding, throttling, almostend detection, and rVFC to `@sremote/shared` (`events.bind`).
  */
 export function createMediaEventEmitter(options) {
-  const {
-    ctx,
-    emitToParent = ctx?.emitToParent || options.emitToParent,
-    instanceIdGetter = ctx ? () => ctx.instanceId : options.instanceIdGetter,
-    treatAlmostEndAsEndGetter = ctx ? () => ctx.treatAlmostEndAsEnd : options.treatAlmostEndAsEndGetter,
-  } = options;
+  const { ctx, emitToParent = ctx?.emitToParent || options.emitToParent, instanceIdGetter = ctx ? () => ctx.instanceId : options.instanceIdGetter } = options;
   const getResolver = () => ctx?.resolver || options.resolver;
   const boundMediaElements = new WeakSet();
   const unbindFns = new Set();
@@ -29,7 +24,7 @@ export function createMediaEventEmitter(options) {
         const state = getVideoState(activeResolver, video) || payload?.state;
         emitToParent(evtName, { causedBy: payload?.causedBy ?? null, state });
       },
-      { instanceId: instanceIdGetter?.() || 'iframe-media', source: 'iframe', treatAlmostEndAsEnd: Boolean(treatAlmostEndAsEndGetter?.()), useRVFC: true },
+      { instanceId: instanceIdGetter?.() || 'iframe-media', source: 'iframe', useRVFC: true },
     );
 
     unbindFns.add(unbind);

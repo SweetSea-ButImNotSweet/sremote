@@ -1,10 +1,9 @@
 import { createHandshakePacket, DEFAULT_TIMEOUTS, HANDSHAKE_STEPS } from '@sremote/shared/public';
 import { generateInstanceId, TransportState } from '@sremote/shared/internal';
-import { logger } from '../config.js';
-import { VERSION } from '../const.js';
+import { logger } from '../core/config.js';
+import { VERSION } from '../core/const.js';
 import { showConnectedIndicator } from '../ui/indicator-badge.js';
 import { getIframeCapabilities, getVideoState } from './controller.js';
-import { IframeStyleEngine } from './style-engine.js';
 
 /**
  * Transport Connection State for Iframe
@@ -18,7 +17,6 @@ export function createIframeTransport(options) {
     bindPort = ctx?.bindPort || options.bindPort,
     closeMediaPort = ctx?.closeMediaPort || options.closeMediaPort,
     notifyState = ctx?.notifyState || options.notifyState,
-    treatAlmostEndSetter = ctx ? val => (ctx.treatAlmostEndAsEnd = val) : options.treatAlmostEndSetter,
   } = options;
 
   let primaryAuthorizedOrigin = null;
@@ -123,15 +121,6 @@ export function createIframeTransport(options) {
 
     if (data.instanceId && typeof data.instanceId === 'string') {
       setInstanceId(data.instanceId);
-    }
-
-    const config = payload.config || payload;
-    if (config.css && typeof config.css === 'string') {
-      IframeStyleEngine.setDynamicCSS(config.css);
-    }
-
-    if (typeof config.treatAlmostEndAsEnd === 'boolean') {
-      treatAlmostEndSetter(config.treatAlmostEndAsEnd);
     }
 
     // Bind dedicated private MessagePort

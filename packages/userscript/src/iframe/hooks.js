@@ -1,4 +1,4 @@
-import { logger, pageWindow } from '../config.js';
+import { logger, pageWindow } from '../core/config.js';
 
 // Global registry of all known ShadowRoots (both open and closed)
 const knownShadowRoots = new Set();

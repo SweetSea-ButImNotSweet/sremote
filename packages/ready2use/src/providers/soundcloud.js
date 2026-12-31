@@ -1,5 +1,5 @@
 import { applyElementAttributes } from '../core/dom-utils.js';
-import { loadSoundCloudSdk } from '../utils/sdk-loader.js';
+import { loadSoundCloudSdk } from '../core/sdk-loader.js';
 
 function normalizeSoundCloudTrackUrl(rawUrl) {
   const trimmed = String(rawUrl).trim();

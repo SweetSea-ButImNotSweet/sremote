@@ -4,7 +4,7 @@
  * powered by ACTION_REGISTRY and ACTION_MATRIX.
  */
 
-import { ADAPTER_CLAIM_SYM } from '../dom/dom-hunter.js';
+import { ADAPTER_CLAIM_SYM } from '../constants.js';
 import { setMediaDiagnostics, withCause, wrapAdapter } from '../events/index.js';
 import { ERROR_CODE, fail, ok } from '../protocol/result.js';
 import { ACTION_MATRIX } from './action-matrix.js';

@@ -1,5 +1,5 @@
 import { applyElementAttributes, createHiddenMountTarget } from '../core/dom-utils.js';
-import { loadYouTubeIframeApi } from '../utils/sdk-loader.js';
+import { loadYouTubeIframeApi } from '../core/sdk-loader.js';
 
 /**
  * Extracts YouTube video ID from URL or raw ID string.

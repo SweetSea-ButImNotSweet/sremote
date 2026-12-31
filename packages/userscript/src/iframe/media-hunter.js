@@ -1,5 +1,5 @@
 import { dom } from '@sremote/shared/internal';
-import { pageWindow } from '../config.js';
+import { pageWindow } from '../core/config.js';
 import { getKnownShadowRoots } from './hooks.js';
 import { activeMediaSession, mockMediaSessionInstance } from './media-session.js';
 

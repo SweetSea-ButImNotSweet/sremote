@@ -1,6 +1,6 @@
 import { DEFAULT_TIMEOUTS, ERROR_CODE, fail, ok, packet } from '@sremote/shared/public';
 import { generateInstanceId } from '@sremote/shared/internal';
-import { logger } from '../config.js';
+import { logger } from '../core/config.js';
 
 export const pendingCommandQueue = []; // [{ action, value, targetInstanceId, timestamp, resolve }]
 export const pendingCmds = new Map(); // cmdId -> { resolve, timer, action, instanceId }

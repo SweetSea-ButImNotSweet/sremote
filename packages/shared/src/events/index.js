@@ -9,6 +9,6 @@ export { getCause, withCause } from './origin-detector.js';
 export { captureMediaSnapshot, serializeTimeRanges, setMediaDiagnostics } from './snapshot.js';
 export { evaluateCapabilities, hasMediaSource, isValidMedia } from './validator.js';
 
-import { bindDomMedia } from './dom-binder.js';
+import { bindDomMedia } from '../dom/dom-binder.js';
 
 export const events = { bind: bindDomMedia };

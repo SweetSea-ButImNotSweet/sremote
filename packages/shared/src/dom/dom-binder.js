@@ -1,7 +1,14 @@
-import { ALMOST_END_MIN_DURATION_SEC, ALMOST_END_RESET_THRESHOLD_SEC, ALMOST_END_THRESHOLD_SEC, MEDIA_EVENTS, PROGRESS_THROTTLE_MS, TIMEUPDATE_THROTTLE_MS } from './constants.js';
-import { toCanonical } from './dialect.js';
-import { toEvent } from './event-factory.js';
-import { captureMediaSnapshot, setMediaDiagnostics } from './snapshot.js';
+import {
+  ALMOST_END_MIN_DURATION_SEC,
+  ALMOST_END_RESET_THRESHOLD_SEC,
+  ALMOST_END_THRESHOLD_SEC,
+  MEDIA_EVENTS,
+  PROGRESS_THROTTLE_MS,
+  TIMEUPDATE_THROTTLE_MS,
+} from '../events/constants.js';
+import { toCanonical } from '../events/dialect.js';
+import { toEvent } from '../events/event-factory.js';
+import { captureMediaSnapshot, setMediaDiagnostics } from '../events/snapshot.js';
 
 /**
  * Attaches standardized event listeners to an HTMLMediaElement with smart end/almostend handling and throttled progress/timeupdate.
@@ -16,7 +23,7 @@ export function bindDomMedia(media, onEvent, options = {}) {
     return () => {};
   }
 
-  const { instanceId = 'dom-media', source = 'dom', treatAlmostEndAsEnd = false, useRVFC = false, events = MEDIA_EVENTS, excludedEvents = null } = options;
+  const { instanceId = 'dom-media', source = 'dom', useRVFC = false, events = MEDIA_EVENTS, excludedEvents = null } = options;
 
   const excludedSet = excludedEvents ? (excludedEvents instanceof Set ? excludedEvents : new Set(Array.from(excludedEvents).map(e => String(e).toLowerCase()))) : null;
   const targetEvents = excludedSet?.size > 0 ? events.filter(evt => !excludedSet.has(evt.toLowerCase())) : events;
@@ -46,8 +53,7 @@ export function bindDomMedia(media, onEvent, options = {}) {
     if (!media.loop && dur && dur > ALMOST_END_MIN_DURATION_SEC && curTime >= dur - ALMOST_END_THRESHOLD_SEC && curTime <= dur) {
       if (!hasEmittedAlmostEnd) {
         hasEmittedAlmostEnd = true;
-        const almostEndEvent = treatAlmostEndAsEnd ? 'ended' : 'almostend';
-        const ev = toEvent(almostEndEvent, { source, instanceId, mediaType: media.tagName?.toLowerCase() ?? 'video', state: captureMediaSnapshot(media) });
+        const ev = toEvent('almostend', { source, instanceId, mediaType: media.tagName?.toLowerCase() ?? 'video', state: captureMediaSnapshot(media) });
         onEvent(ev.event, ev);
       }
     } else if (dur && curTime < dur - ALMOST_END_RESET_THRESHOLD_SEC) {

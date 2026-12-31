@@ -1,5 +1,5 @@
 import { applyElementAttributes, createTempNode } from '../core/dom-utils.js';
-import { loadPeerTubeSdk } from '../utils/sdk-loader.js';
+import { loadPeerTubeSdk } from '../core/sdk-loader.js';
 
 function normalizePeerTubeEmbedUrl(url) {
   if (!url) {

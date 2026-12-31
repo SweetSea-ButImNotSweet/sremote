@@ -5,12 +5,7 @@ import { createInstanceManager } from '../src/instance-manager.js';
 test('InstanceRegistry unifies adapter, dom, and iframe entries with toInfo, filter, note, and resolve', () => {
   const manager = createInstanceManager({ ns: 'sremote:' });
 
-  const mockAdapter = {
-    name: 'mock-yt',
-    play() {},
-    pause() {},
-    getState: () => ({ paused: false, currentTime: 12, duration: 100, volume: 0.8, muted: false }),
-  };
+  const mockAdapter = { name: 'mock-yt', play() {}, pause() {}, getState: () => ({ paused: false, currentTime: 12, duration: 100, volume: 0.8, muted: false }) };
   const mockVideo = { nodeType: 1, tagName: 'VIDEO', id: 'vid-1', paused: true, currentTime: 5, duration: 60, volume: 1, muted: false, getAttribute: () => null };
   const mockIframe = { nodeType: 1, tagName: 'IFRAME', id: 'frm-1', getAttribute: () => null };
 

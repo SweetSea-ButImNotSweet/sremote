@@ -1,5 +1,5 @@
 import { applyElementAttributes, createHiddenMountTarget } from '../core/dom-utils.js';
-import { loadSpotifySdk } from '../utils/sdk-loader.js';
+import { loadSpotifySdk } from '../core/sdk-loader.js';
 
 function createSpotifyAdapter(EmbedController) {
   let isPaused = true;

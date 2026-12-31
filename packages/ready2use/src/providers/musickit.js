@@ -1,4 +1,4 @@
-import { loadMusicKitSdk } from '../utils/sdk-loader.js';
+import { loadMusicKitSdk } from '../core/sdk-loader.js';
 
 export const applemusickit = {
   name: 'applemusickit',

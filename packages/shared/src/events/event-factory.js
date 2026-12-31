@@ -22,8 +22,7 @@ export function toEvent(rawEvent, opts = {}) {
   const event = String(rawEvent || '')
     .trim()
     .toLowerCase();
-  const resolvedCause =
-    causedBy !== undefined ? causedBy || null : getCause(target || element || instanceId || 'unknown') || (instanceId ? getCause(instanceId) : null);
+  const resolvedCause = causedBy !== undefined ? causedBy || null : getCause(target || element || instanceId || 'unknown') || (instanceId ? getCause(instanceId) : null);
 
   return {
     eventId: eventId !== undefined ? eventId : nextId(),

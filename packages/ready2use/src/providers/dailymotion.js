@@ -1,5 +1,5 @@
 import { applyElementAttributes, createHiddenMountTarget } from '../core/dom-utils.js';
-import { loadDailymotionSdk } from '../utils/sdk-loader.js';
+import { loadDailymotionSdk } from '../core/sdk-loader.js';
 
 export const dailymotion = {
   name: 'dailymotion',

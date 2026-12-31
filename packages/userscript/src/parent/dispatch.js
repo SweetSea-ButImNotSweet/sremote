@@ -1,6 +1,6 @@
 import { actions, ERROR_CODE, fail, ok } from '@sremote/shared/public';
 import { dom } from '@sremote/shared/internal';
-import { logger } from '../config.js';
+import { logger } from '../core/config.js';
 import { enqueuePendingCommand, trackCmd } from './queue.js';
 
 function summarizeBatchResults({ results, action, instanceId, count, targets }) {

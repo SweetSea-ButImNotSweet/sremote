@@ -119,77 +119,9 @@ export class FluentGroupInstance extends FluentChainBase {
     return this;
   }
 
-  play() {
-    return this._enqueue('play');
-  }
-  pause() {
-    return this._enqueue('pause');
-  }
-  toggle() {
-    return this._enqueue('toggle');
-  }
-  stop() {
-    return this._enqueue('stop');
-  }
-  seek(offset) {
-    return this._enqueue('seek', offset);
-  }
-  seekTo(time) {
-    return this._enqueue('seekTo', time);
-  }
-  seekToLive() {
-    return this._enqueue('seekToLive');
-  }
-  volume(level) {
-    return this._enqueue('volume', level);
-  }
-  mute(muted) {
-    return this._enqueue('mute', muted);
-  }
-  speed(rate) {
-    return this._enqueue('speed', rate);
-  }
-  quality(level) {
-    return this._enqueue('quality', level);
-  }
-  getQualities() {
-    return this._enqueue('getQualities');
-  }
-  subtitle(track) {
-    return this._enqueue('subtitle', track);
-  }
-  getSubtitles() {
-    return this._enqueue('getSubtitles');
-  }
-  shuffle(enable) {
-    return this._enqueue('shuffle', enable);
-  }
-  repeat(mode) {
-    return this._enqueue('repeat', mode);
-  }
-  next() {
-    return this._enqueue('next');
-  }
-  previous() {
-    return this._enqueue('previous');
-  }
-  fullscreen(enable) {
-    return this._enqueue('fullscreen', enable);
-  }
+  // Group _enqueue invokes instance methods by name; FluentInstance dispatches 'enterFullscreen' inside requestFullscreen()
   requestFullscreen() {
     return this._enqueue('requestFullscreen');
-  }
-  exitFullscreen() {
-    return this._enqueue('exitFullscreen');
-  }
-  load(source) {
-    return this._enqueue('load', source);
-  }
-  swap(source) {
-    return this._enqueue('swap', source);
-  }
-  bindMetadata(meta) {
-    return this._enqueue('bindMetadata', meta);
   }
 
   css(cssString) {
