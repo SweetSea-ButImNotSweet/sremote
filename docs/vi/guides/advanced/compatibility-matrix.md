@@ -58,6 +58,7 @@ Bảng này được đối chiếu trực tiếp từ mã nguồn của từng 
   - **Apple MusicKit**: cần Apple `developerToken`.
 - **Giới hạn API của nền tảng**:
   - **Twitch**: chỉ tua (`seek`) được với video VOD, không tua được livestream.
+  - **Iframe lồng iframe (nested iframes)**: Không hỗ trợ. Nếu một dịch vụ video hosting hoặc nền tảng video nào chơi kiểu iframe lồng iframe, tốt nhất nên bỏ luôn khỏi dự án — mấy trang làm kiểu đó trước sau gì cũng hành người làm web (từ fullscreen, focus, CSP cho tới layout).
   - **Spotify & Mixcloud**: không hỗ trợ chỉnh âm lượng / mute.
   - **SoundCloud**: chỉnh được âm lượng, không có hàm mute riêng.
   - **NicoNico**: có `setMuted`, không có `getMuted`.

@@ -5,32 +5,23 @@ import { createPermissionDialog } from '../../ui/permission-dialog.js';
 import { failQueuedCommands } from '../queue.js';
 import { setupPort } from './port-channel.js';
 
-function findIframeBySource(ctx, sourceWindow, root = document) {
-  if (!sourceWindow || !root) return null;
+function findIframeBySource(ctx, sourceWindow) {
+  if (!sourceWindow || typeof document === 'undefined') return null;
   const { instances } = ctx.instanceManager;
 
-  if (root === document) {
-    const cachedKey = ctx.sourceWindowToInstanceMap.get(sourceWindow);
-    if (cachedKey) {
-      const cachedEl = cachedKey?.nodeType === 1 ? cachedKey : instances.get(cachedKey)?.iframeEl;
-      if (cachedEl?.isConnected) return cachedEl;
-    }
+  const cachedKey = ctx.sourceWindowToInstanceMap.get(sourceWindow);
+  if (cachedKey) {
+    const cachedEl = cachedKey?.nodeType === 1 ? cachedKey : instances.get(cachedKey)?.iframeEl;
+    if (cachedEl?.isConnected) return cachedEl;
   }
 
   try {
-    const iframes = root.querySelectorAll ? root.querySelectorAll('iframe') : [];
+    const iframes = document.querySelectorAll('iframe');
     for (let i = 0; i < iframes.length; i++) {
       if (iframes[i].contentWindow === sourceWindow) return iframes[i];
-      try {
-        const childDoc = iframes[i].contentDocument || iframes[i].contentWindow?.document;
-        if (childDoc) {
-          const nested = findIframeBySource(ctx, sourceWindow, childDoc);
-          if (nested) return nested;
-        }
-      } catch {}
     }
 
-    if (root === document && typeof window !== 'undefined' && window.frames) {
+    if (typeof window !== 'undefined' && window.frames) {
       for (let i = 0; i < window.frames.length; i++) {
         if (window.frames[i] === sourceWindow && iframes[i]) return iframes[i];
       }
@@ -59,8 +50,13 @@ export function createHandshakeHandler(ctx) {
     const sessionId = data.sessionId || generateInstanceId('sess');
     const payload = data.payload && typeof data.payload === 'object' ? data.payload : {};
     const iframeEl = findIframeBySource(ctx, event.source);
+    if (!iframeEl) {
+      logger.scope('handshake').debug('Ignored SYN from nested or detached iframe (nested iframes are not supported).');
+      return;
+    }
+
     const channelToken = data.instanceId || generateInstanceId('ch');
-    const targetKey = iframeEl || channelToken;
+    const targetKey = iframeEl;
     const iframeLoc = payload.location || '';
     const iframeOrigin = event.origin && event.origin !== 'null' ? event.origin : payload.origin || '*';
 

@@ -112,7 +112,7 @@ export function createIframeDispatcher(options) {
     }
   }
 
-  async function dispatchWindowMessage(event, mediaPort) {
+  async function dispatchWindowMessage(event, _mediaPort) {
     const raw = event.data;
 
     if (isHandshakePacket(raw)) {
@@ -125,14 +125,6 @@ export function createIframeDispatcher(options) {
         handshake.resetConnection?.('parent_reset_packet');
         handshake.sendSyn(true);
       }
-      return;
-    }
-
-    // Forward non-SRemote messages from nested child frames to parent over the MessagePort control channel
-    if (mediaPort && event.source !== window && event.source !== window.top && raw && typeof raw === 'object') {
-      try {
-        mediaPort.postMessage(packet.control('bridge_message', { data: raw, origin: event.origin }, instanceIdGetter()));
-      } catch {}
     }
   }
 

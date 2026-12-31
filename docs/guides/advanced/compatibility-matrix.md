@@ -58,6 +58,7 @@ This matrix is derived directly from every provider implementation in `packages/
   - **Apple MusicKit** requires an Apple `developerToken`.
 - **Platform API limits**:
   - **Twitch**: seeking only works on VODs, not live streams.
+  - **Nested iframes (iframe-inside-iframe)**: Not supported. If a video hosting service or platform relies on nested iframes, we strongly recommend dropping it altogether—services built that way inevitably cause headaches for web developers (fullscreen, focus, CSP, and layout issues).
   - **Spotify & Mixcloud**: no volume or mute control.
   - **SoundCloud**: supports volume, no separate mute toggle.
   - **NicoNico**: supports `setMuted`, no `getMuted`.

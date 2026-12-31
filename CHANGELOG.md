@@ -14,7 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Replaced public `instanceId` and auto-generated `sv_...` / `dom_media_...` IDs across `@sremote/shared`, `@sremote/sdk`, `@sremote/userscript`, and `@sremote/ready2use` with **Element / Object reference** identity (`WeakMap` + internal ephemeral `channelToken` strictly for nested-frame / IPC transport).
   - `sremote.adapters.register(adapter, optionsOrTag?)` now returns a scoped `FluentInstance` handle (`handle.play()`) instead of a string ID; `adapters.get()`, `has()`, and `unregister()` accept `adapter | Element | tag`.
   - Moved instance labeling to `sremote(target).note(text)` (and `instances.note(targetOrMap, text?)`), and updated `SRemoteInstanceInfo`, `SRemoteEvent`, `SRemoteActionResult`, `dom.claimAdapter()`, and `TagManager` to expose `target` / `element` instead of `instanceId`.
-  - Updated `@sremote/userscript` Parent ↔ Cross-origin Iframe handshake (`handshake.js`) to pair via `event.source === iframe.contentWindow` directly against `HTMLIFrameElement` without `data-sremote-id` or `window.name` `sremote_id=` attributes.
+  - Updated `@sremote/userscript` Parent ↔ Cross-origin Iframe handshake (`handshake.js`) to pair via `event.source === iframe.contentWindow` directly against `HTMLIFrameElement` without `data-sremote-id` or `window.name` `sremote_id=` attributes, and dropped nested-iframe (iframe-inside-iframe) support.
   - Migrated `@sremote/ready2use` (`index.js`, `dom-utils.js`, `media-swapper.js`, and all providers) to drop `instanceId` from `create()`/`mount()` results, lifecycle events, and `setup(options, { domKey, container, ... })`.
 - **Migration Guide (v5.x → v6.0.0 Element-First)**:
   - **Custom Adapter Registration**:
