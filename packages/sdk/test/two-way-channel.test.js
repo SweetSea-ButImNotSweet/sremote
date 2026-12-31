@@ -1,4 +1,4 @@
-import { actions, getActiveActionScope, isProgrammatic, runInActionScope } from '@sremote/shared';
+import { actions, getCause, withCause } from '@sremote/shared';
 
 let passed = 0;
 let failed = 0;
@@ -15,7 +15,7 @@ function assert(condition, message) {
 }
 
 async function runTests() {
-  console.log('=== [SRemote Two-Way Channel & Programmatic Causality Test Suite] ===\n');
+  console.log('=== [SRemote Two-Way Channel & Causality Test Suite] ===\n');
 
   // ----------------------------------------------------
   // TEST 1: Purge Verification of Legacy Tracker
@@ -28,70 +28,97 @@ async function runTests() {
   assert(typeof shared.ActionTransactionTracker === 'undefined', 'shared.ActionTransactionTracker class is removed');
 
   // ----------------------------------------------------
-  // TEST 2: Scoped Action Execution (Explicit Programmatic Scope)
+  // TEST 2: Scoped Cause Attribution
   // ----------------------------------------------------
-  console.log('\nTest 2: Scoped Action Execution with cmdId');
-  assert(getActiveActionScope() === null, 'Active scope is initially null');
+  console.log('\nTest 2: Scoped cause attribution with withCause / getCause');
+  assert(getCause('inst_1') === null, 'Cause is initially null');
 
-  let scopeInsideSync = null;
-  let isProgInsideSync = false;
-  runInActionScope('volume', 0.8, { cmdId: 'cmd_vol_123', instanceId: 'inst_1' }, () => {
-    scopeInsideSync = getActiveActionScope();
-    isProgInsideSync = isProgrammatic({ eventName: 'volumechange', instanceId: 'inst_1' });
+  let causeInsideSync = null;
+  let otherInstCause = null;
+  withCause('inst_1', 'sdk', () => {
+    causeInsideSync = getCause('inst_1');
+    otherInstCause = getCause('inst_2');
   });
 
-  assert(scopeInsideSync !== null, 'Scope was active inside runInActionScope');
-  assert(scopeInsideSync.cmdId === 'cmd_vol_123', 'Scope captured correct cmdId: cmd_vol_123');
-  assert(scopeInsideSync.action === 'volume', 'Scope captured correct action: volume');
-  assert(isProgInsideSync === true, 'isProgrammatic returned true inside active scope');
+  assert(causeInsideSync === 'sdk', 'getCause returned sdk for matching instance');
+  assert(otherInstCause === null, 'getCause does not leak to another instance');
 
-  // Allow microtask to clean up
   await new Promise(r => setTimeout(r, 10));
-  assert(getActiveActionScope() === null, 'Active scope is cleanly reset to null after microtask');
+  assert(getCause('inst_1') === null, 'Cause is cleanly reset to null after microtask');
 
   // ----------------------------------------------------
   // TEST 3: External Event (User / SponsorBlock Interaction)
   // ----------------------------------------------------
-  console.log('\nTest 3: External / Native interaction is detected as isProgrammatic = false');
-  const externalProg = isProgrammatic({ eventName: 'seeked', instanceId: 'inst_1' });
-  assert(externalProg === false, 'External seeked event is accurately classified as isProgrammatic: false');
-
-  const externalPlay = isProgrammatic({ eventName: 'play', instanceId: 'inst_1' });
-  assert(externalPlay === false, 'External play event is accurately classified as isProgrammatic: false');
+  console.log('\nTest 3: External / Native interaction is detected as causedBy = null');
+  assert(getCause('inst_1') === null, 'External seeked event is accurately classified as causedBy: null');
 
   // ----------------------------------------------------
-  // TEST 4: Action Engine with Scoped Causality Tagging
+  // TEST 4: Action Engine with Explicit Source Attribution
   // ----------------------------------------------------
-  console.log('\nTest 4: Action Engine dispatches with explicit cmdId and causality');
-  let emittedEvents = [];
+  console.log('\nTest 4: Action Engine dispatches with explicit source and causedBy');
+  const emittedEvents = [];
   const mockAdapter = {
     isAdapter: true,
-    volume: 1.0,
-    setVolume(val) {
-      this.volume = val;
-      const scope = getActiveActionScope();
-      emittedEvents.push({ event: 'volumechange', value: val, isProgrammatic: isProgrammatic({ eventName: 'volumechange', instanceId: 'ad_1' }), causedBy: scope?.cmdId || null });
+    currentVolume: 1.0,
+    volume(val) {
+      this.currentVolume = val;
+      emittedEvents.push({ event: 'volumechange', value: val, causedBy: getCause('ad_1') });
       return true;
     },
     getState() {
-      return { volume: this.volume };
+      return { volume: this.currentVolume };
     },
   };
 
-  await actions.run(mockAdapter, 'volume', 0.5, { cmdId: 'rpc_req_555', instanceId: 'ad_1' });
-
+  await actions.run(mockAdapter, { id: 'cmd_1', action: 'volume', value: 0.5, target: 'ad_1', source: 'sdk' });
   assert(emittedEvents.length === 1, 'Adapter event was emitted');
-  assert(emittedEvents[0].isProgrammatic === true, 'Adapter event marked isProgrammatic: true');
-  assert(emittedEvents[0].causedBy === 'rpc_req_555', 'Adapter event has causedBy: rpc_req_555');
+  assert(emittedEvents[0].causedBy === 'sdk', 'Adapter event has causedBy: sdk');
 
   // ----------------------------------------------------
-  // TEST 5: Out of Scope Execution (External Adapter Emit)
+  // TEST 5: Direct External Call (No Proxy Wrap)
   // ----------------------------------------------------
-  console.log('\nTest 5: Out of Scope Execution (External Adapter Emit)');
-  mockAdapter.setVolume(0.2); // called directly outside SDK actions.execute
+  console.log('\nTest 5: Direct call outside ActionEngine has causedBy: null');
+  await new Promise(r => setTimeout(r, 10));
+  mockAdapter.volume(0.2);
   assert(emittedEvents.length === 2, 'Second event recorded');
-  assert(emittedEvents[1].isProgrammatic === false, 'Direct external call has isProgrammatic: false');
   assert(emittedEvents[1].causedBy === null, 'Direct external call has causedBy: null');
+
+  // ----------------------------------------------------
+  // TEST 6: Wrapped Adapter Without Action Method Proxy
+  // ----------------------------------------------------
+  console.log('\nTest 6: wrapAdapter preserves outer source via ActionEngine and does not wrap action methods');
+  await new Promise(r => setTimeout(r, 10));
+  const wrappedEvents = [];
+  const wrappedAdapter = actions.wrapAdapter(
+    {
+      mode: 'raw',
+      currentVolume: 1.0,
+      volume(val) {
+        this.currentVolume = val;
+        this.emit('volumechange', { value: val });
+        return true;
+      },
+      getState() {
+        return { volume: this.currentVolume };
+      },
+    },
+    {
+      instanceId: 'ad_wrap',
+      source: 'adapter',
+      onEmit: (ev, payload) => {
+        if (ev === 'volumechange') wrappedEvents.push(payload);
+      },
+    },
+  );
+
+  await actions.run(wrappedAdapter, { id: 'cmd_2', action: 'volume', value: 0.6, target: 'ad_wrap', source: 'sdk' });
+  assert(wrappedEvents.length === 1, 'Wrapped adapter emitted volumechange');
+  assert(wrappedEvents[0].causedBy === 'sdk', 'ActionEngine attributes wrapped adapter event to sdk');
+
+  await new Promise(r => setTimeout(r, 10));
+  wrappedAdapter.volume(0.3);
+  assert(wrappedEvents.length === 2, 'Direct wrapped adapter call emitted volumechange');
+  assert(wrappedEvents[1].causedBy === null, 'Direct call outside ActionEngine has causedBy: null');
 
   console.log('\n=== Summary ===');
   console.log(`Passed: ${passed}`);

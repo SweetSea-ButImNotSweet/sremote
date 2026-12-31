@@ -1,8 +1,8 @@
 # Architecture Design Document: Micro-Kernel Protocol Envelope & BridgeDriver Communication
 
-> **Status:** Implemented in SRemote v5.0.0  
-> **Applies to:** `@sremote/sdk` (`BridgeDriver`), `@sremote/shared` (`protocol/envelope.js`, `protocol/result.js`), `@sremote/userscript` (Parent Transport & Iframe Controller)  
-> **Objective:** Replace legacy string postMessages (`sremote:${action}`) with an immutable **Micro-Kernel Protocol Envelope** (`PACKET_TYPE`), enforce strict **`ActionResult<T>`** payloads, eliminate recursive DOM scanning, and unify two-way driver dispatch.
+> **Status:** Updated for SRemote v6.0.0 (Unreleased)  
+> **Applies to:** `@sremote/sdk` (`BridgeDriver`), `@sremote/shared` (`protocol/envelope.js`, `protocol/result.js`, `events/event-factory.js`), `@sremote/userscript` (Parent Transport & Iframe Controller)  
+> **Objective:** Use a flat **`WirePacket` (`{ type, data }`)** protocol across `MessagePort` and `window.postMessage`, pass pure **`SRemoteCommand`** objects into `actions.run(target, cmd, logger)`, emit canonical **`SRemoteEvent`** objects with `causedBy: string | null`, and enforce strict **`ActionResult<T>`** replies.
 
 ---
 
@@ -14,53 +14,51 @@ Cross-context communication between **BridgeDriver** (SDK / Top Window), **Paren
 2. **Recursive DOM Scanning (`querySelectorAll('iframe')`)**: Traversing all iframes on every incoming message caused layout thrashing and cross-origin warnings.
 3. **Inconsistent Success/Failure Payloads**: Mixed `{ success, result }` objects, booleans, and raw exceptions across drivers.
 
-In **v5.0.0**, all legacy v4.x wire shims (`sremote:*` packets and `{ success, result }` coercion) are completely removed.
+In **v6.0.0**, legacy `{ id, type, action, payload, meta }` envelopes, Handshake `protocol`/`version` wrapper fields, `isProgrammatic`, and `{ success, result }` coercion are completely removed.
 
 ---
 
-## 2. Communication Standard: `PACKET_TYPE` & Immutable Envelope
+## 2. Communication Standard: Flat `WirePacket` (`{ type, data }`)
 
-All packets transmitted across `MessagePort` or `window.postMessage` use the immutable envelope defined in `packages/shared/src/protocol/envelope.js`:
+All packets transmitted across `MessagePort` or `window.postMessage` use the flat `WirePacket` shape defined in `packages/shared/src/protocol/envelope.js`:
 
 ```typescript
-export interface SRemoteEnvelope<T = any> {
-  /** Unique Packet ID (e.g. pkt_<timestamp36>_<counter36>) for request/response correlation */
-  id: string;
-
-  /** Canonical PACKET_TYPE member */
-  type:
-    | 'COMMAND'
-    | 'ACK'
-    | 'EVENT'
-    | 'CONTROL'
-    | 'HANDSHAKE';
-
-  /** Canonical action ID (resolved via ACTION_REGISTRY for COMMAND) or event name */
-  action: string;
-
-  /** Standardized payload (ACK always carries ActionResult<T>) */
-  payload: T;
-
-  /** Frozen contextual metadata */
-  meta: {
-    timestamp: number;
-    source: string;
-    instanceId: string | null;
-    passkey?: string | null;
-    isProgrammatic?: boolean;
-  };
+export interface SRemoteCommand<T = any> {
+  id: string | null;
+  action: string; // canonical action ID
+  value?: T;
+  target: string | null;
+  source: string; // 'sdk' | 'parent' | 'userscript' | 'programmatic'
 }
+
+export interface SRemoteEvent<T = any> {
+  eventId: number;
+  event: string; // always canonical internally
+  instanceId: string;
+  source: string;
+  causedBy: string | null; // 'sdk' | 'parent' | 'userscript' | null (external)
+  mediaType: string;
+  state?: SRemoteMediaState | null;
+  value?: T;
+}
+
+export type WirePacket =
+  | { type: 'COMMAND'; data: SRemoteCommand }
+  | { type: 'ACK'; data: ActionResult }
+  | { type: 'EVENT'; data: SRemoteEvent }
+  | { type: 'CONTROL'; data: { action: string; payload?: any; instanceId?: string | null } }
+  | { type: 'HANDSHAKE'; data: { step: string; sessionId: string; instanceId?: string; payload?: any } };
 ```
 
 ### Canonical `PACKET_TYPE` Classification:
 
-| `PACKET_TYPE` | Purpose | Builder Helper | Payload Contract |
+| `PACKET_TYPE` | Purpose | Builder Helper | `data` Contract |
 | :--- | :--- | :--- | :--- |
-| **`HANDSHAKE`** | 3-way handshake negotiation & `MessagePort` allocation | `createHandshakePacket(...)` | Handshake metadata & capabilities |
-| **`COMMAND`** | Playback, CSS, and iframe inspection requests from Host/SDK to Iframe | `packet.cmd(action, payload, meta, id?)` | `{ value }` for media actions, or raw `params` object for iframe actions |
-| **`ACK`** | Strict execution result for a `COMMAND` | `packet.ack(cmdId, result, meta)` | Strict `ActionResult<T>` (`{ ok, data, error }`) |
-| **`EVENT`** | Normalized media or lifecycle event stream | `packet.event(eventName, payload, meta)` | Event snapshot / payload |
-| **`CONTROL`** | Channel-level 1-way signaling (`ping`, `pong`, `disconnect`, `bridge_post`, `bridge_message`) | `packet.control(action, payload, meta)` | Control payload |
+| **`HANDSHAKE`** | 3-way handshake negotiation & `MessagePort` allocation | `createHandshakePacket({ step, sessionId, instanceId?, payload? })` | `{ step, sessionId, instanceId?, payload? }` (no `protocol`/`version`) |
+| **`COMMAND`** | Playback, CSS, and iframe inspection requests from Host/SDK to Iframe | `packet.cmd(actionOrCmd, value?, opts?)` | `SRemoteCommand` |
+| **`ACK`** | Strict execution result for a `COMMAND` | `packet.ack(cmdId, result, extra?)` | `ActionResult<T>` with `id` |
+| **`EVENT`** | Canonical media or lifecycle event stream | `packet.event(ev)` | `SRemoteEvent` built via `toEvent()` |
+| **`CONTROL`** | Channel-level 1-way signaling (`ping`, `pong`, `disconnect`, `bridge_post`, `bridge_message`) | `packet.control(action, payload?, instanceId?)` | `{ action, payload?, instanceId? }` |
 
 ---
 

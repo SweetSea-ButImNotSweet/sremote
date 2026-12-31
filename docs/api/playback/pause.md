@@ -4,7 +4,7 @@ Sends a pause command to the media inside the iframe or to a custom adapter.
 ## Parameters
 | Parameter | Type | Default | Description |
 | :--- | :--- | :--- | :--- |
-| `instanceId` | `string` | `null` | Identifier of the media instance to pause. If omitted, applies to the most recently active instance. |
+| `target` | `Element \| object \| string` | `null` | Identifier of the media instance to pause. If omitted, applies to the most recently active instance. |
 | `key` | `string` | `null` | Passkey authentication if domain lock is enabled. |
 
 ## Notes

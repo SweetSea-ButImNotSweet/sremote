@@ -1,7 +1,7 @@
-import { ERROR_CODE } from '../protocol/result.js';
+import { ERROR_CODE, fail, ok } from '../protocol/result.js';
 
-const valid = value => ({ ok: true, value });
-const invalid = message => ({ ok: false, code: ERROR_CODE.INVALID_ARGUMENT, message });
+const valid = value => ok(value);
+const invalid = message => fail(ERROR_CODE.INVALID_ARGUMENT, message);
 
 const isFiniteNum = v => typeof v === 'number' && Number.isFinite(v);
 const isOptBool = v => v === undefined || typeof v === 'boolean';
@@ -20,7 +20,6 @@ export const ACTION_REGISTRY = Object.freeze({
     category: 'playback',
     adapterMethods: ['play'],
     polyfillRequires: [],
-    emits: ['play'],
     validate: () => valid(undefined),
   }),
 
@@ -32,7 +31,6 @@ export const ACTION_REGISTRY = Object.freeze({
     category: 'playback',
     adapterMethods: ['pause'],
     polyfillRequires: [],
-    emits: ['pause'],
     validate: () => valid(undefined),
   }),
 
@@ -44,7 +42,6 @@ export const ACTION_REGISTRY = Object.freeze({
     category: 'playback',
     adapterMethods: ['toggle'],
     polyfillRequires: [['play'], ['pause']],
-    emits: ['play', 'pause'],
     validate: () => valid(undefined),
   }),
 
@@ -56,7 +53,6 @@ export const ACTION_REGISTRY = Object.freeze({
     category: 'playback',
     adapterMethods: ['stop'],
     polyfillRequires: [['pause']],
-    emits: ['pause', 'stop'],
     validate: () => valid(undefined),
   }),
 
@@ -68,7 +64,6 @@ export const ACTION_REGISTRY = Object.freeze({
     category: 'timeline',
     adapterMethods: ['seek'],
     polyfillRequires: [['seekTo', 'setCurrentTime']],
-    emits: ['seeking', 'seeked'],
     validate: v => (isFiniteNum(v) ? valid(v) : invalid('seek requires a finite number offset in seconds')),
   }),
 
@@ -80,7 +75,6 @@ export const ACTION_REGISTRY = Object.freeze({
     category: 'timeline',
     adapterMethods: ['seekTo', 'setCurrentTime'],
     polyfillRequires: [['seek']],
-    emits: ['seeking', 'seeked'],
     validate: v => (isFiniteNum(v) && v >= 0 ? valid(v) : invalid('seekTo requires a non-negative finite number in seconds')),
   }),
 
@@ -92,7 +86,6 @@ export const ACTION_REGISTRY = Object.freeze({
     category: 'timeline',
     adapterMethods: ['seekToLive', 'seekTo', 'setCurrentTime'],
     polyfillRequires: [],
-    emits: ['seeked'],
     validate: () => valid(undefined),
   }),
 
@@ -104,7 +97,6 @@ export const ACTION_REGISTRY = Object.freeze({
     category: 'audio',
     adapterMethods: ['setVolume', 'volume'],
     polyfillRequires: [],
-    emits: ['volumechange'],
     validate: v => (isFiniteNum(v) && v >= 0 && v <= 1 ? valid(v) : invalid('volume requires a finite number between 0 and 1')),
   }),
 
@@ -116,7 +108,6 @@ export const ACTION_REGISTRY = Object.freeze({
     category: 'audio',
     adapterMethods: ['setMuted', 'mute'],
     polyfillRequires: [['setVolume', 'volume']],
-    emits: ['volumechange'],
     validate: v => (isOptBool(v) ? valid(v) : invalid('mute requires a boolean or undefined')),
   }),
 
@@ -128,7 +119,6 @@ export const ACTION_REGISTRY = Object.freeze({
     category: 'playback',
     adapterMethods: ['setPlaybackRate', 'playbackRate', 'setSpeed', 'speed'],
     polyfillRequires: [],
-    emits: ['ratechange'],
     validate: v => (isFiniteNum(v) && v > 0 && v <= 16 ? valid(v) : invalid('speed requires a finite number in (0, 16]')),
   }),
 
@@ -140,7 +130,6 @@ export const ACTION_REGISTRY = Object.freeze({
     category: 'viewport',
     adapterMethods: ['requestFullscreen', 'fullscreen'],
     polyfillRequires: [],
-    emits: ['fullscreenchange'],
     validate: v => (isOptBool(v) ? valid(v) : invalid('enterFullscreen requires a boolean or undefined')),
   }),
 
@@ -152,7 +141,6 @@ export const ACTION_REGISTRY = Object.freeze({
     category: 'viewport',
     adapterMethods: ['exitFullscreen', 'fullscreen'],
     polyfillRequires: [],
-    emits: ['fullscreenchange'],
     validate: v => (isOptBool(v) ? valid(v) : invalid('exitFullscreen requires a boolean or undefined')),
   }),
 
@@ -164,7 +152,6 @@ export const ACTION_REGISTRY = Object.freeze({
     category: 'viewport',
     adapterMethods: ['requestFullscreen', 'exitFullscreen', 'fullscreen'],
     polyfillRequires: [],
-    emits: ['fullscreenchange'],
     validate: v => (isOptBool(v) ? valid(v) : invalid('fullscreen requires a boolean or undefined')),
   }),
 
@@ -176,7 +163,6 @@ export const ACTION_REGISTRY = Object.freeze({
     category: 'source',
     adapterMethods: ['load'],
     polyfillRequires: [],
-    emits: ['loadstart'],
     validate: v => {
       if (typeof v === 'string' && v.trim().length > 0) return valid(v);
       if (v && typeof v === 'object' && typeof v.src === 'string' && v.src.trim().length > 0) return valid(v);
@@ -192,7 +178,6 @@ export const ACTION_REGISTRY = Object.freeze({
     category: 'tracks',
     adapterMethods: ['setQuality'],
     polyfillRequires: [],
-    emits: [],
     validate: v => ((typeof v === 'string' && v.length > 0) || isFiniteNum(v) ? valid(v) : invalid('quality requires a non-empty string or finite number')),
   }),
 
@@ -204,7 +189,6 @@ export const ACTION_REGISTRY = Object.freeze({
     category: 'tracks',
     adapterMethods: ['getQualities'],
     polyfillRequires: [],
-    emits: [],
     validate: () => valid(undefined),
   }),
 
@@ -216,7 +200,6 @@ export const ACTION_REGISTRY = Object.freeze({
     category: 'tracks',
     adapterMethods: ['setSubtitle'],
     polyfillRequires: [],
-    emits: [],
     validate: v => (v === null || typeof v === 'boolean' || typeof v === 'string' || isFiniteNum(v) ? valid(v) : invalid('subtitle requires string, number, boolean, or null')),
   }),
 
@@ -228,7 +211,6 @@ export const ACTION_REGISTRY = Object.freeze({
     category: 'tracks',
     adapterMethods: ['getSubtitles'],
     polyfillRequires: [],
-    emits: [],
     validate: () => valid(undefined),
   }),
 
@@ -240,7 +222,6 @@ export const ACTION_REGISTRY = Object.freeze({
     category: 'playlist',
     adapterMethods: ['setShuffle', 'shuffle'],
     polyfillRequires: [],
-    emits: [],
     validate: v => (isOptBool(v) ? valid(v) : invalid('shuffle requires a boolean or undefined')),
   }),
 
@@ -252,7 +233,6 @@ export const ACTION_REGISTRY = Object.freeze({
     category: 'playlist',
     adapterMethods: ['setRepeat', 'repeat'],
     polyfillRequires: [],
-    emits: [],
     validate: v =>
       v === undefined || typeof v === 'boolean' || v === 'off' || v === 'one' || v === 'all' ? valid(v) : invalid("repeat requires boolean or 'off' | 'one' | 'all'"),
   }),
@@ -265,7 +245,6 @@ export const ACTION_REGISTRY = Object.freeze({
     category: 'playlist',
     adapterMethods: ['next'],
     polyfillRequires: [],
-    emits: [],
     validate: () => valid(undefined),
   }),
 
@@ -277,7 +256,6 @@ export const ACTION_REGISTRY = Object.freeze({
     category: 'playlist',
     adapterMethods: ['previous'],
     polyfillRequires: [],
-    emits: [],
     validate: () => valid(undefined),
   }),
 
@@ -289,12 +267,22 @@ export const ACTION_REGISTRY = Object.freeze({
     category: 'source',
     adapterMethods: ['swap', 'load'],
     polyfillRequires: [],
-    emits: ['provider:swapped'],
     validate: v => {
       if (typeof v === 'string' && v.trim().length > 0) return valid(v);
       if (v && typeof v === 'object' && (typeof v.src === 'string' || typeof v.url === 'string')) return valid(v);
       return invalid('swap requires a non-empty URL string or options object');
     },
+  }),
+
+  bindMetadata: Object.freeze({
+    id: 'bindMetadata',
+    aliases: ['bindmetadata'],
+    html5Aliases: [],
+    kind: 'command',
+    category: 'viewport',
+    adapterMethods: ['bindMetadata'],
+    polyfillRequires: [],
+    validate: v => (v && typeof v === 'object' ? valid(v) : invalid('bindMetadata requires a metadata object')),
   }),
 });
 

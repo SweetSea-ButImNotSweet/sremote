@@ -1,9 +1,9 @@
 import { applyElementAttributes, createHiddenMountTarget } from '../core/dom-utils.js';
-import { loadDailymotionSdk } from '../utils/sdk-loader.js';
+import { loadDailymotionSdk } from '../core/sdk-loader.js';
 
 export const dailymotion = {
   name: 'dailymotion',
-  async setup(options, { instanceId }) {
+  async setup(options, { domKey }) {
     const dailymotionSdk = await loadDailymotionSdk();
     const width = options.width || '100%';
     const height = options.height || '100%';
@@ -12,11 +12,18 @@ export const dailymotion = {
       throw new Error('[sremote:dailymotion] Missing required source option (video or videoId).');
     }
 
-    const { targetNode, cleanup: cleanupTemp } = createHiddenMountTarget(options, instanceId, 'dailymotion', width, height);
+    const { targetNode, cleanup: cleanupTemp } = createHiddenMountTarget(options, domKey, 'dailymotion', width, height);
 
-    const playerOptions = { video, params: { autoplay: options.autoplay ?? false, mute: options.mute ?? options.muted ?? false, ...options.params }, ...options.playerOptions };
+    const parsedStartTime = Number(options.startTime);
+    const hasStartTime = Number.isFinite(parsedStartTime) && parsedStartTime > 0;
+    const playerOptions = {
+      video,
+      ...(hasStartTime ? { startTime: parsedStartTime } : {}),
+      params: { autoplay: options.autoplay ?? false, mute: options.mute ?? options.muted ?? false, ...options.params },
+      ...options.playerOptions,
+    };
 
-    const targetId = targetNode.id || `sremote-dailymotion-${instanceId}`;
+    const targetId = targetNode.id || `sremote-dailymotion-${domKey}`;
     targetNode.id = targetId;
 
     const player = await dailymotionSdk.createPlayer(targetId, playerOptions);
@@ -25,13 +32,16 @@ export const dailymotion = {
     const finalElement = iframe || targetNode;
 
     if (iframe) {
-      applyElementAttributes(iframe, width, height, instanceId);
+      applyElementAttributes(iframe, width, height, domKey);
     }
     if (targetNode) {
-      applyElementAttributes(targetNode, width, height, instanceId);
+      applyElementAttributes(targetNode, width, height, domKey);
     }
 
     const destroy = () => {
+      try {
+        adapter.destroy();
+      } catch {}
       try {
         if (player && typeof player.destroy === 'function') {
           player.destroy();
@@ -47,6 +57,7 @@ export const dailymotion = {
     let volume = 1;
     let isMuted = false;
 
+    const boundHandlers = [];
     const adapter = {
       interventions: { autoEmit: false },
       play() {
@@ -76,8 +87,10 @@ export const dailymotion = {
         return volume;
       },
       setVolume(vol) {
-        volume = Number(vol);
-        player?.setVolume?.(Math.min(1, Math.max(0, volume)));
+        const nextVolume = Number(vol);
+        if (!Number.isFinite(nextVolume)) return;
+        volume = Math.min(1, Math.max(0, nextVolume));
+        player?.setVolume?.(volume);
       },
       getMuted() {
         return isMuted;
@@ -141,7 +154,6 @@ export const dailymotion = {
       },
     };
 
-    const boundHandlers = [];
     const bindEvent = (eventName, handler) => {
       if (eventName && player && typeof player.on === 'function') {
         player.on(eventName, handler);

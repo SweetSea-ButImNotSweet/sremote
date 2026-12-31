@@ -4,7 +4,7 @@ Seeks a live stream to its live edge (using adapter support or native `seekable`
 ## Parameters
 | Parameter | Type | Default | Description |
 | :--- | :--- | :--- | :--- |
-| `targetOrId` | `string \| HTMLElement` | `null` | CSS selector, tag, DOM element, or `instanceId`. |
+| `targetOrId` | `string \| HTMLElement` | `null` | CSS selector, tag, DOM element, or `target`. |
 | `key` | `string` | `null` | Passkey authentication if domain lock is enabled. |
 
 ## Returns

@@ -1,10 +1,10 @@
-import { actions, ERROR_CODE, fail, HANDSHAKE_STEPS, isHandshakePacket, ok, PACKET_TYPE, packet } from '@sremote/shared';
-import { logger } from '../config.js';
+import { actions, ERROR_CODE, fail, HANDSHAKE_STEPS, isHandshakePacket, ok, PACKET_TYPE, packet } from '@sremote/shared/public';
+import { logger } from '../core/config.js';
 import { getIframeCapabilities, getVideoState } from './controller.js';
-import { IFRAME_TRANSPORT_STATE } from './transport.js';
+import { TransportState } from '@sremote/shared/internal';
 
 /**
- * Creates the unified message dispatcher for both MessagePort and Window fallback channels.
+ * Creates the flat WirePacket dispatcher for MessagePort and Window channels.
  */
 export function createIframeDispatcher(options) {
   const {
@@ -17,164 +17,116 @@ export function createIframeDispatcher(options) {
     handshake = options.handshake,
   } = options;
 
-  async function handleIncomingControl(action, value, cmdId = null) {
-    const res = await executeControl(action, value, false, { cmdId });
+  function reply(port, id, res) {
+    if (!id || !port) return;
+    try {
+      port.postMessage(packet.ack(id, res, { instanceId: instanceIdGetter() }));
+    } catch {}
+  }
+
+  function replyErr(port, id, code, message, action) {
+    reply(port, id, fail(code, message, { action, instanceId: instanceIdGetter() }));
+  }
+
+  async function runCmd(cmd, port) {
+    const { id, action, value } = cmd;
+    const instanceId = instanceIdGetter();
+
+    if (rpcRegistry?.customRpcActions?.has(action)) {
+      try {
+        const res = await rpcRegistry.executeRpc(action, value);
+        const normalized = res && typeof res === 'object' && 'ok' in res ? res : ok(res, { action, instanceId });
+        reply(port, id, normalized);
+      } catch (err) {
+        const code = String(err).includes('not found') ? ERROR_CODE.METHOD_NOT_FOUND : ERROR_CODE.RPC_ERROR;
+        replyErr(port, id, code, String(err?.message || err), action);
+      }
+      return;
+    }
+
+    const canonical = actions.resolve(action);
+    if (!canonical) {
+      replyErr(port, id, ERROR_CODE.METHOD_NOT_FOUND, `Action '${action}' not found in iframe`, action);
+      return;
+    }
+
+    const res = await executeControl(cmd, canonical);
     if (!res?.ok) {
-      if (res?.error?.code === ERROR_CODE.NO_MEDIA_FOUND) {
+      if (res?.error?.code === ERROR_CODE.NO_MEDIA_FOUND && !resolver.getActiveMedia()) {
         logger.warn(`[sremote] Command '${action}' failed: No media element or MediaSession handler found in frame.`);
         emitToParent('noMedia', { action, reason: ERROR_CODE.NO_MEDIA_FOUND, message: res.error.message });
       } else if (res?.autoplayBlocked) {
         emitToParent('autoplay:blocked', {
           error: res.error?.code || ERROR_CODE.NOT_ALLOWED_ERROR,
           message: res.error?.message || 'Autoplay blocked by browser policy',
-          state: getVideoState(null, resolver.getActiveMedia(), resolver.resolveActiveMedia),
+          state: getVideoState(resolver),
         });
       }
     }
-    return res;
+
+    const state = getVideoState(resolver);
+    reply(port, id, { ...res, state });
   }
 
   async function dispatchPortMessage(event, port) {
-    const rawData = event.data;
-    if (!rawData || typeof rawData !== 'object') return;
+    const msg = packet.parse(event.data);
+    if (!msg) return;
 
-    const envelope = packet.parse(rawData);
-    if (!envelope) return;
-
-    const action = envelope.action;
-    const lowerAction = action.toLowerCase();
-    const data = envelope.payload && typeof envelope.payload === 'object' ? envelope.payload : {};
-    const envelopeType = envelope.type;
     const instanceId = instanceIdGetter();
 
-    if (lowerAction !== 'ping' && lowerAction !== 'pong') {
-      logger.log(`%c[SRemote:command] Iframe received command (port envelope) -> [${envelopeType}] ${action}`, 'color: #8b5cf6; font-weight: bold;', envelope);
+    if (msg.type === PACKET_TYPE.COMMAND) {
+      logger.log(`%c[SRemote:command] Iframe received command -> ${msg.data.action}`, 'color: #8b5cf6; font-weight: bold;', msg);
+      await runCmd(msg.data, port);
+      return;
     }
 
-    switch (lowerAction) {
-      case 'bridge_post': {
-        const payload = data.payload;
-        const targetOrigin = data.targetOrigin || '*';
-        try {
-          window.postMessage(payload, targetOrigin);
-        } catch (err) {
-          logger.warn('[sremote] Error executing bridge postMessage in iframe:', err);
-        }
-        return;
-      }
+    if (msg.type !== PACKET_TYPE.CONTROL) return;
 
-      case 'ping': {
-        resolver.resolveActiveMedia();
-        const state = getVideoState(null, resolver.getActiveMedia(), resolver.resolveActiveMedia);
-        const capabilities = getIframeCapabilities(null, resolver.getActiveMedia(), resolver.resolveActiveMedia);
-        try {
-          port.postMessage(
-            packet.control(
-              'pong',
-              { mediaType: resolver.getMediaType(), hasMedia: Boolean(resolver.getActiveMedia()), capabilities, state },
-              { source: 'iframe', instanceId },
-            ),
-          );
-        } catch {}
-        return;
-      }
+    const action = msg.data.action.toLowerCase();
+    const payload = msg.data.payload && typeof msg.data.payload === 'object' ? msg.data.payload : {};
 
-      case 'disconnect': {
-        const reason = data.reason || 'parent_disconnect';
-        logger.log(`[sremote] Iframe received disconnect signal: ${reason}`);
-        if (handshake?.resetConnection) {
-          handshake.resetConnection(reason);
-        } else if (ctx?.closeMediaPort) {
-          ctx.closeMediaPort();
-        }
-        return;
-      }
-
-      default: {
-        // Unified COMMAND handler: built-in iframe actions (CSS/inspection) + media actions
-        if (envelopeType === PACKET_TYPE.COMMAND || rpcRegistry?.customRpcActions?.has(action) || actions.resolve(action)) {
-          if (rpcRegistry?.customRpcActions?.has(action)) {
-            try {
-              const res = await rpcRegistry.executeRpc(action, data);
-              const normalized = res && typeof res === 'object' && 'ok' in res ? res : ok(res, { action, instanceId });
-              if (envelope.id && port) {
-                port.postMessage(packet.ack(envelope.id, normalized, { source: 'iframe', instanceId }));
-              }
-            } catch (err) {
-              const isNotFound = String(err).includes('not found');
-              if (envelope.id && port) {
-                port.postMessage(
-                  packet.ack(envelope.id, fail(isNotFound ? ERROR_CODE.METHOD_NOT_FOUND : ERROR_CODE.RPC_ERROR, String(err?.message || err), { action, instanceId }), {
-                    source: 'iframe',
-                    instanceId,
-                  }),
-                );
-              }
-            }
-            return;
-          }
-
-          if (actions.resolve(action)) {
-            const val = data.value !== undefined ? data.value : envelope.payload?.value;
-            const res = await handleIncomingControl(action, val, envelope.id);
-
-            if (envelope.id && port) {
-              resolver.resolveActiveMedia();
-              const curState = getVideoState(null, resolver.getActiveMedia(), resolver.resolveActiveMedia);
-              try {
-                port.postMessage(packet.ack(envelope.id, { ...res, state: curState }, { source: 'iframe', instanceId }));
-              } catch {}
-            }
-            return;
-          }
-
-          if (envelope.id && port) {
-            try {
-              port.postMessage(
-                packet.ack(envelope.id, fail(ERROR_CODE.METHOD_NOT_FOUND, `Action '${action}' not found in iframe`, { action, instanceId }), {
-                  source: 'iframe',
-                  instanceId,
-                }),
-              );
-            } catch {}
-          }
-        }
-      }
-    }
-  }
-
-  async function dispatchWindowMessage(event, mediaPort) {
-    const data = event.data;
-
-    // 1. Standardized Handshake v5 Packets
-    if (isHandshakePacket(data)) {
-      if (data.step === HANDSHAKE_STEPS.SYN_ACK || data.step === 'SYN_ACK') {
-        handshake.handleSynAck(event, data);
-        return;
-      }
-      if (data.step === HANDSHAKE_STEPS.DISCOVER || data.step === 'DISCOVER') {
-        if (handshake.transportState === IFRAME_TRANSPORT_STATE.DISCONNECTED) {
-          handshake.sendSyn(false);
-        }
-        return;
-      }
-      if (data.step === HANDSHAKE_STEPS.RESET || data.step === 'RESET') {
-        if (handshake.resetConnection) {
-          handshake.resetConnection('parent_reset_packet');
-        }
-        handshake.sendSyn(true);
-        return;
+    if (action === 'bridge_post') {
+      try {
+        window.postMessage(payload.payload, payload.targetOrigin || '*');
+      } catch (err) {
+        logger.warn('[sremote] Error executing bridge postMessage in iframe:', err);
       }
       return;
     }
 
-    // Forward non-SRemote messages from nested child frames to parent over the MessagePort control channel
-    if (mediaPort && event.source !== window && event.source !== window.top && data && typeof data === 'object') {
+    if (action === 'ping') {
+      resolver.resolveActiveMedia();
+      const state = getVideoState(resolver);
+      const capabilities = getIframeCapabilities(resolver);
       try {
-        mediaPort.postMessage(packet.control('bridge_message', { data, origin: event.origin }, { source: 'iframe', instanceId: instanceIdGetter() }));
+        port.postMessage(packet.control('pong', { mediaType: resolver.getMediaType(), hasMedia: Boolean(resolver.getActiveMedia()), capabilities, state }, instanceId));
       } catch {}
+      return;
+    }
+
+    if (action === 'disconnect') {
+      const reason = payload.reason || 'parent_disconnect';
+      logger.log(`[sremote] Iframe received disconnect signal: ${reason}`);
+      if (handshake?.resetConnection) handshake.resetConnection(reason);
+      else if (ctx?.closeMediaPort) ctx.closeMediaPort();
     }
   }
 
-  return { dispatchPortMessage, dispatchWindowMessage, handleIncomingControl };
+  async function dispatchWindowMessage(event, _mediaPort) {
+    const raw = event.data;
+
+    if (isHandshakePacket(raw)) {
+      const { step } = raw.data;
+      if (step === HANDSHAKE_STEPS.SYN_ACK) {
+        handshake.handleSynAck(event, raw.data);
+      } else if (step === HANDSHAKE_STEPS.DISCOVER) {
+        if (handshake.transportState === TransportState.DISCONNECTED) handshake.sendSyn(false);
+      } else if (step === HANDSHAKE_STEPS.RESET) {
+        handshake.resetConnection?.('parent_reset_packet');
+        handshake.sendSyn(true);
+      }
+    }
+  }
+
+  return { dispatchPortMessage, dispatchWindowMessage };
 }

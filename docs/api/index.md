@@ -40,7 +40,7 @@ Initiate handshake connection, manage event listeners, sync metadata, and enforc
 ---
 
 ### 🎮 B. Fluent Playback, Inspection, CSS & RPC (`sremote(target)` / `sremote.all(selector)`)
-Select a target (`selector`, `HTMLElement`, `tag`, or `instanceId`) via `sremote(target, { key })` (or `sremote()` for default) to chain commands:
+Select a target (`selector`, `HTMLElement`, `tag`, or `target`) via `sremote(target, { key })` (or `sremote()` for default) to chain commands:
 
 | API Method | Signature | Description |
 | :--- | :--- | :--- |
@@ -77,9 +77,9 @@ Select a target (`selector`, `HTMLElement`, `tag`, or `instanceId`) via `sremote
 
 | API Method | Signature | Description |
 | :--- | :--- | :--- |
-| **Register Adapter** | `adapters.register(adapter, instanceId?, options?)` | Registers a custom adapter for proprietary embeds |
-| **Unregister Adapter**| `adapters.unregister(instanceId)` | Removes a registered custom adapter |
-| **Get Adapter** | `adapters.get(instanceId?)` | Retrieves an active custom adapter instance |
+| **Register Adapter** | `adapters.register(adapter, target?, options?)` | Registers a custom adapter for proprietary embeds |
+| **Unregister Adapter**| `adapters.unregister(target)` | Removes a registered custom adapter |
+| **Get Adapter** | `adapters.get(target?)` | Retrieves an active custom adapter instance |
 
 ---
 

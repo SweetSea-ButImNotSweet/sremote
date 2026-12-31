@@ -23,19 +23,22 @@ export function useSRemoteRuntime(currentPlatformId, playerMountRef, dict) {
 
   const getSRemote = () => sdkMod?.sremote || (typeof window !== 'undefined' ? window.sremote : null) || null;
 
+  function matchesActiveSession(data) {
+    if (!activeSession) return false;
+    const eventTarget = data?.target || data?.element;
+    if (!eventTarget) return false;
+    const sessionEl = activeSession.element || activeSession.iframe;
+    return eventTarget === sessionEl || (sessionEl?.contentWindow && eventTarget === sessionEl.contentWindow) || eventTarget === activeSession.adapter;
+  }
+
   function handleAccept(data) {
-    if (!activeSession) return;
-    if (activeSession.instanceId && data?.instanceId && data.instanceId !== activeSession.instanceId) return;
-    if (!activeSession.instanceId && data?.instanceId) {
-      activeSession.instanceId = data.instanceId;
-    }
-    statusText.value = `Connected: ${data?.instanceId || 'media'}`;
+    if (!matchesActiveSession(data)) return;
+    statusText.value = `Connected: ${activeSession.platformId || 'media'}`;
     statusConnected.value = true;
   }
 
   function handleTimeUpdate(data) {
-    if (isSeeking.value || !activeSession) return;
-    if (activeSession.instanceId && data?.instanceId && data.instanceId !== activeSession.instanceId) return;
+    if (isSeeking.value || !matchesActiveSession(data)) return;
     const state = data?.state || data;
     const cur = Number(state?.currentTime ?? 0);
     const dur = Number(state?.duration ?? 0);
@@ -119,21 +122,20 @@ export function useSRemoteRuntime(currentPlatformId, playerMountRef, dict) {
           session?.destroy?.();
           return;
         }
-        activeSession = session;
+        activeSession = { ...session, platformId };
 
         if (session.adapter) {
           if (typeof session.remote?.on === 'function') {
             unbindRemoteTime = session.remote.on('timeupdate', handleTimeUpdate);
           }
-          if (session.instanceId) {
-            statusText.value = `Connected: ${session.instanceId}`;
-            statusConnected.value = true;
-          }
+          statusText.value = `Connected: ${platformId}`;
+          statusConnected.value = true;
         } else {
           // SDK-less provider (e.g. bilibili): handshake with Userscript via @sremote/sdk
           activeSession.remote = null;
+          const targetWin = (session.iframe || session.element)?.contentWindow;
           try {
-            sremoteClient?.hello?.(session.iframe || session.element);
+            sremoteClient?.hello?.(targetWin ? { target: targetWin } : undefined);
           } catch {
             sremoteClient?.hello?.();
           }
@@ -144,10 +146,8 @@ export function useSRemoteRuntime(currentPlatformId, playerMountRef, dict) {
       }
     }
 
-    const rawId = `playground_${platformId}`;
     const iframe = document.createElement('iframe');
     iframe.id = `raw-player-frame-${platformId}`;
-    iframe.setAttribute('data-sremote-id', rawId);
     iframe.src = platformId === 'html5' ? withBase('/demo-frames/sample-player.html') : 'about:blank';
     iframe.allow = 'autoplay; fullscreen; picture-in-picture';
     iframe.style.width = '100%';
@@ -156,7 +156,7 @@ export function useSRemoteRuntime(currentPlatformId, playerMountRef, dict) {
 
     iframe.addEventListener('load', () => {
       try {
-        sremoteClient?.hello?.(iframe);
+        sremoteClient?.hello?.({ target: iframe.contentWindow });
       } catch {
         sremoteClient?.hello?.();
       }
@@ -164,7 +164,7 @@ export function useSRemoteRuntime(currentPlatformId, playerMountRef, dict) {
 
     container.appendChild(iframe);
     activeSession = {
-      instanceId: rawId,
+      platformId,
       element: iframe,
       iframe,
       remote: null,
@@ -178,8 +178,8 @@ export function useSRemoteRuntime(currentPlatformId, playerMountRef, dict) {
 
   function dispatchCommand(action, arg) {
     const sremoteClient = getSRemote();
-    const target = activeSession?.instanceId || activeSession?.iframe || activeSession?.element;
-    const controller = activeSession?.remote || (typeof sremoteClient === 'function' ? sremoteClient(target) : null);
+    const target = activeSession?.iframe || activeSession?.element || activeSession?.adapter;
+    const controller = activeSession?.remote || (typeof sremoteClient === 'function' && target ? sremoteClient(target) : null);
     if (!controller || typeof controller[action] !== 'function') return;
 
     const chain = typeof controller.lenient === 'function' ? controller.lenient() : controller;
@@ -190,7 +190,7 @@ export function useSRemoteRuntime(currentPlatformId, playerMountRef, dict) {
   }
 
   function triggerAction(action, arg) {
-    const label = activeSession?.instanceId ? `remote.${action}` : `sremote().${action}`;
+    const label = activeSession?.remote ? `remote.${action}` : `sremote().${action}`;
     statusText.value = `${dict.value.statusCommand || 'Command'}: ${label}(${arg !== undefined ? JSON.stringify(arg) : ''})`;
     dispatchCommand(action, arg);
   }

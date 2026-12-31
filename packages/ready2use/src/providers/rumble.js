@@ -22,12 +22,9 @@ function buildRumbleEmbedUrl(input) {
 
 export const rumble = {
   name: 'rumble',
-  async setup(options, { instanceId }) {
+  async setup(options, { domKey }) {
     const video = options.video || options.videoId || options.url;
-    const iframe = await createSimpleIframe('rumble', options, instanceId, {
-      src: buildRumbleEmbedUrl(video),
-      height: '400px',
-    });
+    const iframe = await createSimpleIframe('rumble', options, domKey, { src: buildRumbleEmbedUrl(video), height: '400px' });
     return {
       element: iframe,
       adapter: null,

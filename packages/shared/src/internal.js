@@ -3,36 +3,31 @@
  * Explicit named exports for @sremote/sdk, @sremote/userscript, and tests.
  */
 
-export { installApiCommands } from './api/builder.js';
-export { ConnectionManager } from './connection/index.js';
-export { dom } from './dom/dom-hunter.js';
-export { getNativeMediaProp, setNativeMediaProp } from './dom/native-media.js';
+export { ACTION_MATRIX } from './actions/action-matrix.js';
+export { ConnectionManager } from './connection-manager.js';
+export { ADAPTER_CLAIM_SYM, claimAdapter, dom, getAdapterClaim } from './dom/dom-hunter.js';
+export { getNativeMediaProp, getNativeMediaProp as getNative, setNativeMediaProp, setNativeMediaProp as setNative } from './dom/native-media.js';
 export {
-  buildEventPayload,
-  CANONICAL_EVENTS,
   captureMediaSnapshot,
+  captureMediaSnapshot as readSnapshot,
   createCanonicalEventBus,
-  EVENT_DIALECT_TABLE,
+  createCanonicalEventBus as createEventBus,
   evaluateCapabilities,
   events,
-  getActiveActionScope,
-  isProgrammatic,
+  getCause,
   normalizeDialect,
-  normalizeIngressEvent,
-  normalizeMediaSnapshot,
   PROGRESS_THROTTLE_MS,
-  resolveCanonicalEvents,
-  resolvePrimaryCanonical,
-  runInActionScope,
   serializeTimeRanges,
   setMediaDiagnostics,
   TIMEUPDATE_LOG_THROTTLE_MS,
   TIMEUPDATE_THROTTLE_MS,
-  toDialectEvent,
+  toEvent,
+  withCause,
   wrapAdapter,
 } from './events/index.js';
 export { createInstanceManager, generateInstanceId, instance } from './instance-manager.js';
 export { getGlobalLogLevel, logger, setGlobalLogLevel } from './logger.js';
-export { ensureActionResult } from './protocol/result.js';
-export { createFSM, HierarchicalFSM, MediaState, TransportState } from './state/fsm.js';
+export { ensureActionResult, ensureActionResult as toResult } from './protocol/result.js';
+export { ConnectionStateMachine, createConnectionStateMachine, MediaState, TransportState } from './fsm.js';
 export { createTagManager } from './tag-manager.js';
+export { classifyTarget, normalizeTarget } from './target-resolver.js';

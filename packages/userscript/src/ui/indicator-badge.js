@@ -1,4 +1,4 @@
-import THEME_CSS from '@sremote/shared/src/css/theme.css?raw';
+import THEME_CSS from '@sremote/shared/css/theme.css?raw';
 import { t } from '../core/i18n.js';
 import { Storage } from '../core/storage.js';
 import { createButton, normalizeOrigin } from '../core/utils.js';
@@ -57,7 +57,7 @@ export function showConnectedIndicator(origin, primaryAuthorizedOrigin) {
   tooltip.className = 'sv-tooltip';
   const tooltipInner = document.createElement('div');
   tooltipInner.className = 'sv-tooltip-inner';
-  tooltipInner.textContent = `${t('badgeTooltipPrefix')}${targetOrigin}${t('badgeTooltipSuffix')}sremote`;
+  tooltipInner.textContent = `${t('badgeTooltipPrefix')}${targetOrigin}${t('badgeTooltipSuffix')}`;
   tooltip.append(tooltipInner);
 
   wrapper.append(dotBtn, label, actions, tooltip);

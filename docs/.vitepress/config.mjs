@@ -27,70 +27,31 @@ function buildGuideSidebar(prefix, isVi) {
   return [
     {
       text: isVi ? 'Bắt đầu' : 'Getting Started',
-      items: [
-        {
-          text: isVi ? 'Bắt đầu nhanh 5 phút' : '5-Minute Quickstart',
-          link: `${prefix}/guides/quickstart/5-minute-quickstart`,
-        },
-      ],
+      items: [{ text: isVi ? 'Bắt đầu nhanh 5 phút' : '5-Minute Quickstart', link: `${prefix}/guides/quickstart/5-minute-quickstart` }],
     },
     {
       text: isVi ? 'Khái niệm & Kiến trúc' : 'Concepts & Architecture',
       items: [
-        {
-          text: isVi ? 'Kiến trúc tổng quan' : 'Architecture Overview',
-          link: `${prefix}/guides/concepts/architecture-overview`,
-        },
-        {
-          text: isVi ? 'Adapter & Vòng đời sự kiện' : 'Adapter & Lifecycle',
-          link: `${prefix}/guides/concepts/adapter-and-lifecycle`,
-        },
-        {
-          text: isVi ? 'Kiến trúc FSM' : 'FSM Architecture',
-          link: `${prefix}/guides/fsm-architecture`,
-        },
-        {
-          text: isVi ? 'Kiến trúc Protocol Envelope' : 'Protocol Envelope Architecture',
-          link: `${prefix}/guides/protocol-envelope-architecture`,
-        },
+        { text: isVi ? 'Kiến trúc tổng quan' : 'Architecture Overview', link: `${prefix}/guides/concepts/architecture-overview` },
+        { text: isVi ? 'Adapter & Vòng đời sự kiện' : 'Adapter & Lifecycle', link: `${prefix}/guides/concepts/adapter-and-lifecycle` },
+        // Intentionally hidden from public docs sidebar.
+        // `fsm-architecture.md` and `protocol-envelope-architecture.md` are kept in repo for internal architecture reference / contributors.
       ],
     },
     {
       text: isVi ? 'Tình huống sử dụng' : 'Use Cases',
       items: [
-        {
-          text: isVi ? '01. 22 nền tảng với Ready2Use' : '01. Popular Players (Ready2Use)',
-          link: `${prefix}/guides/use-cases/01-popular-players-ready2use`,
-        },
-        {
-          text: isVi ? '02. Tự viết Custom Adapter' : '02. Custom Player Adapter',
-          link: `${prefix}/guides/use-cases/02-custom-player-adapter`,
-        },
-        {
-          text: isVi ? '03. Media trực tiếp Same-Origin' : '03. Same-Origin Direct Media',
-          link: `${prefix}/guides/use-cases/03-same-origin-direct-media`,
-        },
-        {
-          text: isVi ? '04. Cross-Origin với Userscript' : '04. Cross-Origin Userscript',
-          link: `${prefix}/guides/use-cases/04-cross-origin-userscript`,
-        },
+        { text: isVi ? '01. Điều khiển trong trang (Ready2Use & DOM)' : '01. In-Page Control (Ready2Use & DOM)', link: `${prefix}/guides/use-cases/01-in-page-control` },
+        { text: isVi ? '02. Tự viết Custom Adapter' : '02. Custom Player Adapter', link: `${prefix}/guides/use-cases/02-custom-player-adapter` },
+        { text: isVi ? '03. Cross-Origin với Userscript' : '03. Cross-Origin Userscript', link: `${prefix}/guides/use-cases/03-cross-origin-userscript` },
       ],
     },
     {
       text: isVi ? 'Nâng cao' : 'Advanced',
       items: [
-        {
-          text: isVi ? 'Ma trận tương thích 22 dịch vụ' : 'Compatibility Matrix',
-          link: `${prefix}/guides/advanced/compatibility-matrix`,
-        },
-        {
-          text: isVi ? 'Quản lý đa Instance' : 'Multi-Instance Management',
-          link: `${prefix}/guides/advanced/multi-instance-management`,
-        },
-        {
-          text: isVi ? 'Chẩn đoán & Xử lý sự cố' : 'Troubleshooting & Debugging',
-          link: `${prefix}/guides/advanced/troubleshooting-and-debugging`,
-        },
+        { text: isVi ? 'Ma trận tương thích' : 'Compatibility Matrix', link: `${prefix}/guides/advanced/compatibility-matrix` },
+        { text: isVi ? 'Quản lý đa Instance' : 'Multi-Instance Management', link: `${prefix}/guides/advanced/multi-instance-management` },
+        { text: isVi ? 'Chẩn đoán & Xử lý sự cố' : 'Troubleshooting & Debugging', link: `${prefix}/guides/advanced/troubleshooting-and-debugging` },
       ],
     },
   ];
@@ -203,22 +164,17 @@ export default withMermaid(
     description: 'Unified Media Remote for Embedded Iframes',
     ignoreDeadLinks: false,
     head: [
-      ['link', { rel: 'icon', type: 'image/svg+xml', href: 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><text y=".9em" font-size="90">🎛️</text></svg>' }],
-    ],
-    vite: {
-      plugins: [serveRootDistPlugin()],
-      optimizeDeps: {
-        include: ['fastdom', 'mermaid'],
-      },
-    },
-    themeConfig: {
-      search: {
-        provider: 'local',
-      },
-      socialLinks: [
-        { icon: 'github', link: 'https://github.com/SweetSea-ButImNotSweet/sremote' },
+      [
+        'link',
+        {
+          rel: 'icon',
+          type: 'image/svg+xml',
+          href: 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><text y=".9em" font-size="90">🎛️</text></svg>',
+        },
       ],
-    },
+    ],
+    vite: { plugins: [serveRootDistPlugin()], optimizeDeps: { include: ['fastdom', 'mermaid'] } },
+    themeConfig: { search: { provider: 'local' }, socialLinks: [{ icon: 'github', link: 'https://github.com/SweetSea-ButImNotSweet/sremote' }] },
     locales: {
       root: {
         label: 'English',
@@ -231,11 +187,7 @@ export default withMermaid(
             { text: 'SDK-less Demo', link: '/sdkless-demo' },
             { text: 'Packages', link: '/packages/sdk' },
           ],
-          sidebar: {
-            '/guides/': buildGuideSidebar('', false),
-            '/api/': buildApiSidebar('', false),
-            '/packages/': buildPackagesSidebar('', false),
-          },
+          sidebar: { '/guides/': buildGuideSidebar('', false), '/api/': buildApiSidebar('', false), '/packages/': buildPackagesSidebar('', false) },
         },
       },
       vi: {
@@ -250,13 +202,9 @@ export default withMermaid(
             { text: 'SDK-less Demo', link: '/vi/sdkless-demo' },
             { text: 'Packages', link: '/vi/packages/sdk' },
           ],
-          sidebar: {
-            '/vi/guides/': buildGuideSidebar('/vi', true),
-            '/vi/api/': buildApiSidebar('/vi', true),
-            '/vi/packages/': buildPackagesSidebar('/vi', true),
-          },
+          sidebar: { '/vi/guides/': buildGuideSidebar('/vi', true), '/vi/api/': buildApiSidebar('/vi', true), '/vi/packages/': buildPackagesSidebar('/vi', true) },
         },
       },
     },
-  })
+  }),
 );

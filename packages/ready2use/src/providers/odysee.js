@@ -19,11 +19,9 @@ function buildOdyseeEmbedUrl(input) {
 
 export const odysee = {
   name: 'odysee',
-  async setup(options, { instanceId }) {
+  async setup(options, { domKey }) {
     const video = options.video || options.url || options.claim;
-    const iframe = await createSimpleIframe('odysee', options, instanceId, {
-      src: buildOdyseeEmbedUrl(video),
-    });
+    const iframe = await createSimpleIframe('odysee', options, domKey, { src: buildOdyseeEmbedUrl(video) });
     return {
       element: iframe,
       adapter: null,

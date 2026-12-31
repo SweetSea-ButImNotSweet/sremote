@@ -8,6 +8,6 @@ document.addEventListener('DOMContentLoaded', async () => {
   sremote.hello();
 
   sremote.on('accept', data => {
-    console.log('✅ Connected to Bilibili media via Wrapper:', data.instanceId);
+    console.log('✅ Connected to Bilibili media via Wrapper:', data.target || data.element);
   });
 });

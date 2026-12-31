@@ -1,13 +1,7 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
   "workspaces": {
-    ".": {
-      "entry": [
-        "docs/.vitepress/playground/useShikiHighlight.js",
-        "docs/.vitepress/playground/useSRemoteRuntime.js"
-      ],
-      "project": ["docs/.vitepress/**/*.{js,cjs,mjs}"]
-    },
+    ".": { "entry": ["docs/.vitepress/playground/useShikiHighlight.js", "docs/.vitepress/playground/useSRemoteRuntime.js"], "project": ["docs/.vitepress/**/*.{js,cjs,mjs}"] },
     "packages/userscript": { "entry": ["src/main.js"], "project": ["src/**/*.{js,cjs,mjs}"] },
     "packages/shared": { "project": ["src/**/*.{js,cjs,mjs}"] },
     "packages/sdk": { "project": ["src/**/*.{js,cjs,mjs}"] },

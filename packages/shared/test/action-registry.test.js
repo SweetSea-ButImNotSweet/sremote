@@ -62,18 +62,18 @@ test('actions.run enforces strict argument validation and returns ActionResult',
   ];
 
   for (const [act, val] of invalidCases) {
-    const res = await actions.run(adapter, act, val);
+    const res = await actions.run(adapter, { action: act, value: val });
     assert.equal(res.ok, false, `${act}(${JSON.stringify(val)}) must fail`);
     assert.equal(res.error?.code, ERROR_CODE.INVALID_ARGUMENT, `${act}(${JSON.stringify(val)}) must return INVALID_ARGUMENT`);
   }
 
   assert.equal(called, false, 'Adapter methods must never be invoked when validation fails');
 
-  const unknownRes = await actions.run(adapter, 'doesNotExist');
+  const unknownRes = await actions.run(adapter, { action: 'doesNotExist' });
   assert.equal(unknownRes.ok, false);
   assert.equal(unknownRes.error?.code, ERROR_CODE.UNKNOWN_ACTION);
 
-  const validRes = await actions.run(adapter, 'volume', 0.75);
+  const validRes = await actions.run(adapter, { action: 'volume', value: 0.75 });
   assert.equal(validRes.ok, true);
   assert.equal(validRes.action, 'volume');
   assert.equal(validRes.error, null);
@@ -92,4 +92,43 @@ test('actions.can evaluates direct, polyfill, DOM fallback, and raw mode from re
   const rawAdapter = actions.wrapAdapter({ mode: 'raw', play() {}, pause() {} });
   assert.equal(actions.can(rawAdapter, 'toggle'), false, 'raw mode disables polyfills');
   assert.equal(actions.can(rawAdapter, 'stop'), false, 'raw mode disables polyfills');
+});
+
+test('ACTION_REGISTRY and ACTION_MATRIX toggle contracts stay consistent', async () => {
+  for (const [id, def] of Object.entries(ACTION_REGISTRY)) {
+    assert.equal('emits' in def, false, `ACTION_REGISTRY.${id} should not carry unused emits metadata`);
+    if (def.kind === 'toggle') {
+      assert.equal(def.validate(undefined).ok, true, `toggle action '${id}' must accept undefined`);
+    }
+  }
+
+  let muted = false;
+  const adapter = {
+    play() {},
+    pause() {},
+    getMuted: () => muted,
+    setMuted: val => {
+      muted = val;
+    },
+  };
+  const first = await ACTION_MATRIX.mute.executeAdapter(adapter, undefined);
+  assert.equal(first.muted, true);
+  assert.equal(muted, true);
+  const second = await ACTION_MATRIX.mute.executeAdapter(adapter, undefined);
+  assert.equal(second.muted, false);
+  assert.equal(muted, false);
+
+  let volume = 0.8;
+  const polyfillAdapter = {
+    getVolume: () => volume,
+    setVolume: val => {
+      volume = val;
+    },
+  };
+  const polyFirst = await ACTION_MATRIX.mute.polyfill(polyfillAdapter, undefined);
+  assert.equal(polyFirst.muted, true);
+  assert.equal(volume, 0);
+  const polySecond = await ACTION_MATRIX.mute.polyfill(polyfillAdapter, undefined);
+  assert.equal(polySecond.muted, false);
+  assert.equal(volume, 0.8);
 });

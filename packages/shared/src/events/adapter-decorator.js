@@ -1,9 +1,9 @@
+import { claimAdapter } from '../dom/dom-hunter.js';
 import { defaultLogger } from '../logger.js';
-import { ACTION_METHODS, MEDIA_EVENTS, SAFE_FALLBACK_EVENTS, STATE_CHANGING_EVENTS, TIMEUPDATE_LOG_THROTTLE_MS } from './constants.js';
-import { bindDomMedia } from './dom-binder.js';
-import { normalizeIngressEvent } from './normalizer.js';
-import { getActiveActionScope, isProgrammatic, runInActionScope } from './origin-detector.js';
-import { buildEventPayload } from './payload.js';
+import { MEDIA_EVENTS, SAFE_FALLBACK_EVENTS, STATE_CHANGING_EVENTS, TIMEUPDATE_LOG_THROTTLE_MS } from './constants.js';
+import { toCanonical } from './dialect.js';
+import { bindDomMedia } from '../dom/dom-binder.js';
+import { toEvent } from './event-factory.js';
 import { captureMediaSnapshot } from './snapshot.js';
 import { evaluateCapabilities } from './validator.js';
 
@@ -21,14 +21,21 @@ import { evaluateCapabilities } from './validator.js';
 export function wrapAdapter(rawAdapter, options = {}) {
   if (!rawAdapter || typeof rawAdapter !== 'object') return null;
 
-  const { instanceId, onEmit, source = 'adapter' } = options;
+  const { onEmit, source = 'adapter' } = options;
   const adapter = Object.create(rawAdapter);
   const originalEmit = typeof rawAdapter.emit === 'function' ? rawAdapter.emit.bind(rawAdapter) : null;
+  const targetMediaEl =
+    rawAdapter.mediaElement && (rawAdapter.mediaElement.tagName === 'VIDEO' || rawAdapter.mediaElement.tagName === 'AUDIO')
+      ? rawAdapter.mediaElement
+      : rawAdapter.element && (rawAdapter.element.tagName === 'VIDEO' || rawAdapter.element.tagName === 'AUDIO')
+        ? rawAdapter.element
+        : null;
+  const eventTarget = rawAdapter;
+  const eventElement = targetMediaEl || rawAdapter.element || rawAdapter.iframe || null;
 
   // Interventions & Mode configuration
-  const isRaw = rawAdapter.mode === 'raw' || rawAdapter.strict === true || options.mode === 'raw' || options.strict === true;
+  const isRaw = rawAdapter.mode === 'raw' || options.mode === 'raw';
   adapter.mode = isRaw ? 'raw' : rawAdapter.mode || options.mode || 'managed';
-  adapter.strict = isRaw;
   adapter.interventions = {
     polyfill: !isRaw && rawAdapter.interventions?.polyfill !== false && options.interventions?.polyfill !== false,
     autoEmit: !isRaw && rawAdapter.interventions?.autoEmit !== false && options.interventions?.autoEmit !== false,
@@ -40,15 +47,6 @@ export function wrapAdapter(rawAdapter, options = {}) {
   const lastAdapterEmitTimeMap = new Map(); // event -> timestamp
 
   let detachDomFallback = null;
-
-  // Intercept action methods to run within explicit programmatic scope
-  for (const method of ACTION_METHODS) {
-    if (typeof rawAdapter[method] === 'function') {
-      adapter[method] = function (...args) {
-        return runInActionScope(method, args[0], { instanceId }, () => rawAdapter[method].apply(this, args));
-      };
-    }
-  }
 
   // Subscribe to rawAdapter if it implements an event emitter contract (.on)
   let isEmitting = false;
@@ -70,29 +68,25 @@ export function wrapAdapter(rawAdapter, options = {}) {
     isEmitting = true;
     try {
       const payloadObj = typeof payload === 'object' && payload !== null ? payload : { value: payload };
-      const { canonicalEvent: ev, payload: normalizedPayload } = normalizeIngressEvent(event, payloadObj, {
-        sourceDialect: rawAdapter.eventDialect || options.sourceDialect || 'html5',
-      });
       const now = Date.now();
-      lastAdapterEmitTimeMap.set(ev, now);
 
       try {
         originalEmit?.(event, payload);
       } catch {}
 
-      const activeScope = getActiveActionScope();
-      const isProg = normalizedPayload.isProgrammatic ?? normalizedPayload.programmatic ?? isProgrammatic({ eventName: ev, instanceId, value: normalizedPayload.value });
-
       const state = captureMediaSnapshot(adapter);
-      const fullPayload = buildEventPayload(ev, {
+      const canonical = toCanonical(event, rawAdapter.eventDialect || options.sourceDialect || 'html5');
+      const fullPayload = toEvent(canonical, {
         source,
-        instanceId,
+        target: eventTarget,
+        ...(options.instanceId ? { instanceId: options.instanceId } : {}),
+        ...(eventElement ? { element: eventElement } : {}),
         mediaType: 'adapter',
-        isProgrammatic: isProg,
-        ...(activeScope?.cmdId ? { causedBy: activeScope.cmdId } : {}),
         ...(state ? { state } : {}),
-        ...normalizedPayload,
+        ...payloadObj,
       });
+      const ev = fullPayload.event;
+      lastAdapterEmitTimeMap.set(ev, now);
 
       const shouldLogAdapterEvent = ev !== 'timeupdate' || now - lastTimeupdateAdapterLog >= TIMEUPDATE_LOG_THROTTLE_MS;
       if (ev === 'timeupdate' && shouldLogAdapterEvent) {
@@ -111,12 +105,13 @@ export function wrapAdapter(rawAdapter, options = {}) {
         // Automatically trigger unified 'state' event for state-changing events
         if (ev !== 'state' && STATE_CHANGING_EVENTS.has(ev)) {
           try {
-            const statePayload = buildEventPayload('state', {
+            const statePayload = toEvent('state', {
               source,
-              instanceId,
+              target: eventTarget,
+              ...(eventElement ? { element: eventElement } : {}),
               mediaType: 'adapter',
               triggerEvent: ev,
-              isProgrammatic: isProg,
+              causedBy: fullPayload.causedBy,
               state,
               ...(typeof payload === 'object' && payload !== null ? payload : {}),
             });
@@ -129,28 +124,10 @@ export function wrapAdapter(rawAdapter, options = {}) {
     }
   };
 
-  if (adapter.interventions.polyfill && typeof adapter.toggle !== 'function' && typeof adapter.play === 'function' && typeof adapter.pause === 'function') {
-    adapter.toggle = async function () {
-      const isPaused = typeof adapter.paused === 'function' ? adapter.paused() : Boolean(adapter.paused ?? true);
-      return isPaused ? adapter.play() : adapter.pause();
-    };
-  }
-
   adapter.capabilities ??= evaluateCapabilities(adapter);
 
-  // Setup Selective DOM Fallback if a native HTMLMediaElement is attached to the adapter
-  const targetMediaEl =
-    rawAdapter.mediaElement && (rawAdapter.mediaElement.tagName === 'VIDEO' || rawAdapter.mediaElement.tagName === 'AUDIO')
-      ? rawAdapter.mediaElement
-      : rawAdapter.element && (rawAdapter.element.tagName === 'VIDEO' || rawAdapter.element.tagName === 'AUDIO')
-        ? rawAdapter.element
-        : null;
-
   if (targetMediaEl) {
-    try {
-      // Mark element as claimed by this adapter so auto-trackers don't duplicate it
-      targetMediaEl[Symbol.for('__sremote_adapter__')] = instanceId;
-    } catch {}
+    claimAdapter(targetMediaEl, adapter);
 
     if (rawAdapter.fallbackEvents !== false && adapter.interventions.domFallback) {
       const allowedFallbackEvents = Array.isArray(rawAdapter.fallbackEvents)
@@ -174,13 +151,13 @@ export function wrapAdapter(rawAdapter, options = {}) {
           }
 
           const state = captureMediaSnapshot(adapter) || payload.state;
-          const forwarded = { ...payload, source: 'adapter-dom-fallback', instanceId, state };
+          const forwarded = { ...payload, source: 'adapter-dom-fallback', target: eventTarget, element: targetMediaEl, state };
           defaultLogger.scope('event').debug(`Adapter fallback emit -> ${evtName}`, forwarded);
           try {
             onEmit?.(evtName, forwarded);
           } catch {}
         },
-        { instanceId, source: 'adapter-dom-fallback', events: allowedFallbackEvents, excludedEvents: declaredHandledEvents },
+        { target: eventTarget, element: targetMediaEl, source: 'adapter-dom-fallback', events: allowedFallbackEvents, excludedEvents: declaredHandledEvents },
       );
     }
   }

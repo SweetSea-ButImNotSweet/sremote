@@ -1,13 +1,13 @@
 # sremote.adapters.register
 
-Registers a Custom Adapter for proprietary embedded players or custom media engines (YouTube Iframe API, SoundCloud Widget, Spotify Embed, Vimeo SDK, Twitch Player, TikTok Embed, HTML5 Audio/Video, etc.).
+Registers a Custom Adapter for proprietary embedded players or custom media engines (YouTube Iframe API, SoundCloud Widget, Spotify Embed, Vimeo SDK, Twitch Player, TikTok Embed, HTML5 Audio/Video, etc.) and returns a scoped `FluentInstance` handle.
 
 ---
 
 ## Syntax
 
 ```javascript
-sremote.adapters.register(adapter, instanceId?, options?);
+const handle = sremote.adapters.register(adapter, optionsOrTag?);
 ```
 
 ---
@@ -17,8 +17,13 @@ sremote.adapters.register(adapter, instanceId?, options?);
 | Parameter | Type | Default | Description |
 | :--- | :--- | :--- | :--- |
 | `adapter` | `object` | **Required** | Object implementing control methods: `play()`, `pause()`, `toggle()`, `seek(offset)`, `seekTo(sec)`, `volume(vol)`, `mute(bool)`, `getCurrentTime()`, `getDuration()`, `paused()`. |
-| `instanceId` | `string` | Auto-generated | Target instance identifier for the adapter (e.g. `'youtube_player'`). |
-| `options` | `object` | `{}` | Optional adapter configuration (such as `source` or custom metadata). |
+| `optionsOrTag` | `string \| object` | `{}` | Optional tag name (e.g. `'youtube_player'`) or adapter options (`{ tag, source, ... }`). |
+
+---
+
+## Return Value
+
+Returns a `FluentInstance` handle bound to the registered adapter (`await handle.play()`), or `null` if invalid.
 
 ---
 
@@ -35,7 +40,8 @@ const adapter = {
   paused() { return player.getPlayerState() !== 1; }
 };
 
-sremote.adapters.register(adapter, 'youtube_player');
+const handle = sremote.adapters.register(adapter, 'youtube_player');
+await handle.play();
 
 // Sync playback updates from 3rd-party player into SRemote:
 player.on('timeupdate', () => {

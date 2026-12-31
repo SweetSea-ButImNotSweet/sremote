@@ -28,6 +28,7 @@ const BARREL_FILES = new Set([
   'packages/shared/src/index.js',
   'packages/shared/src/public.js',
   'packages/shared/src/internal.js',
+  'packages/shared/src/dom.js',
   'packages/sdk/src/index.js',
   'packages/sdk/src/drivers/index.js',
   'packages/sdk/src/fluent/index.js',
@@ -70,7 +71,7 @@ for (const def of exportDefs) {
 
 const namespaces = {
   dom: ['resolve', 'findAll', 'watch', 'isValid', 'hasSource', 'getFullscreenElement', 'isElementFullscreen', 'requestFullscreen', 'exitFullscreen'],
-  events: ['bind', 'MEDIA_EVENTS'],
+  events: ['bind'],
   actions: ['run', 'can', 'resolve', 'validate', 'wrapAdapter'],
   instance: ['createManager', 'generateId'],
   packet: ['parse', 'cmd', 'ack', 'control', 'event'],

@@ -1,5 +1,5 @@
-import { dom } from '@sremote/shared';
-import { pageWindow } from '../config.js';
+import { dom } from '@sremote/shared/internal';
+import { pageWindow } from '../core/config.js';
 import { getKnownShadowRoots } from './hooks.js';
 import { activeMediaSession, mockMediaSessionInstance } from './media-session.js';
 
@@ -16,12 +16,7 @@ export function createMediaResolver(createdMediaPool, bindVideoEvents) {
       return true;
     }
 
-    // 1. Custom Adapter (Highest Priority)
-    if (mediaType === 'adapter' && activeMedia) {
-      return true;
-    }
-
-    // 2. Real HTML5 Media with valid duration, src, or active playback
+    // 1. Real HTML5 Media with valid duration, src, or active playback
     const all = findAllMedia();
     if (all.length > 0) {
       // Helper to evaluate visible render area of a media element

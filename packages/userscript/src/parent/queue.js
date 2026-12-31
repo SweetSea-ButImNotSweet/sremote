@@ -1,5 +1,6 @@
-import { ERROR_CODE, fail, generateInstanceId, ok, packet } from '@sremote/shared';
-import { logger } from '../config.js';
+import { DEFAULT_TIMEOUTS, ERROR_CODE, fail, ok, packet } from '@sremote/shared/public';
+import { generateInstanceId } from '@sremote/shared/internal';
+import { logger } from '../core/config.js';
 
 export const pendingCommandQueue = []; // [{ action, value, targetInstanceId, timestamp, resolve }]
 export const pendingCmds = new Map(); // cmdId -> { resolve, timer, action, instanceId }
@@ -7,7 +8,7 @@ export const pendingCmds = new Map(); // cmdId -> { resolve, timer, action, inst
 /**
  * Enqueues a command waiting for an iframe port with a per-item timeout so callers never hang forever.
  */
-export function enqueuePendingCommand(entry, timeoutMs = 10000) {
+export function enqueuePendingCommand(entry, timeoutMs = DEFAULT_TIMEOUTS.pendingQueueMs) {
   return new Promise(resolve => {
     const item = { ...entry, timestamp: Date.now(), resolve, timer: null };
     item.timer = setTimeout(() => {
@@ -22,9 +23,10 @@ export function enqueuePendingCommand(entry, timeoutMs = 10000) {
 /**
  * Tracks and dispatches a command with a deterministic Command-ACK promise.
  */
-export function trackCmd(action, value, targetId, port, cmdId = null, timeoutMs = 3000) {
+export function trackCmd(action, value, targetId, port, cmdId = null, timeoutMs = DEFAULT_TIMEOUTS.commandAckMs) {
   const resolvedCmdId = cmdId || generateInstanceId('cmd');
-  const env = packet.cmd(action, value, { source: 'parent', instanceId: targetId }, resolvedCmdId);
+  const wireTarget = typeof targetId === 'string' ? targetId : null;
+  const env = packet.cmd(action, value, { id: resolvedCmdId, target: wireTarget, source: 'parent' });
 
   return new Promise(resolve => {
     const timer = setTimeout(() => {
@@ -70,6 +72,8 @@ export function flushPendingCommands(forInstanceId, port, resolveTargets = null)
         if (old) old.resolve?.(ok(true, { superseded: true, instanceId: forInstanceId, action: old.action }));
         dedupedMap.set('playback', cmd);
       } else {
+        const old = dedupedMap.get(act);
+        if (old) old.resolve?.(ok(true, { superseded: true, instanceId: forInstanceId, action: old.action }));
         dedupedMap.set(act, cmd);
       }
     } else {
@@ -97,4 +101,27 @@ export function flushPendingCommands(forInstanceId, port, resolveTargets = null)
 
   pendingCommandQueue.length = 0;
   for (const r of remaining) pendingCommandQueue.push(r);
+}
+
+/**
+ * Immediately fails and clears all in-flight commands awaiting ACK for a disconnected/terminated instance.
+ */
+export function failPendingCommandsForInstance(instanceId, code = ERROR_CODE.DISCONNECTED, message = `Instance '${instanceId}' disconnected`) {
+  for (const [commandId, entry] of Array.from(pendingCmds.entries())) {
+    if (entry.instanceId !== instanceId) continue;
+    clearTimeout(entry.timer);
+    pendingCmds.delete(commandId);
+    entry.resolve?.(fail(code, message, { instanceId, action: entry.action }));
+  }
+}
+
+/**
+ * Immediately fails and clears queued commands waiting for handshake when permission is denied or aborted.
+ */
+export function failQueuedCommands(code = ERROR_CODE.AUTH_FAILED, message = 'Permission denied by user') {
+  const items = pendingCommandQueue.splice(0, pendingCommandQueue.length);
+  for (const item of items) {
+    if (item.timer) clearTimeout(item.timer);
+    item.resolve?.(fail(code, message, { instanceId: item.targetInstanceId, action: item.action }));
+  }
 }

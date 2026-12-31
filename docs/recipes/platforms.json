@@ -1,20 +1,8 @@
 {
   "categories": [
-    {
-      "id": "official_api",
-      "titleVi": "🟢 API / SDK chính thức",
-      "titleEn": "🟢 Official API / SDK"
-    },
-    {
-      "id": "unofficial_api",
-      "titleVi": "🔵 API / SDK không chính thức",
-      "titleEn": "🔵 Unofficial API / SDK"
-    },
-    {
-      "id": "native_no_api",
-      "titleVi": "⚪ Không có API",
-      "titleEn": "⚪ No API Needed"
-    }
+    { "id": "official_api", "titleVi": "🟢 API / SDK chính thức", "titleEn": "🟢 Official API / SDK" },
+    { "id": "unofficial_api", "titleVi": "🔵 API / SDK không chính thức", "titleEn": "🔵 Unofficial API / SDK" },
+    { "id": "native_no_api", "titleVi": "⚪ Không có API", "titleEn": "⚪ No API Needed" }
   ],
   "platforms": [
     {

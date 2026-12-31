@@ -1,5 +1,5 @@
-import { captureMediaSnapshot, dom, evaluateCapabilities, events, generateInstanceId, TIMEUPDATE_LOG_THROTTLE_MS, TIMEUPDATE_THROTTLE_MS } from '@sremote/shared';
-import { logger } from '../config.js';
+import { dom, evaluateCapabilities, events, readSnapshot, TIMEUPDATE_LOG_THROTTLE_MS } from '@sremote/shared/internal';
+import { logger } from '../core/config.js';
 
 /**
  * Sets up lightweight auto-tracking of <video> and <audio> elements on the Top DOM.
@@ -20,28 +20,19 @@ export function setupTopMediaTracker(instanceManager, options = {}) {
   const topMediaElementsMap = new Map(); // instanceId -> HTMLMediaElement
 
   function isElementClaimed(mediaEl) {
-    if (!mediaEl) return false;
-    try {
-      if (mediaEl[Symbol.for('__sremote_adapter__')]) {
-        return true;
-      }
-    } catch {}
-    return false;
+    return Boolean(dom.getAdapterClaim(mediaEl));
   }
 
   function trackElement(mediaEl) {
     if (!dom.isValid(mediaEl) || trackedElements.has(mediaEl) || isElementClaimed(mediaEl)) return;
     trackedElements.add(mediaEl);
 
-    const customId = mediaEl.id || mediaEl.getAttribute('data-sremote-id') || generateInstanceId('top_media');
     const mediaType = mediaEl.tagName ? mediaEl.tagName.toLowerCase() : 'video';
-
-    // Build instance registration in instanceManager.instances
     const initialCapabilities = evaluateCapabilities(mediaEl);
-    const initialState = captureMediaSnapshot(mediaEl);
+    const initialState = readSnapshot(mediaEl);
 
-    const instanceInfo = {
-      instanceId: customId,
+    const instanceInfo = instanceManager.register(mediaEl, {
+      source: 'dom',
       location: typeof location !== 'undefined' ? location.href : '',
       origin: typeof location !== 'undefined' ? location.origin : '',
       note: 'Top DOM Media',
@@ -51,33 +42,31 @@ export function setupTopMediaTracker(instanceManager, options = {}) {
       status: 'ready',
       lastSeen: Date.now(),
       isTopMedia: true,
+      element: mediaEl,
       mediaElement: mediaEl,
-    };
+    });
 
     if (instances.size > 0) {
-      for (const [oldId, oldInst] of Array.from(instances.entries())) {
-        if (oldId !== customId) {
+      for (const [oldKey, oldInst] of Array.from(instances.entries())) {
+        if (oldKey !== mediaEl) {
           const oldEl = oldInst?.mediaElement || oldInst?.iframeEl;
           if (mediaEl && oldEl && (oldEl === mediaEl || oldEl.contains?.(mediaEl) || mediaEl.contains?.(oldEl))) {
             continue;
           }
           // Replace stale disconnected top-media DOM node
           if (oldInst?.isTopMedia && oldEl && !oldEl.isConnected) {
-            logger.log(`%c[SRemote:lifecycle] Replacing stale disconnected top-media: ${oldId} -> ${customId}`, 'color: #f59e0b;');
-            instanceManager.removeInstance(oldId, 'replaced_by_new_instance');
+            logger.log('%c[SRemote:lifecycle] Replacing stale disconnected top-media', 'color: #f59e0b;');
+            instanceManager.removeInstance(oldKey, 'replaced_by_new_instance');
           }
         }
       }
     }
 
-    instances.set(customId, instanceInfo);
-    topMediaElementsMap.set(customId, mediaEl);
-    instanceManager.tagManager?.syncElement(customId, mediaEl);
+    topMediaElementsMap.set(mediaEl, mediaEl);
     if (!instanceManager.currentActiveInstanceId) {
-      instanceManager.setCurrentActiveInstanceId(customId);
+      instanceManager.setCurrentActiveInstanceId(mediaEl);
     }
 
-    let lastTimeupdate = 0;
     let lastTimeupdateLog = 0;
 
     // Standard event listener binding without prototype hooking
@@ -86,20 +75,12 @@ export function setupTopMediaTracker(instanceManager, options = {}) {
       (evtName, payload) => {
         // Late check in case element was claimed by an adapter after initial tracking
         if (isElementClaimed(mediaEl)) {
-          untrackElement(customId);
+          untrackElement(mediaEl);
           return;
         }
 
         const now = Date.now();
         instanceInfo.lastSeen = now;
-
-        // Throttle high-frequency timeupdate events to avoid event flood and CPU jank
-        if (evtName === 'timeupdate') {
-          if (now - lastTimeupdate < TIMEUPDATE_THROTTLE_MS) {
-            return;
-          }
-          lastTimeupdate = now;
-        }
 
         if (payload?.state) {
           instanceInfo.state = payload.state;
@@ -107,7 +88,7 @@ export function setupTopMediaTracker(instanceManager, options = {}) {
 
         if (evtName === 'play' || evtName === 'playing') {
           if (dom.hasSource(mediaEl)) {
-            instanceManager.setCurrentActiveInstanceId(customId);
+            instanceManager.setCurrentActiveInstanceId(mediaEl);
           }
         }
 
@@ -117,14 +98,18 @@ export function setupTopMediaTracker(instanceManager, options = {}) {
         }
         emitGlobalEvent(evtName, payload);
       },
-      { instanceId: customId, source: 'top-dom', mediaType },
+      { target: mediaEl, element: mediaEl, source: 'top-dom', mediaType },
     );
 
-    unbindFns.set(customId, unbind);
-    emitGlobalEvent('accept', { source: 'top-dom', instanceId: customId, mediaType, location: location.href, origin: location.origin, event: 'accept' });
+    unbindFns.set(mediaEl, unbind);
+    emitGlobalEvent('accept', { source: 'top-dom', target: mediaEl, element: mediaEl, mediaType, location: location.href, origin: location.origin, event: 'accept' });
   }
 
   function untrackElement(customId) {
+    const mediaEl = topMediaElementsMap.get(customId);
+    if (mediaEl) {
+      trackedElements.delete(mediaEl);
+    }
     const unbind = unbindFns.get(customId);
     if (unbind) {
       try {
@@ -243,7 +228,6 @@ export function setupTopMediaTracker(instanceManager, options = {}) {
 
   function destroy() {
     stop();
-    trackedElements.clear?.();
   }
 
   // Auto-start if enabled (default false, opt-in via hello({ trackParent: true }))

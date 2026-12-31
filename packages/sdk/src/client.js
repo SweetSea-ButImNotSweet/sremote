@@ -1,18 +1,17 @@
 import {
-  actions,
   ConnectionManager,
-  createCanonicalEventBus,
+  ConnectionStateMachine,
+  createEventBus,
   dom,
-  ERROR_CODE,
-  fail,
   getGlobalLogLevel,
-  HierarchicalFSM,
-  logger as sharedLogger,
+  instance,
   normalizeDialect,
-  normalizeIngressEvent,
-  ok,
+  normalizeTarget,
   setGlobalLogLevel,
-} from '@sremote/shared';
+  logger as sharedLogger,
+  toEvent,
+} from '@sremote/shared/internal';
+import { actions, ERROR_CODE, fail, ok } from '@sremote/shared/public';
 import { AdapterDriver } from './drivers/adapter.js';
 import { BridgeDriver } from './drivers/bridge.js';
 import { DomDriver } from './drivers/dom.js';
@@ -24,7 +23,7 @@ import { showInstallModal } from './ui/install-modal.js';
 const SREMOTE_INTERNALS = Symbol.for('__sremote_internals__');
 
 function isCrossOriginIframe(el) {
-  if (!el || el.tagName !== 'IFRAME') return false;
+  if (el?.tagName !== 'IFRAME') return false;
   const rawSrc = typeof el.getAttribute === 'function' ? el.getAttribute('src') : el.src;
   if (rawSrc && typeof window !== 'undefined') {
     try {
@@ -45,151 +44,100 @@ function isCrossOriginIframe(el) {
 
 export class SRemoteClient {
   constructor(options = {}) {
+    const scanDOM = options.scanDOM ?? options.fallbackToDom ?? true;
     this.options = {
-      fallbackToDom: true,
+      scanDOM,
+      fallbackToDom: scanDOM,
       timeout: 2000,
       passkey: null,
       lenient: false,
-      driverPriority: ['adapter', 'mediasession', 'dom', 'bridge'],
+      driverPriority: ['adapter', 'dom', 'mediasession', 'bridge'],
       ...options,
       eventDialect: normalizeDialect(options.eventDialect),
     };
+    this.options.scanDOM = Boolean(scanDOM);
+    this.options.fallbackToDom = this.options.scanDOM;
 
     const initialLogLevel = typeof this.options.logLevel === 'number' ? this.options.logLevel : this.options.debug ? sharedLogger.LEVELS.DEBUG : undefined;
     const clientLogger = sharedLogger.create({ prefix: 'wrapper', level: initialLogLevel, defaultLevel: sharedLogger.LEVELS.ERROR });
 
     const driverOptions = { ...this.options, logger: clientLogger };
-    const bridgeDriver = new BridgeDriver(driverOptions);
-    const domDriver = new DomDriver(driverOptions);
-    const adapterDriver = new AdapterDriver({ ...driverOptions, instanceManager: domDriver.instanceManager, emitter: domDriver });
+    const instanceManager = instance.createManager({ ns: 'sremote:', logger: clientLogger });
+    const bridgeDriver = new BridgeDriver({ ...driverOptions, instanceManager });
+    const domDriver = new DomDriver({ ...driverOptions, instanceManager, enabled: this.options.scanDOM, autoTrack: !bridgeDriver.isAvailable() });
+    const adapterDriver = new AdapterDriver({ ...driverOptions, instanceManager });
     const mediaSessionDriver = new MediaSessionDriver(driverOptions);
-    const fsm = options.fsm || new HierarchicalFSM();
+    const drivers = { adapter: adapterDriver, dom: domDriver, mediasession: mediaSessionDriver, bridge: bridgeDriver };
+    const fsm = options.fsm || new ConnectionStateMachine();
     const connectionManager = new ConnectionManager({ ...this.options, logger: clientLogger, fsm });
 
-    this.mode = 'detecting'; // 'userscript' | 'dom-direct' | 'unsupported'
+    const controller = {
+      dispatch: (actionName, payload, context) => this.#execute(actionName, payload, context),
+      query: (field, targetOrId, passkey) => this.#query(field, targetOrId, passkey),
+      manage: (operation, targetOrId, payload, passkey) => this.#manage(operation, targetOrId, payload, passkey),
+    };
 
     const internals = {
       logger: clientLogger,
+      instanceManager,
       bridgeDriver,
       domDriver,
       adapterDriver,
       mediaSessionDriver,
+      drivers,
       fsm,
       connectionManager,
+      controller,
       commandQueue: [],
       readyPromise: null,
       eventBus: null,
       dispatchClientEvent: null,
-      unbindDomDriver: null,
-      unbindUserscriptDriver: null,
-      execute: (actionName, payload, context) => this.#execute(actionName, payload, context),
-      resolveStatus: (instanceId, key) => this.#resolveStatus(instanceId, key),
-      resolveCapabilities: (targetOrId, key) => this.#resolveCapabilities(targetOrId, key),
-      fullscreen: (enable, targetOrId, key) => this.#fullscreen(enable, targetOrId, key),
-      requestFullscreen: (targetOrId, key) => this.#requestFullscreen(targetOrId, key),
-      exitFullscreen: (targetOrId, key) => this.#exitFullscreen(targetOrId, key),
-      isFullscreen: (targetOrId, key) => this.#isFullscreen(targetOrId, key),
-      tag: (target, tagName, key) => {
-        if (bridgeDriver.isAvailable()) {
-          return bridgeDriver.request('instances', 'tag', tagName, { targetId: target, passkey: key || this.options.passkey }, false);
-        }
-        return domDriver.tag(target, tagName);
-      },
-      untag: (tagName, target = null, key = null) => {
-        if (bridgeDriver.isAvailable()) {
-          return bridgeDriver.request('instances', 'untag', tagName, { targetId: target, passkey: key || this.options.passkey }, false);
-        }
-        return domDriver.untag(tagName, target);
-      },
-      getIframe: (target, key) => {
-        if (bridgeDriver.isAvailable()) {
-          return bridgeDriver.request('instances', 'getIframe', null, { targetId: target, passkey: key || this.options.passkey }, null);
-        }
-        return null;
-      },
+      unbindInstanceEvents: null,
+      unbindBridgeDriver: null,
     };
 
-    Object.defineProperty(this, SREMOTE_INTERNALS, {
-      value: internals,
-      enumerable: false,
-      configurable: false,
-      writable: false,
-    });
+    Object.defineProperty(this, SREMOTE_INTERNALS, { value: internals, enumerable: false, configurable: false, writable: false });
 
-    // If userscript already ran before client creation, sync log level immediately
-    this.#syncLogLevelFromUserscript();
-    this.#setupInternalEventHub();
+    this.#syncLogLevel();
+    this.#initEventHub();
 
     this.instances = {
-      list: () => {
-        const result = [];
-        const seenIds = new Set();
-
-        if (adapterDriver) {
-          const adapterList = adapterDriver.list() || [];
-          for (const item of adapterList) {
-            seenIds.add(item.instanceId);
-            result.push(item);
-          }
-        }
-
-        if (bridgeDriver.isAvailable()) {
-          const userList = bridgeDriver.request('instances', 'list', null, { passkey: this.options.passkey }, []) || [];
-          for (const item of userList) {
-            const id = typeof item === 'string' ? item : item.instanceId;
-            if (id && !seenIds.has(id)) {
-              seenIds.add(id);
-              result.push(item);
-            }
-          }
-        } else if (domDriver) {
-          const domList = domDriver.list() || [];
-          for (const item of domList) {
-            const id = typeof item === 'string' ? item : item.instanceId;
-            if (id && !seenIds.has(id)) {
-              seenIds.add(id);
-              result.push(item);
-            }
-          }
-        }
-
-        return result;
-      },
+      list: () => instanceManager.list(),
       getByTag: tagName => {
-        if (bridgeDriver.isAvailable()) {
-          return bridgeDriver.request('instances', 'getByTag', tagName, { passkey: this.options.passkey }, []);
-        }
-        return domDriver.getByTag(tagName);
+        const keys = instanceManager.tagManager?.getByTag(tagName) || [];
+        return keys.map(key => instanceManager.toInfo(key)).filter(Boolean);
       },
-      query: () => {
-        if (bridgeDriver.isAvailable()) {
-          return bridgeDriver.request('instances', 'query', null, { passkey: this.options.passkey }, []);
+      note: (targetOrDict, maybeNote) => {
+        if (maybeNote !== undefined) {
+          return instanceManager.setNote(targetOrDict, maybeNote);
         }
-        return [];
-      },
-      note: dict => {
-        if (bridgeDriver.isAvailable()) {
-          bridgeDriver.request('instances', 'note', dict, { passkey: this.options.passkey });
+        if (targetOrDict instanceof Map) {
+          for (const [key, noteText] of targetOrDict.entries()) {
+            instanceManager.setNote(key, noteText);
+          }
+        } else if (typeof targetOrDict === 'object' && targetOrDict) {
+          for (const [key, noteText] of Object.entries(targetOrDict)) {
+            instanceManager.setNote(key, noteText);
+          }
         }
+        return true;
       },
     };
 
     this.adapters = {
-      register: (adapter, instanceId, adapterOptions) => {
-        const registeredId = adapterDriver.register(adapter, instanceId, adapterOptions);
-        if (this.mode === 'detecting' || !bridgeDriver.isAvailable()) {
-          this.mode = 'dom-direct';
-        }
+      register: (adapter, optionsOrTag) => {
+        const registered = adapterDriver.register(adapter, optionsOrTag);
+        if (!registered) return null;
         connectionManager.notifyAdapterAvailable('Local adapter registered');
-        this.#flushCommandQueue();
-        return registeredId;
+        this.#flushQueue();
+        return this.select(registered);
       },
-      unregister: instanceId => {
-        clientLogger.log(`Unregistering adapter for instance: ${instanceId}`);
-        return adapterDriver.unregister(instanceId);
+      unregister: target => {
+        clientLogger.log('Unregistering adapter');
+        return adapterDriver.unregister(target);
       },
-      get: instanceId => adapterDriver.get(instanceId),
-      has: instanceId => adapterDriver.has(instanceId),
+      get: target => adapterDriver.get(target),
+      has: target => adapterDriver.has(target),
       list: () => adapterDriver.list(),
       get map() {
         return adapterDriver.adaptersMap;
@@ -197,8 +145,7 @@ export class SRemoteClient {
     };
 
     this.rpc = {
-      postMessage: (msg, origin, from) =>
-        bridgeDriver.request('window', 'postMessage', { message: msg, targetOrigin: origin, from }, { passkey: this.options.passkey }, false),
+      postMessage: (msg, origin, from) => bridgeDriver.invoke('window.postMessage', { message: msg, targetOrigin: origin, from }, { passkey: this.options.passkey }),
       onMessage: handler => this.on('iframe:message', handler),
     };
   }
@@ -217,7 +164,7 @@ export class SRemoteClient {
     return this[SREMOTE_INTERNALS].bridgeDriver.isAvailable();
   }
 
-  #syncLogLevelFromUserscript() {
+  #syncLogLevel() {
     const { bridgeDriver, logger } = this[SREMOTE_INTERNALS];
     const hostLevel = bridgeDriver?.getLogLevel?.();
     if (typeof hostLevel === 'number' && hostLevel >= 0) {
@@ -231,36 +178,26 @@ export class SRemoteClient {
 
     internals.readyPromise = (async () => {
       const { adapterDriver, bridgeDriver, connectionManager } = internals;
-      if (adapterDriver?.isAvailable() && this.mode === 'detecting') {
-        this.mode = 'dom-direct';
-      }
 
-      await connectionManager.connect({
-        checkUserscriptAvailable: () => bridgeDriver.isAvailable(),
-        checkAdapterAvailable: () => adapterDriver?.isAvailable(),
-      });
+      await connectionManager.connect({ checkUserscriptAvailable: () => bridgeDriver.isAvailable(), checkAdapterAvailable: () => adapterDriver?.isAvailable() });
 
       if (bridgeDriver.isAvailable()) {
-        this.mode = 'userscript';
-        this.#syncLogLevelFromUserscript();
-        this.#syncListenersToUserscript();
+        this.#syncLogLevel();
+        this.#bindBridgeEvents();
         try {
-          bridgeDriver.request('lifecycle', 'hello', { trackParent: true }, { passkey: this.options.passkey });
+          await bridgeDriver.invoke('lifecycle.hello', { trackParent: true }, { passkey: this.options.passkey });
+          await bridgeDriver.hydrateInstances({ passkey: this.options.passkey });
         } catch {}
-      } else if (this.options.fallbackToDom || adapterDriver?.isAvailable()) {
-        this.mode = 'dom-direct';
-      } else {
-        this.mode = 'unsupported';
       }
 
-      this.#flushCommandQueue();
+      this.#flushQueue();
       return this;
     })();
 
     return internals.readyPromise;
   }
 
-  #flushCommandQueue() {
+  #flushQueue() {
     const { commandQueue } = this[SREMOTE_INTERNALS];
     if (commandQueue.length === 0) return;
     const pending = [...commandQueue];
@@ -278,69 +215,43 @@ export class SRemoteClient {
     }
   }
 
-  #getDriverForTarget(targetOrId = null) {
-    const { adapterDriver, mediaSessionDriver, domDriver, bridgeDriver } = this[SREMOTE_INTERNALS];
-    const priority = Array.isArray(this.options.driverPriority) ? this.options.driverPriority : ['adapter', 'mediasession', 'dom', 'bridge'];
+  #resolveDriverPipeline(targetOrId = null) {
+    const { drivers, bridgeDriver, domDriver } = this[SREMOTE_INTERNALS];
+    const priority = Array.isArray(this.options.driverPriority) ? this.options.driverPriority : ['adapter', 'dom', 'mediasession', 'bridge'];
+    const normalized = normalizeTarget(targetOrId);
+    const skipDom = isCrossOriginIframe(normalized.element);
+    const pipeline = [];
 
     for (const key of priority) {
       const norm = String(key || '').toLowerCase();
+      const driver = drivers[norm];
+      if (!driver) continue;
+      if (norm === 'dom' && skipDom) continue;
 
-      if (norm === 'adapter' && adapterDriver) {
-        if (typeof targetOrId === 'string' && adapterDriver.has(targetOrId)) {
-          return { driver: adapterDriver, name: 'AdapterDriver' };
-        }
-        if (!targetOrId && adapterDriver.isAvailable()) {
-          return { driver: adapterDriver, name: 'AdapterDriver' };
-        }
-      }
-
-      if (norm === 'mediasession' && mediaSessionDriver) {
-        if (targetOrId === 'mediasession' || (!targetOrId && mediaSessionDriver.isEligible())) {
-          return { driver: mediaSessionDriver, name: 'MediaSessionDriver' };
-        }
-      }
-
-      if (norm === 'dom' && domDriver) {
-        if (typeof targetOrId === 'object' && targetOrId instanceof (typeof Element !== 'undefined' ? Element : Object)) {
-          if (!isCrossOriginIframe(targetOrId)) {
-            return { driver: domDriver, name: 'DomDriver' };
-          }
-        }
-        if (typeof targetOrId === 'string' && (targetOrId.startsWith('#') || targetOrId.startsWith('.'))) {
-          const matchedEl = typeof document !== 'undefined' ? document.querySelector(targetOrId) : null;
-          if (!isCrossOriginIframe(matchedEl)) {
-            return { driver: domDriver, name: 'DomDriver' };
-          }
-        }
-        if (!targetOrId && (this.mode === 'dom-direct' || this.options.fallbackToDom)) {
-          if (domDriver.resolveMediaElement(null)) {
-            return { driver: domDriver, name: 'DomDriver' };
-          }
-        }
-      }
-
-      if ((norm === 'bridge' || norm === 'userscript') && bridgeDriver) {
-        if (this.mode === 'userscript' || bridgeDriver.isAvailable()) {
-          return { driver: bridgeDriver, name: 'BridgeDriver' };
-        }
+      const resolved = driver.resolve(normalized);
+      if (resolved) {
+        pipeline.push({ driver, resolved });
       }
     }
 
-    if (bridgeDriver.isAvailable()) {
-      return { driver: bridgeDriver, name: 'BridgeDriver' };
+    if (pipeline.length === 0) {
+      if (bridgeDriver?.isAvailable()) {
+        pipeline.push({ driver: bridgeDriver, resolved: bridgeDriver.resolve(normalized) });
+      } else if (this.options.fallbackToDom && domDriver?.enabled && !skipDom) {
+        pipeline.push({ driver: domDriver, resolved: null });
+      }
     }
-    if (this.options.fallbackToDom && domDriver) {
-      return { driver: domDriver, name: 'DomDriver' };
-    }
-    return null;
+
+    return pipeline;
   }
 
   async #execute(actionName, payload, context = {}) {
     const internals = this[SREMOTE_INTERNALS];
-    const { logger, connectionManager, adapterDriver, domDriver, bridgeDriver, commandQueue } = internals;
+    const { logger, connectionManager, bridgeDriver, commandQueue } = internals;
+    const isBridgeRpc = Boolean(context?.bridgeOnly);
 
     const canonical = actions.resolve(actionName);
-    if (!canonical && actionName !== 'bindMetadata') {
+    if (!canonical && !isBridgeRpc) {
       return fail(ERROR_CODE.UNKNOWN_ACTION, `Unknown action '${actionName}'`, { action: String(actionName || '') });
     }
 
@@ -348,7 +259,7 @@ export class SRemoteClient {
     if (canonical) {
       const check = actions.validate(canonical, payload);
       if (!check.ok) {
-        return fail(check.code, check.message, { action: canonical });
+        return fail(check.error.code, check.error.message, { action: canonical });
       }
     }
 
@@ -358,7 +269,12 @@ export class SRemoteClient {
       logger.debug(`[Auto-Queue] Enqueuing '${actionKey}' while connecting...`);
       return new Promise((resolve, reject) => {
         const queueTimeout = this.options.queueTimeout || Math.max(10000, (this.options.timeout || 2000) * 2);
-        const failResolve = (code, err) => resolve(fail(code, String(err?.message || err), { action: actionKey }));
+        const failResolve = (code, err) => {
+          clearTimeout(timeoutTimer);
+          const idx = commandQueue.findIndex(q => q.timer === timeoutTimer);
+          if (idx !== -1) commandQueue.splice(idx, 1);
+          resolve(fail(code, String(err?.message || err), { action: actionKey }));
+        };
         const timeoutTimer = setTimeout(() => {
           const idx = commandQueue.findIndex(q => q.timer === timeoutTimer);
           if (idx !== -1) {
@@ -381,37 +297,65 @@ export class SRemoteClient {
       });
     }
 
-    const resolved = this.#getDriverForTarget(targetOrId);
-    if (!resolved?.driver) {
-      logger.error(`No active driver available to execute ${actionKey}()`);
-      return fail(ERROR_CODE.NO_MEDIA_FOUND, `No active driver available to execute ${actionKey}()`, { action: actionKey });
-    }
-    const driver = resolved.driver;
+    const passkey = context?.passkey || this.options.passkey;
+    let effectiveAction = actionKey;
+    let effectivePayload = payload;
 
+    if (!isBridgeRpc && (actionKey === 'fullscreen' || actionKey === 'enterFullscreen' || actionKey === 'exitFullscreen')) {
+      const shouldEnter =
+        actionKey === 'enterFullscreen' ? true : actionKey === 'exitFullscreen' ? false : typeof payload === 'boolean' ? payload : !this.#isFullscreen(targetOrId, passkey);
+      effectiveAction = shouldEnter ? 'enterFullscreen' : 'exitFullscreen';
+      effectivePayload = shouldEnter;
+      const hostResult = await this.#tryHostFullscreen(shouldEnter, targetOrId, passkey);
+      if (hostResult) return hostResult;
+    }
+
+    const pipeline = isBridgeRpc
+      ? bridgeDriver?.isAvailable()
+        ? [{ driver: bridgeDriver, resolved: bridgeDriver.resolve(targetOrId) }]
+        : []
+      : this.#resolveDriverPipeline(targetOrId);
+
+    if (pipeline.length === 0) {
+      logger.error(`No active driver available to execute ${effectiveAction}()`);
+      return fail(ERROR_CODE.NO_MEDIA_FOUND, `No active driver available to execute ${effectiveAction}()`, { action: effectiveAction });
+    }
+
+    const commandId = context?.commandId ?? context?.cmdId ?? null;
     const targetLabel = targetOrId ? ` (target: ${typeof targetOrId === 'string' ? targetOrId : 'custom'})` : '';
-    logger.scope('action').log(`(SDK) Dispatching -> ${actionKey}${targetLabel}`, { payload, context });
+    logger.scope('action').log(`(SDK) Dispatching -> ${effectiveAction}${targetLabel}`, { payload: effectivePayload, context });
 
-    const execResult = await driver.execute(actionKey, payload, {
-      targetId: targetOrId,
-      passkey: context?.passkey || this.options.passkey,
-      source: 'sdk-client',
-      timestamp: Date.now(),
-      ...context,
-    });
+    let lastResult = null;
+    for (let i = 0; i < pipeline.length; i++) {
+      const { driver, resolved } = pipeline[i];
+      if (resolved?.ambiguous) {
+        return fail(
+          ERROR_CODE.INVALID_ARGUMENT,
+          `Multiple medias detected (${resolved.count}); target (instanceId, tag, selector, element, or 'all') is required for command '${effectiveAction}'`,
+          { action: effectiveAction },
+        );
+      }
 
-    const shouldFallback = execResult?.ok === false && (execResult.error?.code === ERROR_CODE.UNSUPPORTED_ACTION || execResult.error?.code === ERROR_CODE.NO_MEDIA_FOUND);
-    if (shouldFallback && (driver === adapterDriver || driver === domDriver) && bridgeDriver?.isAvailable()) {
-      logger.scope('action').log(`(SDK) ${driver === domDriver ? 'DomDriver' : 'Adapter'} did not handle '${actionKey}', falling back to BridgeDriver...`);
-      return bridgeDriver.execute(actionKey, payload, {
-        targetId: targetOrId,
-        passkey: context?.passkey || this.options.passkey,
-        source: 'sdk-fallback',
-        timestamp: Date.now(),
-        ...context,
-      });
+      const command = {
+        action: effectiveAction,
+        value: effectivePayload,
+        target: resolved?.targetKey ?? resolved?.instanceId ?? targetOrId,
+        resolved,
+        passkey,
+        commandId,
+        source: i === 0 ? context?.source || 'sdk-client' : 'sdk-fallback',
+        validated: Boolean(canonical),
+      };
+
+      const res = await driver.execute(command);
+      lastResult = res;
+      const canFallback = res?.ok === false && (res.error?.code === ERROR_CODE.UNSUPPORTED_ACTION || res.error?.code === ERROR_CODE.NO_MEDIA_FOUND);
+      if (!canFallback) {
+        return res;
+      }
     }
 
-    return execResult;
+    return lastResult;
   }
 
   /**
@@ -422,7 +366,8 @@ export class SRemoteClient {
    * @returns {FluentInstance}
    */
   select(target = null, options = {}) {
-    return new FluentInstance(this, target, options);
+    const resolvedTarget = target instanceof FluentInstance ? target.target : target;
+    return new FluentInstance(this, resolvedTarget, options, this[SREMOTE_INTERNALS].controller);
   }
 
   /**
@@ -435,76 +380,118 @@ export class SRemoteClient {
     return new FluentGroupInstance(this, selector, options);
   }
 
-  #resolveHostFullscreenElement(targetOrId = null, key = null) {
+  #getIframe(target = null) {
     if (typeof document === 'undefined') return null;
-    const { adapterDriver, getIframe } = this[SREMOTE_INTERNALS];
+    if (target && typeof target === 'object' && target.nodeType === 1 && target.tagName === 'IFRAME') {
+      return target.isConnected ? target : null;
+    }
+    const { instanceManager } = this[SREMOTE_INTERNALS];
+    const resolvedKey = target ? instanceManager.resolve(target) : instanceManager.getLatestActiveKey?.();
+    if (!resolvedKey) return null;
+
+    const entry = instanceManager.instances.get(resolvedKey);
+    const element = entry?.element || entry?.iframeEl;
+    if (element?.isConnected && element.tagName === 'IFRAME') return element;
+    return null;
+  }
+
+  #resolveHostFullscreenElement(targetOrId = null) {
+    if (typeof document === 'undefined') return null;
+    const { adapterDriver } = this[SREMOTE_INTERNALS];
     if (targetOrId && typeof targetOrId === 'object' && targetOrId.nodeType === 1) {
       return targetOrId;
     }
     if (typeof targetOrId === 'string') {
-      const iframe = getIframe(targetOrId, key);
+      const iframe = this.#getIframe(targetOrId);
       if (iframe) return iframe;
-      const ad = adapterDriver?.get?.(targetOrId);
-      if (ad?.iframe || ad?.element) return ad.iframe || ad.element;
+      const adapter = adapterDriver?.get?.(targetOrId);
+      if (adapter?.iframe || adapter?.element) return adapter.iframe || adapter.element;
       try {
         const byId = typeof document.getElementById === 'function' ? document.getElementById(targetOrId) : null;
         if (byId) return byId;
-        const byAttr = document.querySelector(`[data-sremote-id="${targetOrId}"]`);
-        if (byAttr) return byAttr;
         const el = document.querySelector(targetOrId);
         if (el) return el;
       } catch {}
     }
-    const defaultIframe = getIframe(undefined, key);
+    const defaultIframe = this.#getIframe(null);
     if (defaultIframe) return defaultIframe;
-    const defaultAd = adapterDriver?.get?.();
-    return defaultAd?.iframe || defaultAd?.element || null;
+    const defaultAdapter = adapterDriver?.get?.();
+    return defaultAdapter?.iframe || defaultAdapter?.element || null;
   }
 
-  async #fullscreen(enable = true, targetOrId = null, key = null) {
-    const shouldEnter = typeof enable === 'boolean' ? enable : !this.#isFullscreen(targetOrId, key);
-    return shouldEnter ? this.#requestFullscreen(targetOrId, key) : this.#exitFullscreen(targetOrId, key);
-  }
-
-  async #requestFullscreen(targetOrId = null, key = null) {
+  async #tryHostFullscreen(shouldEnter, targetOrId = null, _passkey = null) {
     const { logger } = this[SREMOTE_INTERNALS];
-    const hostEl = this.#resolveHostFullscreenElement(targetOrId, key);
-    if (hostEl) {
+    if (shouldEnter) {
+      const hostElement = this.#resolveHostFullscreenElement(targetOrId);
+      if (!hostElement) return null;
       try {
-        if (await dom.requestFullscreen(hostEl)) {
+        if (await dom.requestFullscreen(hostElement)) {
           return ok(true, { action: 'enterFullscreen', source: 'parent-dom' });
         }
       } catch (err) {
         logger?.debug?.('Parent requestFullscreen failed, falling back to driver:', err);
       }
+      return null;
     }
-    return this.#execute('enterFullscreen', true, { targetId: targetOrId, ...(key != null ? { passkey: key } : {}) });
-  }
 
-  async #exitFullscreen(targetOrId = null, key = null) {
-    let exitedParent = false;
     try {
-      exitedParent = await dom.exitFullscreen();
+      const exitedParent = await dom.exitFullscreen();
+      if (exitedParent) {
+        return ok(true, { action: 'exitFullscreen', source: 'parent-dom' });
+      }
     } catch {}
-    try {
-      const driverRes = await this.#execute('exitFullscreen', false, { targetId: targetOrId, ...(key != null ? { passkey: key } : {}) });
-      return exitedParent ? ok(true, { action: 'exitFullscreen', source: 'parent-dom' }) : driverRes;
-    } catch {
-      return exitedParent
-        ? ok(true, { action: 'exitFullscreen', source: 'parent-dom' })
-        : fail(ERROR_CODE.COMMAND_FAILED, 'Failed to exit fullscreen', { action: 'exitFullscreen' });
-    }
+    return null;
   }
 
   #isFullscreen(targetOrId = null, key = null) {
     if (dom.getFullscreenElement()) {
-      const hostEl = this.#resolveHostFullscreenElement(targetOrId, key);
-      if (dom.isElementFullscreen(hostEl)) {
+      const hostElement = this.#resolveHostFullscreenElement(targetOrId);
+      if (dom.isElementFullscreen(hostElement) || !targetOrId) {
         return true;
       }
-      if (!targetOrId) return true;
     }
-    return Boolean(this.#resolveStatus(typeof targetOrId === 'string' ? targetOrId : undefined, key)?.fullscreen);
+    return Boolean(this.#resolveDriverQuery('state', targetOrId, key)?.fullscreen);
+  }
+
+  #query(field, targetOrId = null, passkey = null) {
+    if (field === 'isFullscreen') {
+      return this.#isFullscreen(targetOrId, passkey);
+    }
+    return this.#resolveDriverQuery(field, targetOrId, passkey);
+  }
+
+  #manage(operation, targetOrId = null, payload = null, passkey = null) {
+    const { instanceManager } = this[SREMOTE_INTERNALS];
+    if (operation === 'note') {
+      return Boolean(instanceManager.setNote(targetOrId, payload));
+    }
+    if (operation === 'tag') {
+      return Boolean(instanceManager.tagManager?.tag(targetOrId, payload));
+    }
+    if (operation === 'untag') {
+      return Boolean(instanceManager.tagManager?.untag(payload, targetOrId));
+    }
+    if (operation === 'getIframe') {
+      return this.#getIframe(targetOrId);
+    }
+    if (operation === 'destroy') {
+      return this.#destroyInstance(targetOrId, passkey);
+    }
+    return null;
+  }
+
+  async #destroyInstance(targetOrId, passkey) {
+    const { adapterDriver, bridgeDriver, instanceManager } = this[SREMOTE_INTERNALS];
+    const resolvedKey = instanceManager.resolve(targetOrId);
+    const removedAdapter = adapterDriver ? adapterDriver.unregister(resolvedKey || targetOrId) : false;
+    if (!removedAdapter && resolvedKey) {
+      instanceManager.removeInstance?.(resolvedKey, 'eager_destroy');
+    }
+    if (bridgeDriver.isAvailable()) {
+      const result = await bridgeDriver.invoke('instances.remove', null, { targetId: resolvedKey || targetOrId, passkey: passkey || this.options.passkey });
+      return Boolean(result?.ok && result.data !== false);
+    }
+    return true;
   }
 
   eventDialect(dialect) {
@@ -520,43 +507,18 @@ export class SRemoteClient {
     return next;
   }
 
-  #resolveStatus(instanceId, key) {
-    const { adapterDriver, bridgeDriver, domDriver } = this[SREMOTE_INTERNALS];
-    if (adapterDriver?.adaptersMap) {
-      if (instanceId && adapterDriver.adaptersMap.has(instanceId)) {
-        return adapterDriver.getState(instanceId);
-      }
-      if (!instanceId && adapterDriver.adaptersMap.size > 0) {
-        return adapterDriver.getState();
+  #resolveDriverQuery(field, targetOrId, key) {
+    const pipeline = this.#resolveDriverPipeline(targetOrId);
+    const passkey = key || this.options.passkey;
+
+    for (const { driver, resolved } of pipeline) {
+      if (resolved?.ambiguous) continue;
+      const inspection = driver.inspect(resolved?.targetKey ?? resolved?.instanceId ?? targetOrId, { passkey });
+      if (inspection?.[field] != null) {
+        return inspection[field];
       }
     }
 
-    if (bridgeDriver.isAvailable()) {
-      return bridgeDriver.request('instances', 'status', null, { targetId: instanceId, passkey: key || this.options.passkey }, null);
-    }
-    if (domDriver) {
-      return domDriver.status(instanceId);
-    }
-    return null;
-  }
-
-  #resolveCapabilities(targetOrId, key) {
-    const { adapterDriver, bridgeDriver, domDriver } = this[SREMOTE_INTERNALS];
-    if (adapterDriver?.adaptersMap) {
-      if (typeof targetOrId === 'string' && adapterDriver.adaptersMap.has(targetOrId)) {
-        return adapterDriver.getCapabilities(targetOrId);
-      }
-      if (!targetOrId && adapterDriver.adaptersMap.size > 0) {
-        return adapterDriver.getCapabilities();
-      }
-    }
-
-    if (bridgeDriver.isAvailable()) {
-      return bridgeDriver.request('instances', 'capabilities', null, { targetId: targetOrId, passkey: key || this.options.passkey }, null);
-    }
-    if (domDriver) {
-      return domDriver.capabilities(targetOrId);
-    }
     return null;
   }
 
@@ -565,47 +527,50 @@ export class SRemoteClient {
     await this.ready();
     const { bridgeDriver } = this[SREMOTE_INTERNALS];
     if (bridgeDriver.isAvailable()) {
-      return bridgeDriver.request('lifecycle', 'hello', options, { passkey: this.options.passkey }, false);
+      const result = await bridgeDriver.invoke('lifecycle.hello', options, { passkey: this.options.passkey });
+      await bridgeDriver.hydrateInstances({ passkey: this.options.passkey });
+      return Boolean(result?.ok && result.data !== false);
     }
     return false;
   }
 
-  lock() {
+  async lock() {
     const { bridgeDriver } = this[SREMOTE_INTERNALS];
     if (bridgeDriver.isAvailable()) {
-      return bridgeDriver.request('lifecycle', 'lock', null, { passkey: this.options.passkey }, false);
+      const result = await bridgeDriver.invoke('lifecycle.lock', null, { passkey: this.options.passkey });
+      return Boolean(result?.ok && result.data !== false);
     }
     return false;
   }
 
-  #setupInternalEventHub() {
+  #initEventHub() {
     const internals = this[SREMOTE_INTERNALS];
-    const { logger, bridgeDriver, domDriver } = internals;
+    const { logger, bridgeDriver, domDriver, adapterDriver } = internals;
 
     internals.eventBus =
       this.options.eventBus ||
-      createCanonicalEventBus({
+      createEventBus({
         defaultDialect: this.options.eventDialect,
         logger,
         onSubscribe: ({ event, handler, key }) => {
           if (bridgeDriver.isAvailable()) {
-            if (!internals.unbindUserscriptDriver) {
-              this.#syncListenersToUserscript();
+            if (!internals.unbindBridgeDriver) {
+              this.#bindBridgeEvents();
             }
-            try {
-              bridgeDriver.request('lifecycle', 'hello', { trackParent: true }, { passkey: key || this.options.passkey });
-            } catch {}
+            bridgeDriver.invoke('lifecycle.hello', { trackParent: true }, { passkey: key || this.options.passkey }).catch(() => {});
           }
 
           try {
             if ((event === 'state' || event === 'accept' || event === '*') && !bridgeDriver.isAvailable()) {
-              const curStatus = this.#resolveStatus();
+              const curStatus = this.#resolveDriverQuery('state');
               if (curStatus) {
+                const firstInfo = adapterDriver.list()[0];
                 const replayPayload = {
                   event: event === '*' ? 'state' : event,
                   state: curStatus,
                   source: 'cache-replay',
-                  instanceId: domDriver?.lastActiveInstanceId || 'dom-media',
+                  target: firstInfo?.target || domDriver?.lastActiveTarget || null,
+                  element: firstInfo?.element || null,
                 };
                 setTimeout(() => {
                   try {
@@ -619,29 +584,39 @@ export class SRemoteClient {
       });
 
     internals.dispatchClientEvent = (event, payload) => {
-      const { canonicalEvent, payload: normalized } = normalizeIngressEvent(event, payload, { sourceDialect: payload?.sourceDialect || 'html5' });
-      internals.eventBus.emit(canonicalEvent, normalized);
+      const isReadyEvent = payload && typeof payload === 'object' && typeof payload.eventId === 'number' && 'causedBy' in payload && payload.event === event;
+      const ev = isReadyEvent ? payload : toEvent(event, payload);
+      internals.eventBus.emit(ev.event, ev);
     };
 
-    if (domDriver && typeof domDriver.on === 'function') {
-      internals.unbindDomDriver = domDriver.on('*', payload => {
-        const ev = payload?.canonicalEvent || payload?.event;
-        if (ev) {
-          internals.dispatchClientEvent(ev, payload);
+    if (internals.instanceManager && typeof internals.instanceManager.on === 'function') {
+      internals.unbindInstanceEvents = internals.instanceManager.on('*', payload => {
+        if (payload?.event) {
+          internals.dispatchClientEvent(payload.event, payload);
         }
       });
     }
   }
 
-  #syncListenersToUserscript() {
+  #bindBridgeEvents() {
     const internals = this[SREMOTE_INTERNALS];
-    const { bridgeDriver, logger } = internals;
-    if (bridgeDriver.isAvailable() && !internals.unbindUserscriptDriver) {
+    const { bridgeDriver, instanceManager, logger } = internals;
+    if (bridgeDriver.isAvailable() && !internals.unbindBridgeDriver) {
       try {
-        internals.unbindUserscriptDriver = bridgeDriver.on(
+        internals.unbindBridgeDriver = bridgeDriver.subscribe(
           '*',
           payload => {
-            const ev = payload?.canonicalEvent || payload?.event;
+            const ev = payload?.event;
+            const targetKey = payload?.target || payload?.element || payload?.instanceId;
+            if (targetKey) {
+              if (ev === 'accept' && !instanceManager.has(targetKey)) {
+                instanceManager.register(targetKey, { ...payload, source: payload.source || 'bridge' });
+              } else if (ev === 'state' && payload?.state) {
+                instanceManager.updateState(targetKey, payload.state, { silent: true });
+              } else if (ev === 'disconnect') {
+                instanceManager.removeInstance(targetKey, payload?.reason || 'disconnected');
+              }
+            }
             if (ev) {
               internals.dispatchClientEvent(ev, payload);
             }
@@ -649,17 +624,15 @@ export class SRemoteClient {
           this.options.passkey,
         );
       } catch (err) {
-        logger.warn('Failed to bind userscript event stream:', err);
+        logger.warn('Failed to bind host bridge event stream:', err);
       }
     }
   }
 
   emit(event, payload) {
-    const { logger, domDriver } = this[SREMOTE_INTERNALS];
+    const { logger, instanceManager } = this[SREMOTE_INTERNALS];
     logger.debug(`emit event '${event}':`, payload);
-    if (domDriver && typeof domDriver.emit === 'function') {
-      return domDriver.emit(event, payload);
-    }
+    return instanceManager?.emitGlobalEvent?.(event, payload);
   }
 
   on(event, handler, options = {}) {
@@ -679,25 +652,35 @@ export class SRemoteClient {
   destroy() {
     const internals = this[SREMOTE_INTERNALS];
     internals.logger.debug('Destroying SRemoteClient instance...');
-    if (typeof internals.unbindDomDriver === 'function') {
-      try {
-        internals.unbindDomDriver();
-      } catch {}
-      internals.unbindDomDriver = null;
+    const queued = internals.commandQueue.splice(0, internals.commandQueue.length);
+    for (const item of queued) {
+      if (item.timer) clearTimeout(item.timer);
+      item.failResolve?.(new Error('SRemoteClient destroyed'));
     }
-    if (typeof internals.unbindUserscriptDriver === 'function') {
+    internals.connectionManager?.terminate();
+
+    if (typeof internals.unbindInstanceEvents === 'function') {
       try {
-        internals.unbindUserscriptDriver();
+        internals.unbindInstanceEvents();
       } catch {}
-      internals.unbindUserscriptDriver = null;
+      internals.unbindInstanceEvents = null;
+    }
+    if (typeof internals.unbindBridgeDriver === 'function') {
+      try {
+        internals.unbindBridgeDriver();
+      } catch {}
+      internals.unbindBridgeDriver = null;
     }
     internals.eventBus?.destroy();
 
-    if (internals.domDriver && typeof internals.domDriver.destroy === 'function') {
-      try {
-        internals.domDriver.destroy();
-      } catch {}
+    for (const driver of Object.values(internals.drivers || {})) {
+      if (typeof driver?.destroy === 'function') {
+        try {
+          driver.destroy();
+        } catch {}
+      }
     }
+    internals.instanceManager?.destroy?.();
     internals.readyPromise = null;
   }
 

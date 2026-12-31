@@ -1,5 +1,5 @@
 import { applyElementAttributes, createTempNode } from '../core/dom-utils.js';
-import { loadTwitterSdk } from '../utils/sdk-loader.js';
+import { loadTwitterSdk } from '../core/sdk-loader.js';
 
 function extractTweetId(input) {
   if (!input) {
@@ -12,16 +12,16 @@ function extractTweetId(input) {
 
 export const twitter = {
   name: 'twitter',
-  async setup(options, { instanceId }) {
+  async setup(options, { domKey }) {
     const twttr = await loadTwitterSdk();
     const width = options.width || '100%';
     const height = options.height || 'auto';
     const tweetId = extractTweetId(options.tweetId || options.id || options.url || options.videoId);
 
-    const { hiddenWrapper, tempNode, cleanup } = createTempNode(instanceId, width, height);
+    const { hiddenWrapper, tempNode, cleanup } = createTempNode(domKey, width, height);
 
     const tweetContainer = document.createElement('div');
-    tweetContainer.id = `sremote-twitter-${instanceId}`;
+    tweetContainer.id = `sremote-twitter-${domKey}`;
     tempNode.appendChild(tweetContainer);
 
     const tweetOptions = {
@@ -49,15 +49,9 @@ export const twitter = {
         }
         cleanup();
 
-        applyElementAttributes(element, width, height, instanceId);
+        applyElementAttributes(element, width, height, domKey);
 
-        resolve({
-          player: { tweetId, element, iframe },
-          element,
-          iframe: iframe || (element?.tagName === 'IFRAME' ? element : null),
-          adapter: null,
-          destroy: () => cleanup(),
-        });
+        resolve({ player: { tweetId, element, iframe }, element, iframe: iframe || (element?.tagName === 'IFRAME' ? element : null), adapter: null, destroy: () => cleanup() });
       };
 
       if (twttr?.widgets?.createTweet) {

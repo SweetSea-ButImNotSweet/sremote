@@ -8,7 +8,7 @@ Scans and reports active media instances through internal cross-domain storage (
 
 ## Return Value
 Returns an array `Array<Object>` of discovered instance records, each containing:
-- `instanceId` (`string`): Unique instance identifier.
+- `target` (`string`): Unique instance identifier.
 - `location` (`string`): Webpage URL containing the media.
 - `origin` (`string`): Frame origin.
 - `title` (`string`): Document title (`document.title`).

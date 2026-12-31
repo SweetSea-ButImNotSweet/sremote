@@ -1,15 +1,15 @@
 import { applyElementAttributes, createTempNode } from '../core/dom-utils.js';
-import { loadTwitchSdk } from '../utils/sdk-loader.js';
+import { loadTwitchSdk } from '../core/sdk-loader.js';
 
 export const twitch = {
   name: 'twitch',
   async setup(options, context) {
-    const { instanceId } = context;
+    const { domKey } = context;
     const Twitch = await loadTwitchSdk();
     const width = options.width || '100%';
     const height = options.height || '100%';
 
-    const { hiddenWrapper, tempNode, cleanup } = createTempNode(instanceId, width, height);
+    const { tempNode, cleanup } = createTempNode(domKey, width, height);
 
     const currentHost = typeof window !== 'undefined' ? window.location.hostname || 'localhost' : 'localhost';
     const parentList = Array.isArray(options.parent) ? options.parent : [options.parent || currentHost];
@@ -33,21 +33,25 @@ export const twitch = {
     const player = new Twitch.Player(tempNode.id, playerOptions);
 
     await new Promise(resolve => {
-      player.addEventListener(Twitch.Player.READY, () => resolve(), { once: true });
-      setTimeout(resolve, 2500);
+      const done = () => {
+        clearTimeout(timer);
+        resolve();
+      };
+      const timer = setTimeout(done, 2500);
+      player.addEventListener(Twitch.Player.READY, done, { once: true });
     });
 
     const iframe = tempNode.querySelector('iframe') || tempNode;
-    if (iframe?.parentNode === hiddenWrapper) {
-      hiddenWrapper.removeChild(iframe);
-    }
     cleanup();
 
     if (iframe) {
-      applyElementAttributes(iframe, width, height, instanceId);
+      applyElementAttributes(iframe, width, height, domKey);
     }
 
     const destroy = () => {
+      try {
+        adapter.destroy?.();
+      } catch {}
       try {
         if (player && typeof player.destroy === 'function') {
           player.destroy();
@@ -65,6 +69,7 @@ export const twitch = {
     );
 
     const adapter = {
+      interventions: { autoEmit: false },
       play() {
         player?.play?.();
       },
@@ -89,7 +94,9 @@ export const twitch = {
         return player?.getVolume ? player.getVolume() : 1;
       },
       setVolume(vol) {
-        const v = Math.min(1, Math.max(0, Number(vol)));
+        const nextVolume = Number(vol);
+        if (!Number.isFinite(nextVolume)) return;
+        const v = Math.min(1, Math.max(0, nextVolume));
         player?.setVolume?.(v);
         adapter.emit?.('volumechange', { state: { ...adapter.getState(), volume: v } });
       },

@@ -1,4 +1,4 @@
-import { SRemoteClient } from '../src/index.js';
+import { createSRemote, SRemoteClient } from '../dist/index.mjs';
 
 let passed = 0;
 let failed = 0;
@@ -46,37 +46,53 @@ async function runTests() {
   let helloCalled = false;
   let helloOptions = null;
 
+  let lockPasskeyReceived = null;
+
   const mockBridge = {
-    [Symbol.for('__sremote_native_driver__')]: true,
-    request(scope, action, payload) {
-      if (scope === 'lifecycle' && action === 'hello') {
+    getCapabilities() {
+      return { host: 'userscript', version: '6.0.0', logLevel: 2 };
+    },
+    async invoke(method, payload, context) {
+      const id = context?.targetId ?? null;
+      if (method === 'lifecycle.hello') {
         helloCalled = true;
         helloOptions = payload;
-        return true;
+        return { ok: true, data: true, error: null };
       }
-      if (scope === 'instances' && action === 'list') return ['inst_1'];
-      if (scope === 'instances' && action === 'status') return { paused: false, currentTime: 10 };
-      if (scope === 'instances' && action === 'capabilities') return { canPlay: true, canPause: true };
-      return null;
+      if (method === 'lifecycle.lock') {
+        lockPasskeyReceived = context?.passkey ?? null;
+        return { ok: true, data: true, error: null };
+      }
+      if (method === 'instances.list') {
+        return {
+          ok: true,
+          data: [{ instanceId: 'inst_1', source: 'bridge', mediaState: { paused: false, currentTime: 10 }, capabilities: { canPlay: true, canPause: true } }],
+          error: null,
+        };
+      }
+      if (method === 'play' && id === 'not_found') {
+        return { ok: false, data: null, error: { code: 'INSTANCE_NOT_FOUND', message: 'Instance not found' } };
+      }
+      if (method === 'bindMetadata') {
+        metaBound = { meta: payload, id, key: context?.passkey ?? null };
+        return { ok: true, data: true, error: null };
+      }
+      if (method === 'setIframeCSS') {
+        cssSet = { css: payload?.css, id, key: context?.passkey ?? null };
+        return { ok: true, data: true, error: null };
+      }
+      if (method === 'customPing') {
+        rpcCalled = { action: method, params: payload, id, key: context?.passkey ?? null };
+        return { ok: true, data: { custom: 42 }, error: null };
+      }
+      return { ok: true, data: true, error: null, instanceId: id, action: method };
     },
-    execute(action, payload, ctx) {
-      const id = ctx?.targetId ?? null;
-      if (action === 'play' && id === 'not_found') {
-        return Promise.resolve({ ok: false, data: null, error: { code: 'INSTANCE_NOT_FOUND', message: 'Instance not found' } });
-      }
-      if (action === 'bindMetadata') {
-        metaBound = { meta: payload, id, key: ctx?.passkey ?? null };
-        return Promise.resolve({ ok: true, data: true, error: null });
-      }
-      return Promise.resolve({ ok: true, data: true, error: null, instanceId: id, action });
-    },
-    on(_event, _handler) {
+    subscribe(_event, _handler) {
       return () => {};
     },
-    off() {},
   };
 
-  globalThis[Symbol.for('__sremote_native_driver__')] = mockBridge;
+  globalThis.__SREMOTE_HOST__ = mockBridge;
 
   const client = new SRemoteClient({ debug: false });
   await client.ready();
@@ -147,25 +163,21 @@ async function runTests() {
   globalThis._mockElements.set('#my-video-frame', mockIframe);
 
   const instanceFromSelector = client.select('#my-video-frame');
-  const resolvedTarget = instanceFromSelector.resolveTarget();
-  assert(resolvedTarget === 'custom-assigned-id', `Selector resolved element custom ID: ${resolvedTarget}`);
+  const selectorResult = await instanceFromSelector.play();
+  assert(selectorResult?.instanceId === mockIframe, `Selector resolved element target: ${selectorResult?.instanceId}`);
 
   const directElementInstance = client.select(mockIframe);
-  const resolvedDirect = directElementInstance.resolveTarget();
-  assert(resolvedDirect === 'custom-assigned-id', `Direct HTMLIFrameElement resolved target: ${resolvedDirect}`);
+  const directResult = await directElementInstance.play();
+  assert(directResult?.instanceId === mockIframe, `Direct HTMLIFrameElement resolved target: ${directResult?.instanceId}`);
 
   // ----------------------------------------------------
   // TEST 4: Session Lock & Passkey Contract
   // ----------------------------------------------------
   console.log('\nTest 4: Session Lock Passkey Propagation');
-  let lockPasskeyReceived = null;
-  mockBridge.lock = key => {
-    lockPasskeyReceived = key;
-    return true;
-  };
+  lockPasskeyReceived = null;
 
   client.options.passkey = 'secret_key_123';
-  client.lock();
+  await client.lock();
   assert(lockPasskeyReceived === 'secret_key_123', `lock() forwarded passkey correctly: ${lockPasskeyReceived}`);
   client.options.passkey = null;
 
@@ -220,7 +232,10 @@ async function runTests() {
   assert(metaBound?.meta?.title === 'Track 1' && metaBound?.id === 'inst_1' && metaBound?.key === 'fluent_key', 'FluentInstance.bindMetadata() chains and forwards target + key');
 
   const rpcRes = await inst.rpc('customPing', { n: 1 });
-  assert(rpcRes?.data?.custom === 42 && rpcCalled?.action === 'customPing' && rpcCalled?.id === 'inst_1' && rpcCalled?.key === 'fluent_key', 'FluentInstance.rpc() resolves RPC result with target + key');
+  assert(
+    rpcRes?.data?.custom === 42 && rpcCalled?.action === 'customPing' && rpcCalled?.id === 'inst_1' && rpcCalled?.key === 'fluent_key',
+    'FluentInstance.rpc() resolves RPC result with target + key',
+  );
 
   // ----------------------------------------------------
   // Summary

@@ -1,12 +1,10 @@
 {
   "name": "sremote-monorepo",
-  "version": "5.0.0",
+  "version": "6.0.0",
   "description": "SRemote - Allow a parent page to control media inside an iframe with permission",
   "type": "module",
   "private": true,
-  "workspaces": [
-    "packages/*"
-  ],
+  "workspaces": ["packages/*"],
   "scripts": {
     "dev": "vitepress dev docs",
     "dev:sdk": "npm run dev --workspace=packages/sdk",
@@ -29,32 +27,26 @@
     "docs:dev": "vitepress dev docs",
     "docs:build": "vitepress build docs",
     "docs:preview": "vitepress preview docs",
-    "test": "node --test tests/*.test.mjs"
+    "test": "node --test tests/*.test.mjs packages/shared/test/*.test.js packages/sdk/test/*.test.js packages/ready2use/test/*.test.js",
+    "verify": "npm run check:dead && npm run lint && npm run check:docs && npm test"
   },
-  "keywords": [
-    "userscript",
-    "iframe",
-    "media-controller",
-    "sremote"
-  ],
+  "keywords": ["userscript", "iframe", "media-controller", "sremote"],
   "author": "sweetsea",
   "license": "LGPL-3.0",
   "devDependencies": {
-    "@biomejs/biome": "^2.6.11",
-    "@typescript-eslint/eslint-plugin": "^8.70.0",
-    "@typescript-eslint/parser": "^8.70.0",
+    "@biomejs/biome": "^2.6.12",
+    "@typescript-eslint/eslint-plugin": "^8.79.0",
+    "@typescript-eslint/parser": "^8.79.0",
     "clean-css": "^5.3.3",
     "cross-env": "^10.1.0",
-    "eslint": "^10.9.1",
-    "knip": "^6.32.3",
+    "eslint": "^10.17.0",
+    "knip": "^6.59.0",
     "mermaid": "^11.17.2",
-    "typescript": "^6.0.3",
-    "vite": "^8.2.2",
-    "vite-plugin-monkey": "^8.1.0",
+    "typescript": "~6.0.3",
+    "vite": "^8.4.6",
+    "vite-plugin-monkey": "^9.0.1",
     "vitepress": "^1.6.4",
     "vitepress-plugin-mermaid": "^2.0.17"
   },
-  "allowScripts": {
-    "core-js@2.6.12": true
-  }
+  "allowScripts": { "core-js@2.6.12": true, "esbuild@0.28.2": true, "esbuild@0.21.5": true }
 }

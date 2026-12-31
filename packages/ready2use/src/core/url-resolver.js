@@ -6,8 +6,8 @@
 function parseTimeParam(val) {
   if (!val) return undefined;
   if (/^\d+$/.test(val)) return Number.parseInt(val, 10);
-  const m = String(val).match(/(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s)?/);
-  if (m) {
+  const m = String(val).match(/^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s)?$/);
+  if (m && (m[1] || m[2] || m[3])) {
     const h = Number.parseInt(m[1] || '0', 10);
     const min = Number.parseInt(m[2] || '0', 10);
     const s = Number.parseInt(m[3] || '0', 10);
@@ -74,8 +74,8 @@ const URL_RESOLVER_RULES = [
     },
   },
 
-  // 4. SoundCloud
-  { provider: 'soundcloud', regex: /soundcloud\.com\//i, parse: url => ({ trackUrl: url, url }) },
+  // 4. SoundCloud (full URLs + VocaDB "<id> <path>" shorthand)
+  { provider: 'soundcloud', regex: /(?:soundcloud\.com\/|^\d+\s+\S+)/i, parse: url => ({ trackUrl: url, url }) },
 
   // 5. Spotify
   {
@@ -101,7 +101,7 @@ const URL_RESOLVER_RULES = [
       const m = url.match(/vimeo\.com\/(?:video\/)?(\d+)/i);
       const videoId = m ? m[1] : null;
       const t = u.searchParams.get('t');
-      return { videoId, id: videoId, startTime: t ? parseTimeParam(t) : undefined };
+      return { videoId, startTime: t ? parseTimeParam(t) : undefined };
     },
   },
 
@@ -114,7 +114,7 @@ const URL_RESOLVER_RULES = [
       const m = url.match(/(?:video\/|embed\/video\/|dai\.ly\/)([a-zA-Z0-9]+)/);
       if (m) videoId = m[1];
       const start = u.searchParams.get('start');
-      return { videoId, id: videoId, startTime: start ? parseTimeParam(start) : undefined };
+      return { videoId, startTime: start ? parseTimeParam(start) : undefined };
     },
   },
 
@@ -139,7 +139,7 @@ const URL_RESOLVER_RULES = [
   },
 
   // 9. Mixcloud
-  { provider: 'mixcloud', regex: /mixcloud\.com\//i, parse: url => ({ feedUrl: url, url }) },
+  { provider: 'mixcloud', regex: /mixcloud\.com\//i, parse: url => ({ url }) },
 
   // 10. TikTok
   {
@@ -153,7 +153,7 @@ const URL_RESOLVER_RULES = [
   },
 
   // 11. Facebook
-  { provider: 'facebook', regex: /(?:facebook\.com\/(?:.*\/videos\/|watch\/\?v=)|fb\.watch\/)/i, parse: url => ({ url, href: url }) },
+  { provider: 'facebook', regex: /(?:facebook\.com\/(?:.*\/videos\/|watch\/\?v=)|fb\.watch\/)/i, parse: url => ({ url }) },
 
   // 12. Twitter / X
   {
@@ -161,7 +161,7 @@ const URL_RESOLVER_RULES = [
     regex: /(?:twitter\.com|x\.com)\/(?:#!\/)?(\w+)\/status\/(\d+)/i,
     parse: url => {
       const m = url.match(/status\/(\d+)/);
-      return { tweetId: m ? m[1] : null, id: m ? m[1] : null, url };
+      return { tweetId: m ? m[1] : null, url };
     },
   },
 
@@ -193,7 +193,15 @@ const URL_RESOLVER_RULES = [
   { provider: 'odysee', regex: /odysee\.com\//i, parse: url => ({ url }) },
 
   // 17. Bandcamp
-  { provider: 'bandcamp', regex: /bandcamp\.com\//i, parse: url => ({ url }) },
+  {
+    provider: 'bandcamp',
+    regex: /bandcamp\.com\//i,
+    parse: url => {
+      const albumMatch = url.match(/EmbeddedPlayer\/(?:.*\/)?album=(\d+)/i);
+      const trackMatch = url.match(/EmbeddedPlayer\/(?:.*\/)?track=(\d+)/i);
+      return { ...(albumMatch ? { albumId: albumMatch[1] } : {}), ...(trackMatch ? { trackId: trackMatch[1] } : {}), url };
+    },
+  },
 
   // 18. Instagram
   {
@@ -227,6 +235,107 @@ const URL_RESOLVER_RULES = [
       return { videoId: m ? m[1] : null, url };
     },
   },
+
+  // 22. Mux
+  {
+    provider: 'mux',
+    regex: /player\.mux\.com\/([a-zA-Z0-9_-]+)/i,
+    parse: (url, u) => {
+      const m = u.pathname.match(/\/([a-zA-Z0-9_-]+)/);
+      const t = u.searchParams.get('start-time') || u.searchParams.get('t');
+      return { playbackId: m ? m[1] : null, url, startTime: t ? parseTimeParam(t) : undefined };
+    },
+  },
+
+  // 23. Gumlet
+  {
+    provider: 'gumlet',
+    regex: /(?:play\.)?gumlet\.io\/(?:embed|watch)\/([a-zA-Z0-9_-]+)/i,
+    parse: (url, u) => {
+      const m = u.pathname.match(/\/(?:embed|watch)\/([a-zA-Z0-9_-]+)/);
+      const t = u.searchParams.get('t');
+      return { assetId: m ? m[1] : null, url, startTime: t ? parseTimeParam(t) : undefined };
+    },
+  },
+
+  // 24. Bunny Stream
+  {
+    provider: 'bunnystream',
+    regex: /(?:player|iframe)\.mediadelivery\.net\/(?:embed|play)\/([a-zA-Z0-9_-]+)\/([a-zA-Z0-9-]+)/i,
+    parse: (url, u) => {
+      const m = u.pathname.match(/\/(?:embed|play)\/([a-zA-Z0-9_-]+)\/([a-zA-Z0-9-]+)/);
+      const t = u.searchParams.get('t');
+      return { libraryId: m ? m[1] : null, videoId: m ? m[2] : null, url, startTime: t ? parseTimeParam(t) : undefined };
+    },
+  },
+
+  // 25. Loom
+  {
+    provider: 'loom',
+    regex: /loom\.com\/(?:share|embed)\/([a-zA-Z0-9_-]+)/i,
+    parse: (url, u) => {
+      const m = u.pathname.match(/\/(?:share|embed)\/([a-zA-Z0-9_-]+)/);
+      const t = u.searchParams.get('t');
+      return { videoId: m ? m[1] : null, url, startTime: t ? parseTimeParam(t) : undefined };
+    },
+  },
+
+  // 26. Wistia (experimental)
+  {
+    provider: 'wistia',
+    regex: /wistia\.(?:com|net)\/(?:medias|embed\/iframe)\/([a-zA-Z0-9]+)/i,
+    parse: url => {
+      const m = url.match(/wistia\.(?:com|net)\/(?:medias|embed\/iframe)\/([a-zA-Z0-9]+)/i);
+      return { hashedId: m ? m[1] : null, videoId: m ? m[1] : null, url };
+    },
+  },
+
+  // 27. Vidyard (experimental)
+  {
+    provider: 'vidyard',
+    regex: /vidyard\.com\/(?:watch|embed)\/([a-zA-Z0-9_-]+)/i,
+    parse: url => {
+      const m = url.match(/vidyard\.com\/(?:watch|embed)\/([a-zA-Z0-9_-]+)/i);
+      return { uuid: m ? m[1] : null, videoId: m ? m[1] : null, url };
+    },
+  },
+
+  // 28. api.video (experimental)
+  {
+    provider: 'apivideo',
+    regex: /embed\.api\.video\/(vod|live)\/([a-zA-Z0-9_-]+)/i,
+    parse: url => {
+      const m = url.match(/embed\.api\.video\/(vod|live)\/([a-zA-Z0-9_-]+)/i);
+      return { videoId: m ? m[2] : null, live: m ? m[1] === 'live' : false, url };
+    },
+  },
+
+  // 29. SproutVideo (experimental)
+  {
+    provider: 'sproutvideo',
+    regex: /videos\.sproutvideo\.com\/embed\/([a-zA-Z0-9_-]+)\/([a-zA-Z0-9_-]+)/i,
+    parse: url => {
+      const m = url.match(/videos\.sproutvideo\.com\/embed\/([a-zA-Z0-9_-]+)\/([a-zA-Z0-9_-]+)/i);
+      return { videoId: m ? m[1] : null, securityToken: m ? m[2] : null, url };
+    },
+  },
+
+  // 30. VdoCipher (experimental)
+  {
+    provider: 'vdocipher',
+    regex: /player\.vdocipher\.com\/v2\//i,
+    parse: (url, u) => ({ otp: u.searchParams.get('otp') || null, playbackInfo: u.searchParams.get('playbackInfo') || null, url }),
+  },
+
+  // 31. Kinescope (experimental)
+  {
+    provider: 'kinescope',
+    regex: /kinescope\.io\/(?:embed\/)?([a-zA-Z0-9_-]+)/i,
+    parse: url => {
+      const m = url.match(/kinescope\.io\/(?:embed\/)?([a-zA-Z0-9_-]+)/i);
+      return { videoId: m ? m[1] : null, url };
+    },
+  },
 ];
 
 /**
@@ -247,7 +356,10 @@ export function resolveProviderFromUrl(url, extraOptions = {}) {
     try {
       parsedUrl = new URL(`https://${trimmed}`);
     } catch {
-      return null;
+      // Allow non-URL provider shorthands (e.g. VocaDB SoundCloud "<id> <path>")
+      if (!/^\d+\s+\S+/.test(trimmed)) {
+        return null;
+      }
     }
   }
 
@@ -268,4 +380,32 @@ export function resolveProviderFromUrl(url, extraOptions = {}) {
  */
 export function isSupportedMediaUrl(url) {
   return Boolean(resolveProviderFromUrl(url));
+}
+
+/**
+ * Resolves `{ providerName, options }` from a URL string, options object, or fallback provider name.
+ *
+ * @param {string|Object} input
+ * @param {Object} [options={}]
+ * @param {string|null} [defaultProviderName=null]
+ * @returns {{ providerName: string|null, options: Object }}
+ */
+export function resolveProviderTarget(input, options = {}, defaultProviderName = null) {
+  if (typeof input === 'string') {
+    const resolved = resolveProviderFromUrl(input, options);
+    if (!resolved) {
+      throw new Error(`[SRemote:Ready2Use] Could not resolve provider from URL: '${input}'`);
+    }
+    return resolved;
+  }
+
+  if (input && typeof input === 'object') {
+    if (input.url) {
+      const resolved = resolveProviderFromUrl(input.url, { ...input, ...options });
+      if (resolved) return resolved;
+    }
+    return { providerName: input.provider || input.name || defaultProviderName, options: { ...input, ...options } };
+  }
+
+  return { providerName: defaultProviderName, options: { ...options } };
 }

@@ -1,6 +1,6 @@
 {
   "name": "@sremote/ready2use",
-  "version": "5.0.0",
+  "version": "6.0.0",
   "description": "Ready-to-use out-of-the-box providers and adapters for SRemote",
   "type": "module",
   "main": "./dist/index.mjs",
@@ -41,6 +41,7 @@
   "homepage": "https://github.com/SweetSea-ButImNotSweet/sremote#readme",
   "bugs": { "url": "https://github.com/SweetSea-ButImNotSweet/sremote/issues" },
   "license": "LGPL-3.0",
-  "peerDependencies": { "@sremote/sdk": "^5.0.0" },
-  "devDependencies": { "@sremote/sdk": "^5.0.0" }
+  "dependencies": { "@sremote/shared": "^6.0.0" },
+  "peerDependencies": { "@sremote/sdk": "^6.0.0" },
+  "devDependencies": { "@sremote/sdk": "^6.0.0" }
 }

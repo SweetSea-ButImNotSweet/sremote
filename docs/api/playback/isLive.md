@@ -4,7 +4,7 @@ Checks whether the target media instance is currently playing a live stream (`du
 ## Parameters
 | Parameter | Type | Default | Description |
 | :--- | :--- | :--- | :--- |
-| `targetOrId` | `string \| HTMLElement` | `null` | CSS selector, tag, DOM element, or `instanceId`. |
+| `targetOrId` | `string \| HTMLElement` | `null` | CSS selector, tag, DOM element, or `target`. |
 
 ## Returns
 - `boolean`: `true` if the target is a live stream, otherwise `false`.

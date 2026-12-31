@@ -138,7 +138,7 @@ export function resolveCanonicalEvents(eventName, dialect = DEFAULT_EVENT_DIALEC
  * @param {'html5' | 'sremote' | 'vivid'} [sourceDialect='html5']
  * @returns {string}
  */
-export function resolvePrimaryCanonical(eventName, sourceDialect = DEFAULT_EVENT_DIALECT) {
+export function toCanonical(eventName, sourceDialect = DEFAULT_EVENT_DIALECT) {
   const resolved = resolveCanonicalEvents(eventName, sourceDialect);
   return (
     resolved[0] ||

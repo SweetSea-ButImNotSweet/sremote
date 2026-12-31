@@ -3,7 +3,11 @@ import { computed } from 'vue';
 import { useData, withBase } from 'vitepress';
 
 const { lang } = useData();
-const isVi = computed(() => String(lang.value || '').toLowerCase().startsWith('vi'));
+const isVi = computed(() =>
+  String(lang.value || '')
+    .toLowerCase()
+    .startsWith('vi'),
+);
 
 async function handleOpenInstallModal() {
   if (typeof window === 'undefined') return;

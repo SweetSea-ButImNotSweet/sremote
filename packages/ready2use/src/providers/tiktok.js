@@ -1,7 +1,7 @@
 import { applyElementAttributes, waitForIframeHandshake } from '../core/dom-utils.js';
 
 function extractTikTokId(input) {
-  if (!input) return '6718335390845095173';
+  if (!input) return null;
   const str = String(input).trim();
   const match = str.match(/video\/(\d+)/i);
   return match ? match[1] : str;
@@ -9,18 +9,21 @@ function extractTikTokId(input) {
 
 export const tiktok = {
   name: 'tiktok',
-  async setup(options, { instanceId }) {
+  async setup(options, { domKey }) {
     const width = options.width || '100%';
     const height = options.height || '600px';
     const videoId = extractTikTokId(options.videoId || options.id || options.url);
+    if (!videoId) {
+      throw new Error('[sremote:tiktok] Missing required source option (videoId or url)');
+    }
 
     const iframe = document.createElement('iframe');
-    iframe.id = `sremote-tiktok-${instanceId}`;
+    iframe.id = `sremote-tiktok-${domKey}`;
     iframe.allow = 'autoplay; fullscreen; encrypted-media';
     iframe.allowFullscreen = true;
     iframe.src = `https://www.tiktok.com/player/v1/${videoId}?music_info=${options.musicInfo !== false ? 1 : 0}&description=${options.description !== false ? 1 : 0}&autoplay=${options.autoplay ? 1 : 0}`;
 
-    applyElementAttributes(iframe, width, height, instanceId);
+    applyElementAttributes(iframe, width, height, domKey);
 
     await waitForIframeHandshake({ iframe, origin: 'https://www.tiktok.com', predicate: data => Boolean(data?.['x-tiktok-player']), timeoutMs: options.timeout || 4000 });
 
@@ -130,6 +133,6 @@ export const tiktok = {
       window.addEventListener('message', messageHandler);
     }
 
-    return { player: { iframe }, element: iframe, adapter };
+    return { player: { iframe }, element: iframe, adapter, destroy: () => adapter.destroy() };
   },
 };

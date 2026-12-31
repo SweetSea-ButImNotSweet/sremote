@@ -1,27 +1,23 @@
 /**
  * Standardized Handshake Contract (SRemote Handshake v5)
  *
- * Implements deterministic 3-way handshake packet structures for cross-origin
- * initialization:
+ * Emits flat `WirePacket` objects with `{ type: 'HANDSHAKE', data }`:
  *   Iframe -> Parent: SYN (via window.postMessage)
  *   Parent -> Iframe: SYN_ACK (via window.postMessage, transferring MessagePort)
  *   Iframe -> Parent: ACK (sent directly over the private MessagePort)
  */
 
-const HANDSHAKE_PROTOCOL = 'sremote';
-const HANDSHAKE_VERSION = 5;
-
 export const HANDSHAKE_STEPS = Object.freeze({ SYN: 'SYN', SYN_ACK: 'SYN_ACK', ACK: 'ACK', DISCOVER: 'DISCOVER', RESET: 'RESET' });
 
 /**
- * Creates a standardized handshake packet.
+ * Creates a flat Handshake `WirePacket`.
  *
  * @param {Object} options
- * @param {string} options.step - 'SYN' | 'SYN_ACK' | 'ACK' | 'RESET'
+ * @param {string} options.step - 'SYN' | 'SYN_ACK' | 'ACK' | 'DISCOVER' | 'RESET'
  * @param {string} options.sessionId - Unique session identifier
- * @param {string} [options.instanceId] - Target or assigned instance ID
- * @param {Object} [options.payload=null] - Additional metadata or payload
- * @returns {Object}
+ * @param {string|null} [options.instanceId=null] - Target or assigned instance ID
+ * @param {Object|null} [options.payload=null] - Additional metadata or payload
+ * @returns {{ type: 'HANDSHAKE', data: Object }}
  */
 export function createHandshakePacket({ step, sessionId, instanceId = null, payload = null }) {
   const normalizedStep = String(step || '').toUpperCase();
@@ -30,29 +26,30 @@ export function createHandshakePacket({ step, sessionId, instanceId = null, payl
   }
 
   return {
-    protocol: HANDSHAKE_PROTOCOL,
-    version: HANDSHAKE_VERSION,
     type: 'HANDSHAKE',
-    step: normalizedStep,
-    sessionId: String(sessionId || ''),
-    ...(instanceId ? { instanceId: String(instanceId) } : {}),
-    ...(payload && typeof payload === 'object' ? { payload } : {}),
+    data: {
+      step: normalizedStep,
+      sessionId: String(sessionId || ''),
+      ...(instanceId ? { instanceId: String(instanceId) } : {}),
+      ...(payload && typeof payload === 'object' ? { payload } : {}),
+    },
   };
 }
 
 /**
- * Validates whether an incoming message is an SRemote v4 Handshake packet.
+ * Validates whether an incoming message is a flat Handshake `WirePacket`.
  *
- * @param {*} data
+ * @param {*} msg
  * @returns {boolean}
  */
-export function isHandshakePacket(data) {
+export function isHandshakePacket(msg) {
+  const data = msg?.data;
   return Boolean(
-    data &&
+    msg &&
+      typeof msg === 'object' &&
+      msg.type === 'HANDSHAKE' &&
+      data &&
       typeof data === 'object' &&
-      data.protocol === HANDSHAKE_PROTOCOL &&
-      data.version === HANDSHAKE_VERSION &&
-      data.type === 'HANDSHAKE' &&
       typeof data.step === 'string' &&
       HANDSHAKE_STEPS[data.step.toUpperCase()] &&
       typeof data.sessionId === 'string' &&

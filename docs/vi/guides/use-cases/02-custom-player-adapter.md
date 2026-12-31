@@ -1,145 +1,111 @@
-# Use-case 2: Tự viết Custom Adapter cho Player riêng
+# Use-case 2: Tự viết Custom Player Adapter
 
-Khi bạn sử dụng một trình phát video nội bộ của công ty (in-house player), một player mã nguồn mở (như Video.js, Plyr, JWPlayer) hoặc một dịch vụ bên thứ ba chưa có sẵn trong `@sremote/ready2use`, bạn hoàn toàn có thể tự tạo **Custom Adapter** để tích hợp mượt mà vào hệ sinh thái SRemote.
+Khi bạn dùng trình phát video nội bộ, player mã nguồn mở (Video.js, Plyr...), hoặc dịch vụ chưa có trong `@sremote/ready2use`, hãy bọc nó bằng **Custom Adapter** để phần còn lại của ứng dụng vẫn dùng chung đúng fluent API `sremote()`.
 
 ---
 
-## 1. Hai cách tiếp cận: `sremote.adapters.register` vs Ready2Use Provider (`{ name, setup }`)
+## 1. Hai cách tích hợp
 
-Tùy vào quy mô dự án, SRemote cung cấp 2 giải pháp:
-
-| Tiêu chí | Dùng `sremote.adapters.register()` | Viết Ready2Use Provider (`{ name, setup }`) |
+| Cách tiếp cận | Phù hợp khi | Gói cần cài |
 | :--- | :--- | :--- |
-| **Khi nào nên dùng?** | Khi bạn đã có sẵn thẻ iframe/player trên trang và chỉ cần viết 1 adapter object ánh xạ nhanh. | Khi muốn đóng gói thành module tái sử dụng, tự động nạp SDK và cung cấp cả `mount()` lẫn `create()`. |
-| **Độ phức tạp** | Rất thấp (chỉ cần viết 1 object đơn giản). | Thấp (chỉ cần plain object `{ name, setup }`). |
-| **Gói thư viện** | Chỉ cần `@sremote/sdk`. | Dùng `@sremote/ready2use`. |
+| **`sremote.adapters.register()`** | Đã có sẵn instance player trên trang và chỉ cần map hàm nhanh. | `@sremote/sdk` |
+| **Provider Descriptor (`{ name, setup }`)** | Muốn đóng gói module tái sử dụng (tự nạp script, tạo DOM/iframe) dùng được với `mount()` / `create()`. | `@sremote/ready2use` |
 
 ---
 
-## 2. Cách 1: Viết Adapter nhanh với `sremote.adapters.register()`
-
-Giả sử bạn có một player SDK tùy biến với các hàm riêng:
+## 2. Cách nhanh qua `sremote.adapters.register()`
 
 ```javascript
 import { sremote } from '@sremote/sdk';
 
-// Giả sử myPlayerInstance là đối tượng player của bạn:
-const myPlayer = new CustomPlayerSDK('#my-video');
+const myPlayer = new CustomVideoPlayer('#player');
 
-// Tạo adapter object tuân theo chuẩn HTML5 Media Element:
-const myAdapter = {
-  play: () => myPlayer.start(),
-  pause: () => myPlayer.stop(),
-  getCurrentTime: () => myPlayer.getPositionSeconds(),
-  getDuration: () => myPlayer.getTotalDuration(),
-  setCurrentTime: (sec) => myPlayer.jumpTo(sec),
-  seekTo: (sec) => myPlayer.jumpTo(sec),
-  seek: (delta) => myPlayer.jumpTo(myPlayer.getPositionSeconds() + delta),
-  toggle: () => (myPlayer.isPlaying() ? myPlayer.stop() : myPlayer.start()),
-  getState: () => ({
-    paused: !myPlayer.isPlaying(),
-    currentTime: myPlayer.getPositionSeconds(),
-    duration: myPlayer.getTotalDuration()
-  })
-};
+sremote.adapters.register(
+  {
+    play: () => myPlayer.start(),
+    pause: () => myPlayer.halt(),
+    setCurrentTime: seconds => myPlayer.jumpTo(seconds),
+    getCurrentTime: () => myPlayer.position,
+    getDuration: () => myPlayer.length,
+    getVolume: () => myPlayer.audioLevel,
+    setVolume: vol => myPlayer.setAudioLevel(vol),
+    getMuted: () => myPlayer.isMuted,
+    setMuted: muted => myPlayer.setMuted(muted),
+    paused: () => !myPlayer.isPlaying,
+    getState: () => ({
+      paused: !myPlayer.isPlaying,
+      currentTime: myPlayer.position,
+      duration: myPlayer.length,
+      volume: myPlayer.audioLevel,
+      muted: myPlayer.isMuted,
+    }),
+  },
+  'my-custom-player'
+);
 
-// Đăng ký adapter vào SRemote với một ID tùy ý:
-sremote.adapters.register(myAdapter, 'my-custom-player');
-
-// Bây giờ bạn có thể điều khiển xuyên suốt qua SRemote (hoặc chuỗi lệnh fluent):
+// Điều khiển giống mọi player khác
 await sremote('my-custom-player').play();
-await sremote('my-custom-player').seek(15);
+await sremote('my-custom-player').seekTo(45);
 ```
 
 ---
 
-## 3. Cách 2: Viết Plain Object Provider `{ name, setup }` (Khuyên dùng)
+## 3. Đóng gói Provider Descriptor (`{ name, setup }`)
 
-`@sremote/ready2use` hỗ trợ định nghĩa custom provider dưới dạng plain object `{ name, setup }`. Các hàm `mount()` và `create()` sẽ tự động xử lý mount DOM, gắn event bus (`emit`), tạo `remote` proxy và đăng ký adapter.
-
-### Ví dụ triển khai hoàn chỉnh một Custom Provider:
+Từ v5.0.0+, provider chỉ là plain object `{ name, setup(options, ctx) }` — không cần kế thừa class:
 
 ```javascript
 import { mount, registerProvider } from '@sremote/ready2use';
 
-export const myCustomProvider = {
-  name: 'custom-player',
-  async setup(options, { instanceId, emit }) {
-    const SDK = window.MySDK;
-
-    const iframe = document.createElement('iframe');
-    iframe.src = `https://my-service.com/embed/${options.videoId}`;
-    iframe.style.width = options.width || '100%';
-    iframe.style.height = options.height || '400px';
-
-    const player = new SDK.Player(iframe);
-    let lastVolume = 1;
+export const myProvider = {
+  name: 'my-provider',
+  async setup(options, { instanceId }) {
+    const video = document.createElement('video');
+    video.id = `my-provider-${instanceId}`;
+    video.src = options.src;
+    video.controls = true;
 
     const adapter = {
-      play: () => player.play(),
-      pause: () => player.pause(),
-      toggle: () => (player.isPaused() ? player.play() : player.pause()),
-      getCurrentTime: () => player.currentTime || 0,
-      setCurrentTime: (sec) => player.seek(sec),
-      seekTo: (sec) => player.seek(sec),
-      seek: (delta) => player.seek((player.currentTime || 0) + delta),
-      getDuration: () => player.duration || 0,
-      paused: () => player.isPaused(),
-      getVolume: () => (player.getSoundLevel?.() ?? 100) / 100,
-      setVolume: (v) => {
-        lastVolume = v;
-        player.setSoundLevel(v * 100);
+      play: () => video.play(),
+      pause: () => video.pause(),
+      setCurrentTime: s => {
+        video.currentTime = s;
       },
-      getMuted: () => Boolean(player.isSilent?.()),
-      setMuted: (m) => {
-        player.setSilent(m);
-        if (!m) player.setSoundLevel(lastVolume * 100);
+      getCurrentTime: () => video.currentTime,
+      getDuration: () => video.duration || 0,
+      getVolume: () => video.volume,
+      setVolume: v => {
+        video.volume = v;
       },
-      load: (src) => player.changeSource(src),
+      getMuted: () => video.muted,
+      setMuted: m => {
+        video.muted = m;
+      },
+      paused: () => video.paused,
       getState: () => ({
-        paused: player.isPaused(),
-        currentTime: player.currentTime || 0,
-        duration: player.duration || 0
-      })
+        paused: video.paused,
+        currentTime: video.currentTime,
+        duration: video.duration || 0,
+        volume: video.volume,
+        muted: video.muted,
+      }),
     };
-
-    player.on?.('timeupdate', () => {
-      emit('timeupdate', { state: adapter.getState() });
-    });
 
     return {
-      player,
-      element: iframe,
-      iframe,
-      adapter, // Đặt null hoặc bỏ qua nếu embed không có JS SDK
-      destroy: () => player.destroy?.()
+      element: video,
+      adapter,
+      destroy: () => video.remove(),
     };
-  }
+  },
 };
 
-registerProvider(myCustomProvider);
+registerProvider(myProvider);
+const handle = await mount('#slot', 'my-provider', { src: 'https://example.com/video.mp4' });
+await handle.remote.play();
 ```
-
-Sử dụng Provider vừa tạo:
-```javascript
-const myVideo = await mount('#container', myCustomProvider, { videoId: '12345' });
-await myVideo.remote.play().seek(10);
-```
-
-> [!TIP]
-> Nếu iframe nhúng **không có JS SDK**, trả về `adapter: null` kèm `load(source)` ở top-level (tuỳ chọn) để hỗ trợ `swap()` in-place:
-> ```javascript
-> const sdklessEmbed = {
->   name: 'my-embed',
->   async setup(options) {
->     const iframe = document.createElement('iframe');
->     iframe.src = `https://example.com/embed/${options.videoId}`;
->     return { element: iframe, adapter: null, load(src) { iframe.src = `https://example.com/embed/${src}`; } };
->   },
-> };
-> ```
 
 ---
 
-## ⏭️ Bước tiếp theo
-- Nếu bạn có các video nằm trực tiếp trên trang web của mình mà không dùng iframe, hãy xem [Use-case 3: Điều khiển Media trực tiếp trên cùng trang](./03-same-origin-direct-media.md).
+## Bước tiếp theo
+- Xem [Adapter & Vòng đời sự kiện](../concepts/adapter-and-lifecycle.md) để nắm đầy đủ hợp đồng method và event.
+- Cần điều khiển iframe cross-origin không có SDK? Xem [Use-case 3: Iframe Cross-Origin với Userscript](./03-cross-origin-userscript.md).

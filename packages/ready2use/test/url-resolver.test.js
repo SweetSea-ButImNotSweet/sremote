@@ -77,6 +77,16 @@ const sc1 = resolveProviderFromUrl('https://soundcloud.com/user-123456/awesome-t
 assert(sc1?.providerName === 'soundcloud', 'SoundCloud URL resolved');
 assert(sc1?.options.trackUrl.includes('awesome-track'), 'SoundCloud trackUrl preserved');
 
+const sc2 = resolveProviderFromUrl('https://soundcloud.com/123456');
+assert(sc2?.providerName === 'soundcloud', 'SoundCloud numeric ID URL resolved');
+
+const sc3 = resolveProviderFromUrl('https://soundcloud.com/123456 artist/awesome-track');
+assert(sc3?.providerName === 'soundcloud', 'SoundCloud VocaDB full URL resolved');
+
+const sc4 = resolveProviderFromUrl('123456 artist/awesome-track');
+assert(sc4?.providerName === 'soundcloud', 'SoundCloud VocaDB shorthand resolved');
+assert(sc4?.options.trackUrl === '123456 artist/awesome-track', 'SoundCloud VocaDB shorthand trackUrl preserved');
+
 // 5. Spotify URL Matching
 console.log('\n5. Testing Spotify URL patterns:');
 const sp1 = resolveProviderFromUrl('https://open.spotify.com/track/4cOdK2wGLETKBW3PvgPWqT');
@@ -108,7 +118,7 @@ assert(dm?.options.videoId === 'x8abcdef', 'Dailymotion videoId extracted');
 
 const mc = resolveProviderFromUrl('https://www.mixcloud.com/spartacus/party-mix/');
 assert(mc?.providerName === 'mixcloud', 'Mixcloud URL resolved');
-assert(mc?.options.feedUrl.includes('party-mix'), 'Mixcloud feedUrl preserved');
+assert(mc?.options.url.includes('party-mix'), 'Mixcloud url preserved');
 
 // 7. Extra Platforms (Kick, Streamable, Apple Music, Bandcamp)
 console.log('\n7. Testing Kick, Streamable, Apple Music, Bandcamp:');
@@ -125,6 +135,14 @@ assert(apple?.providerName === 'applemusic', 'Apple Music URL resolved');
 
 const bandcamp = resolveProviderFromUrl('https://artist.bandcamp.com/album/album-name');
 assert(bandcamp?.providerName === 'bandcamp', 'Bandcamp URL resolved');
+
+const bandcampAlbumEmbed = resolveProviderFromUrl('https://bandcamp.com/EmbeddedPlayer/album=123456789/size=large/');
+assert(bandcampAlbumEmbed?.providerName === 'bandcamp', 'Bandcamp EmbeddedPlayer album URL resolved');
+assert(bandcampAlbumEmbed?.options.albumId === '123456789', 'Bandcamp EmbeddedPlayer albumId extracted');
+
+const bandcampTrackEmbed = resolveProviderFromUrl('https://bandcamp.com/EmbeddedPlayer/track=987654321/size=small/');
+assert(bandcampTrackEmbed?.providerName === 'bandcamp', 'Bandcamp EmbeddedPlayer track URL resolved');
+assert(bandcampTrackEmbed?.options.trackId === '987654321', 'Bandcamp EmbeddedPlayer trackId extracted');
 
 // 8. General Helpers & Unsupported URLs
 console.log('\n8. Testing Helpers & Invalid URLs:');
@@ -144,7 +162,12 @@ assert(hasProvider('bilibili') === true, 'Registry has bilibili');
 assert(getProvider('youtube')?.name === 'youtube', 'getProvider(youtube) returns YouTubeProvider');
 
 // Test custom provider registration
-registerProvider('mock-platform', { name: 'mock-platform', async setup() { return {}; } });
+registerProvider('mock-platform', {
+  name: 'mock-platform',
+  async setup() {
+    return {};
+  },
+});
 assert(hasProvider('mock-platform') === true, 'Custom provider registered successfully');
 assert(getProvider('mock-platform')?.name === 'mock-platform', 'Custom provider retrieved');
 

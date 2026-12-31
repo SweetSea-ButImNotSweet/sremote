@@ -1,38 +1,66 @@
-import { actions, ERROR_CODE, ensureActionResult, fail } from '@sremote/shared';
-import { isNativeSRemoteInstance } from '../guard.js';
+import { normalizeTarget, toResult } from '@sremote/shared/internal';
+import { ERROR_CODE, fail, HOST_BRIDGE_KEY, isActionResult } from '@sremote/shared/public';
+import { isSRemoteHostBridge } from '../guard.js';
+
+function createTauriHostAdapter() {
+  if (typeof globalThis === 'undefined') return null;
+  const tauri = globalThis.__TAURI__;
+  const coreInvoke = tauri?.core?.invoke || globalThis.__TAURI_INTERNALS__?.invoke;
+  const eventListen = tauri?.event?.listen;
+  if (typeof coreInvoke !== 'function') return null;
+
+  return {
+    getCapabilities: () => ({ host: 'tauri', version: tauri?.app?.getVersion?.() || 'unknown', logLevel: 1 }),
+    invoke: (method, payload = null, context = {}) => coreInvoke('sremote_invoke', { method, payload, context }),
+    subscribe: (event, handler) => {
+      if (typeof eventListen !== 'function') return () => {};
+      let unlisten = null;
+      let cancelled = false;
+      Promise.resolve(eventListen(`sremote:${event}`, evt => handler(evt?.payload ?? evt))).then(fn => {
+        if (cancelled && typeof fn === 'function') fn();
+        else unlisten = fn;
+      });
+      return () => {
+        cancelled = true;
+        if (typeof unlisten === 'function') unlisten();
+      };
+    },
+  };
+}
 
 /**
- * BridgeDriver (Minimal Host Bridge)
+ * BridgeDriver (Unified Cross-Platform Host Bridge)
  *
- * Connects the SDK to external high-privilege host environments via a minimal internal bridge contract:
- *   { isSremoteNative, logLevel, execute(action, payload, ctx), request(scope, action, payload, ctx), on, off, destroy }
+ * Connects the SDK to external host environments (Userscript, Electron contextBridge, Tauri)
+ * via the 3-method async contract: { getCapabilities(), invoke(method, payload, context), subscribe(event, handler, options) }.
  */
 export class BridgeDriver {
   constructor(options = {}) {
+    this.name = 'bridge';
     this.options = { passkey: null, ...options };
     this.logger = options.logger || null;
-    this.transportType = options.transport || 'userscript'; // 'userscript' | 'electron' | 'tauri'
+    this.instanceManager = options.instanceManager || null;
+    this.hostBridge = options.hostBridge || null;
+    this.transportType = options.transport || 'auto';
   }
 
   getPasskey(key) {
     return key || this.options.passkey || null;
   }
 
-  isAvailable() {
-    if (typeof globalThis !== 'undefined') {
-      const nativeDriver = globalThis[Symbol.for('__sremote_native_driver__')];
-      if (nativeDriver && isNativeSRemoteInstance(nativeDriver)) {
-        return true;
-      }
+  getHostBridge(required = false) {
+    if (this.hostBridge && isSRemoteHostBridge(this.hostBridge)) {
+      return this.hostBridge;
     }
-    return false;
-  }
-
-  getApi(required = false) {
     if (typeof globalThis !== 'undefined') {
-      const nativeDriver = globalThis[Symbol.for('__sremote_native_driver__')];
-      if (nativeDriver && isNativeSRemoteInstance(nativeDriver)) {
-        return nativeDriver;
+      const globalHost = globalThis[HOST_BRIDGE_KEY];
+      if (globalHost && isSRemoteHostBridge(globalHost)) {
+        return globalHost;
+      }
+      const tauriHost = createTauriHostAdapter();
+      if (tauriHost && isSRemoteHostBridge(tauriHost)) {
+        this.hostBridge = tauriHost;
+        return tauriHost;
       }
     }
     if (required) {
@@ -41,72 +69,95 @@ export class BridgeDriver {
     return null;
   }
 
+  isAvailable() {
+    return Boolean(this.getHostBridge());
+  }
+
+  getCapabilities() {
+    const bridge = this.getHostBridge();
+    return bridge ? bridge.getCapabilities() : null;
+  }
+
   getLogLevel() {
-    const api = this.getApi();
-    return api && typeof api.logLevel === 'number' ? api.logLevel : null;
+    const capabilities = this.getCapabilities();
+    return capabilities && typeof capabilities.logLevel === 'number' ? capabilities.logLevel : null;
+  }
+
+  resolve(target) {
+    if (!this.isAvailable()) return null;
+    const descriptor = normalizeTarget(target);
+    const targetKey = descriptor.element || descriptor.adapter || descriptor.tag || descriptor.selector || this.instanceManager?.getLatestActiveKey?.() || null;
+    return { targetKey, instance: null };
+  }
+
+  inspect(target) {
+    if (!this.isAvailable() || !this.instanceManager) return null;
+    const resolvedId = this.instanceManager.resolve(target);
+    const info = resolvedId ? this.instanceManager.toInfo(resolvedId) : null;
+    if (!info) return null;
+    return { state: info.mediaState || null, capabilities: info.capabilities || null };
+  }
+
+  async execute(command) {
+    const targetId = command?.resolved?.targetKey ?? command?.target ?? null;
+    return this.invoke(command?.action, command?.value, { targetId, passkey: command?.passkey, commandId: command?.commandId });
   }
 
   /**
-   * Unified Driver Execution Contract (routes media & iframe COMMANDs over MessagePort)
-   * @param {string} actionName - Canonical or alias action name
-   * @param {*} payload - Action parameter/payload
-   * @param {Object} context - Execution context { targetId, passkey, cmdId, source, timestamp }
-   * @returns {Promise<import('@sremote/shared').SRemoteActionResult>}
+   * Unified Async Host RPC Contract.
+   * Routes both media commands and host operations ('instances.*', 'lifecycle.*', 'window.*').
    */
-  async execute(actionName, payload, context = {}) {
+  async invoke(method, payload = null, context = {}) {
     const instanceId = context?.targetId ?? null;
     const passkey = this.getPasskey(context?.passkey);
-    const cmdId = context?.cmdId ?? null;
-    const canonical = actions.resolve(actionName) || String(actionName || '');
+    const commandId = context?.commandId ?? context?.cmdId ?? null;
+    const methodName = String(method || '');
 
     try {
-      const api = this.getApi(true);
-      if (typeof api.execute !== 'function') {
-        throw new Error("[SRemote:BridgeDriver] Method 'execute' not supported by host bridge");
-      }
+      const bridge = this.getHostBridge(true);
       if (this.logger?.scope) {
-        this.logger.scope('action').log(`(BridgeDriver) Forwarding '${canonical}' to Host (${this.transportType})`, { payload, instanceId });
+        const hostType = bridge.getCapabilities?.()?.host || this.transportType;
+        this.logger.scope('action').log(`(BridgeDriver) Invoking '${methodName}' on Host (${hostType})`, { payload, instanceId });
       }
-      const rawResult = await api.execute(canonical, payload, { targetId: instanceId, passkey, cmdId });
+      const rawResult = await bridge.invoke(methodName, payload, { targetId: instanceId, passkey, commandId });
+      if (isActionResult(rawResult)) return rawResult;
 
-      return ensureActionResult(
+      return toResult(
         rawResult,
-        { action: canonical, ...(instanceId ? { instanceId } : {}) },
-        { undefinedValue: true, falseCode: ERROR_CODE.UNSUPPORTED_ACTION, falseMessage: `Host bridge did not handle '${canonical}'` },
+        { action: methodName, ...(instanceId ? { instanceId } : {}) },
+        { undefinedValue: true, falseCode: ERROR_CODE.UNSUPPORTED_ACTION, falseMessage: `Host bridge did not handle '${methodName}'` },
       );
-    } catch (err) {
-      const msg = String(err?.message || err);
-      const code = msg.includes('not supported') ? ERROR_CODE.UNSUPPORTED_ACTION : ERROR_CODE.COMMAND_FAILED;
-      return fail(code, msg, { action: canonical, ...(instanceId ? { instanceId } : {}) });
+    } catch (error) {
+      const message = String(error?.message || error);
+      const code = message.includes('not supported') ? ERROR_CODE.UNSUPPORTED_ACTION : ERROR_CODE.COMMAND_FAILED;
+      return fail(code, message, { action: methodName, ...(instanceId ? { instanceId } : {}) });
     }
   }
 
   /**
-   * Unified Host Bridge Request Contract (routes host-local instances, lifecycle, and window ops).
-   * @param {'instances'|'lifecycle'|'window'} scope
-   * @param {string} action
-   * @param {*} [payload=null]
-   * @param {Object} [context={}]
-   * @param {*} [fallback=null]
+   * Hydrates the local instanceManager cache from the host's current instance list.
    */
-  request(scope, action, payload = null, context = {}, fallback = null) {
-    const api = this.getApi();
-    if (!api || typeof api.request !== 'function') return fallback;
-    const passkey = this.getPasskey(context?.passkey);
-    const targetId = context?.targetId ?? null;
-    return api.request(scope, action, payload, { targetId, passkey, cmdId: context?.cmdId ?? null });
-  }
-
-  on(event, callback, key) {
-    const api = this.getApi(true);
-    if (typeof api.on !== 'function') throw new Error('[SRemote:BridgeDriver] Host does not support .on()');
-    return api.on(event, callback, this.getPasskey(key));
-  }
-
-  off(event, callback, key) {
-    const api = this.getApi();
-    if (api && typeof api.off === 'function') {
-      return api.off(event, callback, this.getPasskey(key));
+  async hydrateInstances(options = {}) {
+    if (!this.isAvailable() || !this.instanceManager) return [];
+    const result = await this.invoke('instances.list', null, options);
+    const items = result?.ok && Array.isArray(result.data) ? result.data : [];
+    for (const item of items) {
+      const key = item?.target || item?.element || (typeof item === 'string' ? item : item?.instanceId);
+      if (key && !this.instanceManager.has(key)) {
+        this.instanceManager.register(key, { ...item, source: item.source || 'bridge' });
+      }
     }
+    return items;
+  }
+
+  subscribe(event, callback, keyOrOptions) {
+    const bridge = this.getHostBridge(true);
+    const key = typeof keyOrOptions === 'object' && keyOrOptions !== null ? keyOrOptions.key : keyOrOptions;
+    const options = typeof keyOrOptions === 'object' && keyOrOptions !== null ? { ...keyOrOptions, key: this.getPasskey(key) } : { key: this.getPasskey(key) };
+    return bridge.subscribe(event, callback, options);
+  }
+
+  destroy() {
+    this.hostBridge = null;
   }
 }

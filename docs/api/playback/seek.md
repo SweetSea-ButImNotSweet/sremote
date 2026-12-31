@@ -5,7 +5,7 @@ Performs a relative seek (forward or backward by seconds) relative to current me
 | Parameter | Type | Default | Description |
 | :--- | :--- | :--- | :--- |
 | `offset` | `number` | **Required** | Number of seconds to seek (positive value to seek forward, negative value to seek backward). |
-| `instanceId` | `string` | `null` | Identifier of the media instance to seek. |
+| `target` | `Element \| object \| string` | `null` | Identifier of the media instance to seek. |
 | `key` | `string` | `null` | Passkey authentication if domain lock is enabled. |
 
 ## Notes

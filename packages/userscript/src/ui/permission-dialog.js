@@ -1,4 +1,4 @@
-import { logger } from '../config.js';
+import { logger } from '../core/config.js';
 import { t } from '../core/i18n.js';
 import { Storage } from '../core/storage.js';
 import { checkPermission, normalizeOrigin } from '../core/utils.js';
@@ -8,8 +8,6 @@ import { createModal } from './modal.js';
 // pendingItems: Map<pairKey, { parentOrigin, iframeOrigin, isTop, callbacks: Function[], rowElement?: HTMLElement }>
 const pendingItems = new Map();
 let activeDialog = null; // { modal, containerEl, isSingleMode, updateView: Function }
-const sessionBlockedParents = new Set();
-const sessionAllowedParents = new Set();
 const allowedOriginPairsInSession = new Set();
 const deniedOriginPairsInSession = new Set();
 
@@ -96,7 +94,7 @@ function renderSingleCard(item) {
   return card;
 }
 
-function renderRow(item) {
+function renderRow(item, activeDropdownCleanups) {
   const pairKey = getOriginPairKey(item.parentOrigin, item.iframeOrigin);
   const row = document.createElement('div');
   row.className = 'sv-perm-row';
@@ -142,6 +140,7 @@ function renderRow(item) {
       dropdown = null;
       document.removeEventListener('click', closeDropdown);
     }
+    activeDropdownCleanups?.delete(closeDropdown);
   };
 
   moreBtn.addEventListener('click', e => {
@@ -177,7 +176,9 @@ function renderRow(item) {
     dropdown.append(alwaysAllowItem, alwaysDenyItem);
     actionsEl.append(dropdown);
 
+    activeDropdownCleanups?.add(closeDropdown);
     setTimeout(() => {
+      if (!dropdown) return;
       document.addEventListener('click', closeDropdown);
     }, 0);
   });
@@ -197,9 +198,17 @@ function openOrUpdateDialog(isTop) {
 
   // Khởi tạo container thân modal
   const container = document.createElement('div');
+  const activeDropdownCleanups = new Set();
+  const cleanupDropdowns = () => {
+    for (const cleanup of Array.from(activeDropdownCleanups)) {
+      cleanup();
+    }
+    activeDropdownCleanups.clear();
+  };
   let rememberChecked = false;
 
   const renderContent = () => {
+    cleanupDropdowns();
     container.innerHTML = '';
     const items = Array.from(pendingItems.values());
 
@@ -221,7 +230,7 @@ function openOrUpdateDialog(isTop) {
       tableContainer.className = 'sv-perm-table-container';
 
       items.forEach(it => {
-        const row = renderRow(it);
+        const row = renderRow(it, activeDropdownCleanups);
         tableContainer.append(row);
       });
 
@@ -246,13 +255,10 @@ function openOrUpdateDialog(isTop) {
   renderContent();
 
   const resolveAll = (allowed, close) => {
+    cleanupDropdowns();
     const items = Array.from(pendingItems.values());
     pendingItems.clear();
-    const dlg = activeDialog;
     activeDialog = null;
-    try {
-      dlg?.modal?.close();
-    } catch {}
     close(allowed);
     items.forEach(it => applyDecision(it, allowed, rememberChecked));
   };
@@ -267,6 +273,7 @@ function openOrUpdateDialog(isTop) {
       { className: 'sv-btn sv-btn-allow', text: () => (pendingItems.size > 1 ? t('allowAllBtn') : t('allowBtn')), onClick: (_, { close }) => resolveAll(true, close) },
     ],
     onClose: () => {
+      cleanupDropdowns();
       if (activeDialog) {
         const items = Array.from(pendingItems.values());
         pendingItems.clear();
@@ -294,12 +301,12 @@ export function createPermissionDialog({ origin, iframeOrigin = null, parentOrig
   const effectiveParentOrigin = parentOrigin || (isTop && typeof location !== 'undefined' ? location.origin : null) || 'unknown_parent';
   const pairKey = getOriginPairKey(effectiveParentOrigin, effectiveIframeOrigin);
 
-  // 0. Nếu session của trang cha này đã bị chặn: lập tức từ chối; nếu cặp origin này đã được quyết định trong session
-  if (sessionBlockedParents.has(effectiveParentOrigin) || deniedOriginPairsInSession.has(pairKey)) {
+  // 0. Nếu cặp origin này đã được quyết định trong session
+  if (deniedOriginPairsInSession.has(pairKey)) {
     onDecision?.(false);
     return { close: () => {} };
   }
-  if (sessionAllowedParents.has(effectiveParentOrigin) || allowedOriginPairsInSession.has(pairKey)) {
+  if (allowedOriginPairsInSession.has(pairKey)) {
     onDecision?.(true);
     return { close: () => {} };
   }

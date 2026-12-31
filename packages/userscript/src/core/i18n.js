@@ -24,7 +24,7 @@ const I18N = {
     badgeDontShow: 'Đừng hiện lại',
     badgeDontShowTitle: 'Ẩn chỉ báo này cho trang hiện tại',
     badgeCloseTitle: 'Ẩn',
-    menuReset: '🔄 SRemote: Đặt lại quyền cho {domain}',
+    menuReset: '🔄 SRemote: Đặt lại quyền cho {target}',
     menuUnhideBadge: '👁️ SRemote: Hiện lại tất cả Badge đã ẩn',
     menuClearAll: '🧹 SRemote: Xóa toàn bộ dữ liệu & quyền',
     menuGenerateKey: '🔑 SRemote: Tạo & Copy Passkey ({domain})',

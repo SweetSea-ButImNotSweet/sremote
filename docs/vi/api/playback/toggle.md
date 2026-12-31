@@ -4,5 +4,5 @@ Chuyển đổi trạng thái phát/tạm dừng của media (nếu đang phát 
 ## Tham số
 | Tên tham số | Kiểu dữ liệu | Mặc định | Mô tả |
 | :--- | :--- | :--- | :--- |
-| `instanceId` | `string` | `null` | Định danh của media instance muốn chuyển đổi. |
+| `target` | `Element \| object \| string` | `null` | Định danh của media instance muốn chuyển đổi. |
 | `key` | `string` | `null` | Passkey xác thực nếu domain bị khoá. |

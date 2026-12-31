@@ -1,10 +1,63 @@
-import { actions, ERROR_CODE, fail, ok } from '@sremote/shared';
+import { actions, ERROR_CODE, fail } from '@sremote/shared/public';
+import { evaluateCapabilities, normalizeTarget } from '@sremote/shared/internal';
 
 export class MediaSessionDriver {
   constructor(options = {}) {
+    this.name = 'mediasession';
     this.options = { passkey: null, ...options };
     this.logger = options.logger || null;
     this.instanceId = 'mediasession-direct';
+    this._handlers = new Map();
+    this._hookedSession = null;
+    this._originalSetActionHandler = null;
+
+    this._mockSession = {
+      get playbackState() {
+        return typeof navigator !== 'undefined' ? navigator.mediaSession?.playbackState || 'none' : 'none';
+      },
+      get metadata() {
+        return typeof navigator !== 'undefined' ? navigator.mediaSession?.metadata || null : null;
+      },
+      invoke: async (msAction, details = {}) => {
+        const handler = this._handlers.get(msAction);
+        if (typeof handler === 'function') {
+          await handler({ action: msAction, ...details });
+          return true;
+        }
+        const nativeSession = typeof navigator !== 'undefined' ? navigator.mediaSession : null;
+        if (nativeSession && typeof nativeSession.invoke === 'function') {
+          return nativeSession.invoke(msAction, details);
+        }
+        if (nativeSession && typeof nativeSession.callActionHandler === 'function') {
+          return nativeSession.callActionHandler(msAction, details);
+        }
+        return false;
+      },
+    };
+
+    this._installHook();
+  }
+
+  _installHook() {
+    if (!this.isAvailable()) return;
+    const mediaSession = navigator.mediaSession;
+    if (this._hookedSession === mediaSession) return;
+
+    const originalSet = typeof mediaSession.setActionHandler === 'function' ? mediaSession.setActionHandler : null;
+    if (!originalSet) return;
+
+    this._hookedSession = mediaSession;
+    this._originalSetActionHandler = originalSet;
+
+    const handlers = this._handlers;
+    mediaSession.setActionHandler = function (action, handler) {
+      if (typeof handler === 'function') {
+        handlers.set(action, handler);
+      } else {
+        handlers.delete(action);
+      }
+      return originalSet.call(this, action, handler);
+    };
   }
 
   isAvailable() {
@@ -12,106 +65,77 @@ export class MediaSessionDriver {
   }
 
   /**
-   * Evaluates if the in-page MediaSession is genuinely controlled by the page
-   * (has real custom metadata or explicit action handlers registered, not just browser defaults).
+   * Evaluates if the in-page MediaSession has registered handlers, custom metadata, or active playback state.
    */
   isEligible() {
     if (!this.isAvailable()) return false;
-    const ms = navigator.mediaSession;
-    if (!ms) return false;
+    const mediaSession = navigator.mediaSession;
+    if (!mediaSession) return false;
 
-    if (ms.metadata && (ms.metadata.title || ms.metadata.artist || ms.metadata.album)) {
+    if (this._handlers.size > 0) return true;
+    if (typeof mediaSession.invoke === 'function' || typeof mediaSession.callActionHandler === 'function') {
       return true;
     }
-
-    if (ms.playbackState && ms.playbackState !== 'none') {
+    if (mediaSession.metadata && (mediaSession.metadata.title || mediaSession.metadata.artist || mediaSession.metadata.album)) {
       return true;
     }
-
-    return false;
-  }
-
-  resolveTarget(target) {
-    if (target === 'mediasession' || target === this.instanceId) {
-      return true;
-    }
-    if (!target && this.isEligible()) {
+    if (mediaSession.playbackState && mediaSession.playbackState !== 'none') {
       return true;
     }
     return false;
   }
 
-  async _execAction(msAction, canonical, details = {}) {
+  resolve(target) {
+    if (!this.isAvailable()) return null;
+    const descriptor = normalizeTarget(target);
+    if (descriptor.tag === 'mediasession' || descriptor.tag === this.instanceId || (descriptor.kind === 'default' && this.isEligible())) {
+      return { instance: this._mockSession, targetKey: this.instanceId };
+    }
+    return null;
+  }
+
+  inspect(target) {
+    if (!this.resolve(target)) return null;
+    const mediaSession = navigator.mediaSession;
+    const has = action => this._handlers.has(action);
+    const baseCaps = evaluateCapabilities(null);
+
+    return {
+      state: { paused: mediaSession.playbackState !== 'playing', playbackState: mediaSession.playbackState || 'none', metadata: mediaSession.metadata || null },
+      capabilities: {
+        ...baseCaps,
+        play: baseCaps.play || has('play'),
+        pause: baseCaps.pause || has('pause'),
+        toggle: baseCaps.toggle || has('play') || has('pause'),
+        stop: baseCaps.stop || has('stop'),
+        seek: baseCaps.seek || has('seekto') || has('seekforward') || has('seekbackward'),
+        next: baseCaps.next || has('nexttrack'),
+        previous: baseCaps.previous || has('previoustrack'),
+        hasMediaSession: true,
+      },
+    };
+  }
+
+  async execute(command) {
+    const canonical = command?.action;
     if (!this.isAvailable()) {
       return fail(ERROR_CODE.NO_MEDIA_FOUND, 'MediaSession API is unavailable', { action: canonical });
     }
-    const ms = navigator.mediaSession;
-
     if (this.logger?.scope) {
-      this.logger.scope('action').log(`(MediaSessionDriver) Executing '${msAction}' via MediaSession`, details);
+      this.logger.scope('action').log(`(MediaSessionDriver) Executing '${canonical}' via MediaSession`, command?.value);
     }
-
-    try {
-      if (msAction === 'toggle') {
-        const isPaused = ms.playbackState === 'paused';
-        const targetAction = isPaused ? 'play' : 'pause';
-        if (typeof ms.callActionHandler === 'function') {
-          ms.callActionHandler(targetAction, details);
-        }
-        return ok(true, { action: canonical });
-      }
-
-      if (typeof ms.callActionHandler === 'function') {
-        ms.callActionHandler(msAction, details);
-        return ok(true, { action: canonical });
-      }
-    } catch (err) {
-      if (this.logger?.warn) {
-        this.logger.warn(`(MediaSessionDriver) Execution error for '${canonical}':`, err);
-      }
-      return fail(ERROR_CODE.COMMAND_FAILED, String(err?.message || err), { action: canonical });
-    }
-
-    return ok(true, { action: canonical });
+    const result = await actions.runMediaSession(this._mockSession, canonical, command?.value, { validated: Boolean(command?.validated) });
+    return { ...result, action: canonical, instanceId: command?.resolved?.instanceId ?? command?.target ?? this.instanceId };
   }
 
-  /**
-   * Unified Driver Execution Contract
-   * @param {string} actionName - Canonical or alias action name
-   * @param {*} payload - Action parameter/payload
-   * @param {Object} _context - Execution context
-   * @returns {Promise<import('@sremote/shared').SRemoteActionResult>}
-   */
-  async execute(actionName, payload, _context = {}) {
-    const canonical = actions.resolve(actionName);
-    if (!canonical) {
-      return fail(ERROR_CODE.UNKNOWN_ACTION, `Unknown action '${actionName}'`, { action: String(actionName || '') });
+  destroy() {
+    if (this._hookedSession && this._originalSetActionHandler) {
+      try {
+        this._hookedSession.setActionHandler = this._originalSetActionHandler;
+      } catch {}
     }
-
-    const check = actions.validate(canonical, payload);
-    if (!check.ok) {
-      return fail(check.code, check.message, { action: canonical });
-    }
-
-    switch (canonical) {
-      case 'play':
-        return this._execAction('play', canonical, { action: 'play' });
-      case 'pause':
-        return this._execAction('pause', canonical, { action: 'pause' });
-      case 'toggle':
-        return this._execAction('toggle', canonical, { action: 'toggle' });
-      case 'stop':
-        return this._execAction('stop', canonical, { action: 'stop' });
-      case 'seek':
-        return this._execAction(payload < 0 ? 'seekbackward' : 'seekforward', canonical, { seekOffset: Math.abs(payload) });
-      case 'seekTo':
-        return this._execAction('seekto', canonical, { seekTime: payload });
-      case 'next':
-        return this._execAction('nexttrack', canonical, { action: 'nexttrack' });
-      case 'previous':
-        return this._execAction('previoustrack', canonical, { action: 'previoustrack' });
-      default:
-        return fail(ERROR_CODE.UNSUPPORTED_ACTION, `Action '${canonical}' is not supported by MediaSessionDriver`, { action: canonical });
-    }
+    this._hookedSession = null;
+    this._originalSetActionHandler = null;
+    this._handlers.clear();
   }
 }

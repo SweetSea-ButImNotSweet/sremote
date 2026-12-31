@@ -7,8 +7,11 @@ import { createSimpleIframe } from '../core/dom-utils.js';
  */
 function buildBandcampEmbedUrl(options = {}) {
   const opts = typeof options === 'string' ? { trackId: options } : options || {};
-  const albumId = opts.albumId || opts.album;
-  const trackId = opts.trackId || opts.track;
+  const rawUrl = typeof opts.url === 'string' ? opts.url : '';
+  const albumFromUrl = rawUrl.match(/EmbeddedPlayer\/(?:.*\/)?album=(\d+)/i)?.[1];
+  const trackFromUrl = rawUrl.match(/EmbeddedPlayer\/(?:.*\/)?track=(\d+)/i)?.[1];
+  const albumId = opts.albumId || opts.album || albumFromUrl;
+  const trackId = opts.trackId || opts.track || trackFromUrl;
   const size = opts.size || (opts.artwork === 'none' ? 'small' : 'large');
   const bgcol = opts.bgcol || '333333';
   const linkcol = opts.linkcol || '0f91ff';
@@ -20,13 +23,13 @@ function buildBandcampEmbedUrl(options = {}) {
   if (trackId) {
     return `https://bandcamp.com/EmbeddedPlayer/track=${trackId}/size=${size}/bgcol=${bgcol}/linkcol=${linkcol}/artwork=${artwork}/transparent=true/`;
   }
-  throw new Error('[sremote:bandcamp] Missing required source option (albumId/album or trackId/track).');
+  throw new Error('[sremote:bandcamp] Missing numeric albumId/trackId. Standard Bandcamp slug URLs require an EmbeddedPlayer URL or explicit ID.');
 }
 
 export const bandcamp = {
   name: 'bandcamp',
-  async setup(options, { instanceId }) {
-    const iframe = await createSimpleIframe('bandcamp', options, instanceId, {
+  async setup(options, { domKey }) {
+    const iframe = await createSimpleIframe('bandcamp', options, domKey, {
       src: buildBandcampEmbedUrl(options),
       height: options.size === 'small' ? '42px' : '120px',
       allow: 'autoplay',

@@ -12,7 +12,7 @@ Listens for arbitrary messages sent from the iframe up to the parent page via th
 
 ## Callback Payload
 The callback receives an object containing:
-- `instanceId` (`string`): ID of the sending iframe instance.
+- `target` (`string`): ID of the sending iframe instance.
 - `data` (`any`): Message payload content.
 - `origin` (`string`): Origin of the iframe page.
 - `location` (`string`): Full URL of the iframe page.
@@ -20,7 +20,7 @@ The callback receives an object containing:
 ## Example
 ```javascript
 const unbind = sremote.rpc.onMessage(payload => {
-  console.log(`Received message from instance ${payload.instanceId}:`, payload.data);
+  console.log(`Received message from instance ${payload.target}:`, payload.data);
 });
 
 // To stop listening:

@@ -1,11 +1,11 @@
 # sremote.adapters.unregister
-Gỡ bỏ một Custom Adapter đã được đăng ký trước đó trên trang cha.
+Gỡ bỏ Custom Adapter đã đăng ký trước đó trên trang cha.
 
 ## Tham số
-| Tên tham số | Kiểu dữ liệu | Mặc định | Mô tả |
+| Tham số | Kiểu dữ liệu | Mặc định | Mô tả |
 | :--- | :--- | :--- | :--- |
-| `instanceId` | `string` | `null` | Mã định danh của adapter muốn gỡ bỏ (nếu để trống hoặc chỉ có 1 adapter, sẽ gỡ adapter hiện tại). |
-| `key` | `string` | `null` | Passkey xác thực nếu domain bị khoá. |
+| `target` | `object \| HTMLElement \| string` | `null` | Reference của adapter, DOM element đã claim, hoặc tag cần gỡ (nếu bỏ qua sẽ gỡ toàn bộ adapter đang đăng ký). |
+| `key` | `string` | `null` | Passkey xác thực nếu đã bật domain lock. |
 
 ## Giá trị trả về
-- `boolean`: Trả về `true` nếu gỡ bỏ thành công, ngược lại trả về `false`.
+- `boolean`: Trả về `true` nếu gỡ thành công, `false` nếu thất bại.

@@ -1,4 +1,4 @@
-import { logger, pageWindow } from '../config.js';
+import { logger, pageWindow } from '../core/config.js';
 
 class MockMediaMetadata {
   constructor(init = {}) {
@@ -20,11 +20,6 @@ class MockMediaSession {
     this.metadata = null;
     this.playbackState = 'none';
     this._handlers = new Map();
-    this._resolver = null;
-  }
-
-  setResolver(resolver) {
-    this._resolver = resolver;
   }
 
   setActionHandler(action, handler) {
@@ -35,65 +30,17 @@ class MockMediaSession {
     }
   }
 
-  setPositionState(state) {
-    this.positionState = state;
-  }
-
-  hasHandler(action) {
-    if (this._handlers.has(action)) return true;
-    const media = this._resolver?.getActiveMedia?.();
-    if (media && (media.tagName === 'VIDEO' || media.tagName === 'AUDIO')) {
-      return ['play', 'pause', 'stop', 'seekto', 'seekforward', 'seekbackward', 'previoustrack', 'nexttrack'].includes(action);
-    }
-    return false;
-  }
-
   async invoke(action, details = {}) {
     logger.scope('mediaSession').log(`(MediaSession) Invoked -> ${action}`, details);
     const handler = this._handlers.get(action);
     if (typeof handler === 'function') {
       try {
         await handler({ action, ...details });
+        if (action === 'play') this.playbackState = 'playing';
+        else if (action === 'pause' || action === 'stop') this.playbackState = 'paused';
         return true;
       } catch (e) {
         logger.warn(`[sremote] MockMediaSession handler for ${action} error:`, e);
-      }
-    }
-
-    // Auto-fallback: Execute on native HTMLMediaElement if available
-    const media = this._resolver?.getActiveMedia?.();
-    if (media && (media.tagName === 'VIDEO' || media.tagName === 'AUDIO')) {
-      try {
-        switch (action) {
-          case 'play':
-            if (typeof media.play === 'function') await media.play();
-            return true;
-          case 'pause':
-            if (typeof media.pause === 'function') media.pause();
-            return true;
-          case 'stop':
-            if (typeof media.pause === 'function') media.pause();
-            media.currentTime = 0;
-            return true;
-          case 'seekto':
-            if (typeof details.seekTime === 'number') {
-              media.currentTime = details.seekTime;
-              return true;
-            }
-            break;
-          case 'seekforward': {
-            const offset = details.seekOffset || 10;
-            media.currentTime = (media.currentTime || 0) + offset;
-            return true;
-          }
-          case 'seekbackward': {
-            const offset = details.seekOffset || 10;
-            media.currentTime = Math.max(0, (media.currentTime || 0) - offset);
-            return true;
-          }
-        }
-      } catch (err) {
-        logger.warn(`[sremote] MockMediaSession fallback ${action} error:`, err);
       }
     }
 
@@ -104,7 +51,23 @@ class MockMediaSession {
 export const mockMediaSessionInstance = new MockMediaSession();
 export const activeMediaSession = navigator?.mediaSession || mockMediaSessionInstance;
 
-export function hookMediaSession() {
+function hookMediaSessionProperty(proto, prop, onMediaSessionChange) {
+  try {
+    const descriptor = proto ? Object.getOwnPropertyDescriptor(proto, prop) : null;
+    if (!descriptor || typeof descriptor.set !== 'function' || descriptor.configurable === false) return;
+    Object.defineProperty(proto, prop, {
+      configurable: true,
+      enumerable: descriptor.enumerable,
+      get: descriptor.get,
+      set(value) {
+        descriptor.set.call(this, value);
+        onMediaSessionChange?.(prop);
+      },
+    });
+  } catch {}
+}
+
+export function hookMediaSession(onMediaSessionChange = null) {
   try {
     const ms = pageWindow.navigator?.mediaSession || navigator?.mediaSession;
     if (!ms) return;
@@ -114,13 +77,18 @@ export function hookMediaSession() {
 
     const wrappedSet = function (action, handler) {
       mockMediaSessionInstance.setActionHandler(action, handler);
-      return originalSet.call(this, action, handler);
+      const result = originalSet.call(this, action, handler);
+      onMediaSessionChange?.('handlers');
+      return result;
     };
 
     if (proto) proto.setActionHandler = wrappedSet;
     try {
       ms.setActionHandler = wrappedSet;
     } catch {}
+
+    hookMediaSessionProperty(proto, 'playbackState', onMediaSessionChange);
+    hookMediaSessionProperty(proto, 'metadata', onMediaSessionChange);
   } catch (e) {
     logger.warn('[sremote] MediaSession hook warning:', e);
   }

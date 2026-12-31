@@ -1,9 +1,9 @@
 import { applyElementAttributes } from '../core/dom-utils.js';
-import { loadMixcloudSdk } from '../utils/sdk-loader.js';
+import { loadMixcloudSdk } from '../core/sdk-loader.js';
 
 export const mixcloud = {
   name: 'mixcloud',
-  async setup(options, { instanceId }) {
+  async setup(options, { domKey }) {
     const Mixcloud = await loadMixcloudSdk();
     const width = options.width || '100%';
     const height = options.height || (options.mini ? '60' : '120');
@@ -17,11 +17,11 @@ export const mixcloud = {
     const light = options.light ?? true;
 
     const iframe = document.createElement('iframe');
-    iframe.id = `sremote-mixcloud-${instanceId}`;
+    iframe.id = `sremote-mixcloud-${domKey}`;
     iframe.allow = 'autoplay';
     iframe.src = `https://player-widget.mixcloud.com/widget/iframe/?feed=${encodeURIComponent(feed)}&hide_cover=${hideCover ? 1 : 0}&mini=${mini ? 1 : 0}&light=${light ? 1 : 0}&autoplay=${autoPlay ? 1 : 0}`;
 
-    applyElementAttributes(iframe, width, height, instanceId);
+    applyElementAttributes(iframe, width, height, domKey);
 
     if (options.container) {
       options.container.appendChild(iframe);
@@ -46,6 +46,7 @@ export const mixcloud = {
         .catch(() => {});
     }
 
+    const boundHandlers = [];
     const adapter = {
       interventions: { autoEmit: false },
       play() {
@@ -105,7 +106,6 @@ export const mixcloud = {
       },
     };
 
-    const boundHandlers = [];
     const bindEvent = (evObj, fn) => {
       if (evObj && typeof evObj.on === 'function') {
         evObj.on(fn);
@@ -136,6 +136,6 @@ export const mixcloud = {
       });
     }
 
-    return { player: widget, element: iframe, adapter };
+    return { player: widget, element: iframe, adapter, destroy: () => adapter.destroy() };
   },
 };

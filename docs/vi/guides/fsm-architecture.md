@@ -116,84 +116,35 @@ sequenceDiagram
 
 ## 4. Đặc tả Kỹ thuật của FSM Engine (`@sremote/shared`)
 
-Engine được thiết kế siêu gọn (~80 dòng code, không dependencies) nhưng trang bị đầy đủ các tính năng:
+`HierarchicalFSM` (`packages/shared/src/state/fsm.js`) được thiết kế gọn nhẹ (~115 dòng code, không dependencies):
 
-### 4.1. Transition Guards (`beforeTransition`)
-Cho phép đăng ký hook chặn chuyển trạng thái không an toàn:
+### 4.1. Trạng thái & Transition API
+- **`TransportState`**: `DISCONNECTED`, `CONNECTING`, `CONNECTED`, `TERMINATED`
+- **`MediaState`**: `NONE` (khi transport chưa `CONNECTED`), `NO_MEDIA`, `READY`, `PLAYING`, `PAUSED`, `ENDED`
+
 ```javascript
-fsm.beforeTransition((from, to, context) => {
-  // Ví dụ: Không cho phép chuyển sang PLAYING nếu chưa có sự đồng ý của người dùng / passkey
-  if (to === MediaState.PLAYING && !context.hasUserGesture && context.isAutoplayBlocked) {
-    return false; // Abort transition
-  }
-  return true;
+const fsm = createFSM({ transportState: TransportState.DISCONNECTED });
+
+fsm.transitionTransport(TransportState.CONNECTING, { reason: 'connect' });
+fsm.transitionTransport(TransportState.CONNECTED, { mode: 'userscript' });
+fsm.transitionMedia(MediaState.READY);
+
+const unbind = fsm.onChange((state, changeEvent) => {
+  // changeEvent: { type: 'transport' | 'media', from, to, meta }
 });
-```
 
-### 4.2. State Transition History Buffer & Triggers (Khả năng Quan sát & Debug)
-Mọi lần chuyển đổi trạng thái bắt buộc phải đi kèm với một `trigger` hợp lệ được định nghĩa nghiêm ngặt trong hằng số `FSM_TRIGGERS` (phân tầng theo domain `transport:*` và `media:*`):
-
-```javascript
-export const FSM_TRIGGERS = Object.freeze({
-  // Transport Triggers
-  TRANSPORT_READY_CALL: 'transport:ready_call',
-  TRANSPORT_DRIVER_READY: 'transport:driver_ready',
-  TRANSPORT_HANDSHAKE_TIMEOUT: 'transport:handshake_timeout',
-  TRANSPORT_DISCONNECT: 'transport:disconnect',
-  TRANSPORT_TERMINATE: 'transport:terminate',
-
-  // Media Triggers
-  MEDIA_MOUNT: 'media:mount',
-  MEDIA_UNMOUNT: 'media:unmount',
-  MEDIA_PLAYING_EVENT: 'media:playing_event',
-  MEDIA_PAUSE_EVENT: 'media:pause_event',
-  MEDIA_ENDED_EVENT: 'media:ended_event',
-  MEDIA_READY_EVENT: 'media:ready_event',
-});
-```
-
-Chữ ký hàm chuyển trạng thái bắt buộc:
-```javascript
-fsm.transitionTransport(nextState, trigger, meta = {});
-fsm.transitionMedia(nextState, trigger, meta = {});
-```
-*(Nếu `trigger` không thuộc `FSM_TRIGGERS`, FSM sẽ thực hiện Strict Validation: từ chối transition hoặc ném Error để ngăn chặn các trạng thái không rõ nguồn gốc).*
-
-Circular Buffer lưu trữ **10 lần chuyển trạng thái gần nhất**:
-```javascript
-history = [
-  { from: 'DISCONNECTED', to: 'CONNECTING', trigger: FSM_TRIGGERS.TRANSPORT_READY_CALL, timestamp: 1726750000100 },
-  { from: 'CONNECTING', to: 'CONNECTED', trigger: FSM_TRIGGERS.TRANSPORT_DRIVER_READY, timestamp: 1726750000150 },
-  { from: 'NO_MEDIA', to: 'READY', trigger: FSM_TRIGGERS.MEDIA_MOUNT, timestamp: 1726750000200 },
-  { from: 'READY', to: 'PLAYING', trigger: FSM_TRIGGERS.MEDIA_PLAYING_EVENT, timestamp: 1726750000500 }
-];
+fsm.destroy(); // Chuyển sang TERMINATED, reset mediaState về NONE, notify listeners và dọn dẹp
 ```
 
 ---
 
 ## 5. Bảng Điều Phối Lệnh An toàn (`canExecute(action)`)
 
-FSM bảo vệ tầng thực thi lệnh bằng cách chặn hoặc đưa vào micro Auto-Queue các action không phù hợp với ngữ cảnh:
+`fsm.canExecute(action)` kiểm tra `TransportState.CONNECTED` và đọc trực tiếp `ACTION_REGISTRY[action].category`:
 
 | Trạng thái FSM hiện tại | Lệnh Hợp lệ (Cho phép thực thi) | Lệnh Bị Chặn / Đệm vào Auto-Queue |
 | :--- | :--- | :--- |
-| **`DISCONNECTED` / `CONNECTING`** | `hello`, `scan`, `on`, `off` | Toàn bộ lệnh media: `play`, `pause`, `seek`, `volume`... *(Đệm vào Auto-Queue tối đa 2s)* |
-| **`CONNECTED` + `NO_MEDIA`** | `list`, `capabilities`, `tag`, `css`, `note` | Các lệnh playback: `play`, `pause`, `seek`, `volume`, `speed`... *(Báo lỗi hoặc chờ video mount)* |
-| **`CONNECTED` + `READY`** | Mọi lệnh playback, `play`, `seek`, `volume`, `speed`... | Không có |
-| **`CONNECTED` + `PLAYING`** | Mọi lệnh, `pause`, `seek`, `volume`, `speed`... | Không có |
-| **`CONNECTED` + `PAUSED`** | Mọi lệnh, `play`, `seek`, `volume`, `speed`... | Không có |
-| **`TERMINATED`** | Không cho phép lệnh nào | Toàn bộ (Throw `InstanceTerminatedError`) |
-
----
-
-## 6. Lộ trình Triển khai (Implementation Phases)
-
-1. **Giai đoạn 1 (Đã hoàn thành ở v4.0-alpha.1):**
-   - Xây dựng lớp nền `HierarchicalFSM` tại `@sremote/shared/src/state/fsm.js`.
-   - Tạo `ConnectionManager` độc lập điều phối Root Transport.
-   - Tích hợp Auto-Queue và JIT Cache trên SDK Client.
-
-2. **Giai đoạn 2 (Hoàn thiện v4.0):**
-   - Bổ sung Transition Guards (`beforeTransition`) và Circular History Buffer (`dumpHistory()`).
-   - Cập nhật FSM vào Userscript Iframe controller để làm Source of Truth.
-   - Thêm cờ `pendingAction` khi SDK client nhận lệnh gọi từ app host.
+| **`DISCONNECTED` / `CONNECTING`** | Không (`canExecute` trả về `false`; `SRemoteClient` đệm vào Auto-Queue) | Toàn bộ action commands |
+| **`CONNECTED` + `NO_MEDIA`** | Các action không cần media (`viewport`, `source`, vd: `load`, `fullscreen`) | Các action cần media (`playback`, `timeline`, `audio`, `tracks`, `playlist`) |
+| **`CONNECTED` + `READY` / `PLAYING` / `PAUSED` / `ENDED`** | Toàn bộ action trong `ACTION_REGISTRY` | Không có |
+| **`TERMINATED`** | Không cho phép lệnh nào (`canExecute` trả về `false`) | Toàn bộ |

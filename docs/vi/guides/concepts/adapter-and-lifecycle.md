@@ -38,7 +38,7 @@ Mọi Adapter trong hệ sinh thái SRemote (dù là YouTube, Vimeo, Spotify, ha
 
 ### D. Nhóm trạng thái (State & Inspection)
 - **`getDuration()`**: Tổng thời lượng của bài hát/video (tính bằng giây).
-- **`isPaused()`**: Trả về `true` nếu media đang dừng, `false` nếu đang phát.
+- **`paused()`**: Trả về `true` nếu media đang dừng, `false` nếu đang phát.
 - **`getState()`**: Trả về ảnh chụp trạng thái (Snapshot):
   ```typescript
   interface MediaState {
@@ -102,4 +102,4 @@ stateDiagram-v2
 ---
 
 ## ⏭️ Bước tiếp theo
-- Đi vào thực hành cụ thể với [Use-case 1: Nhúng 22 nền tảng với Ready2Use](../use-cases/01-popular-players-ready2use.md).
+- Đi vào thực hành cụ thể với [Use-case 1: Điều khiển trực tiếp trong trang (Ready2Use & Same-Origin Media)](../use-cases/01-in-page-control.md).

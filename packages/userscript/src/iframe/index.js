@@ -1,39 +1,58 @@
-import { generateInstanceId, getActiveActionScope, isProgrammatic, packet, setNativeMediaProp } from '@sremote/shared';
-import { logger } from '../config.js';
-import { VERSION } from '../const.js';
+import { packet } from '@sremote/shared/public';
+import { generateInstanceId, setNative, toEvent } from '@sremote/shared/internal';
+import { logger } from '../core/config.js';
+import { VERSION } from '../core/const.js';
 import { Storage } from '../core/storage.js';
 import { checkPermission, normalizeOrigin } from '../core/utils.js';
 import { hideConnectedIndicator, showConnectedIndicator } from '../ui/indicator-badge.js';
 import { createMediaController, getVideoState } from './controller.js';
 import { createIframeDispatcher } from './dispatcher.js';
 import { createMediaEventEmitter } from './event-emitter.js';
-import { setupMediaHooks } from './hooks.js';
+import { disconnectShadowObservers, setupMediaHooks } from './hooks.js';
 import { createMediaResolver } from './media-hunter.js';
 import { hookMediaSession, mockMediaSessionInstance } from './media-session.js';
 import { createRpcRegistry } from './rpc.js';
 import { IframeStyleEngine } from './style-engine.js';
 import { createIframeTransport } from './transport.js';
 
+function resolveTopOrigin() {
+  try {
+    if (window.top?.location?.origin) return window.top.location.origin;
+  } catch {}
+  if (location.ancestorOrigins?.length > 0) {
+    return location.ancestorOrigins[location.ancestorOrigins.length - 1];
+  }
+  if (document.referrer) {
+    try {
+      return new URL(document.referrer).origin;
+    } catch {}
+  }
+  return null;
+}
+
+function readSelfAssignedId() {
+  try {
+    if (window.name && typeof window.name === 'string') {
+      const nameMatch = window.name.match(/(?:sremote_id|data-sremote-id)=([^&;\s]+)/i);
+      if (nameMatch) return decodeURIComponent(nameMatch[1]);
+    }
+    if (location.hash) {
+      const hashMatch = location.hash.match(/[#&]sremote_id=([^&]+)/i);
+      if (hashMatch) return decodeURIComponent(hashMatch[1]);
+    }
+    if (location.search) {
+      const searchMatch = location.search.match(/[?&]sremote_id=([^&]+)/i);
+      if (searchMatch) return decodeURIComponent(searchMatch[1]);
+    }
+  } catch {}
+  return null;
+}
+
 export function initIframeAgent() {
   // ==========================================
   // PHASE 1: Environment, Security & State Setup
   // ==========================================
-  let topOrigin = null;
-  try {
-    if (window.top?.location?.origin) {
-      topOrigin = window.top.location.origin;
-    }
-  } catch {}
-
-  if (!topOrigin && location.ancestorOrigins && location.ancestorOrigins.length > 0) {
-    topOrigin = location.ancestorOrigins[location.ancestorOrigins.length - 1];
-  }
-
-  if (!topOrigin && document.referrer) {
-    try {
-      topOrigin = new URL(document.referrer).origin;
-    } catch {}
-  }
+  const topOrigin = resolveTopOrigin();
 
   const normTop = normalizeOrigin(topOrigin);
 
@@ -52,33 +71,15 @@ export function initIframeAgent() {
 
   logger.log(`%c[sremote v${VERSION}] Injected into frame:`, 'background: #0284c7; color: #fff; font-weight: bold; padding: 2px 6px;', location.href);
 
-  let selfAssignedId = null;
-  try {
-    if (window.name && typeof window.name === 'string') {
-      const nameMatch = window.name.match(/(?:sremote_id|data-sremote-id)=([^&;\s]+)/i);
-      if (nameMatch) selfAssignedId = decodeURIComponent(nameMatch[1]);
-    }
-    if (!selfAssignedId && location.hash) {
-      const hashMatch = location.hash.match(/[#&]sremote_id=([^&]+)/i);
-      if (hashMatch) selfAssignedId = decodeURIComponent(hashMatch[1]);
-    }
-    if (!selfAssignedId && location.search) {
-      const searchMatch = location.search.match(/[?&]sremote_id=([^&]+)/i);
-      if (searchMatch) selfAssignedId = decodeURIComponent(searchMatch[1]);
-    }
-  } catch {}
+  const selfAssignedId = readSelfAssignedId();
 
   let instanceId = selfAssignedId || generateInstanceId();
   let mediaPort = null;
   let configuredVolume = null;
   let configuredMuted = null;
-  const mediaWaiters = [];
   const createdMediaPool = new WeakSet();
-  let treatAlmostEndAsEnd = false;
   let observer = null;
   let livenessScheduled = null;
-
-  IframeStyleEngine.init('');
 
   // ==========================================
   // PHASE 2: Base Communication & Notification Core
@@ -98,47 +99,35 @@ export function initIframeAgent() {
       return;
     }
 
-    const envelope = packet.event(eventOrAction, { location: location.href, origin: location.origin, ...payload }, { source: 'iframe', instanceId });
-    logger.debug(`%c[SRemote:signal] Iframe emit -> ${eventOrAction} (source: iframe)`, 'color: #10b981;', envelope);
+    const ev = toEvent(eventOrAction, { source: 'iframe', instanceId, location: location.href, origin: location.origin, ...payload });
+    const pkt = packet.event(ev);
+    logger.debug(`%c[SRemote:signal] Iframe emit -> ${ev.event} (source: iframe)`, 'color: #10b981;', pkt);
 
     if (mediaPort) {
       try {
-        mediaPort.postMessage(envelope);
+        mediaPort.postMessage(pkt);
       } catch {}
     }
   }
 
   function sendMediaSessionState(action, specificValue) {
     const ms = navigator.mediaSession || mockMediaSessionInstance;
-    const activeScope = getActiveActionScope();
-    const isProg = isProgrammatic({ eventName: action || 'mediaSessionState', instanceId });
     const payload = {
       playbackState: ms?.playbackState,
       metadata: ms?.metadata ? { title: ms.metadata.title, artist: ms.metadata.artist, album: ms.metadata.album, artwork: ms.metadata.artwork || [] } : null,
       supportedActions: Array.from(mockMediaSessionInstance._handlers.keys()),
-      isProgrammatic: isProg,
-      ...(activeScope?.cmdId ? { causedBy: activeScope.cmdId } : {}),
     };
-    if (action) payload.event = action;
     if (specificValue !== undefined) payload.value = specificValue;
     emitToParent(action || 'mediaSessionState', payload);
   }
 
   function notifyState(action, specificValue) {
-    const activeScope = getActiveActionScope();
-    const isProg = isProgrammatic({ eventName: action || 'state', instanceId });
     const mediaType = resolver.getMediaType();
     switch (mediaType) {
       case 'adapter':
       case 'video':
       case 'audio':
-        emitToParent(action || 'state', {
-          ...(action ? { event: action } : {}),
-          ...(specificValue !== undefined ? { value: specificValue } : {}),
-          isProgrammatic: isProg,
-          ...(activeScope?.cmdId ? { causedBy: activeScope.cmdId } : {}),
-          state: getVideoState(null, resolver.getActiveMedia(), resolver.resolveActiveMedia),
-        });
+        emitToParent(action || 'state', { ...(specificValue !== undefined ? { value: specificValue } : {}), state: getVideoState(resolver) });
         break;
       default:
         sendMediaSessionState(action, specificValue);
@@ -155,12 +144,6 @@ export function initIframeAgent() {
     set instanceId(id) {
       instanceId = id;
     },
-    get mediaPort() {
-      return mediaPort;
-    },
-    set mediaPort(p) {
-      mediaPort = p;
-    },
     get configuredVolume() {
       return configuredVolume;
     },
@@ -173,12 +156,6 @@ export function initIframeAgent() {
     set configuredMuted(m) {
       configuredMuted = m;
     },
-    get treatAlmostEndAsEnd() {
-      return treatAlmostEndAsEnd;
-    },
-    set treatAlmostEndAsEnd(v) {
-      treatAlmostEndAsEnd = v;
-    },
     closeMediaPort,
     emitToParent,
     notifyState,
@@ -187,10 +164,9 @@ export function initIframeAgent() {
     bindPort: null,
   };
 
-  const { bindVideoEvents } = createMediaEventEmitter({ ctx });
+  const { bindVideoEvents, destroy: destroyEventEmitter } = createMediaEventEmitter({ ctx });
   const resolver = createMediaResolver(createdMediaPool, bindVideoEvents);
   ctx.resolver = resolver;
-  mockMediaSessionInstance.setResolver(resolver);
 
   const executeControl = createMediaController({ ctx });
   const rpcRegistry = createRpcRegistry({ ctx });
@@ -205,7 +181,7 @@ export function initIframeAgent() {
   ctx.bindPort = bindPort;
 
   const handshake = createIframeTransport({ ctx });
-  const dispatcher = createIframeDispatcher({ ctx, rpcRegistry, executeControl, mockMediaSessionInstance, handshake });
+  const dispatcher = createIframeDispatcher({ ctx, rpcRegistry, executeControl, handshake });
 
   // ==========================================
   // PHASE 5: Media Detection, Observer & Lifecycle
@@ -220,15 +196,13 @@ export function initIframeAgent() {
     if (handshake.primaryAuthorizedOrigin) {
       showConnectedIndicator(handshake.primaryAuthorizedOrigin, handshake.primaryAuthorizedOrigin);
     }
-    const waiters = mediaWaiters.splice(0, mediaWaiters.length);
-    for (const w of waiters) w(true);
   }
 
   function trackMediaElement(el) {
     if (!el) return;
     createdMediaPool.add(el);
-    if (configuredVolume !== null) setNativeMediaProp(el, 'volume', configuredVolume);
-    if (configuredMuted !== null) setNativeMediaProp(el, 'muted', configuredMuted);
+    if (configuredVolume !== null) setNative(el, 'volume', configuredVolume);
+    if (configuredMuted !== null) setNative(el, 'muted', configuredMuted);
     bindVideoEvents(el);
     if (!resolver.getActiveMedia()) {
       resolver.resolveActiveMedia();
@@ -237,8 +211,14 @@ export function initIframeAgent() {
   }
 
   // Hook constructors & MediaSession early
-  hookMediaSession();
-  setupMediaHooks({
+  hookMediaSession(() => {
+    if (!mediaPort) return;
+    if (!resolver.getActiveMedia()) resolver.resolveActiveMedia();
+    if (resolver.getMediaType() === 'mediasession') {
+      sendMediaSessionState();
+    }
+  });
+  const teardownMediaHooks = setupMediaHooks({
     trackMediaElement,
     onElementAdded: () => {
       checkActiveMediaLiveness();
@@ -261,26 +241,26 @@ export function initIframeAgent() {
     const oldType = resolver.getMediaType();
     const activeMedia = resolver.getActiveMedia();
     const isCurrentAttached = activeMedia && (activeMedia.isConnected || createdMediaPool.has(activeMedia));
+    const resolved = resolver.resolveActiveMedia();
 
-    if (!isCurrentAttached || !resolver.resolveActiveMedia()) {
-      if (had) {
+    if (!isCurrentAttached || !resolved) {
+      if (had && !resolved) {
         logger.log(`%c[SRemote:media] Active media detached / changed in iframe. Preserving MessagePort.`, 'color: #f59e0b;');
-        if (!resolver.resolveActiveMedia()) {
-          resolver.setActiveMedia(null);
-          resolver.setMediaType(null);
-          emitToParent('noMedia', { instanceId, hasMedia: false, reason: 'media_detached' });
-          return;
-        }
+        resolver.setActiveMedia(null);
+        resolver.setMediaType(null);
+        emitToParent('noMedia', { instanceId, hasMedia: false, reason: 'media_detached' });
+        return;
       }
     }
 
-    if (resolver.resolveActiveMedia() && (!had || oldType !== resolver.getMediaType())) {
+    if (resolved && (!had || oldType !== resolver.getMediaType())) {
       onMediaAvailable();
     }
   }
 
   // Listen to Window PostMessages
-  window.addEventListener('message', event => dispatcher.dispatchWindowMessage(event, mediaPort));
+  const handleWindowMessage = event => dispatcher.dispatchWindowMessage(event, mediaPort);
+  window.addEventListener('message', handleWindowMessage);
 
   function boot() {
     if (resolver.resolveActiveMedia()) onMediaAvailable();
@@ -306,7 +286,12 @@ export function initIframeAgent() {
         livenessScheduled = null;
       }
       try {
-        if (observer) observer.disconnect();
+        window.removeEventListener('message', handleWindowMessage);
+        handshake.resetConnection?.(ev?.type || 'page_unload');
+        observer?.disconnect();
+        teardownMediaHooks?.();
+        disconnectShadowObservers();
+        destroyEventEmitter();
       } catch {}
       try {
         hideConnectedIndicator();

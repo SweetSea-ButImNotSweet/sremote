@@ -1,22 +1,12 @@
-import { createHandshakePacket, generateInstanceId, HANDSHAKE_STEPS } from '@sremote/shared';
-import { logger } from '../config.js';
-import { VERSION } from '../const.js';
+import { createHandshakePacket, DEFAULT_TIMEOUTS, HANDSHAKE_STEPS } from '@sremote/shared/public';
+import { generateInstanceId, TransportState } from '@sremote/shared/internal';
+import { logger } from '../core/config.js';
+import { VERSION } from '../core/const.js';
 import { showConnectedIndicator } from '../ui/indicator-badge.js';
 import { getIframeCapabilities, getVideoState } from './controller.js';
-import { IframeStyleEngine } from './style-engine.js';
 
 /**
  * Transport Connection State for Iframe
- */
-export const IFRAME_TRANSPORT_STATE = Object.freeze({ DISCONNECTED: 'DISCONNECTED', CONNECTING: 'CONNECTING', CONNECTED: 'CONNECTED' });
-
-/**
- * Clean & Resilient Iframe Transport Manager (SRemote Handshake v5).
- * Implements deterministic 3-way handshake:
- * 1. sendSyn(): Generates unique sessionId, sends 'SYN' to window.top.
- * 2. handleSynAck(): Validates (event.source === window.top && sessionId match).
- *    Binds dedicated MessagePort, applies initial configs, sends 'ACK' directly over MessagePort.
- * 3. Idempotent: Ignores duplicate SYN requests when already CONNECTED.
  */
 export function createIframeTransport(options) {
   const {
@@ -27,12 +17,10 @@ export function createIframeTransport(options) {
     bindPort = ctx?.bindPort || options.bindPort,
     closeMediaPort = ctx?.closeMediaPort || options.closeMediaPort,
     notifyState = ctx?.notifyState || options.notifyState,
-    treatAlmostEndSetter = ctx ? val => (ctx.treatAlmostEndAsEnd = val) : options.treatAlmostEndSetter,
-    treatAlmostEndAsEndSetter = treatAlmostEndSetter || (ctx ? val => (ctx.treatAlmostEndAsEnd = val) : options.treatAlmostEndAsEndSetter),
   } = options;
 
   let primaryAuthorizedOrigin = null;
-  let transportState = IFRAME_TRANSPORT_STATE.DISCONNECTED;
+  let transportState = TransportState.DISCONNECTED;
   let currentSessionId = generateInstanceId('sess');
   let synTimer = null;
   let synRetryCount = 0;
@@ -42,11 +30,11 @@ export function createIframeTransport(options) {
       return;
     }
 
-    if (transportState === IFRAME_TRANSPORT_STATE.CONNECTED && !force) {
+    if (transportState === TransportState.CONNECTED && !force) {
       return;
     }
 
-    transportState = IFRAME_TRANSPORT_STATE.CONNECTING;
+    transportState = TransportState.CONNECTING;
     if (force || !currentSessionId) {
       currentSessionId = generateInstanceId('sess');
     }
@@ -64,8 +52,8 @@ export function createIframeTransport(options) {
         version: VERSION,
         hasMedia: hasActiveMedia,
         mediaType: resolver.getMediaType() || (hasActiveMedia ? 'video' : 'idle'),
-        capabilities: getIframeCapabilities(null, resolver.getActiveMedia(), resolver.resolveActiveMedia),
-        state: getVideoState(null, resolver.getActiveMedia(), resolver.resolveActiveMedia),
+        capabilities: getIframeCapabilities(resolver),
+        state: getVideoState(resolver),
       },
     });
 
@@ -81,16 +69,16 @@ export function createIframeTransport(options) {
     // Retransmit SYN if no SYN_ACK after 3.0s and still CONNECTING (max 3 retries)
     if (synTimer) clearTimeout(synTimer);
     synTimer = setTimeout(() => {
-      if (transportState === IFRAME_TRANSPORT_STATE.CONNECTING && synRetryCount < 3) {
+      if (transportState === TransportState.CONNECTING && synRetryCount < DEFAULT_TIMEOUTS.synMaxRetries) {
         synRetryCount++;
-        log.log(`Retrying SYN (attempt ${synRetryCount}/3)...`);
+        log.log(`Retrying SYN (attempt ${synRetryCount}/${DEFAULT_TIMEOUTS.synMaxRetries})...`);
         sendSyn(false);
-      } else if (transportState === IFRAME_TRANSPORT_STATE.CONNECTING) {
+      } else if (transportState === TransportState.CONNECTING) {
         log.warn('Handshake SYN timed out after max retries.');
         synRetryCount = 0;
-        transportState = IFRAME_TRANSPORT_STATE.DISCONNECTED;
+        transportState = TransportState.DISCONNECTED;
       }
-    }, 3000);
+    }, DEFAULT_TIMEOUTS.synRetryMs);
   }
 
   function handleSynAck(event, data) {
@@ -104,7 +92,7 @@ export function createIframeTransport(options) {
     }
 
     // 2. Strict Session Verification: Must match currentSessionId
-    const incomingSessionId = data.sessionId || data.synChallenge;
+    const incomingSessionId = data.sessionId;
     if (!currentSessionId || incomingSessionId !== currentSessionId) {
       secLog.warn('Dropped SYN_ACK: invalid or expired sessionId.', { expected: currentSessionId, received: incomingSessionId });
       return;
@@ -118,7 +106,7 @@ export function createIframeTransport(options) {
     // 3. Check permission decision if provided
     const payload = data.payload || data;
     if (payload.allowed === false) {
-      transportState = IFRAME_TRANSPORT_STATE.DISCONNECTED;
+      transportState = TransportState.DISCONNECTED;
       log.warn('Connection rejected by top parent.');
       return;
     }
@@ -131,18 +119,8 @@ export function createIframeTransport(options) {
     const callerOrigin = event.origin || payload.parentOrigin || 'unknown_parent';
     primaryAuthorizedOrigin = callerOrigin;
 
-    const assignedId = data.instanceId || data.assignedInstanceId;
-    if (assignedId && typeof assignedId === 'string') {
-      setInstanceId(assignedId);
-    }
-
-    const config = payload.config || payload;
-    if (config.css && typeof config.css === 'string') {
-      IframeStyleEngine.setDynamicCSS(config.css);
-    }
-
-    if (typeof config.treatAlmostEndAsEnd === 'boolean') {
-      treatAlmostEndAsEndSetter(config.treatAlmostEndAsEnd);
+    if (data.instanceId && typeof data.instanceId === 'string') {
+      setInstanceId(data.instanceId);
     }
 
     // Bind dedicated private MessagePort
@@ -156,7 +134,7 @@ export function createIframeTransport(options) {
         step: HANDSHAKE_STEPS.ACK,
         sessionId: currentSessionId,
         instanceId: instanceIdGetter() || null,
-        payload: { status: 'ESTABLISHED', hasMedia: Boolean(resolver.getActiveMedia()), state: getVideoState(null, resolver.getActiveMedia(), resolver.resolveActiveMedia) },
+        payload: { status: 'ESTABLISHED', hasMedia: Boolean(resolver.getActiveMedia()), state: getVideoState(resolver) },
       });
       port.postMessage(ackPacket);
     } catch (err) {
@@ -164,11 +142,11 @@ export function createIframeTransport(options) {
     }
 
     synRetryCount = 0;
-    transportState = IFRAME_TRANSPORT_STATE.CONNECTED;
+    transportState = TransportState.CONNECTED;
     notifyState();
     showConnectedIndicator(callerOrigin, primaryAuthorizedOrigin);
 
-    log.log(`Handshake v4 ESTABLISHED (MessagePort) with parent [${callerOrigin}]`);
+    log.log(`Handshake v5 ESTABLISHED (MessagePort) with parent [${callerOrigin}]`);
   }
 
   function resetConnection(reason = 'disconnected') {
@@ -178,10 +156,9 @@ export function createIframeTransport(options) {
       synTimer = null;
     }
     closeMediaPort();
-    transportState = IFRAME_TRANSPORT_STATE.DISCONNECTED;
+    transportState = TransportState.DISCONNECTED;
     synRetryCount = 0;
     currentSessionId = null;
-    notifyState();
     log.log(`Transport connection reset (${reason}).`);
   }
 

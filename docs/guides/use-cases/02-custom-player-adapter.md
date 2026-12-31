@@ -1,145 +1,111 @@
 # Use-case 2: Custom Player Adapters
 
-When you use an in-house company video player, an open-source web player (such as Video.js, Plyr, JWPlayer), or a third-party service not bundled in `@sremote/ready2use`, you can create a **Custom Adapter** to seamlessly integrate into the SRemote ecosystem.
+When you use an in-house video player, an open-source player (Video.js, Plyr, etc.), or a service not bundled in `@sremote/ready2use`, wrap it behind a **Custom Adapter** so the rest of your app keeps using the exact same `sremote()` fluent API.
 
 ---
 
-## 1. Two Architectural Approaches: `sremote.adapters.register` vs Ready2Use Provider (`{ name, setup }`)
+## 1. Two Ways to Integrate
 
-Depending on project scope, SRemote provides two straightforward options:
-
-| Criteria | Using `sremote.adapters.register()` | Writing a Ready2Use Provider (`{ name, setup }`) |
+| Approach | Best For | Packages Needed |
 | :--- | :--- | :--- |
-| **When to use?** | You already have an existing iframe or player element on your page and need a quick mapping object. | You want to package a reusable module that manages SDK injection, offering both `mount()` and `create()`. |
-| **Complexity** | Very low (plain JavaScript object). | Low (plain JavaScript object `{ name, setup }`). |
-| **Packages Needed** | Only `@sremote/sdk`. | Uses `@sremote/ready2use`. |
+| **`sremote.adapters.register()`** | You already have a player instance on the page and just want to map its methods. | `@sremote/sdk` |
+| **Provider Descriptor (`{ name, setup }`)** | You want a reusable module that injects scripts, creates DOM/iframes, and works with `mount()` / `create()`. | `@sremote/ready2use` |
 
 ---
 
-## 2. Approach 1: Quick Adapter via `sremote.adapters.register()`
-
-Suppose you have an existing custom player instance with bespoke method names:
+## 2. Quick Adapter via `sremote.adapters.register()`
 
 ```javascript
 import { sremote } from '@sremote/sdk';
 
-// Assume myPlayer is your custom player instance:
-const myPlayer = new CustomPlayerSDK('#my-video');
+const myPlayer = new CustomVideoPlayer('#player');
 
-// Create an adapter conforming to the HTML5 Media Element standard:
-const myAdapter = {
-  play: () => myPlayer.start(),
-  pause: () => myPlayer.stop(),
-  getCurrentTime: () => myPlayer.getPositionSeconds(),
-  getDuration: () => myPlayer.getTotalDuration(),
-  setCurrentTime: (sec) => myPlayer.jumpTo(sec),
-  seekTo: (sec) => myPlayer.jumpTo(sec),
-  seek: (delta) => myPlayer.jumpTo(myPlayer.getPositionSeconds() + delta),
-  toggle: () => (myPlayer.isPlaying() ? myPlayer.stop() : myPlayer.start()),
-  getState: () => ({
-    paused: !myPlayer.isPlaying(),
-    currentTime: myPlayer.getPositionSeconds(),
-    duration: myPlayer.getTotalDuration()
-  })
-};
+sremote.adapters.register(
+  {
+    play: () => myPlayer.start(),
+    pause: () => myPlayer.halt(),
+    setCurrentTime: seconds => myPlayer.jumpTo(seconds),
+    getCurrentTime: () => myPlayer.position,
+    getDuration: () => myPlayer.length,
+    getVolume: () => myPlayer.audioLevel,
+    setVolume: vol => myPlayer.setAudioLevel(vol),
+    getMuted: () => myPlayer.isMuted,
+    setMuted: muted => myPlayer.setMuted(muted),
+    paused: () => !myPlayer.isPlaying,
+    getState: () => ({
+      paused: !myPlayer.isPlaying,
+      currentTime: myPlayer.position,
+      duration: myPlayer.length,
+      volume: myPlayer.audioLevel,
+      muted: myPlayer.isMuted,
+    }),
+  },
+  'my-custom-player'
+);
 
-// Register adapter into SRemote with a custom instance identifier:
-sremote.adapters.register(myAdapter, 'my-custom-player');
-
-// Now control it consistently via SRemote (or fluent chaining):
+// Control it like any other player
 await sremote('my-custom-player').play();
-await sremote('my-custom-player').seek(15);
+await sremote('my-custom-player').seekTo(45);
 ```
 
 ---
 
-## 3. Approach 2: Plain Object Provider `{ name, setup }` (Recommended)
+## 3. Reusable Provider Descriptor (`{ name, setup }`)
 
-`@sremote/ready2use` lets you define a custom provider as a plain `{ name, setup }` object. `mount()` and `create()` automatically handle container mounting, event bus attachment (`emit`), `remote` proxy creation, and adapter registration.
-
-### Complete Custom Provider Implementation:
+In v5.0.0+, providers are plain objects with `{ name, setup(options, ctx) }`—no base class required:
 
 ```javascript
 import { mount, registerProvider } from '@sremote/ready2use';
 
-export const myCustomProvider = {
-  name: 'custom-player',
-  async setup(options, { instanceId, emit }) {
-    const SDK = window.MySDK;
-
-    const iframe = document.createElement('iframe');
-    iframe.src = `https://my-service.com/embed/${options.videoId}`;
-    iframe.style.width = options.width || '100%';
-    iframe.style.height = options.height || '400px';
-
-    const player = new SDK.Player(iframe);
-    let lastVolume = 1;
+export const myProvider = {
+  name: 'my-provider',
+  async setup(options, { instanceId }) {
+    const video = document.createElement('video');
+    video.id = `my-provider-${instanceId}`;
+    video.src = options.src;
+    video.controls = true;
 
     const adapter = {
-      play: () => player.play(),
-      pause: () => player.pause(),
-      toggle: () => (player.isPaused() ? player.play() : player.pause()),
-      getCurrentTime: () => player.currentTime || 0,
-      setCurrentTime: (sec) => player.seek(sec),
-      seekTo: (sec) => player.seek(sec),
-      seek: (delta) => player.seek((player.currentTime || 0) + delta),
-      getDuration: () => player.duration || 0,
-      paused: () => player.isPaused(),
-      getVolume: () => (player.getSoundLevel?.() ?? 100) / 100,
-      setVolume: (v) => {
-        lastVolume = v;
-        player.setSoundLevel(v * 100);
+      play: () => video.play(),
+      pause: () => video.pause(),
+      setCurrentTime: s => {
+        video.currentTime = s;
       },
-      getMuted: () => Boolean(player.isSilent?.()),
-      setMuted: (m) => {
-        player.setSilent(m);
-        if (!m) player.setSoundLevel(lastVolume * 100);
+      getCurrentTime: () => video.currentTime,
+      getDuration: () => video.duration || 0,
+      getVolume: () => video.volume,
+      setVolume: v => {
+        video.volume = v;
       },
-      load: (src) => player.changeSource(src),
+      getMuted: () => video.muted,
+      setMuted: m => {
+        video.muted = m;
+      },
+      paused: () => video.paused,
       getState: () => ({
-        paused: player.isPaused(),
-        currentTime: player.currentTime || 0,
-        duration: player.duration || 0
-      })
+        paused: video.paused,
+        currentTime: video.currentTime,
+        duration: video.duration || 0,
+        volume: video.volume,
+        muted: video.muted,
+      }),
     };
-
-    player.on?.('timeupdate', () => {
-      emit('timeupdate', { state: adapter.getState() });
-    });
 
     return {
-      player,
-      element: iframe,
-      iframe,
-      adapter, // Set to null or omit if the embed has no JS SDK
-      destroy: () => player.destroy?.()
+      element: video,
+      adapter,
+      destroy: () => video.remove(),
     };
-  }
+  },
 };
 
-registerProvider(myCustomProvider);
+registerProvider(myProvider);
+const handle = await mount('#slot', 'my-provider', { src: 'https://example.com/video.mp4' });
+await handle.remote.play();
 ```
-
-Usage:
-```javascript
-const myVideo = await mount('#container', myCustomProvider, { videoId: '12345' });
-await myVideo.remote.play().seek(10);
-```
-
-> [!TIP]
-> If your custom iframe has **no JS SDK**, return `adapter: null` and an optional top-level `load(source)` for in-place `swap()`:
-> ```javascript
-> const sdklessEmbed = {
->   name: 'my-embed',
->   async setup(options) {
->     const iframe = document.createElement('iframe');
->     iframe.src = `https://example.com/embed/${options.videoId}`;
->     return { element: iframe, adapter: null, load(src) { iframe.src = `https://example.com/embed/${src}`; } };
->   },
-> };
-> ```
 
 ---
 
-## ⏭️ Next Steps
-- Managing native HTML5 video/audio elements on your own domain without iframes? See [Use-case 3: Same-Origin Direct Media Control](./03-same-origin-direct-media.md).
+## Next Steps
+- See [Adapter & Event Lifecycle](../concepts/adapter-and-lifecycle.md) for the full adapter method and event contract.
+- Need to control cross-origin iframes without a public SDK? See [Use-case 3: Cross-Origin Iframes (Userscript)](./03-cross-origin-userscript.md).

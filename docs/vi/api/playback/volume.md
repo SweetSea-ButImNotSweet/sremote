@@ -5,7 +5,7 @@
 | Tên tham số | Kiểu dữ liệu | Mặc định | Mô tả |
 | :--- | :--- | :--- | :--- |
 | `vol` | `number` | **Bắt buộc** | Mức âm lượng cần thiết lập. Chấp nhận thang `0.0` đến `1.0` hoặc từ `1` đến `100`. |
-| `instanceId` | `string` | `null` | Định danh của media instance muốn chỉnh âm lượng. |
+| `target` | `Element \| object \| string` | `null` | Định danh của media instance muốn chỉnh âm lượng. |
 | `key` | `string` | `null` | Passkey xác thực nếu domain bị khoá. |
 
 ## Lưu ý

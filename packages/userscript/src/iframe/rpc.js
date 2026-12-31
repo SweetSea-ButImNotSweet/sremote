@@ -1,4 +1,4 @@
-import { ok } from '@sremote/shared';
+import { ok } from '@sremote/shared/public';
 import { getIframeCapabilities, getVideoState } from './controller.js';
 import { IframeStyleEngine } from './style-engine.js';
 
@@ -8,20 +8,20 @@ export function createRpcRegistry(options) {
 
   customRpcActions.set('getCapabilities', async () => {
     resolver.resolveActiveMedia();
-    const capabilities = getIframeCapabilities(null, resolver.getActiveMedia(), resolver.resolveActiveMedia);
-    return {
+    const capabilities = getIframeCapabilities(resolver);
+    return ok({
       capabilities,
       hasMedia: Boolean(resolver.getActiveMedia()),
       mediaType: resolver.getMediaType(),
       customActions: Array.from(customRpcActions.keys()),
       mediaSessionSupported: Boolean(navigator.mediaSession),
       hasCustomCSS: Boolean(IframeStyleEngine.getDynamicCSS()),
-    };
+    });
   });
 
   customRpcActions.set('getMediaInfo', async () => {
     resolver.resolveActiveMedia();
-    return { state: getVideoState(null, resolver.getActiveMedia(), resolver.resolveActiveMedia), title: document.title, url: location.href, mediaType: resolver.getMediaType() };
+    return ok({ state: getVideoState(resolver), title: document.title, url: location.href, mediaType: resolver.getMediaType() });
   });
 
   customRpcActions.set('setIframeCSS', async params => {

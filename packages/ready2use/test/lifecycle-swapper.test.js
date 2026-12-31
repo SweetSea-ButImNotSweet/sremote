@@ -35,11 +35,11 @@ const mockSRemoteClient = {
 const audioState = { loadedSources: [], destroyed: false };
 const audioProv = {
   name: 'mock-audio',
-  async setup(options, { instanceId }) {
+  async setup(options, { domKey }) {
     const attrs = new Map();
     const el = {
       tagName: 'DIV',
-      id: `mock-${instanceId}`,
+      id: `mock-${domKey}`,
       setAttribute(k, v) {
         attrs.set(k, v);
       },
@@ -73,11 +73,11 @@ const audioProv = {
 const videoState = { destroyed: false };
 const videoProv = {
   name: 'mock-video',
-  async setup(options, { instanceId }) {
+  async setup(options, { domKey }) {
     const attrs = new Map();
     const el = {
       tagName: 'IFRAME',
-      id: `mock-video-${instanceId}`,
+      id: `mock-video-${domKey}`,
       setAttribute(k, v) {
         attrs.set(k, v);
       },
@@ -124,9 +124,8 @@ async function runTests() {
   console.log('1. Testing Lifecycle Events on Successful Mount:');
   capturedEvents.length = 0;
 
-  const result1 = await ready2use.mount(mockContainer, audioProv, { sremote: mockSRemoteClient, instanceId: 'test_inst_1', videoId: 'song_abc' });
+  const result1 = await ready2use.mount(mockContainer, audioProv, { sremote: mockSRemoteClient, tag: 'test_inst_1', videoId: 'song_abc' });
 
-  assert(result1.instanceId === 'test_inst_1', 'Mount returned correct instanceId');
   assert(result1.name === 'mock-audio', 'Mount returned provider name');
   assert(typeof result1.swap === 'function', 'Mount result exposes swap() function');
   assert(typeof result1.remote?.swap === 'function', 'Remote controller exposes swap() function');
@@ -137,13 +136,13 @@ async function runTests() {
   assert(Boolean(loadingEvt), 'provider:loading event was emitted');
   assert(loadingEvt?.payload?.provider === 'mock-audio', 'provider:loading has correct provider name');
   assert(Boolean(readyEvt), 'provider:ready event was emitted');
-  assert(readyEvt?.payload?.instanceId === 'test_inst_1', 'provider:ready has matching instanceId');
+  assert(readyEvt?.payload?.target === result1.adapter, 'provider:ready has matching target');
 
   console.log('\n2. Testing Lifecycle Events on Failure:');
   capturedEvents.length = 0;
   let didCatch = false;
   try {
-    await ready2use.mount(mockContainer, errProv, { sremote: mockSRemoteClient, instanceId: 'err_inst' });
+    await ready2use.mount(mockContainer, errProv, { sremote: mockSRemoteClient, tag: 'err_inst' });
   } catch {
     didCatch = true;
   }
@@ -163,6 +162,8 @@ async function runTests() {
   const swappedEvt = capturedEvents.find(e => e.event === 'provider:swapped');
   assert(Boolean(swappedEvt), 'provider:swapped event was emitted');
   assert(swappedEvt?.payload?.inPlace === true, 'inPlace flag is true for same platform');
+  assert(Boolean(swappedEvt?.payload?.element), 'provider:swapped includes element on same platform');
+  assert(Boolean(swappedEvt?.payload?.capabilities), 'provider:swapped includes capabilities on same platform');
 
   console.log('\n4. Testing Hot DOM Swap (Cross-Platform):');
   capturedEvents.length = 0;
@@ -170,13 +171,14 @@ async function runTests() {
   const result2 = await result1.swap({ provider: 'mock-video', videoId: 'clip_789' });
 
   assert(audioState.destroyed === true, 'Old provider player was destroyed on cross-platform swap');
-  assert(result2.instanceId === 'test_inst_1', 'Parent instanceId was preserved on cross-platform swap');
   assert(result2.adapter.name === 'mock-video', 'New adapter is active');
 
   const crossSwapEvt = capturedEvents.find(e => e.event === 'provider:swapped');
   assert(Boolean(crossSwapEvt), 'provider:swapped event fired on cross swap');
   assert(crossSwapEvt?.payload?.inPlace === false, 'inPlace flag is false for cross-platform swap');
   assert(crossSwapEvt?.payload?.provider === 'mock-video', 'swapped payload reports new provider name');
+  assert(Boolean(crossSwapEvt?.payload?.element), 'provider:swapped includes element on cross swap');
+  assert(Boolean(crossSwapEvt?.payload?.capabilities), 'provider:swapped includes capabilities on cross swap');
 
   console.log('\n5. Testing Top-Level ready2use.create() and ready2use.mount():');
   const autoCreated = await ready2use.create({ provider: 'mock-audio', videoId: 'track_123' });

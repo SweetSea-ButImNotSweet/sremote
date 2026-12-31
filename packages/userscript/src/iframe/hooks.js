@@ -1,10 +1,21 @@
-import { logger, pageWindow } from '../config.js';
+import { logger, pageWindow } from '../core/config.js';
 
 // Global registry of all known ShadowRoots (both open and closed)
 const knownShadowRoots = new Set();
+const shadowObservers = new Set();
 
 export function getKnownShadowRoots() {
   return Array.from(knownShadowRoots);
+}
+
+export function disconnectShadowObservers() {
+  for (const obs of shadowObservers) {
+    try {
+      obs.disconnect();
+    } catch {}
+  }
+  shadowObservers.clear();
+  knownShadowRoots.clear();
 }
 
 export function setupMediaHooks({ trackMediaElement, onElementAdded }) {
@@ -29,7 +40,6 @@ export function setupMediaHooks({ trackMediaElement, onElementAdded }) {
                       for (let j = 0; j < m.addedNodes.length; j++) {
                         const node = m.addedNodes[j];
                         if (node.nodeType === 1) {
-                          // ELEMENT_NODE
                           if (node.tagName === 'AUDIO' || node.tagName === 'VIDEO' || node instanceof HTMLMediaElement) {
                             trackMediaElement(node);
                           }
@@ -42,6 +52,7 @@ export function setupMediaHooks({ trackMediaElement, onElementAdded }) {
                   }
                 });
                 shadowObserver.observe(shadowRoot, { childList: true, subtree: true });
+                shadowObservers.add(shadowObserver);
               } catch {}
             }
             return shadowRoot;
@@ -139,7 +150,21 @@ export function setupMediaHooks({ trackMediaElement, onElementAdded }) {
         pageWindow.addEventListener('loadeddata', onAnyMediaActivity, true);
       } catch {}
     }
+
+    return () => {
+      try {
+        window.removeEventListener('play', onAnyMediaActivity, true);
+        window.removeEventListener('loadeddata', onAnyMediaActivity, true);
+      } catch {}
+      if (pageWindow && pageWindow !== window) {
+        try {
+          pageWindow.removeEventListener('play', onAnyMediaActivity, true);
+          pageWindow.removeEventListener('loadeddata', onAnyMediaActivity, true);
+        } catch {}
+      }
+    };
   } catch (e) {
     logger.warn('[sremote] Media constructors hook warning:', e);
+    return () => {};
   }
 }

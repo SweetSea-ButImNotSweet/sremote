@@ -1,9 +1,21 @@
 import { applyElementAttributes } from '../core/dom-utils.js';
-import { loadSoundCloudSdk } from '../utils/sdk-loader.js';
+import { loadSoundCloudSdk } from '../core/sdk-loader.js';
+
+function normalizeSoundCloudTrackUrl(rawUrl) {
+  const trimmed = String(rawUrl).trim();
+  const vocaDbMatch = trimmed.match(/^(?:https?:\/\/soundcloud\.com\/)?\d+\s+(.+)$/i);
+  if (vocaDbMatch) {
+    return `https://soundcloud.com/${vocaDbMatch[1].trim()}`;
+  }
+  if (/^(?:https?:\/\/soundcloud\.com\/)?\d+$/i.test(trimmed)) {
+    return `https://api.soundcloud.com/tracks/${trimmed.replace(/^https?:\/\/soundcloud\.com\//i, '')}`;
+  }
+  return trimmed;
+}
 
 export const soundcloud = {
   name: 'soundcloud',
-  async setup(options, { instanceId }) {
+  async setup(options, { domKey }) {
     const SC = await loadSoundCloudSdk();
     const width = options.width || '100%';
     const height = options.height || (options.visual ? '300' : '166');
@@ -11,21 +23,34 @@ export const soundcloud = {
     if (!trackUrl) {
       throw new Error('[sremote:soundcloud] Missing required source option (trackUrl or url).');
     }
+    const normalizedTrackUrl = normalizeSoundCloudTrackUrl(trackUrl);
     const autoPlay = options.autoplay ?? options.auto_play ?? false;
     const visual = options.visual ?? false;
 
     const iframe = document.createElement('iframe');
-    iframe.id = `sremote-sc-${instanceId}`;
+    iframe.id = `sremote-sc-${domKey}`;
     iframe.allow = 'autoplay';
-    iframe.src = `https://w.soundcloud.com/player/?url=${encodeURIComponent(trackUrl)}&color=${encodeURIComponent(options.color || '#ff5500')}&auto_play=${autoPlay}&visual=${visual}&hide_cover=${Boolean(options.hideCover)}&show_teaser=${Boolean(options.showTeaser)}#sremote_id=${instanceId}`;
+    iframe.src = `https://w.soundcloud.com/player/?url=${encodeURIComponent(normalizedTrackUrl)}&color=${encodeURIComponent(options.color || '#ff5500')}&auto_play=${autoPlay}&visual=${visual}&hide_cover=${Boolean(options.hideCover)}&show_teaser=${Boolean(options.showTeaser)}`;
 
-    applyElementAttributes(iframe, width, height, instanceId);
+    applyElementAttributes(iframe, width, height, domKey);
+
+    if (options.container && iframe.parentNode !== options.container) {
+      options.container.appendChild(iframe);
+    }
 
     const widget = SC.Widget(iframe);
 
     await new Promise(resolve => {
-      widget.bind(SC.Widget.Events.READY, () => resolve());
-      setTimeout(resolve, 2000);
+      const done = () => {
+        clearTimeout(timer);
+        resolve();
+      };
+      const timer = setTimeout(done, 2000);
+      if (SC?.Widget?.Events?.READY) {
+        widget.bind(SC.Widget.Events.READY, done);
+      } else {
+        done();
+      }
     });
 
     const destroy = () => {
@@ -94,10 +119,9 @@ export const soundcloud = {
       },
       setVolume(vol) {
         const v = Number(vol);
-        const norm = v > 1 ? v / 100 : v;
-        volume = Math.min(1, Math.max(0, norm));
+        volume = Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : 1;
         if (widget && typeof widget.setVolume === 'function') {
-          widget.setVolume(Math.min(100, Math.max(0, volume * 100)));
+          widget.setVolume(Math.round(volume * 100));
           adapter.emit?.('volumechange', { state: { ...adapter.getState(), volume } });
         }
       },
@@ -119,7 +143,7 @@ export const soundcloud = {
       },
       load(trackUrl, options = {}) {
         if (widget && typeof widget.load === 'function') {
-          return widget.load(trackUrl, options);
+          return widget.load(normalizeSoundCloudTrackUrl(trackUrl), options);
         }
       },
       getState() {
@@ -127,38 +151,49 @@ export const soundcloud = {
       },
     };
 
-    if (SC && widget && typeof widget.bind === 'function') {
-      widget.bind(SC.Widget.Events.PLAY, () => {
-        isPlaying = true;
-        adapter.emit?.('play', { state: { paused: false, currentTime, duration } });
-      });
+    const events = SC?.Widget?.Events;
+    if (events && widget && typeof widget.bind === 'function') {
+      if (events.PLAY) {
+        widget.bind(events.PLAY, () => {
+          isPlaying = true;
+          adapter.emit?.('play', { state: { paused: false, currentTime, duration } });
+        });
+      }
 
-      widget.bind(SC.Widget.Events.PAUSE, () => {
-        isPlaying = false;
-        adapter.emit?.('pause', { state: { paused: true, currentTime, duration } });
-      });
+      if (events.PAUSE) {
+        widget.bind(events.PAUSE, () => {
+          isPlaying = false;
+          adapter.emit?.('pause', { state: { paused: true, currentTime, duration } });
+        });
+      }
 
-      widget.bind(SC.Widget.Events.PLAY_PROGRESS, data => {
-        currentTime = (data?.currentPosition || 0) / 1000;
-        if (data?.duration) duration = data.duration / 1000;
-        adapter.emit?.('timeupdate', { state: { paused: !isPlaying, currentTime, duration } });
-      });
+      if (events.PLAY_PROGRESS) {
+        widget.bind(events.PLAY_PROGRESS, data => {
+          currentTime = (data?.currentPosition || 0) / 1000;
+          if (data?.duration) duration = data.duration / 1000;
+          adapter.emit?.('timeupdate', { state: { paused: !isPlaying, currentTime, duration } });
+        });
+      }
 
-      widget.bind(SC.Widget.Events.SEEK, data => {
-        currentTime = (data?.currentPosition || 0) / 1000;
-        adapter.emit?.('seeked', { state: { paused: !isPlaying, currentTime, duration } });
-        adapter.emit?.('timeupdate', { state: { paused: !isPlaying, currentTime, duration } });
-      });
+      if (events.SEEK) {
+        widget.bind(events.SEEK, data => {
+          currentTime = (data?.currentPosition || 0) / 1000;
+          adapter.emit?.('seeked', { state: { paused: !isPlaying, currentTime, duration } });
+          adapter.emit?.('timeupdate', { state: { paused: !isPlaying, currentTime, duration } });
+        });
+      }
 
-      widget.bind(SC.Widget.Events.FINISH, () => {
-        if (repeatMode === 'one') {
-          widget.seekTo(0);
-          widget.play();
-          return;
-        }
-        isPlaying = false;
-        adapter.emit?.('ended', { state: { paused: true, ended: true, currentTime: duration, duration } });
-      });
+      if (events.FINISH) {
+        widget.bind(events.FINISH, () => {
+          if (repeatMode === 'one') {
+            widget.seekTo(0);
+            widget.play();
+            return;
+          }
+          isPlaying = false;
+          adapter.emit?.('ended', { state: { paused: true, ended: true, currentTime: duration, duration } });
+        });
+      }
     }
 
     return { player: widget, element: iframe, adapter, destroy };

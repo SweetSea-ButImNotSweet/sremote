@@ -91,6 +91,6 @@ sremote.on('statechange', ({ state }) => {
 ## 4. Next Steps
 
 - 💡 Read [Architecture Overview](../concepts/architecture-overview.md) to understand the Dual-Engine design.
-- 🛠️ Explore [Use-case 1: 22 Platforms with Ready2Use](../use-cases/01-popular-players-ready2use.md).
+- 🛠️ Explore [Use-case 1: In-Page Control (Ready2Use & Same-Origin Media)](../use-cases/01-in-page-control.md).
 - 🔌 Need an in-house or custom player? Check [Use-case 2: Custom Player Adapters](../use-cases/02-custom-player-adapter.md).
 - 📊 See the full [Compatibility Matrix](../advanced/compatibility-matrix.md) across all 22 supported services.

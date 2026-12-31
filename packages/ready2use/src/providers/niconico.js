@@ -2,11 +2,14 @@ import { applyElementAttributes, waitForIframeHandshake } from '../core/dom-util
 
 export const niconico = {
   name: 'niconico',
-  async setup(options, { instanceId }) {
+  async setup(options, { domKey }) {
     const width = options.width || '100%';
     const height = options.height || '100%';
-    const watchId = options.watchId || options.videoId || options.id || 'so46693656';
-    const playerId = `niconico-player-${instanceId}`;
+    const watchId = options.watchId || options.videoId || options.id;
+    if (!watchId) {
+      throw new Error('[sremote:niconico] Missing required source option (watchId, videoId, or id).');
+    }
+    const playerId = `niconico-player-${domKey}`;
 
     const iframe = document.createElement('iframe');
     iframe.id = playerId;
@@ -15,7 +18,7 @@ export const niconico = {
     iframe.src = `https://embed.nicovideo.jp/watch/${watchId}?jsapi=1&playerId=${playerId}&autoplay=${options.autoplay ? 1 : 0}`;
     iframe.referrerPolicy = 'no-referrer-when-downgrade';
 
-    applyElementAttributes(iframe, width, height, instanceId);
+    applyElementAttributes(iframe, width, height, domKey);
 
     await waitForIframeHandshake({
       iframe,
@@ -28,7 +31,10 @@ export const niconico = {
     let currentTime = 0;
     let isPlaying = false;
     let volume = 1;
+    let isMuted = false;
     let repeatMode = 'off';
+    const parsedStartTime = Number(options.startTime);
+    let pendingStartTime = Number.isFinite(parsedStartTime) && parsedStartTime > 0 ? parsedStartTime : null;
 
     function sendToNico(eventName, data = {}) {
       if (iframe?.contentWindow) {
@@ -49,17 +55,28 @@ export const niconico = {
         sendToNico('seek', { time: 0 });
       },
       setCurrentTime(seconds) {
-        sendToNico('seek', { time: Number(seconds) * 1000 });
+        const target = Number(seconds);
+        if (!Number.isFinite(target)) return;
+        currentTime = target;
+        adapter.emit?.('seeking', { state: { paused: !isPlaying, currentTime, duration, volume, muted: isMuted } });
+        sendToNico('seek', { time: target * 1000 });
+        adapter.emit?.('seeked', { state: { paused: !isPlaying, currentTime, duration, volume, muted: isMuted } });
       },
       getVolume() {
         return volume;
       },
       setVolume(vol) {
-        volume = Number(vol);
+        const v = Number(vol);
+        if (!Number.isFinite(v)) return;
+        volume = Math.min(1, Math.max(0, v));
+        isMuted = volume === 0;
         sendToNico('volumeChange', { volume });
+        adapter.emit?.('volumechange', { state: { paused: !isPlaying, currentTime, duration, volume, muted: isMuted } });
       },
       setMuted(muted) {
-        sendToNico('mute', { mute: Boolean(muted) });
+        isMuted = Boolean(muted);
+        sendToNico('mute', { mute: isMuted });
+        adapter.emit?.('volumechange', { state: { paused: !isPlaying, currentTime, duration, volume, muted: isMuted } });
       },
       getCurrentTime() {
         return currentTime;
@@ -71,10 +88,10 @@ export const niconico = {
         return !isPlaying;
       },
       repeat(mode) {
-        repeatMode = mode === 'one' || mode === true ? 'one' : mode === 'all' ? 'all' : 'off';
+        repeatMode = mode === 'one' || mode === true ? 'one' : 'off';
       },
       getState() {
-        return { paused: !isPlaying, currentTime, duration, volume };
+        return { paused: !isPlaying, currentTime, duration, volume, muted: isMuted };
       },
       destroy() {
         if (typeof window !== 'undefined') {
@@ -100,6 +117,10 @@ export const niconico = {
       if (eventName === 'loadComplete') {
         if (data?.videoInfo?.lengthInSeconds) {
           duration = data.videoInfo.lengthInSeconds;
+        }
+        if (pendingStartTime !== null) {
+          sendToNico('seek', { time: pendingStartTime * 1000 });
+          pendingStartTime = null;
         }
       } else if (eventName === 'playerMetadataChange') {
         if (data?.duration !== undefined) duration = data.duration / 1000;

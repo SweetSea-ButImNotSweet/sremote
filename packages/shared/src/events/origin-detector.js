@@ -1,14 +1,7 @@
-/**
- * @typedef {Object} ActionScope
- * @property {string} action
- * @property {*} [value]
- * @property {string|null} [cmdId]
- * @property {string} [instanceId]
- * @property {number} timestamp
- */
+const GLOBAL_SCOPE_KEY = 'unknown';
 
-/** @type {ActionScope|null} */
-let currentActiveScope = null;
+/** @type {Map<string, string>} instanceId -> cause source */
+const causeByInstance = new Map();
 
 function deferMicrotask(cb) {
   if (typeof globalThis !== 'undefined' && typeof globalThis.queueMicrotask === 'function') {
@@ -21,73 +14,53 @@ function deferMicrotask(cb) {
 }
 
 /**
- * Runs a function within an explicit programmatic action scope.
- * While this scope is active, events triggered by the media element or adapter
- * are accurately recognized as `isProgrammatic: true` and associated with `cmdId`.
+ * Runs `fn` while attributing any events emitted for `instanceId` to `source`.
+ * Re-entrant safe: nested calls reuse the outer cause instead of overwriting it.
  *
  * @template T
- * @param {string} action - Action being executed (e.g. 'play', 'seekto', 'volume')
- * @param {*} value - Action parameter or payload
- * @param {Object} [meta={}] - Metadata { cmdId, instanceId }
- * @param {() => T} fn - Function executing the underlying DOM or adapter action
+ * @param {string} instanceId
+ * @param {string} source
+ * @param {() => T} fn
  * @returns {T}
  */
-export function runInActionScope(action, value, meta = {}, fn) {
-  const normAction = String(action || '').toLowerCase();
-  const instanceId = meta?.instanceId || 'unknown';
-  const cmdId = meta?.cmdId || null;
+export function withCause(instanceId, source, fn) {
+  const key = instanceId || GLOBAL_SCOPE_KEY;
+  if (causeByInstance.has(key) || causeByInstance.has(GLOBAL_SCOPE_KEY)) {
+    return fn();
+  }
 
-  currentActiveScope = { action: normAction, value, cmdId, instanceId, timestamp: Date.now() };
+  const label = source || 'programmatic';
+  causeByInstance.set(key, label);
+
+  const clear = () => {
+    deferMicrotask(() => {
+      if (causeByInstance.get(key) === label) {
+        causeByInstance.delete(key);
+      }
+    });
+  };
 
   try {
     const res = fn();
     if (res && typeof res.then === 'function') {
-      return res.finally(() => {
-        // Keep active for one microtask to catch synchronous / immediate DOM events
-        deferMicrotask(() => {
-          if (currentActiveScope?.cmdId === cmdId) {
-            currentActiveScope = null;
-          }
-        });
-      });
+      return res.finally(clear);
     }
+    clear();
     return res;
-  } finally {
-    deferMicrotask(() => {
-      if (currentActiveScope?.cmdId === cmdId) {
-        currentActiveScope = null;
-      }
-    });
+  } catch (err) {
+    clear();
+    throw err;
   }
 }
 
 /**
- * Gets the currently active action scope, if any.
- * @returns {ActionScope|null}
+ * Returns the active cause label for `instanceId`, or `null` if triggered externally.
+ * @param {string} [instanceId]
+ * @returns {string|null}
  */
-export function getActiveActionScope() {
-  return currentActiveScope;
-}
-
-/**
- * Detects whether an event was triggered programmatically by SRemote or by human interaction.
- *
- * @param {Object} params
- * @param {string} params.eventName - Event being inspected
- * @param {string} [params.instanceId] - Instance target ID
- * @returns {boolean} True if programmatic
- */
-export function isProgrammatic({ eventName, instanceId } = {}) {
-  if (!eventName) return false;
-
-  // Explicit Active Action Scope (Zero heuristic)
-  if (currentActiveScope) {
-    const scopeInst = currentActiveScope.instanceId;
-    const instanceMatch = !scopeInst || scopeInst === 'unknown' || !instanceId || instanceId === 'unknown' || scopeInst === instanceId;
-    if (instanceMatch) {
-      return true;
-    }
+export function getCause(instanceId) {
+  if (instanceId && instanceId !== GLOBAL_SCOPE_KEY) {
+    return causeByInstance.get(instanceId) || causeByInstance.get(GLOBAL_SCOPE_KEY) || null;
   }
-
-  return false;
+  return causeByInstance.get(GLOBAL_SCOPE_KEY) || null;
 }

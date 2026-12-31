@@ -1,67 +1,69 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { buildEventPayload, ERROR_CODE, fail, normalizeIngressEvent, ok, PACKET_TYPE, packet } from '../src/index.js';
+import { createHandshakePacket, ERROR_CODE, fail, isHandshakePacket, ok, PACKET_TYPE, packet, toCmd, toEvent } from '../src/index.js';
 
-test('PACKET_TYPE includes CONTROL and all packet builders round-trip cleanly', () => {
-  assert.equal(PACKET_TYPE.CONTROL, 'CONTROL');
-
-  const cmd = packet.cmd('currentTime', 42, { source: 'parent', instanceId: 'v1' }, 'cmd_1');
+test('flat WirePacket builders round-trip cleanly', () => {
+  const cmd = packet.cmd('currentTime', 42, { id: 'cmd_1', target: 'v1', source: 'parent' });
   assert.equal(cmd.type, PACKET_TYPE.COMMAND);
-  assert.equal(cmd.action, 'seekTo', 'packet.cmd normalizes HTML5 alias to canonical SRemote ID');
-  assert.deepEqual(cmd.payload, { value: 42 });
+  assert.equal(cmd.data.action, 'seekTo', 'packet.cmd normalizes alias to canonical action');
+  assert.equal(cmd.data.value, 42);
+  assert.equal(cmd.data.target, 'v1');
+  assert.equal(cmd.data.source, 'parent');
 
   const parsedCmd = packet.parse(cmd);
-  assert.equal(parsedCmd?.type, PACKET_TYPE.COMMAND);
-  assert.equal(parsedCmd?.action, 'seekTo');
-  assert.deepEqual(parsedCmd?.payload, { value: 42 });
+  assert.deepEqual(parsedCmd, cmd);
 
-  const ackOk = packet.ack('cmd_1', ok(true, { state: { paused: false } }), { source: 'iframe', instanceId: 'v1' });
+  const directCmd = toCmd({ id: 'cmd_2', action: 'volume', value: 0.5, target: 'v1', source: 'sdk' });
+  assert.deepEqual(directCmd, { id: 'cmd_2', action: 'volume', value: 0.5, target: 'v1', source: 'sdk' });
+
+  const ackOk = packet.ack('cmd_1', ok(true, { state: { paused: false } }), { instanceId: 'v1' });
   const parsedAckOk = packet.parse(ackOk);
   assert.equal(parsedAckOk?.type, PACKET_TYPE.ACK);
-  assert.equal(parsedAckOk?.payload.ok, true);
-  assert.equal(parsedAckOk?.payload.error, null);
+  assert.equal(parsedAckOk?.data.id, 'cmd_1');
+  assert.equal(parsedAckOk?.data.ok, true);
+  assert.equal(parsedAckOk?.data.error, null);
 
-  const cmdCss = packet.cmd('setIframeCSS', { css: 'body { color: red; }' }, { source: 'parent', instanceId: 'v1' }, 'cmd_css_1');
-  const parsedCss = packet.parse(cmdCss);
-  assert.equal(parsedCss?.type, PACKET_TYPE.COMMAND);
-  assert.equal(parsedCss?.action, 'setIframeCSS');
-  assert.deepEqual(parsedCss?.payload, { css: 'body { color: red; }' });
-
-  const ackErr = packet.ack('cmd_css_1', fail(ERROR_CODE.METHOD_NOT_FOUND, 'Method missing'), { source: 'iframe', instanceId: 'v1' });
+  const ackErr = packet.ack('cmd_css_1', fail(ERROR_CODE.METHOD_NOT_FOUND, 'Method missing'), { action: 'setIframeCSS' });
   const parsedAckErr = packet.parse(ackErr);
   assert.equal(parsedAckErr?.type, PACKET_TYPE.ACK);
-  assert.equal(parsedAckErr?.payload.ok, false);
-  assert.equal(parsedAckErr?.payload.error?.code, ERROR_CODE.METHOD_NOT_FOUND);
-  assert.equal(parsedAckErr?.payload.error?.message, 'Method missing');
+  assert.equal(parsedAckErr?.data.ok, false);
+  assert.equal(parsedAckErr?.data.error?.code, ERROR_CODE.METHOD_NOT_FOUND);
 
-  const ctrl = packet.control('disconnect', { reason: 'cleanup' }, { source: 'parent', instanceId: 'v1' });
-  const parsedCtrl = packet.parse(ctrl);
-  assert.equal(parsedCtrl?.type, PACKET_TYPE.CONTROL);
-  assert.equal(parsedCtrl?.action, 'disconnect');
-  assert.deepEqual(parsedCtrl?.payload, { reason: 'cleanup' });
+  const ctrl = packet.control('disconnect', { reason: 'cleanup' }, 'v1');
+  assert.deepEqual(packet.parse(ctrl), ctrl);
+
+  const ev = toEvent('playing', { instanceId: 'v1', source: 'dom' });
+  const evPkt = packet.event(ev);
+  assert.deepEqual(packet.parse(evPkt), evPkt);
 });
 
-test('packet.parse enforces strict ActionResult on ACK payloads and rejects bare non-envelope objects', () => {
-  const strictAckEnvelope = {
+test('Handshake emits flat WirePacket without protocol/version', () => {
+  const hs = createHandshakePacket({ step: 'SYN', sessionId: 's1', instanceId: 'v1', payload: { hasMedia: true } });
+  assert.deepEqual(hs, { type: 'HANDSHAKE', data: { step: 'SYN', sessionId: 's1', instanceId: 'v1', payload: { hasMedia: true } } });
+  assert.equal('protocol' in hs.data, false);
+  assert.equal('version' in hs.data, false);
+  assert.equal(isHandshakePacket(hs), true);
+  assert.deepEqual(packet.parse(hs), hs);
+});
+
+test('packet.parse strictly rejects legacy envelopes and flat non-WirePacket objects', () => {
+  const legacyEnvelope = {
     id: 'cmd_9',
     type: PACKET_TYPE.ACK,
     action: 'ack',
     payload: fail(ERROR_CODE.NO_MEDIA_FOUND, 'Missing element'),
     meta: { source: 'iframe', timestamp: Date.now() },
   };
-  const parsed = packet.parse(strictAckEnvelope);
-  assert.equal(parsed?.payload.ok, false);
-  assert.equal(parsed?.payload.error?.code, 'NO_MEDIA_FOUND');
-  assert.equal(parsed?.payload.error?.message, 'Missing element');
-
-  assert.equal(packet.parse({ type: 'sremote:play', value: 1 }), null, 'Legacy flat packets are no longer accepted');
+  assert.equal(packet.parse(legacyEnvelope), null);
+  assert.equal(packet.parse({ type: 'sremote:play', value: 1 }), null);
+  assert.equal(isHandshakePacket({ protocol: 'sremote', version: 5, type: 'HANDSHAKE', step: 'SYN', sessionId: 's1' }), false);
 });
 
-test('buildEventPayload and normalizeIngressEvent preserve provenance metadata', () => {
-  const base = buildEventPayload('play', { instanceId: 'v1', source: 'dom' });
-  const { canonicalEvent, payload } = normalizeIngressEvent('playing', base, { sourceDialect: 'html5' });
-  assert.equal(canonicalEvent, 'playing');
-  assert.equal(typeof payload.eventId, 'number');
-  assert.equal(payload.canonicalEvent, 'playing');
-  assert.equal(payload.sourceDialect, 'html5');
+test('toEvent creates clean canonical internal events without leaking dialect', () => {
+  const ev = toEvent('playing', { instanceId: 'v1', source: 'dom' });
+  assert.equal(ev.event, 'playing');
+  assert.equal(typeof ev.eventId, 'number');
+  assert.equal(ev.causedBy, null);
+  assert.equal('sourceDialect' in ev, false);
+  assert.equal('canonicalEvent' in ev, false);
 });

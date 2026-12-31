@@ -1,5 +1,58 @@
-import { resolveMediaElement } from '../actions/action-engine.js';
+import { ADAPTER_CLAIM_SYM } from '../constants.js';
 import { hasMediaSource, isValidMedia } from '../events/index.js';
+
+export { ADAPTER_CLAIM_SYM };
+
+/**
+ * Marks a DOM element as claimed by an SRemote adapter.
+ * @param {Element|null|undefined} el
+ * @param {Object|string|null} [adapterOrId=null]
+ * @param {Object|null} [adapter=null]
+ */
+export function claimAdapter(el, adapterOrId = null, adapter = null) {
+  if (!el || typeof el !== 'object') return;
+  const resolvedAdapter = typeof adapterOrId === 'object' && adapterOrId !== null ? adapterOrId : adapter;
+  try {
+    el[ADAPTER_CLAIM_SYM] = { adapter: resolvedAdapter || null };
+  } catch {}
+}
+
+/**
+ * Reads the adapter claim on a DOM element, if any.
+ * @param {Element|null|undefined} el
+ * @returns {{ adapter: Object|null }|null}
+ */
+export function getAdapterClaim(el) {
+  const claim = el?.[ADAPTER_CLAIM_SYM];
+  if (!claim) return null;
+  if (typeof claim === 'object' && 'adapter' in claim) return { adapter: claim.adapter || null };
+  if (typeof claim === 'object') return { adapter: claim };
+  return { adapter: null };
+}
+
+/**
+ * Resolves a media element from a selector, DOM node, or same-origin iframe.
+ *
+ * @param {string|HTMLElement|null} target
+ * @param {Document|null} [doc=document]
+ * @returns {HTMLMediaElement|null}
+ */
+function resolveMediaElement(target, doc = typeof document !== 'undefined' ? document : null) {
+  if (!doc) return null;
+  if (!target) return doc.querySelector('video, audio');
+
+  const el = typeof target === 'string' ? doc.querySelector(target) : target.nodeType === 1 ? target : null;
+  if (!el) return null;
+  if (el.tagName === 'VIDEO' || el.tagName === 'AUDIO') return el;
+  if (el.tagName === 'IFRAME') {
+    try {
+      return el.contentDocument?.querySelector('video, audio') ?? null;
+    } catch {
+      return null;
+    }
+  }
+  return el.querySelector?.('video, audio') ?? null;
+}
 
 /**
  * Recursively queries media elements across DOM tree, open Shadow DOM, and accessible iframes.
@@ -254,4 +307,6 @@ export const dom = {
   isElementFullscreen,
   requestFullscreen: requestElementFullscreen,
   exitFullscreen: exitDocumentFullscreen,
+  claimAdapter,
+  getAdapterClaim,
 };

@@ -122,6 +122,37 @@ function safePauseMedia(el) {
   }
 }
 
+async function resolveAdapterMuted(targetAdapter, actionPayload) {
+  if (typeof actionPayload === 'boolean') return actionPayload;
+  if (typeof targetAdapter.getMuted === 'function') {
+    try {
+      return !Boolean(await targetAdapter.getMuted());
+    } catch {}
+  }
+  if (typeof targetAdapter.muted === 'boolean') {
+    return !targetAdapter.muted;
+  }
+  if (typeof targetAdapter.muted === 'function') {
+    try {
+      return !Boolean(await targetAdapter.muted());
+    } catch {}
+  }
+  if (typeof targetAdapter.getState === 'function') {
+    try {
+      const state = targetAdapter.getState();
+      if (typeof state?.muted === 'boolean') return !state.muted;
+      if (typeof state?.volume === 'number') return state.volume > 0;
+    } catch {}
+  }
+  if (typeof targetAdapter.getVolume === 'function') {
+    try {
+      const volume = Number(await targetAdapter.getVolume());
+      if (Number.isFinite(volume)) return volume > 0;
+    } catch {}
+  }
+  return true;
+}
+
 /**
  * Central Fallback Matrix defining handlers and capabilities for all canonical actions.
  */
@@ -189,10 +220,13 @@ export const ACTION_MATRIX = {
       }
       return { handled: false };
     },
-    executeNative: async mediaElement => {
+    executeNative: async (mediaElement, _payload, options) => {
       const isPaused = getNativeMediaProp(mediaElement, 'paused', true);
       if (isPaused) {
-        await safePlayMedia(mediaElement);
+        const res = await safePlayMedia(mediaElement, options);
+        if (res && typeof res === 'object' && res.ok === false) {
+          return { handled: false, error: res.error?.code || ERROR_CODE.NOT_ALLOWED_ERROR, message: res.error?.message, autoplayBlocked: Boolean(res.autoplayBlocked) };
+        }
         return { handled: true, result: true, specificEvent: 'play' };
       } else {
         safePauseMedia(mediaElement);
@@ -414,7 +448,7 @@ export const ACTION_MATRIX = {
 
   mute: {
     executeAdapter: async (targetAdapter, actionPayload) => {
-      const isMuted = Boolean(actionPayload);
+      const isMuted = await resolveAdapterMuted(targetAdapter, actionPayload);
       if (isMuted) {
         let curVol = 1;
         if (typeof targetAdapter.getVolume === 'function') {
@@ -438,7 +472,15 @@ export const ACTION_MATRIX = {
       return { handled: false };
     },
     polyfill: async (targetAdapter, actionPayload) => {
-      const isMuted = Boolean(actionPayload);
+      const isMuted = await resolveAdapterMuted(targetAdapter, actionPayload);
+      if (isMuted && typeof targetAdapter.getVolume === 'function') {
+        try {
+          const curVol = Number(await targetAdapter.getVolume());
+          if (Number.isFinite(curVol) && curVol > 0) {
+            adapterPreviousVolumeMap.set(targetAdapter, curVol);
+          }
+        } catch {}
+      }
       const prevVol = adapterPreviousVolumeMap.get(targetAdapter) || 1;
       if (typeof targetAdapter.setVolume === 'function') {
         await targetAdapter.setVolume(isMuted ? 0 : prevVol);
@@ -555,16 +597,18 @@ export const ACTION_MATRIX = {
     executeAdapter: async (targetAdapter, actionPayload) => {
       const shouldEnter = typeof actionPayload === 'boolean' ? actionPayload : !dom.getFullscreenElement();
       const subAction = shouldEnter ? ACTION_MATRIX.enterFullscreen : ACTION_MATRIX.exitFullscreen;
-      return subAction.executeAdapter(targetAdapter, actionPayload);
+      const res = await subAction.executeAdapter(targetAdapter, actionPayload);
+      return res?.handled ? { ...res, fullscreen: shouldEnter } : res;
     },
     polyfill: null,
     executeNative: async (mediaElement, actionPayload) => {
       const shouldEnter = typeof actionPayload === 'boolean' ? actionPayload : !dom.getFullscreenElement();
       const subAction = shouldEnter ? ACTION_MATRIX.enterFullscreen : ACTION_MATRIX.exitFullscreen;
-      return subAction.executeNative(mediaElement, actionPayload);
+      const res = await subAction.executeNative(mediaElement, actionPayload);
+      return res?.handled ? { ...res, fullscreen: shouldEnter } : res;
     },
     mediaSessionAction: null,
-    eventsToEmit: res => [{ event: 'fullscreenchange', payload: { fullscreen: Boolean(res?.result) } }],
+    eventsToEmit: res => [{ event: 'fullscreenchange', payload: { fullscreen: Boolean(res?.fullscreen ?? res?.result) } }],
   },
 
   // ----------------------------------------------------
@@ -743,5 +787,13 @@ export const ACTION_MATRIX = {
     executeNative: async () => ({ handled: false }),
     mediaSessionAction: null,
     eventsToEmit: () => [{ event: 'provider:swapped' }],
+  },
+
+  bindMetadata: {
+    executeAdapter: (targetAdapter, actionPayload) => tryAdapterMethods(targetAdapter, ['bindMetadata'], actionPayload),
+    polyfill: null,
+    executeNative: async () => ({ handled: false }),
+    mediaSessionAction: null,
+    eventsToEmit: null,
   },
 };

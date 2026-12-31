@@ -1,177 +1,192 @@
-import { actions, captureMediaSnapshot, ERROR_CODE, evaluateCapabilities, instance } from '@sremote/shared';
-import { executeResolvedTarget } from './exec-helper.js';
+import { actions, ERROR_CODE, fail } from '@sremote/shared/public';
+import { dom, evaluateCapabilities, instance, normalizeTarget, readSnapshot } from '@sremote/shared/internal';
 
 export class AdapterDriver {
   constructor(options = {}) {
+    this.name = 'adapter';
     this.options = { passkey: null, ...options };
     this.logger = options.logger || null;
-    this.instanceManager = options.instanceManager || null;
-    this.adaptersMap = new Map();
+    this.instanceManager = options.instanceManager || instance.createManager({ ns: 'sremote:', logger: this.logger || undefined });
+  }
+
+  get adaptersMap() {
+    const map = new Map();
+    for (const [key, entry] of this.instanceManager.instances.entries()) {
+      if (entry.source === 'adapter' && entry.adapter) {
+        map.set(key, entry.adapter);
+      }
+    }
+    return map;
   }
 
   isAvailable() {
     return this.adaptersMap.size > 0;
   }
 
-  has(instanceId) {
-    if (!instanceId) return false;
-    return this.adaptersMap.has(instanceId);
+  has(target) {
+    if (!target) return false;
+    const resolved = this.resolve(target);
+    return Boolean(resolved && !resolved.ambiguous);
   }
 
-  get(instanceId) {
-    if (instanceId) return this.adaptersMap.get(instanceId) || null;
+  get(target) {
+    if (target) {
+      const resolved = this.resolve(target);
+      return resolved && !resolved.ambiguous ? resolved.instance : null;
+    }
     if (this.adaptersMap.size === 1) return Array.from(this.adaptersMap.values())[0] || null;
-    return Array.from(this.adaptersMap.values())[this.adaptersMap.size - 1] || null;
-  }
-
-  list() {
-    const result = [];
-    for (const [id, ad] of this.adaptersMap.entries()) {
-      const mediaState = captureMediaSnapshot(ad);
-      result.push({
-        instanceId: id,
-        mediaType: 'adapter',
-        name: ad?.name || id,
-        adapter: ad,
-        source: 'adapter',
-        capabilities: this.getCapabilities(id),
-        status: 'ready',
-        state: mediaState,
-      });
-    }
-    return result;
-  }
-
-  register(rawAdapter, customInstanceId = null, adapterOptions = {}) {
-    if (!rawAdapter || typeof rawAdapter !== 'object') return null;
-
-    let targetId = customInstanceId;
-    let extraOpts = adapterOptions;
-    if (customInstanceId && typeof customInstanceId === 'object') {
-      extraOpts = customInstanceId;
-      targetId = extraOpts.instanceId || null;
-    }
-    targetId = targetId || instance.generateId('adapter');
-
-    const onEmit = (ev, payload) => {
-      if (this.options.emitter && typeof this.options.emitter.emit === 'function') {
-        this.options.emitter.emit(ev, payload);
-      }
-      if (this.instanceManager?.emitGlobalEvent) {
-        this.instanceManager.emitGlobalEvent(ev, payload);
-      }
-    };
-
-    const wrapped = actions.wrapAdapter(rawAdapter, { instanceId: targetId, logger: this.logger, onEmit, ...extraOpts });
-
-    this.adaptersMap.set(targetId, wrapped);
-
-    if (this.instanceManager?.registerInstance) {
-      try {
-        this.instanceManager.registerInstance(targetId, wrapped, { isAdapter: true, capabilities: evaluateCapabilities(wrapped) });
-      } catch {}
-    }
-
-    if (this.logger?.scope) {
-      this.logger.scope('adapter').log(`Registered Adapter [${wrapped.name || targetId}]`, { instanceId: targetId });
-    }
-
-    return targetId;
-  }
-
-  unregister(instanceId) {
-    if (instanceId) {
-      const deleted = this.adaptersMap.delete(instanceId);
-      if (this.instanceManager?.unregisterInstance) {
-        try {
-          this.instanceManager.unregisterInstance(instanceId);
-        } catch {}
-      }
-      return deleted;
-    }
-    this.adaptersMap.clear();
-    return true;
-  }
-
-  getCapabilities(instanceId) {
-    const ad = this.get(instanceId);
-    if (!ad) return null;
-    return evaluateCapabilities(ad);
-  }
-
-  getState(instanceId) {
-    const ad = this.get(instanceId);
-    if (!ad) return null;
-    return captureMediaSnapshot(ad);
-  }
-
-  _findConnectedAdapter(preferredId = null) {
-    const map = this.adaptersMap;
-    if (map.size === 0) return null;
-
-    // Prune detached DOM nodes
-    for (const [id, ad] of Array.from(map.entries())) {
-      const el = ad?.mediaElement || ad?.element;
-      if (typeof el?.isConnected !== 'undefined' && !el.isConnected) {
-        map.delete(id);
-      }
-    }
-
-    if (map.size === 0) return null;
-
-    if (preferredId && map.has(preferredId)) {
-      const ad = map.get(preferredId);
-      const el = ad?.mediaElement || ad?.element;
-      if (typeof el?.isConnected === 'undefined' || el.isConnected) {
-        return { instance: ad, instanceId: preferredId };
-      }
-    }
-
-    const entries = Array.from(map.entries());
-    if (entries.length === 1) {
-      const [onlyId, onlyAd] = entries[0];
-      const el = onlyAd?.mediaElement || onlyAd?.element;
-      if (typeof el?.isConnected === 'undefined' || el.isConnected) {
-        return { instance: onlyAd, instanceId: onlyId };
-      }
-    }
-
-    for (let i = entries.length - 1; i >= 0; i--) {
-      const [id, ad] = entries[i];
-      const el = ad?.mediaElement || ad?.element;
-      if (typeof el?.isConnected === 'undefined' || el.isConnected) {
-        return { instance: ad, instanceId: id };
-      }
-    }
-
-    const latestEntry = entries[entries.length - 1];
-    return { instance: latestEntry[1], instanceId: latestEntry[0] };
-  }
-
-  resolveTarget(target) {
-    if (typeof target === 'string' && this.adaptersMap.has(target)) {
-      return { instance: this.adaptersMap.get(target), instanceId: target };
-    }
-    if (!target && this.adaptersMap.size > 0) {
-      const activeId = this.instanceManager?.getLatestActiveInstanceId?.() || this.instanceManager?.currentActiveInstanceId;
-      return this._findConnectedAdapter(activeId);
-    }
     return null;
   }
 
-  /**
-   * Unified Driver Execution Contract
-   * @param {string} actionName - Canonical or alias action name
-   * @param {*} payload - Parameter or payload for the action
-   * @param {Object} context - Execution context { targetId, passkey, source, timestamp }
-   * @returns {Promise<import('@sremote/shared').SRemoteActionResult>}
-   */
-  async execute(actionName, payload, context = {}) {
-    return executeResolvedTarget(this, actionName, payload, context, {
-      notFoundCode: ERROR_CODE.INSTANCE_NOT_FOUND,
-      notFoundMessage: target => `Adapter target '${target || 'default'}' not found`,
-      getInstanceId: resolved => resolved.instanceId || 'adapter',
-      formatLog: (canonical, resolved, instId) => `(AdapterDriver) Executing '${canonical}' via Adapter [${resolved.instance?.name || instId}]`,
+  list() {
+    return this.instanceManager.list({ source: 'adapter' });
+  }
+
+  register(rawAdapter, optionsOrTag = {}) {
+    if (!rawAdapter || typeof rawAdapter !== 'object') return null;
+
+    const opts = typeof optionsOrTag === 'string' ? { tag: optionsOrTag } : optionsOrTag || {};
+    const onEmit = (event, payload) => {
+      this.instanceManager?.emitGlobalEvent?.(event, payload);
+    };
+
+    const wrapped = actions.wrapAdapter(rawAdapter, { logger: this.logger, onEmit, ...opts });
+
+    this.instanceManager.register(rawAdapter, {
+      source: 'adapter',
+      mediaType: 'adapter',
+      status: 'ready',
+      adapter: wrapped,
+      rawAdapter,
+      element: wrapped.mediaElement || wrapped.element || null,
+      capabilities: evaluateCapabilities(wrapped),
+      name: wrapped?.name || 'adapter',
+      dispose: () => wrapped.destroy?.(),
     });
+
+    if (opts.tag) {
+      this.instanceManager.tagManager?.tag(rawAdapter, opts.tag);
+    }
+
+    if (this.logger?.scope) {
+      this.logger.scope('adapter').log(`Registered Adapter [${wrapped.name || 'adapter'}]`);
+    }
+
+    return rawAdapter;
+  }
+
+  unregister(target) {
+    if (target) {
+      const resolved = this.resolve(target);
+      const key = resolved && !resolved.ambiguous ? resolved.targetKey : target;
+      return this.instanceManager.unregisterInstance(key);
+    }
+    for (const key of Array.from(this.adaptersMap.keys())) {
+      this.instanceManager.unregisterInstance(key);
+    }
+    return true;
+  }
+
+  _pruneDetachedAdapters(map) {
+    for (const [key, adapter] of Array.from(map.entries())) {
+      const element = adapter?.mediaElement || adapter?.element;
+      if (typeof element?.isConnected !== 'undefined' && !element.isConnected) {
+        this.instanceManager.unregisterInstance(key);
+        map.delete(key);
+      }
+    }
+  }
+
+  resolve(target) {
+    const descriptor = normalizeTarget(target);
+    const map = this.adaptersMap;
+
+    if (descriptor.adapter) {
+      if (map.has(descriptor.adapter)) {
+        return { instance: map.get(descriptor.adapter), targetKey: descriptor.adapter };
+      }
+      for (const [key, adapter] of map.entries()) {
+        if (adapter === descriptor.adapter) {
+          return { instance: adapter, targetKey: key };
+        }
+      }
+    }
+
+    if (descriptor.element) {
+      const claim = dom.getAdapterClaim(descriptor.element);
+      if (claim?.adapter) {
+        for (const [key, adapter] of map.entries()) {
+          if (key === claim.adapter || adapter === claim.adapter || Object.getPrototypeOf(adapter) === claim.adapter) {
+            return { instance: adapter, targetKey: key };
+          }
+        }
+      }
+    }
+
+    if (descriptor.tag) {
+      const taggedKeys = this.instanceManager?.tagManager?.getByTag(descriptor.tag) || [];
+      const matched = taggedKeys.filter(key => map.has(key));
+      if (matched.length === 1) {
+        return { instance: map.get(matched[0]), targetKey: matched[0] };
+      }
+      if (matched.length > 1) {
+        return { ambiguous: true, count: matched.length };
+      }
+      return null;
+    }
+
+    if (descriptor.kind === 'default' && map.size > 0) {
+      this._pruneDetachedAdapters(map);
+      if (map.size === 0) return null;
+      if (map.size > 1) {
+        return { ambiguous: true, count: map.size };
+      }
+      const [onlyKey, onlyAdapter] = Array.from(map.entries())[0];
+      return { instance: onlyAdapter, targetKey: onlyKey };
+    }
+
+    return null;
+  }
+
+  inspect(target) {
+    const resolved = this.resolve(target);
+    if (!resolved || resolved.ambiguous || !resolved.instance) {
+      return null;
+    }
+    return { state: readSnapshot(resolved.instance), capabilities: evaluateCapabilities(resolved.instance) };
+  }
+
+  async execute(command) {
+    const action = command?.action;
+    const resolved = command?.resolved || this.resolve(command?.target);
+    if (!resolved) {
+      return fail(ERROR_CODE.INSTANCE_NOT_FOUND, `Adapter target '${command?.target || 'default'}' not found`, { action });
+    }
+    if (resolved.ambiguous) {
+      return fail(ERROR_CODE.INVALID_ARGUMENT, `Multiple medias detected (${resolved.count}); target (element, tag, selector, or 'all') is required for command '${action}'`, {
+        action,
+      });
+    }
+
+    if (this.logger?.scope) {
+      this.logger.scope('action').log(`(AdapterDriver) Executing '${action}' via Adapter [${resolved.instance?.name || 'adapter'}]`, { payload: command?.value });
+    }
+
+    return actions.run(
+      resolved.instance,
+      {
+        id: command?.commandId ?? null,
+        action,
+        ...(command?.value !== undefined ? { value: command.value } : {}),
+        target: resolved.targetKey,
+        source: command?.source || 'sdk',
+        validated: Boolean(command?.validated),
+      },
+      this.logger,
+    );
+  }
+
+  destroy() {
+    this.unregister();
   }
 }

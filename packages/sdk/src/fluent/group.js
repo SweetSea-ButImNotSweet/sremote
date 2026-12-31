@@ -1,8 +1,5 @@
-import { installApiCommands } from '@sremote/shared';
 import { FluentChainBase } from './base.js';
 import { FluentInstance } from './instance.js';
-
-const INTERNALS = Symbol.for('__sremote_internals__');
 
 /**
  * FluentGroupInstance
@@ -20,12 +17,7 @@ export class FluentGroupInstance extends FluentChainBase {
    * @param {Object} [options={}]
    */
   constructor(client, selector = null, options = {}) {
-    const isLenient =
-      typeof options?.lenient === 'boolean'
-        ? options.lenient
-        : typeof client?.options?.lenient === 'boolean'
-          ? client.options.lenient
-          : true;
+    const isLenient = typeof options?.lenient === 'boolean' ? options.lenient : typeof client?.options?.lenient === 'boolean' ? client.options.lenient : true;
     super(isLenient); // Multi-instance broadcast defaults to resilient unless overridden
     this.client = client;
     this.selector = selector;
@@ -40,20 +32,19 @@ export class FluentGroupInstance extends FluentChainBase {
     const instances = [];
     const s = this.selector;
 
-    // 1. If no selector is provided: target all active registered adapter instances
+    // 1. If no selector is provided: target all active registered instances (adapters, bridge, DOM)
     if (!s) {
-      const adapterDriver = this.client[INTERNALS]?.adapterDriver;
-      if (adapterDriver?.adaptersMap) {
-        for (const id of adapterDriver.adaptersMap.keys()) {
-          instances.push(new FluentInstance(this.client, id, this.options));
+      const listed = this.client.instances?.list?.() || [];
+      for (const item of listed) {
+        const key = item?.target || item?.element;
+        if (key && !instances.some(i => i.target === key)) {
+          instances.push(new FluentInstance(this.client, key, this.options));
         }
       }
-      // Also include active DOM elements discovered if any
       if (typeof document !== 'undefined') {
-        const domElements = document.querySelectorAll('[data-sremote-id], video, audio, iframe[data-sremote-provider]');
+        const domElements = document.querySelectorAll('video, audio, iframe[data-sremote-provider]');
         for (const el of domElements) {
-          const id = el.getAttribute('data-sremote-id') || el.id;
-          if (!instances.some(i => i.target === id || i.target === el)) {
+          if (!instances.some(i => i.target === el)) {
             instances.push(new FluentInstance(this.client, el, this.options));
           }
         }
@@ -66,37 +57,24 @@ export class FluentGroupInstance extends FluentChainBase {
       return s.map(target => new FluentInstance(this.client, target, this.options));
     }
 
-    // 3. If selector is a CSS selector string
-    if (typeof s === 'string' && typeof document !== 'undefined') {
-      try {
-        const elements = document.querySelectorAll(s);
-        if (elements.length > 0) {
-          return Array.from(elements).map(el => new FluentInstance(this.client, el, this.options));
-        }
-      } catch {}
-      // Fallback: treated as single target if not a valid DOM query
+    // 3. If selector is a tag name or CSS selector string
+    if (typeof s === 'string') {
+      const tagged = this.client.instances?.getByTag?.(s) || [];
+      if (tagged.length > 0) {
+        return tagged.map(item => new FluentInstance(this.client, item.instanceId || item, this.options));
+      }
+      if (typeof document !== 'undefined') {
+        try {
+          const elements = document.querySelectorAll(s);
+          if (elements.length > 0) {
+            return Array.from(elements).map(el => new FluentInstance(this.client, el, this.options));
+          }
+        } catch {}
+      }
       return [new FluentInstance(this.client, s, this.options)];
     }
 
     return instances;
-  }
-
-  /**
-   * Enables Lenient Mode
-   * @returns {this}
-   */
-  lenient() {
-    this._lenient = true;
-    return this;
-  }
-
-  /**
-   * Enables Strict Mode
-   * @returns {this}
-   */
-  strict() {
-    this._lenient = false;
-    return this;
   }
 
   /**
@@ -141,17 +119,9 @@ export class FluentGroupInstance extends FluentChainBase {
     return this;
   }
 
-  // --- Broadcast Playback Controls (Generated from API_SPEC below, except fullscreen/exitFullscreen/requestFullscreen/getQualities/getSubtitles) ---
-  fullscreen(enable = true) {
-    return this._enqueue('fullscreen', enable);
-  }
-
+  // Group _enqueue invokes instance methods by name; FluentInstance dispatches 'enterFullscreen' inside requestFullscreen()
   requestFullscreen() {
     return this._enqueue('requestFullscreen');
-  }
-
-  exitFullscreen() {
-    return this._enqueue('exitFullscreen');
   }
 
   css(cssString) {
@@ -160,10 +130,6 @@ export class FluentGroupInstance extends FluentChainBase {
 
   removeCss() {
     return this._enqueue('removeCss');
-  }
-
-  bindMetadata(meta) {
-    return this._enqueue('bindMetadata', meta);
   }
 
   /**
@@ -205,11 +171,3 @@ export class FluentGroupInstance extends FluentChainBase {
     return this._enqueue(inst => inst.destroy());
   }
 }
-
-installApiCommands(
-  FluentGroupInstance.prototype,
-  function (action, value) {
-    return this._enqueue(action, value);
-  },
-  { exclude: ['fullscreen', 'requestFullscreen', 'exitFullscreen', 'getQualities', 'getSubtitles'] },
-);

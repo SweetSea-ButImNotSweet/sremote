@@ -217,18 +217,14 @@ export function createLogger(options = {}) {
 
 // Global default logger
 export const defaultLogger = createLogger({ prefix: 'core', defaultLevel: LOG_LEVELS.ERROR });
-const console_log = (...args) => defaultLogger.log(...args);
-const console_debug = (...args) => defaultLogger.debug(...args);
-const console_warn = (...args) => defaultLogger.warn(...args);
-const console_error = (...args) => defaultLogger.error(...args);
 
 export const logger = {
   create: createLogger,
   default: defaultLogger,
   LEVELS: LOG_LEVELS,
   resolveLevel: resolveLogLevel,
-  log: console_log,
-  debug: console_debug,
-  warn: console_warn,
-  error: console_error,
+  log: defaultLogger.log,
+  debug: defaultLogger.debug,
+  warn: defaultLogger.warn,
+  error: defaultLogger.error,
 };

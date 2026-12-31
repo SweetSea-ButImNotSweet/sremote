@@ -19,9 +19,9 @@ export interface BaseProviderOptions {
   height?: number | string;
 
   /**
-   * Optional custom SRemote instance ID.
+   * Optional tag to attach to the registered player.
    */
-  instanceId?: string;
+  tag?: string;
 
   /**
    * Optional custom SRemote client instance.
@@ -54,7 +54,6 @@ export interface BaseProviderOptions {
  * Unified fluent remote control interface for player instance.
  */
 export interface PlayerRemoteControl extends PromiseLike<PlayerRemoteControl> {
-  readonly instanceId: string;
   readonly adapter: SRemoteCustomAdapter;
   readonly capabilities: SRemoteCapabilities;
 
@@ -135,11 +134,6 @@ export interface ProviderCreateResult<TPlayer = any> {
   player: TPlayer;
 
   /**
-   * The assigned SRemote instance ID.
-   */
-  instanceId: string;
-
-  /**
    * The evaluated capabilities for this provider/player.
    */
   capabilities: SRemoteCapabilities;
@@ -175,12 +169,7 @@ export interface ProviderDescriptor<TOptions extends BaseProviderOptions = BaseP
   readonly name: string;
   setup(
     options: TOptions,
-    context: {
-      instanceId: string;
-      container: HTMLElement | null;
-      options: TOptions;
-      emit: (event: string, payload?: any) => void;
-    },
+    context: { domKey: string; container: HTMLElement | null; options: TOptions; emit: (event: string, payload?: any) => void },
   ): Promise<ProviderSetupResult<TPlayer>>;
 }
 
@@ -199,8 +188,6 @@ export declare function getProvider(name: string): ProviderDescriptor | null;
 export declare function hasProvider(name: string): boolean;
 export declare function registerProvider(nameOrDescriptor: string | ProviderDescriptor, maybeDescriptor?: ProviderDescriptor): void;
 export declare function listProviders(): string[];
-
-export declare function createRemoteProxy(adapter: SRemoteCustomAdapter | null, instanceId?: string, swapper?: any, options?: { lenient?: boolean }): PlayerRemoteControl;
 
 // --- YouTube Provider Definitions ---
 
@@ -501,6 +488,135 @@ export interface AppleMusicKitPlayerOptions extends BaseProviderOptions {
 
 export declare const applemusickit: ProviderDescriptor<AppleMusicKitPlayerOptions, any>;
 
+// --- Mux Provider Definitions ---
+export interface MuxPlayerOptions extends BaseProviderOptions {
+  playbackId?: string;
+  videoId?: string;
+  url?: string;
+  autoplay?: boolean;
+  muted?: boolean;
+  loop?: boolean;
+  startTime?: number;
+  timeout?: number;
+}
+
+export declare const mux: ProviderDescriptor<MuxPlayerOptions, any>;
+
+// --- Gumlet Provider Definitions ---
+export interface GumletPlayerOptions extends BaseProviderOptions {
+  assetId?: string;
+  videoId?: string;
+  url?: string;
+  autoplay?: boolean;
+  muted?: boolean;
+  loop?: boolean;
+  startTime?: number;
+  timeout?: number;
+}
+
+export declare const gumlet: ProviderDescriptor<GumletPlayerOptions, any>;
+
+// --- Bunny Stream Provider Definitions ---
+export interface BunnyStreamPlayerOptions extends BaseProviderOptions {
+  libraryId?: string | number;
+  videoId?: string;
+  guid?: string;
+  url?: string;
+  embedUrl?: string;
+  autoplay?: boolean;
+  muted?: boolean;
+  loop?: boolean;
+  startTime?: number;
+  timeout?: number;
+}
+
+export declare const bunnystream: ProviderDescriptor<BunnyStreamPlayerOptions, any>;
+
+// --- Loom Provider Definitions ---
+export interface LoomPlayerOptions extends BaseProviderOptions {
+  videoId?: string;
+  id?: string;
+  url?: string;
+  autoplay?: boolean;
+  muted?: boolean;
+  startTime?: number;
+  timeout?: number;
+}
+
+export declare const loom: ProviderDescriptor<LoomPlayerOptions, any>;
+
+// --- Wistia Provider Definitions (Experimental / Unverified) ---
+export interface WistiaPlayerOptions extends BaseProviderOptions {
+  hashedId?: string;
+  videoId?: string;
+  id?: string;
+  url?: string;
+  timeout?: number;
+}
+
+export declare const wistia: ProviderDescriptor<WistiaPlayerOptions, any>;
+
+// --- Vidyard Provider Definitions (Experimental / Unverified) ---
+export interface VidyardPlayerOptions extends BaseProviderOptions {
+  uuid?: string;
+  videoId?: string;
+  id?: string;
+  url?: string;
+  type?: 'inline' | 'lightbox';
+  timeout?: number;
+}
+
+export declare const vidyard: ProviderDescriptor<VidyardPlayerOptions, any>;
+
+// --- api.video Provider Definitions (Experimental / Unverified) ---
+export interface ApiVideoPlayerOptions extends BaseProviderOptions {
+  videoId?: string;
+  id?: string;
+  url?: string;
+  live?: boolean;
+  autoplay?: boolean;
+  muted?: boolean;
+  loop?: boolean;
+  timeout?: number;
+}
+
+export declare const apivideo: ProviderDescriptor<ApiVideoPlayerOptions, any>;
+
+// --- SproutVideo Provider Definitions (Experimental / Unverified) ---
+export interface SproutVideoPlayerOptions extends BaseProviderOptions {
+  videoId?: string;
+  id?: string;
+  securityToken?: string;
+  token?: string;
+  url?: string;
+  autoplay?: boolean;
+  loop?: boolean;
+  timeout?: number;
+}
+
+export declare const sproutvideo: ProviderDescriptor<SproutVideoPlayerOptions, any>;
+
+// --- VdoCipher Provider Definitions (Experimental / Unverified) ---
+export interface VdoCipherPlayerOptions extends BaseProviderOptions {
+  otp?: string;
+  playbackInfo?: string;
+  url?: string;
+}
+
+export declare const vdocipher: ProviderDescriptor<VdoCipherPlayerOptions, any>;
+
+// --- Kinescope Provider Definitions (Experimental / Unverified) ---
+export interface KinescopePlayerOptions extends BaseProviderOptions {
+  videoId?: string;
+  id?: string;
+  url?: string;
+  autoplay?: boolean;
+  muted?: boolean;
+  loop?: boolean;
+}
+
+export declare const kinescope: ProviderDescriptor<KinescopePlayerOptions, any>;
+
 declare const _default: {
   create: typeof create;
   mount: typeof mount;
@@ -532,6 +648,16 @@ declare const _default: {
   threads: typeof threads;
   applemusic: typeof applemusic;
   applemusickit: typeof applemusickit;
+  mux: typeof mux;
+  gumlet: typeof gumlet;
+  bunnystream: typeof bunnystream;
+  loom: typeof loom;
+  wistia: typeof wistia;
+  vidyard: typeof vidyard;
+  apivideo: typeof apivideo;
+  sproutvideo: typeof sproutvideo;
+  vdocipher: typeof vdocipher;
+  kinescope: typeof kinescope;
 };
 
 export default _default;

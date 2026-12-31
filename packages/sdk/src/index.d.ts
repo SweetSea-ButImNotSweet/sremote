@@ -12,12 +12,14 @@ import type {
   SRemoteEventName,
   SRemoteEventPayload,
   SRemoteInstanceData,
+  SRemoteInstanceInfo,
   SRemoteMediaState,
+  SRemoteSubscribeOptions,
   SubtitleDTO,
   TimeRangeSegmentDTO,
-} from '@sremote/shared';
+} from '@sremote/shared/public';
 
-export { ERROR_CODE, MEDIA_EVENTS, SREMOTE_ACTIONS, SREMOTE_EVENTS } from '@sremote/shared';
+export { ERROR_CODE, MEDIA_EVENTS, SREMOTE_ACTIONS, SREMOTE_EVENTS } from '@sremote/shared/public';
 export type {
   LoadSourceDTO,
   QualityDTO,
@@ -32,7 +34,9 @@ export type {
   SRemoteEventName,
   SRemoteEventPayload,
   SRemoteInstanceData,
+  SRemoteInstanceInfo,
   SRemoteMediaState,
+  SRemoteSubscribeOptions,
   SubtitleDTO,
   TimeRangeSegmentDTO,
 };
@@ -40,17 +44,18 @@ export type {
 /**
  * Configuration options for initializing the SRemote client SDK.
  */
-export interface SRemoteSubscribeOptions {
-  key?: string | null;
-  dialect?: SRemoteEventDialect;
-  signal?: AbortSignal;
-}
 
 export interface SRemoteClientOptions {
   /**
-   * Whether to fallback to direct DOM query execution when the userscript is not available
+   * Whether to scan and track DOM media elements directly when the userscript is not available
    * (works only for same-origin iframes or media elements on the parent page).
+   * When `false`, `DomDriver` is not instantiated.
    * @default true
+   */
+  scanDOM?: boolean;
+
+  /**
+   * @deprecated Use `scanDOM` instead.
    */
   fallbackToDom?: boolean;
 
@@ -65,12 +70,6 @@ export interface SRemoteClientOptions {
    * @default null
    */
   passkey?: string | null;
-
-  /**
-   * Whether to treat the last ~0.8s before the end of media playback as the ended event.
-   * @default false
-   */
-  treatAlmostEndAsEnd?: boolean;
 
   /**
    * Default lenient mode for fluent chains (`select()` / `all()`). When `true`, failed commands log a warning instead of throwing.
@@ -115,6 +114,9 @@ export interface SRemoteClientOptions {
 }
 
 /**
+ * @deprecated Rely on per-action `ActionResult<T>` (`res.ok` / `res.error`) instead of a single global mode.
+ * SRemote routes each target independently (Adapter -> Userscript Bridge -> Direct DOM).
+ *
  * The current connection and control mode of the SRemote client.
  * - `'detecting'`: Probing whether the userscript or media elements exist.
  * - `'userscript'`: Connected to the full cross-domain SRemote userscript engine.
@@ -122,20 +124,6 @@ export interface SRemoteClientOptions {
  * - `'unsupported'`: Userscript is missing and DOM fallback is unavailable.
  */
 export type SRemoteClientMode = 'detecting' | 'userscript' | 'dom-direct' | 'unsupported';
-
-/**
- * Connected media instance information item.
- */
-export interface SRemoteInstanceInfo {
-  instanceId: string;
-  location: string;
-  origin: string;
-  note?: string;
-  mediaType: string | null;
-  state: SRemoteMediaState | null;
-  capabilities?: SRemoteCapabilities | null;
-  status: 'ready' | 'connecting' | 'disconnected' | string;
-}
 
 /**
  * Custom Adapter interface for wrapping proprietary or 3rd-party player SDKs
@@ -184,11 +172,9 @@ export interface SRemoteCustomAdapter {
  * Options for `sremote.hello()` discovery broadcast.
  */
 export interface SRemoteHelloOptions {
-  treatAlmostEndAsEnd?: boolean;
   trackParent?: boolean;
   target?: Window;
   key?: string;
-  css?: string;
   [key: string]: any;
 }
 
@@ -244,22 +230,22 @@ export interface SRemoteAdaptersNamespace {
   /**
    * Register a custom adapter object for third-party player SDKs.
    */
-  register(adapter: SRemoteCustomAdapter, instanceId?: string, options?: any): string | null;
+  register(adapter: SRemoteCustomAdapter, optionsOrTag?: string | Record<string, any>): SRemoteFluentInstance | null;
 
   /**
    * Unregister and remove a custom adapter.
    */
-  unregister(instanceId: string): boolean;
+  unregister(target?: SRemoteCustomAdapter | HTMLElement | string | null): boolean;
 
   /**
    * Retrieve an active custom adapter object.
    */
-  get(instanceId?: string): SRemoteCustomAdapter | null;
+  get(target?: SRemoteCustomAdapter | HTMLElement | string | null): SRemoteCustomAdapter | null;
 
   /**
-   * Check if an adapter with the specified instance ID is currently registered.
+   * Check if an adapter matching the target is currently registered.
    */
-  has(instanceId: string): boolean;
+  has(target: SRemoteCustomAdapter | HTMLElement | string): boolean;
 
   /**
    * Get an array of all currently registered custom adapters.
@@ -269,7 +255,7 @@ export interface SRemoteAdaptersNamespace {
   /**
    * Underlying Map of registered custom adapters.
    */
-  readonly map: Map<string, SRemoteCustomAdapter>;
+  readonly map: Map<any, SRemoteCustomAdapter>;
 }
 
 /**
@@ -279,7 +265,7 @@ export interface SRemoteRpcNamespace {
   /**
    * Bridge arbitrary window `postMessage` directly into the iframe's window context.
    */
-  postMessage(message: any, targetOrigin?: string, from?: string): boolean;
+  postMessage(message: any, targetOrigin?: string, from?: string): Promise<SRemoteActionResult<boolean>>;
 
   /**
    * Subscribe to messages bridged from child iframes.
@@ -292,11 +278,6 @@ export interface SRemoteRpcNamespace {
  */
 export class SRemoteClient {
   constructor(options?: SRemoteClientOptions);
-
-  /**
-   * Current operational mode.
-   */
-  mode: SRemoteClientMode;
 
   /**
    * Runtime log verbosity level.
@@ -332,7 +313,7 @@ export class SRemoteClient {
 
   // --- Global Lifecycle & Events ---
   hello(options?: SRemoteHelloOptions): Promise<boolean | void>;
-  lock(): boolean;
+  lock(): Promise<boolean>;
   emit(event: string, payload?: any): void;
   on(event: string, handler: (data: any) => void, options?: SRemoteSubscribeOptions): () => void;
   off(event: string, handler?: (data: any) => void): void;
@@ -393,6 +374,7 @@ export interface SRemoteFluentInstance extends PromiseLike<SRemoteFluentInstance
   getIframe(): HTMLIFrameElement | null;
   destroy(): this;
   bindMetadata(meta: any): this;
+  note(text: string): this;
   tag(tagName: string): this;
   untag(tagName: string): this;
   on(event: string, handler: (data: any) => void, options?: SRemoteSubscribeOptions): () => void;
@@ -466,7 +448,7 @@ export interface SRemoteCallable {
    * @example
    * await sremote('#hero-video').play().seek(10).volume(0.8);
    */
-  (target?: string | HTMLElement | null, options?: { key?: string | null; lenient?: boolean }): SRemoteFluentInstance;
+  (target?: string | HTMLElement | SRemoteCustomAdapter | null, options?: { key?: string | null; lenient?: boolean }): SRemoteFluentInstance;
 
   /**
    * Selects multiple players or broadcasts across all instances.

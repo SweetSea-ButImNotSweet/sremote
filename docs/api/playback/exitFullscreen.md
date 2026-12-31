@@ -4,7 +4,7 @@ Exits fullscreen mode on the host document and/or underlying player driver (`exi
 ## Parameters
 | Parameter | Type | Default | Description |
 | :--- | :--- | :--- | :--- |
-| `targetOrId` | `string \| HTMLElement` | `null` | CSS selector, tag, DOM element, or `instanceId`. |
+| `targetOrId` | `string \| HTMLElement` | `null` | CSS selector, tag, DOM element, or `target`. |
 
 ## Returns
 - `Promise<ActionResult>`: Settles with `{ ok, data, error }`.

@@ -50,7 +50,7 @@ function getRawStore() {
       permissions: raw.permissions && typeof raw.permissions === 'object' ? raw.permissions : {},
       auth: raw.auth && typeof raw.auth === 'object' ? raw.auth : {},
       preferences: {
-        logLevel: raw.preferences?.logLevel || null,
+        logLevel: raw.preferences?.logLevel ?? null,
         hiddenBadges: raw.preferences?.hiddenBadges && typeof raw.preferences.hiddenBadges === 'object' ? raw.preferences.hiddenBadges : {},
       },
     };
@@ -200,19 +200,6 @@ export const Storage = {
   },
 
   // 5. Cleanup & Maintenance
-  clearPersistentStore() {
-    rawStorage.remove(ROOT_STORE_KEY);
-  },
-
-  clearIPCData() {
-    const keys = rawStorage.list();
-    for (const k of keys) {
-      if (typeof k === 'string' && (k.startsWith('sremote:ipc:') || k.startsWith('sremote:query_req') || k.startsWith('sremote:report:'))) {
-        rawStorage.remove(k);
-      }
-    }
-  },
-
   clearAll() {
     const allKeys = rawStorage.list();
     for (const k of allKeys) {

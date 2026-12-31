@@ -1,126 +1,106 @@
 # Architecture Overview
 
-**SRemote** is an open-source ecosystem designed to solve a fundamental challenge: **How can your web application securely and consistently communicate with, control, and synchronize any media player (video/audio) nested inside an `<iframe>` or mounted on the page?**
+**SRemote** gives your web application one consistent, safe API to control and synchronize media players—whether they live directly on your page, inside a same-origin `<iframe>`, or inside a cross-origin `<iframe>`.
 
 ---
 
-## 1. The Core Problem: "Why SRemote?"
+## 1. The Problem SRemote Solves
 
-If you have ever integrated and controlled third-party video or audio players, you know the frustration:
+Controlling multiple embedded players from a single web app typically runs into four friction points:
 
-> *"Imagine you need to build a web application that embeds **YouTube, SoundCloud, NicoNico, and Bilibili** side-by-side:  
-> - **YouTube** requires loading their `iframe_api` script and calling `player.seekTo()`.  
-> - **SoundCloud** requires the Widget API with its own unique event protocol.  
-> - **NicoNico** communicates via Japanese postMessage schemas.  
-> - The final blow: **Bilibili provides no player SDK whatsoever** for external web controllers!  
-> 
-> Each provider has its own distinct API, the Same-Origin Policy blocks direct DOM access, and audio streams collide uncontrollably. Eliminating these headaches is exactly why SRemote was created."*
+1. **Fragmented APIs**: Every platform ships its own SDK and method names (`seekTo()`, `setCurrentTime()`, `seek()`) and its own event format.
+2. **Same-Origin Policy (CORS)**: Browsers block your page from touching the DOM inside cross-origin `<iframe>` embeds.
+3. **No Built-in Orchestration**: Coordinating multiple players (pause background audio when a hero video plays, mute a group at once) requires ad-hoc glue code.
+4. **Embed-Only Players**: Some platforms provide an `<iframe>` for viewing without exposing any public JavaScript control API.
 
-### Key Obstacles Every Frontend Developer Faces:
-1. **Severely Fragmented APIs**: Every platform requires a distinct SDK. One calls it `seekTo()`, another `setCurrentTime()`, and another `seek()`.
-2. **The Same-Origin Policy (CORS) Wall**: Modern browsers strictly block any attempt from the parent page to access or inspect the DOM inside cross-origin `<iframe>` elements:
-   ```
-   ❌ DOMException: Blocked a frame with origin "https://my-app.com" from accessing a cross-origin frame.
-   ```
-3. **Lack of Centralized Orchestration**: No built-in mechanism exists to automatically coordinate multiple players (e.g., pausing background music when a hero video plays, or muting a feed group at once).
-4. **Helplessness with View-Only Embeds**: Platforms like Bilibili and many embed-only players only provide iframes for visual playback, offering no remote Play/Pause API for external sites.
+SRemote wraps all of these behind a unified fluent API (`sremote('#player').play().volume(0.8)`) with consistent `{ ok, data, error }` results (`ActionResult<T>`).
 
 ---
 
-## 2. v5.0.0 Monorepo & Dual-Engine Architecture
+## 2. How the Pieces Fit Together
 
-SRemote v5.0.0 is structured as a modular monorepo with strict package boundaries and a **Dual-Engine** runtime:
+Most applications only interact with two packages—**`@sremote/sdk`** and optionally **`@sremote/ready2use`**—while the **Userscript** acts as a browser-side bridge when cross-origin access is needed.
 
 ```mermaid
 flowchart TD
-    subgraph ParentApp["Your Web Application (Parent Web App)"]
+    subgraph AppLayer["1. Your Web App"]
         App["React / Vue / Svelte / Next.js / Vanilla JS"]
-        SDK["@sremote/sdk (SRemoteClient + Drivers + Fluent API)"]
-        Ready2Use["@sremote/ready2use (22 Provider Presets)"]
-        Shared["@sremote/shared (ACTION_REGISTRY, API_SPEC, Protocol, FSM, TagManager)"]
+        SDK["@sremote/sdk (Unified Fluent API)"]
+        Ready2Use["@sremote/ready2use (30+ Provider Presets)"]
         App --> SDK
         App --> Ready2Use
         Ready2Use -.->|Registers Adapter| SDK
-        SDK --> Shared
     end
 
-    subgraph BrowserContext["User's Browser Context"]
-        UserscriptParent["Userscript Parent Transport"]
-        SDK -.->|Driver Handshake + PACKET_TYPE Envelopes| UserscriptParent
+    subgraph ControlLayer["2. Control Path"]
+        Direct["Direct DOM / Provider SDK Adapter"]
+        Bridge["SRemote Userscript (Cross-Origin Bridge)"]
+        SDK --> Direct
+        SDK -.->|Dedicated MessagePort| Bridge
     end
 
-    subgraph ThirdPartyIframes["Third-Party Iframes (Cross-Origin)"]
-        subgraph IframeA["Iframe A (e.g. YouTube)"]
-            AgentA["Userscript Iframe Controller A"]
-            VideoA["HTML5 Video / YT.Player"]
-            AgentA --> VideoA
-        end
-        subgraph IframeB["Iframe B (e.g. Spotify)"]
-            AgentB["Userscript Iframe Controller B"]
-            AudioB["HTML5 Audio / Spotify Player"]
-            AgentB --> AudioB
-        end
+    subgraph PlayersLayer["3. Media Players"]
+        Native["Native &lt;video&gt; / &lt;audio&gt; / Same-Origin Iframes"]
+        Embeds["Third-Party SDK Embeds (YouTube, Vimeo, B2B...)"]
+        CrossOrigin["Cross-Origin Iframes without Public SDK"]
+        Direct --> Native
+        Direct --> Embeds
+        Bridge --> CrossOrigin
     end
-
-    UserscriptParent -->|Dedicated 1-to-1 MessagePort| AgentA
-    UserscriptParent -->|Dedicated 1-to-1 MessagePort| AgentB
 ```
 
-### Package Responsibilities:
-1. **Shared Core Contracts (`@sremote/shared`)**:
-   - Split cleanly into **`@sremote/shared/public`** (stable contracts: `ACTION_REGISTRY`, `API_SPEC`, `PACKET_TYPE`, `packet`, `ERROR_CODE`, `ok`, `fail`, `isActionResult`, `SREMOTE_ACTIONS`, `SREMOTE_EVENTS`, `MEDIA_EVENTS`) and **`@sremote/shared/internal`** (monorepo internals: `actions`, `createCanonicalEventBus`, `EventNormalizer`, `createTagManager`, `InstanceManager`, `createFSM`).
-   - `API_SPEC` + `installApiCommands()` act as the single source of truth generating fluent playback methods across `FluentInstance` and `FluentGroupInstance`.
-2. **Universal Client SDK (`@sremote/sdk`)**:
-   - Unified `_interact()` / `execute()` pipeline routing commands through `AdapterDriver`, `BridgeDriver`, `DomDriver`, and `MediaSessionDriver`.
-   - Every command settles with a strict **`ActionResult<T>`** (`{ ok, data, error }`) instead of throwing or returning inconsistent shapes (only `FluentInstance` strict mode throws on `res.ok === false`).
-   - Provides 1-to-N tagging via `TagManager` (`sremote(target).tag()`, `data-sremote-tag`), fluent chaining (`sremote('#hero').play().volume(0.8)`), and group broadcasting (`sremote.all()`).
-3. **Userscript Engine (`@sremote/userscript`)**:
-   - Installed in the user's browser (Tampermonkey, Violentmonkey, etc.) and discovered via `Symbol.for('__sremote_native_driver__')` and `sremote:driver:ready` without overwriting `window.sremote`.
-   - Bridges cross-origin iframes over dedicated 1-to-1 `MessagePort` channels using immutable `PACKET_TYPE` envelopes.
-4. **Ready2Use Presets (`@sremote/ready2use`)**:
-   - Tree-shakeable subpath presets (`@sremote/ready2use/youtube`, `@sremote/ready2use/vimeo`, etc.) defined as plain `{ name, setup }` descriptors and mounted via `mount()` / `create()`.
+### Key Building Blocks
+- **`@sremote/sdk`**: The universal client SDK. Provides fluent chaining (`sremote(target)`), group controls (`sremote.all()`), 1-to-N tagging, normalized events, and strict `ActionResult<T>` outcomes.
+- **`@sremote/ready2use`**: Ready-to-use, tree-shakeable presets for **30+ provider presets** (consumer, social, and experimental B2B video hosts) mounted via `mount()` or `create()`. Works right away without requiring users to install a Userscript.
+- **`@sremote/userscript`**: Optional browser extension-style companion (Tampermonkey / Violentmonkey). Unlocks full control over cross-origin iframes that block direct DOM access or expose no SDK.
 
 ---
 
-## 3. Three Automatic Operating Modes (`client.mode`)
+## 3. Per-Target Routing (How Commands Find Their Player)
 
-Upon initialization, `@sremote/sdk` probes the environment and engages one of three operating modes:
+SRemote does **not** lock your whole page into a single global mode. On the same page, one player can use a third-party SDK adapter, another can use direct DOM control, and a third can go through the Userscript bridge.
+
+For each target you control, `@sremote/sdk` picks the best available path:
+
+| Priority | Path | Best For |
+| :---: | :--- | :--- |
+| **1** | **Registered Adapter** (`@sremote/ready2use` or custom) | Third-party SDK players (YouTube, Vimeo, Spotify, B2B hosts, etc.). Works without a Userscript. |
+| **2** | **Userscript Bridge** | Cross-origin iframes that block DOM access and expose no public SDK. |
+| **3** | **Direct DOM** *(when `fallbackToDom: true`, the default)* | Native `<video>` / `<audio>` tags and same-origin iframes on your page. |
 
 ```javascript
 import { createSRemote, sremote } from '@sremote/sdk';
 
-// Approach 1: Directly use the sremote singleton (Recommended)
 await sremote.ready();
-console.log('Current Operating Mode:', sremote.mode);
 
-// Approach 2: Customize configuration via createSRemote
+// Handle unsupported / blocked targets per action via ActionResult
+const res = await sremote('#external-iframe').lenient().play();
+if (!res.ok) {
+  console.warn('Could not control target:', res.error);
+  sremote.showInstallModal();
+}
+
+// Or customize client behavior
 const client = createSRemote({
   timeout: 3000,
   fallbackToDom: true,
   eventDialect: 'sremote', // 'html5' | 'sremote' | 'vivid'
 });
-await client.ready();
 ```
 
-| Mode (`client.mode`) | Trigger Condition | Control Mechanism |
-| :--- | :--- | :--- |
-| **`'userscript'`** | The browser has the SRemote Userscript installed | Bypasses all cross-origin barriers with full control over all cross-domain iframes. |
-| **`'dom-direct'`** | Same-origin iframes or `<video>` / `<audio>` elements hosted directly on the main page | Controls media directly through `DomDriver` / `AdapterDriver` without requiring users to install a Userscript. |
-| **`'unsupported'`** | Cross-origin iframe and no Userscript is present in the browser | Direct control is restricted by CORS. Call `client.showInstallModal()` to display a customizable install prompt. |
+> **Note on `client.mode`:** Removed in **v6.0.0** (along with the `'userscript'` `driverPriority` alias; use `'bridge'` instead). Always check per-action `ActionResult<T>` (`res.ok` / `res.error`) rather than global mode flags.
 
 ---
 
-## 4. Four Progressive Implementation Levels
+## 4. Three Progressive Use Cases
 
-To guide your implementation based on exact application needs, the guides are organized into 4 practical use cases:
+Start with the simplest tier that fits your app:
 
-1. **Use-case 1 (Recommended for most apps)**: Use **`@sremote/ready2use`** to embed 22 popular platforms (YouTube, Vimeo, Spotify...). Runs immediately via third-party official SDKs without requiring a Userscript.
-2. **Use-case 2**: Write a **Custom Adapter** or plain `{ name, setup }` provider descriptor for an in-house or specialized player.
-3. **Use-case 3**: Use SRemote to orchestrate native `<video>` / `<audio>` elements directly on your site (**Same-Origin Direct Media**).
-4. **Use-case 4**: Control complex, cross-origin iframes by combining with the **Userscript Engine**.
+1. **In-Page Control**: Mount **30+ provider presets** via `@sremote/ready2use` or orchestrate native `<video>` / `<audio>` tags directly on your page—no Userscript needed.
+2. **Custom Adapter**: Wrap your own or a niche player behind a plain `{ name, setup }` descriptor.
+3. **Cross-Origin Userscript**: Pair `@sremote/sdk` with the Userscript Engine to control third-party iframes that offer no public API.
 
 ---
 
-## ⏭️ Next Steps
-- Read [Adapter Standardization & Event Lifecycle](./adapter-and-lifecycle.md) to understand how SRemote normalizes playback operations and event dialects.
-- Explore [FSM Architecture](../fsm-architecture.md) and [Protocol Envelope Architecture](../protocol-envelope-architecture.md).
+## Next Steps
+- Read [Adapter & Event Lifecycle](./adapter-and-lifecycle.md) to learn how commands and events are normalized.

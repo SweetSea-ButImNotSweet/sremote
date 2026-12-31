@@ -1,5 +1,5 @@
 import { applyElementAttributes, createTempNode, pollForElement } from '../core/dom-utils.js';
-import { loadInstagramSdk } from '../utils/sdk-loader.js';
+import { loadInstagramSdk } from '../core/sdk-loader.js';
 
 function normalizeInstagramUrl(input) {
   if (!input) {
@@ -14,13 +14,13 @@ function normalizeInstagramUrl(input) {
 
 export const instagram = {
   name: 'instagram',
-  async setup(options, { instanceId }) {
+  async setup(options, { domKey }) {
     const instgrm = await loadInstagramSdk();
     const width = options.width || '540px';
     const height = options.height || 'auto';
     const postUrl = normalizeInstagramUrl(options.postUrl || options.url || options.id || options.videoId);
 
-    const { hiddenWrapper, tempNode, cleanup } = createTempNode(instanceId, width, height);
+    const { hiddenWrapper, tempNode, cleanup } = createTempNode(domKey, width, height);
 
     const blockquote = document.createElement('blockquote');
     blockquote.className = 'instagram-media';
@@ -63,14 +63,8 @@ export const instagram = {
     }
     cleanup();
 
-    applyElementAttributes(element, width, height, instanceId);
+    applyElementAttributes(element, width, height, domKey);
 
-    return {
-      player: { postUrl, element, iframe },
-      element,
-      iframe: iframe || (element?.tagName === 'IFRAME' ? element : null),
-      adapter: null,
-      destroy: () => cleanup(),
-    };
+    return { player: { postUrl, element, iframe }, element, iframe: iframe || (element?.tagName === 'IFRAME' ? element : null), adapter: null, destroy: () => cleanup() };
   },
 };
