@@ -1,11 +1,63 @@
 import { actions, ERROR_CODE, fail } from '@sremote/shared/public';
-import { evaluateCapabilities } from '@sremote/shared/internal';
+import { evaluateCapabilities, normalizeTarget } from '@sremote/shared/internal';
 
 export class MediaSessionDriver {
   constructor(options = {}) {
+    this.name = 'mediasession';
     this.options = { passkey: null, ...options };
     this.logger = options.logger || null;
     this.instanceId = 'mediasession-direct';
+    this._handlers = new Map();
+    this._hookedSession = null;
+    this._originalSetActionHandler = null;
+
+    this._mockSession = {
+      get playbackState() {
+        return typeof navigator !== 'undefined' ? navigator.mediaSession?.playbackState || 'none' : 'none';
+      },
+      get metadata() {
+        return typeof navigator !== 'undefined' ? navigator.mediaSession?.metadata || null : null;
+      },
+      invoke: async (msAction, details = {}) => {
+        const handler = this._handlers.get(msAction);
+        if (typeof handler === 'function') {
+          await handler({ action: msAction, ...details });
+          return true;
+        }
+        const nativeSession = typeof navigator !== 'undefined' ? navigator.mediaSession : null;
+        if (nativeSession && typeof nativeSession.invoke === 'function') {
+          return nativeSession.invoke(msAction, details);
+        }
+        if (nativeSession && typeof nativeSession.callActionHandler === 'function') {
+          return nativeSession.callActionHandler(msAction, details);
+        }
+        return false;
+      },
+    };
+
+    this._installHook();
+  }
+
+  _installHook() {
+    if (!this.isAvailable()) return;
+    const mediaSession = navigator.mediaSession;
+    if (this._hookedSession === mediaSession) return;
+
+    const originalSet = typeof mediaSession.setActionHandler === 'function' ? mediaSession.setActionHandler : null;
+    if (!originalSet) return;
+
+    this._hookedSession = mediaSession;
+    this._originalSetActionHandler = originalSet;
+
+    const handlers = this._handlers;
+    mediaSession.setActionHandler = function (action, handler) {
+      if (typeof handler === 'function') {
+        handlers.set(action, handler);
+      } else {
+        handlers.delete(action);
+      }
+      return originalSet.call(this, action, handler);
+    };
   }
 
   isAvailable() {
@@ -13,64 +65,77 @@ export class MediaSessionDriver {
   }
 
   /**
-   * Evaluates if the in-page MediaSession is genuinely controlled by the page
-   * (has real custom metadata or explicit action handlers registered, not just browser defaults).
+   * Evaluates if the in-page MediaSession has registered handlers, custom metadata, or active playback state.
    */
   isEligible() {
     if (!this.isAvailable()) return false;
-    const ms = navigator.mediaSession;
-    if (!ms) return false;
+    const mediaSession = navigator.mediaSession;
+    if (!mediaSession) return false;
 
-    if (ms.metadata && (ms.metadata.title || ms.metadata.artist || ms.metadata.album)) {
+    if (this._handlers.size > 0) return true;
+    if (typeof mediaSession.invoke === 'function' || typeof mediaSession.callActionHandler === 'function') {
       return true;
     }
-
-    if (ms.playbackState && ms.playbackState !== 'none') {
+    if (mediaSession.metadata && (mediaSession.metadata.title || mediaSession.metadata.artist || mediaSession.metadata.album)) {
       return true;
     }
-
+    if (mediaSession.playbackState && mediaSession.playbackState !== 'none') {
+      return true;
+    }
     return false;
   }
 
-  resolveTarget(target) {
+  resolve(target) {
     if (!this.isAvailable()) return null;
-    if (target === 'mediasession' || target === this.instanceId || (!target && this.isEligible())) {
-      return { instance: navigator.mediaSession, instanceId: this.instanceId };
+    const descriptor = normalizeTarget(target);
+    if (descriptor.id === 'mediasession' || descriptor.id === this.instanceId || (descriptor.kind === 'default' && this.isEligible())) {
+      return { instance: this._mockSession, instanceId: this.instanceId };
     }
     return null;
   }
 
-  status() {
-    if (!this.isAvailable()) return null;
-    const ms = navigator.mediaSession;
-    return { paused: ms.playbackState !== 'playing', playbackState: ms.playbackState || 'none', metadata: ms.metadata || null };
+  inspect(target) {
+    if (!this.resolve(target)) return null;
+    const mediaSession = navigator.mediaSession;
+    const has = action => this._handlers.has(action);
+    const baseCaps = evaluateCapabilities(null);
+
+    return {
+      state: { paused: mediaSession.playbackState !== 'playing', playbackState: mediaSession.playbackState || 'none', metadata: mediaSession.metadata || null },
+      capabilities: {
+        ...baseCaps,
+        play: baseCaps.play || has('play'),
+        pause: baseCaps.pause || has('pause'),
+        toggle: baseCaps.toggle || has('play') || has('pause'),
+        stop: baseCaps.stop || has('stop'),
+        seek: baseCaps.seek || has('seekto') || has('seekforward') || has('seekbackward'),
+        next: baseCaps.next || has('nexttrack'),
+        previous: baseCaps.previous || has('previoustrack'),
+        hasMediaSession: true,
+      },
+    };
   }
 
-  capabilities() {
-    if (!this.isAvailable()) return null;
-    return { ...evaluateCapabilities(null), hasMediaSession: true };
-  }
-
-  /**
-   * Unified Driver Execution Contract
-   * @param {string} actionName - Canonical or alias action name
-   * @param {*} payload - Action parameter/payload
-   * @param {Object} _context - Execution context
-   * @returns {Promise<import('@sremote/shared/public').SRemoteActionResult>}
-   */
-  async execute(actionName, payload, context = {}) {
-    const canonical = actions.resolve(actionName) || String(actionName || '');
+  async execute(command) {
+    const canonical = command?.action;
     if (!this.isAvailable()) {
       return fail(ERROR_CODE.NO_MEDIA_FOUND, 'MediaSession API is unavailable', { action: canonical });
     }
-    const ms = navigator.mediaSession;
-    if (typeof ms.invoke !== 'function' && typeof ms.callActionHandler !== 'function') {
-      return fail(ERROR_CODE.UNSUPPORTED_ACTION, 'Native navigator.mediaSession does not support direct action invocation', { action: canonical });
-    }
     if (this.logger?.scope) {
-      this.logger.scope('action').log(`(MediaSessionDriver) Executing '${canonical}' via MediaSession`, payload);
+      this.logger.scope('action').log(`(MediaSessionDriver) Executing '${canonical}' via MediaSession`, command?.value);
     }
-    const result = await actions.runMediaSession(ms, canonical, payload);
-    return { ...result, action: canonical, instanceId: context?.targetId ?? this.instanceId };
+    const result = await actions.runMediaSession(this._mockSession, canonical, command?.value, { validated: Boolean(command?.validated) });
+    return { ...result, action: canonical, instanceId: command?.resolved?.instanceId ?? command?.target ?? this.instanceId };
+  }
+
+  destroy() {
+    if (this._hookedSession && this._originalSetActionHandler) {
+      try {
+        this._hookedSession.setActionHandler = this._originalSetActionHandler;
+      } catch {}
+    }
+    this._hookedSession = null;
+    this._originalSetActionHandler = null;
+    this._handlers.clear();
   }
 }

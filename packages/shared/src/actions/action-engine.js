@@ -114,7 +114,7 @@ async function runAction(target, command, logger = null) {
   const value = command?.value;
   const instanceId = command?.target || 'unknown';
   const source = command?.source || 'programmatic';
-  const id = resolveActionId(action);
+  const id = command?.validated && command?.action ? command.action : resolveActionId(action);
   const meta = { id: cmdId, action: id || String(action || '') };
   const execOpts = { instanceId, source, logger };
 
@@ -130,12 +130,14 @@ async function runAction(target, command, logger = null) {
     return fail(ERROR_CODE.UNKNOWN_ACTION, `Unknown action '${action}'`, meta);
   }
 
-  const check = validateAction(id, value);
-  if (!check.ok) {
-    if (logger?.warn) {
-      logger.warn(`[sremote:action] Invalid argument for '${id}' on [${instanceId}]: ${check.error.message}`);
+  if (!command?.validated) {
+    const check = validateAction(id, value);
+    if (!check.ok) {
+      if (logger?.warn) {
+        logger.warn(`[sremote:action] Invalid argument for '${id}' on [${instanceId}]: ${check.error.message}`);
+      }
+      return fail(check.error.code, check.error.message, meta);
     }
-    return fail(check.error.code, check.error.message, meta);
   }
 
   const isAdp = isAdapter(target);
@@ -270,8 +272,8 @@ async function runAction(target, command, logger = null) {
  * @param {*} [value]
  * @returns {Promise<import('../protocol/result.js').SRemoteActionResult>}
  */
-async function runMediaSession(mediaSession, action, value = undefined) {
-  const id = resolveActionId(action);
+async function runMediaSession(mediaSession, action, value = undefined, options = {}) {
+  const id = options?.validated && action ? action : resolveActionId(action);
   const entry = id ? ACTION_MATRIX[id] : null;
   if (!id || !entry) {
     return fail(ERROR_CODE.UNKNOWN_ACTION, `Unknown action '${action}'`, { action: String(action || '') });
@@ -280,9 +282,13 @@ async function runMediaSession(mediaSession, action, value = undefined) {
     return fail(ERROR_CODE.NO_MEDIA_FOUND, 'MediaSession is not available', { action: id });
   }
 
-  const check = validateAction(id, value);
-  if (!check.ok) {
-    return fail(check.error.code, check.error.message, { action: id });
+  let validatedValue = value;
+  if (!options?.validated) {
+    const check = validateAction(id, value);
+    if (!check.ok) {
+      return fail(check.error.code, check.error.message, { action: id });
+    }
+    validatedValue = check.data;
   }
 
   const invoke = (msAction, details) => {
@@ -291,16 +297,16 @@ async function runMediaSession(mediaSession, action, value = undefined) {
     return false;
   };
 
-  let msAction = typeof entry.mediaSessionAction === 'function' ? entry.mediaSessionAction(check.data) : entry.mediaSessionAction;
+  let msAction = typeof entry.mediaSessionAction === 'function' ? entry.mediaSessionAction(validatedValue) : entry.mediaSessionAction;
   let details;
 
   if (id === 'toggle') {
     msAction = mediaSession.playbackState === 'playing' ? 'pause' : 'play';
   } else if (id === 'seek') {
-    const offset = Number(check.data) || 0;
+    const offset = Number(validatedValue) || 0;
     details = { seekOffset: Math.abs(offset) };
   } else if (id === 'seekTo') {
-    details = { seekTime: Number(check.data) || 0 };
+    details = { seekTime: Number(validatedValue) || 0 };
   }
 
   if (!msAction) {

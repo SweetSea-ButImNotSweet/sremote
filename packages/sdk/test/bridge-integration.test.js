@@ -163,12 +163,12 @@ async function runTests() {
   globalThis._mockElements.set('#my-video-frame', mockIframe);
 
   const instanceFromSelector = client.select('#my-video-frame');
-  const resolvedTarget = instanceFromSelector.resolveTarget();
-  assert(resolvedTarget === 'custom-assigned-id', `Selector resolved element custom ID: ${resolvedTarget}`);
+  const selectorResult = await instanceFromSelector.play();
+  assert(selectorResult?.instanceId === 'custom-assigned-id', `Selector resolved element custom ID: ${selectorResult?.instanceId}`);
 
   const directElementInstance = client.select(mockIframe);
-  const resolvedDirect = directElementInstance.resolveTarget();
-  assert(resolvedDirect === 'custom-assigned-id', `Direct HTMLIFrameElement resolved target: ${resolvedDirect}`);
+  const directResult = await directElementInstance.play();
+  assert(directResult?.instanceId === 'custom-assigned-id', `Direct HTMLIFrameElement resolved target: ${directResult?.instanceId}`);
 
   // ----------------------------------------------------
   // TEST 4: Session Lock & Passkey Contract

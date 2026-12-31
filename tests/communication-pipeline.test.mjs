@@ -129,7 +129,7 @@ test('BridgeDriver.execute and invoke forward commandId to host bridge and do no
     assert.equal(typeof driver.call, 'undefined');
     assert.deepEqual(driver.getCapabilities(), { host: 'electron', version: '6.0.0', logLevel: 1 });
 
-    const res = await driver.execute('play', undefined, { targetId: 'inst_1', commandId: 'cmd_bridge_99' });
+    const res = await driver.execute({ action: 'play', target: 'inst_1', commandId: 'cmd_bridge_99' });
     assert.equal(res.ok, true);
     assert.deepEqual(receivedInvoke, { method: 'play', payload: null, context: { targetId: 'inst_1', passkey: 'secret', commandId: 'cmd_bridge_99' } });
 
@@ -305,15 +305,87 @@ test('ConnectionManager.terminate aborts in-flight connect timer and resolves fa
   assert.equal(cm.fsm.transportState, TransportState.TERMINATED);
 });
 
-test('AdapterDriver and MediaSessionDriver resolveTarget return consistent shapes', () => {
+test('AdapterDriver and MediaSessionDriver resolve() and inspect() follow unified driver contract', async () => {
   const adapterDriver = new AdapterDriver();
-  adapterDriver.register({ play() {}, pause() {} }, 'ad_1');
-  assert.equal(adapterDriver.resolveTarget(null)?.instanceId, 'ad_1');
+  adapterDriver.register({ play() {}, pause() {}, getState: () => ({ paused: true, currentTime: 5, duration: 20 }) }, 'ad_1');
+  assert.equal(adapterDriver.resolve(null)?.instanceId, 'ad_1');
+  adapterDriver.instanceManager.tagManager.tag('ad_1', 'hero');
+  assert.equal(adapterDriver.resolve('hero')?.instanceId, 'ad_1');
+  assert.equal(adapterDriver.inspect('hero')?.state?.currentTime, 5);
+  assert.equal(adapterDriver.inspect('hero')?.capabilities?.play, true);
+
   adapterDriver.register({ play() {}, pause() {} }, 'ad_2');
-  assert.deepEqual(adapterDriver.resolveTarget(null), { ambiguous: true, count: 2 });
+  assert.deepEqual(adapterDriver.resolve(null), { ambiguous: true, count: 2 });
 
   const msDriver = new MediaSessionDriver();
-  assert.equal(msDriver.resolveTarget('non_existent'), null);
+  assert.equal(msDriver.resolve('non_existent'), null);
+  msDriver.destroy();
+  adapterDriver.destroy();
+});
+
+test('MediaSessionDriver hooks navigator.mediaSession.setActionHandler and passes unsupported actions', async () => {
+  const prevDescriptor = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+  let playCalled = 0;
+  const mockMediaSession = { playbackState: 'paused', metadata: { title: 'Test Track', artist: 'Test Artist', album: '' }, setActionHandler() {} };
+
+  Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { mediaSession: mockMediaSession } });
+
+  try {
+    const msDriver = new MediaSessionDriver();
+    mockMediaSession.setActionHandler('play', () => {
+      playCalled += 1;
+    });
+
+    const resolved = msDriver.resolve(null);
+    assert.equal(resolved?.instanceId, 'mediasession-direct');
+    assert.equal(msDriver.inspect(null)?.capabilities?.play, true);
+
+    const playRes = await msDriver.execute({ action: 'play', target: null, validated: true });
+    assert.equal(playRes.ok, true);
+    assert.equal(playCalled, 1);
+
+    const volumeRes = await msDriver.execute({ action: 'volume', value: 0.5, target: null, validated: true });
+    assert.equal(volumeRes.ok, false);
+    assert.equal(volumeRes.error.code, ERROR_CODE.UNSUPPORTED_ACTION);
+
+    msDriver.destroy();
+  } finally {
+    if (prevDescriptor) {
+      Object.defineProperty(globalThis, 'navigator', prevDescriptor);
+    } else {
+      delete globalThis.navigator;
+    }
+  }
+});
+
+test('SRemoteClient skips DomDriver when scanDOM is false and delivers adapter events in 1 hop', async () => {
+  const { createSRemote } = await import('../packages/sdk/src/client.js');
+  const client = createSRemote({ scanDOM: false, timeout: 50 });
+  const receivedEvents = [];
+
+  client.on('play', evt => receivedEvents.push(evt));
+
+  let played = false;
+  const adapterId = client.adapters.register(
+    {
+      play() {
+        played = true;
+        this.emit('play');
+      },
+      pause() {},
+    },
+    'ad_1hop',
+  );
+  client.instances.list();
+  client.select(adapterId);
+
+  const res = await client.select(adapterId).play();
+  assert.equal(res.ok, true);
+  assert.equal(played, true);
+  assert.equal(receivedEvents.length >= 1, true);
+  assert.equal(receivedEvents[0].instanceId, 'ad_1hop');
+
+  client.destroy();
 });
 
 test('ParentKernel transitions standby -> active -> destroyed and HostBridge enforces auth', async () => {

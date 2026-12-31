@@ -4,7 +4,6 @@
  */
 
 export { ACTION_MATRIX } from './actions/action-matrix.js';
-export { installApiCommands } from './api/builder.js';
 export { ConnectionManager } from './connection/index.js';
 export { ADAPTER_CLAIM_SYM, claimAdapter, dom, getAdapterClaim } from './dom/dom-hunter.js';
 export { getNativeMediaProp, getNativeMediaProp as getNative, setNativeMediaProp, setNativeMediaProp as setNative } from './dom/native-media.js';
@@ -31,4 +30,4 @@ export { getGlobalLogLevel, logger, setGlobalLogLevel } from './logger.js';
 export { ensureActionResult, ensureActionResult as toResult } from './protocol/result.js';
 export { ConnectionStateMachine, createConnectionStateMachine, MediaState, TransportState } from './state/fsm.js';
 export { createTagManager } from './tag-manager.js';
-export { classifyTarget } from './target-resolver.js';
+export { classifyTarget, normalizeTarget } from './target-resolver.js';

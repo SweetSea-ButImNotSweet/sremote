@@ -1,33 +1,20 @@
-import { ERROR_CODE } from '@sremote/shared/public';
-import { createEventBus, dom, evaluateCapabilities, events, instance, readSnapshot, toEvent } from '@sremote/shared/internal';
-import { executeResolvedTarget } from './exec-helper.js';
+import { actions, ERROR_CODE, fail } from '@sremote/shared/public';
+import { dom, evaluateCapabilities, events, instance, normalizeTarget, readSnapshot } from '@sremote/shared/internal';
 
 export class DomDriver {
   constructor(options = {}) {
+    this.name = 'dom';
+    this.enabled = options.enabled !== false;
     this.options = { passkey: null, ...options };
     this.logger = options.logger || null;
-
     this.instanceManager = options.instanceManager || instance.createManager({ ns: 'sremote:', logger: this.logger });
-
-    this._eventBus = options.eventBus || createEventBus({ logger: this.logger });
-
-    this._unbindInstanceManager = null;
-    if (this.instanceManager?.on) {
-      this._unbindInstanceManager = this.instanceManager.on('*', payload => {
-        const event = payload?.event;
-        if (event) {
-          this.emit(event, payload);
-        }
-      });
-    }
 
     this.trackedMediaElements = new WeakSet();
     this._elementIdMap = new WeakMap();
     this._unbindFns = new Set();
     this.treatAlmostEndAsEnd = Boolean(options.treatAlmostEndAsEnd);
 
-    // Auto-discover existing media in document when enabled
-    if (options.autoTrack !== false && typeof document !== 'undefined') {
+    if (this.enabled && options.autoTrack !== false && typeof document !== 'undefined') {
       this.initDomAutoTracking();
     }
   }
@@ -38,73 +25,58 @@ export class DomDriver {
 
   initDomAutoTracking() {
     this._mediaWatcher = dom.watch(
-      mediaEl => {
-        this.trackMediaElement(mediaEl);
+      mediaElement => {
+        this.trackMediaElement(mediaElement);
       },
       { doc: typeof document !== 'undefined' ? document : null },
     );
   }
 
-  _getOrAssignElementId(mediaEl) {
-    if (!mediaEl) return 'dom-media';
-    const explicitId = mediaEl.getAttribute?.('data-sremote-id') || mediaEl.id;
+  _getOrAssignElementId(mediaElement) {
+    if (!mediaElement) return 'dom-media';
+    const explicitId = mediaElement.getAttribute?.('data-sremote-id') || mediaElement.id;
     if (explicitId) return explicitId;
-    let assignedId = this._elementIdMap.get(mediaEl);
+    let assignedId = this._elementIdMap.get(mediaElement);
     if (!assignedId) {
       assignedId = instance.generateId('dom_media');
-      this._elementIdMap.set(mediaEl, assignedId);
+      this._elementIdMap.set(mediaElement, assignedId);
     }
     return assignedId;
   }
 
-  trackMediaElement(mediaEl) {
-    if (!mediaEl || this.trackedMediaElements.has(mediaEl)) return;
+  trackMediaElement(mediaElement) {
+    if (!this.enabled || !mediaElement || this.trackedMediaElements.has(mediaElement)) return;
+    if (dom.getAdapterClaim(mediaElement)) return;
 
-    if (dom.getAdapterClaim(mediaEl)) {
-      return;
-    }
-
-    this.trackedMediaElements.add(mediaEl);
-    const instId = this._getOrAssignElementId(mediaEl);
-    const mediaType = mediaEl.tagName ? mediaEl.tagName.toLowerCase() : 'video';
-    this.instanceManager.register(instId, { source: 'dom', mediaType, element: mediaEl, status: 'ready' });
+    this.trackedMediaElements.add(mediaElement);
+    const instanceId = this._getOrAssignElementId(mediaElement);
+    const mediaType = mediaElement.tagName ? mediaElement.tagName.toLowerCase() : 'video';
+    this.instanceManager.register(instanceId, { source: 'dom', mediaType, element: mediaElement, status: 'ready' });
     if (this.logger?.debug) {
-      this.logger.debug(`DOM auto-tracking attached to media element:`, mediaEl, `(id: ${instId})`);
+      this.logger.debug(`DOM auto-tracking attached to media element:`, mediaElement, `(id: ${instanceId})`);
     }
 
     const unbind = events.bind(
-      mediaEl,
-      (evtName, payload) => {
-        this.emit(evtName, payload);
+      mediaElement,
+      (eventName, payload) => {
+        this.instanceManager?.emitGlobalEvent?.(eventName, payload);
       },
-      { instanceId: instId, source: 'dom', treatAlmostEndAsEnd: this.treatAlmostEndAsEnd },
+      { instanceId, source: 'dom', treatAlmostEndAsEnd: this.treatAlmostEndAsEnd },
     );
     if (typeof unbind === 'function') {
       this._unbindFns.add(unbind);
     }
   }
 
-  tag(target, tagName) {
-    return Boolean(this.instanceManager.tagManager?.tag(target, tagName));
-  }
-
-  untag(tagName, target = null) {
-    return Boolean(this.instanceManager.tagManager?.untag(tagName, target));
-  }
-
-  getByTag(tagName) {
-    const ids = this.instanceManager.tagManager?.getByTag(tagName) || [];
-    return ids.map(id => this.instanceManager.toInfo(id)).filter(item => item && item.source === 'dom');
-  }
-
   list() {
+    if (!this.enabled) return [];
     if (typeof document !== 'undefined') {
       const mediaElements = dom.findAll();
-      for (const el of mediaElements) {
-        if (!dom.getAdapterClaim(el)) {
-          const id = this._getOrAssignElementId(el);
+      for (const element of mediaElements) {
+        if (!dom.getAdapterClaim(element)) {
+          const id = this._getOrAssignElementId(element);
           if (!this.instanceManager.has(id)) {
-            this.instanceManager.register(id, { source: 'dom', mediaType: el.tagName ? el.tagName.toLowerCase() : 'video', element: el, status: 'ready' });
+            this.instanceManager.register(id, { source: 'dom', mediaType: element.tagName ? element.tagName.toLowerCase() : 'video', element, status: 'ready' });
           }
         }
       }
@@ -145,85 +117,75 @@ export class DomDriver {
     return null;
   }
 
-  _resolveMediaTarget(target) {
-    if (target && typeof target === 'object' && target.nodeType === 1) {
-      return dom.resolve(target);
-    }
-    if (typeof target === 'string') {
-      const trimmed = target.trim();
-      if (!trimmed) return dom.resolve(null);
-      const isSelector = trimmed.startsWith('#') || trimmed.startsWith('.') || trimmed.includes('[') || trimmed.includes(' ');
-      if (!isSelector) {
-        return this._findElementByIdOrTag(trimmed);
+  resolve(target) {
+    if (!this.enabled) return null;
+    const descriptor = normalizeTarget(target);
+
+    if (descriptor.kind === 'default' && typeof document !== 'undefined') {
+      const unclaimedMedia = dom.findAll().filter(element => !dom.getAdapterClaim(element));
+      if (unclaimedMedia.length > 1) {
+        return { ambiguous: true, count: unclaimedMedia.length };
       }
+      const element = dom.resolve(null);
+      if (!element || dom.getAdapterClaim(element)) return null;
+      return { instance: element, instanceId: this._getOrAssignElementId(element) };
     }
-    return dom.resolve(target);
-  }
 
-  resolveTarget(target) {
-    if (!target && typeof document !== 'undefined') {
-      const allMedia = dom.findAll();
-      if (allMedia.length > 1) {
-        return { ambiguous: true, count: allMedia.length };
-      }
+    let element = null;
+    if (descriptor.element) {
+      element = dom.resolve(descriptor.element);
+    } else if (descriptor.kind === 'id_or_tag' && descriptor.id) {
+      element = this._findElementByIdOrTag(descriptor.id);
     }
-    const el = this._resolveMediaTarget(target);
-    if (el) {
-      const instanceId = this._getOrAssignElementId(el);
-      return { instance: el, instanceId };
-    }
-    return null;
-  }
 
-  /**
-   * Unified Driver Execution Contract
-   * @param {string} actionName - Canonical or alias action name
-   * @param {*} payload - Action parameter/payload
-   * @param {Object} context - Execution context { targetId, passkey, source, timestamp }
-   * @returns {Promise<import('@sremote/shared/public').SRemoteActionResult>}
-   */
-  async execute(actionName, payload, context = {}) {
-    return executeResolvedTarget(this, actionName, payload, context, {
-      notFoundCode: ERROR_CODE.NO_MEDIA_FOUND,
-      notFoundMessage: target => `No DOM media element found for target '${target || 'default'}'`,
-      getInstanceId: resolved => this._getOrAssignElementId(resolved.instance),
-      formatLog: (canonical, resolved, instId) => {
-        const tagName = resolved.instance?.tagName ? resolved.instance.tagName.toLowerCase() : 'element';
-        return `(DomDriver) Executing '${canonical}' via In-Page DOM <${tagName}> [${instId}]`;
-      },
-    });
-  }
-
-  _resolveSingleElement(target) {
-    if (!target && typeof document !== 'undefined' && dom.findAll().length > 1) {
+    if (!element || dom.getAdapterClaim(element)) {
       return null;
     }
-    return this._resolveMediaTarget(target);
+
+    return { instance: element, instanceId: this._getOrAssignElementId(element) };
   }
 
-  status(target) {
-    const el = this._resolveSingleElement(target);
-    if (!el) return null;
-    return readSnapshot(el);
+  inspect(target) {
+    if (!this.enabled) return null;
+    const resolved = this.resolve(target);
+    if (!resolved || resolved.ambiguous || !resolved.instance) {
+      return null;
+    }
+    return { state: readSnapshot(resolved.instance), capabilities: evaluateCapabilities(resolved.instance) };
   }
 
-  capabilities(target) {
-    const el = this._resolveSingleElement(target);
-    if (!el) return null;
-    return evaluateCapabilities(el);
-  }
+  async execute(command) {
+    const action = command?.action;
+    const resolved = command?.resolved || this.resolve(command?.target);
+    if (!resolved) {
+      return fail(ERROR_CODE.NO_MEDIA_FOUND, `No DOM media element found for target '${command?.target || 'default'}'`, { action });
+    }
+    if (resolved.ambiguous) {
+      return fail(
+        ERROR_CODE.INVALID_ARGUMENT,
+        `Multiple medias detected (${resolved.count}); target (instanceId, tag, selector, element, or 'all') is required for command '${action}'`,
+        { action },
+      );
+    }
 
-  on(event, callback, keyOrOptions) {
-    return this._eventBus.on(event, callback, keyOrOptions);
-  }
+    const instanceId = resolved.instanceId || this._getOrAssignElementId(resolved.instance);
+    if (this.logger?.scope) {
+      const tagName = resolved.instance?.tagName ? resolved.instance.tagName.toLowerCase() : 'element';
+      this.logger.scope('action').log(`(DomDriver) Executing '${action}' via In-Page DOM <${tagName}> [${instanceId}]`, { payload: command?.value, instanceId });
+    }
 
-  off(event, callback) {
-    return this._eventBus.off(event, callback);
-  }
-
-  emit(event, payload) {
-    const ev = toEvent(event, payload);
-    this._eventBus.emit(ev.event, ev);
+    return actions.run(
+      resolved.instance,
+      {
+        id: command?.commandId ?? null,
+        action,
+        ...(command?.value !== undefined ? { value: command.value } : {}),
+        target: instanceId,
+        source: command?.source || 'sdk',
+        validated: Boolean(command?.validated),
+      },
+      this.logger,
+    );
   }
 
   destroy() {
@@ -238,13 +200,6 @@ export class DomDriver {
         unbind();
       } catch {}
     }
-    if (typeof this._unbindInstanceManager === 'function') {
-      try {
-        this._unbindInstanceManager();
-      } catch {}
-      this._unbindInstanceManager = null;
-    }
     this._unbindFns.clear();
-    this._eventBus.destroy();
   }
 }

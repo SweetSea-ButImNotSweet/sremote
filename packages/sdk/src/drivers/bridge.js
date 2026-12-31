@@ -1,5 +1,5 @@
-import { toResult } from '@sremote/shared/internal';
-import { actions, ERROR_CODE, fail, HOST_BRIDGE_KEY, isActionResult } from '@sremote/shared/public';
+import { normalizeTarget, toResult } from '@sremote/shared/internal';
+import { ERROR_CODE, fail, HOST_BRIDGE_KEY, isActionResult } from '@sremote/shared/public';
 import { isSRemoteHostBridge } from '../guard.js';
 
 function createTauriHostAdapter() {
@@ -36,6 +36,7 @@ function createTauriHostAdapter() {
  */
 export class BridgeDriver {
   constructor(options = {}) {
+    this.name = 'bridge';
     this.options = { passkey: null, ...options };
     this.logger = options.logger || null;
     this.instanceManager = options.instanceManager || null;
@@ -82,12 +83,24 @@ export class BridgeDriver {
     return capabilities && typeof capabilities.logLevel === 'number' ? capabilities.logLevel : null;
   }
 
-  /**
-   * Executes a canonical or alias media/iframe action through the Host Bridge.
-   */
-  async execute(actionName, payload, context = {}) {
-    const canonical = actions.resolve(actionName) || String(actionName || '');
-    return this.invoke(canonical, payload, context);
+  resolve(target) {
+    if (!this.isAvailable()) return null;
+    const descriptor = normalizeTarget(target);
+    const instanceId = descriptor.id || descriptor.selector || this.instanceManager?.getLatestActiveInstanceId?.() || 'bridge-default';
+    return { instanceId, instance: null };
+  }
+
+  inspect(target) {
+    if (!this.isAvailable() || !this.instanceManager) return null;
+    const resolvedId = this.instanceManager.resolve(target);
+    const info = resolvedId ? this.instanceManager.toInfo(resolvedId) : null;
+    if (!info) return null;
+    return { state: info.mediaState || null, capabilities: info.capabilities || null };
+  }
+
+  async execute(command) {
+    const targetId = command?.target ?? command?.resolved?.instanceId ?? null;
+    return this.invoke(command?.action, command?.value, { targetId, passkey: command?.passkey, commandId: command?.commandId });
   }
 
   /**
@@ -137,26 +150,14 @@ export class BridgeDriver {
     return items;
   }
 
-  list() {
-    return this.instanceManager ? this.instanceManager.list() : [];
-  }
-
-  status(targetId) {
-    if (!this.instanceManager) return null;
-    const resolvedId = this.instanceManager.resolve(targetId);
-    return resolvedId ? this.instanceManager.toInfo(resolvedId)?.mediaState || null : null;
-  }
-
-  capabilities(targetId) {
-    if (!this.instanceManager) return null;
-    const resolvedId = this.instanceManager.resolve(targetId);
-    return resolvedId ? this.instanceManager.toInfo(resolvedId)?.capabilities || null : null;
-  }
-
   subscribe(event, callback, keyOrOptions) {
     const bridge = this.getHostBridge(true);
     const key = typeof keyOrOptions === 'object' && keyOrOptions !== null ? keyOrOptions.key : keyOrOptions;
     const options = typeof keyOrOptions === 'object' && keyOrOptions !== null ? { ...keyOrOptions, key: this.getPasskey(key) } : { key: this.getPasskey(key) };
     return bridge.subscribe(event, callback, options);
+  }
+
+  destroy() {
+    this.hostBridge = null;
   }
 }
