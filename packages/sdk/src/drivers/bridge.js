@@ -12,7 +12,7 @@ function createTauriHostAdapter() {
   return {
     getCapabilities: () => ({ host: 'tauri', version: tauri?.app?.getVersion?.() || 'unknown', logLevel: 1 }),
     invoke: (method, payload = null, context = {}) => coreInvoke('sremote_invoke', { method, payload, context }),
-    subscribe: (event, handler, options = {}) => {
+    subscribe: (event, handler) => {
       if (typeof eventListen !== 'function') return () => {};
       let unlisten = null;
       let cancelled = false;

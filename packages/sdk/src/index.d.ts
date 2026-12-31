@@ -273,7 +273,7 @@ export interface SRemoteRpcNamespace {
   /**
    * Bridge arbitrary window `postMessage` directly into the iframe's window context.
    */
-  postMessage(message: any, targetOrigin?: string, from?: string): boolean;
+  postMessage(message: any, targetOrigin?: string, from?: string): Promise<SRemoteActionResult<boolean>>;
 
   /**
    * Subscribe to messages bridged from child iframes.
@@ -321,7 +321,7 @@ export class SRemoteClient {
 
   // --- Global Lifecycle & Events ---
   hello(options?: SRemoteHelloOptions): Promise<boolean | void>;
-  lock(): boolean;
+  lock(): Promise<boolean>;
   emit(event: string, payload?: any): void;
   on(event: string, handler: (data: any) => void, options?: SRemoteSubscribeOptions): () => void;
   off(event: string, handler?: (data: any) => void): void;

@@ -1,5 +1,4 @@
 import { instance } from '@sremote/shared/internal';
-import { logger } from '../config.js';
 import { Storage } from '../core/storage.js';
 import { createCommandDispatcher } from './dispatch.js';
 import { setupTopMediaTracker } from './top-media.js';
