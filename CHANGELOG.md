@@ -9,129 +9,59 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [6.0.0] - Unreleased
 
+### ⚠️ Migration Guide (v5.x → v6.0.0 Element-First)
+v6.0.0 replaces public string `instanceId` and `data-sremote-id` with **Element / Object reference** identity (`WeakMap` + `FluentInstance` handles):
+
+| Area | v5.x (Removed) | v6.0.0 (Element-First) |
+| :--- | :--- | :--- |
+| **Adapter Registration** | `const id = sremote.adapters.register(adapter, 'hero_id'); await sremote(id).play();` | `const handle = sremote.adapters.register(adapter, 'hero'); await handle.play();` *(or `sremote(adapter).play()` / `sremote('hero').play()`)* |
+| **Adapter Lookup / Removal** | `sremote.adapters.get(id)` / `unregister(id)` | `sremote.adapters.get(adapterOrTag)` / `unregister(adapterOrTag)` |
+| **Cross-Origin Iframes** | `<iframe data-sremote-id="slot_1">` + `sremote('slot_1').play()` | `<iframe id="slot-1">` + `sremote('#slot-1').play()` *(or `sremote(iframeEl).play()`; userscript pairs via `event.source === iframe.contentWindow`)* |
+| **Instance Notes** | `sremote.instances.note({ [id]: 'Main Video' })` | `sremote('#slot-1').note('Main Video')` *(or `sremote.instances.note(target, 'Main Video')`)* |
+| **Events & `instances.list()`** | `payload.instanceId` / `info.instanceId` | `payload.target` / `payload.element` and `info.target` / `info.element` |
+| **Ready2Use** | `const { instanceId, remote } = await ready2use.mount(el, url, { instanceId: 'slot_1' })` | `const { element, adapter, remote } = await ready2use.mount(el, url, { tag: 'slot_1' })` |
+
 ### ⚠️ Breaking Changes
 - **Element-First Identity (Removed Public `instanceId` & `data-sremote-id`)**:
-  - Replaced public `instanceId` and auto-generated `sv_...` / `dom_media_...` IDs across `@sremote/shared`, `@sremote/sdk`, `@sremote/userscript`, and `@sremote/ready2use` with **Element / Object reference** identity (`WeakMap` + internal ephemeral `channelToken` strictly for nested-frame / IPC transport).
-  - `sremote.adapters.register(adapter, optionsOrTag?)` now returns a scoped `FluentInstance` handle (`handle.play()`) instead of a string ID; `adapters.get()`, `has()`, and `unregister()` accept `adapter | Element | tag`.
-  - Moved instance labeling to `sremote(target).note(text)` (and `instances.note(targetOrMap, text?)`), and updated `SRemoteInstanceInfo`, `SRemoteEvent`, `SRemoteActionResult`, `dom.claimAdapter()`, and `TagManager` to expose `target` / `element` instead of `instanceId`.
+  - Replaced public `instanceId` and auto-generated `sv_...` / `dom_media_...` IDs across `@sremote/shared`, `@sremote/sdk`, `@sremote/userscript`, and `@sremote/ready2use` with **Element / Object reference** identity (`WeakMap` + internal ephemeral `channelToken` strictly for IPC transport).
   - Updated `@sremote/userscript` Parent ↔ Cross-origin Iframe handshake (`handshake.js`) to pair via `event.source === iframe.contentWindow` directly against `HTMLIFrameElement` without `data-sremote-id` or `window.name` `sremote_id=` attributes, and dropped nested-iframe (iframe-inside-iframe) support.
   - Migrated `@sremote/ready2use` (`index.js`, `dom-utils.js`, `media-swapper.js`, and all providers) to drop `instanceId` from `create()`/`mount()` results, lifecycle events, and `setup(options, { domKey, container, ... })`.
-- **Migration Guide (v5.x → v6.0.0 Element-First)**:
-  - **Custom Adapter Registration**:
-    - Before: `const id = sremote.adapters.register(adapter, 'hero_id'); await sremote(id).play();`
-    - After: `const handle = sremote.adapters.register(adapter, 'hero'); await handle.play();` *(or `sremote(adapter).play()` / `sremote('hero').play()`)*
-  - **Adapter Lookup & Unregister**:
-    - Before: `sremote.adapters.get(id)` / `sremote.adapters.unregister(id)`
-    - After: `sremote.adapters.get(adapterOrTag)` / `sremote.adapters.unregister(adapterOrTag)`
-  - **Cross-Origin Iframe Targeting**:
-    - Before: `<iframe data-sremote-id="slot_1" ...>` + `sremote('slot_1').play()`
-    - After: `<iframe id="slot-1" ...>` + `sremote('#slot-1').play()` *(or pass the `HTMLIFrameElement` directly: `sremote(iframeEl).play()`; userscript pairs via `event.source === iframe.contentWindow`)*
-  - **Instance Notes**:
-    - Before: `sremote.instances.note({ [id]: 'Main Video' })`
-    - After: `sremote('#slot-1').note('Main Video')` *(or `sremote.instances.note(target, 'Main Video')`)*
-  - **Events & `instances.list()`**:
-    - Before: `payload.instanceId` / `info.instanceId`
-    - After: `payload.target` / `payload.element` and `info.target` / `info.element`
-  - **Ready2Use (`@sremote/ready2use`)**:
-    - Before: `const { instanceId, remote } = await ready2use.mount(container, url, { instanceId: 'slot_1' })`
-    - After: `const { element, adapter, remote } = await ready2use.mount(container, url, { tag: 'slot_1' })`
 - **Unified Private Driver Contract & Simplified Public-to-Driver Pipeline (`@sremote/sdk`, `@sremote/shared`)**:
   - Standardized all 4 private SDK drivers (`AdapterDriver`, `DomDriver`, `MediaSessionDriver`, `BridgeDriver`) on a 4-method contract (`name`, `resolve(target)`, `execute(command)`, `inspect(target)`, `destroy()`), removing `exec-helper.js` and `installApiCommands` (`packages/shared/src/api/builder.js`).
   - Added `normalizeTarget(target)` (`@sremote/shared/internal`) to parse targets and query CSS selectors once at the input boundary, and removed `FluentInstance.resolveTarget()`.
   - Replaced sprawling `SREMOTE_INTERNALS` coupling in `FluentInstance` with a 3-method internal controller (`{ dispatch, query, manage }`), folded `fullscreen`/`css`/`rpc` into the single `#execute()` pipeline, and replaced `installApiCommands` with explicit 1-line methods on `FluentInstance` and `FluentGroupInstance`.
-  - Made `MediaSessionDriver` an independent mocking driver that hooks `navigator.mediaSession.setActionHandler` and passes unsupported actions down `driverPriority` (`['adapter', 'dom', 'mediasession', 'bridge']`), and made `DomDriver` emit directly to `instanceManager.emitGlobalEvent()` (1-hop event hub) while skipping `dom.watch()`/`resolve()`/`inspect()` when `scanDOM: false`.
+  - Made `MediaSessionDriver` an independent mocking driver that hooks `navigator.mediaSession.setActionHandler` and passes unsupported actions down `driverPriority` (`['adapter', 'dom', 'mediasession', 'bridge']`), and made `DomDriver` emit directly to `instanceManager.emitGlobalEvent()` (1-hop event hub) while skipping `dom.watch()`/`resolve()`/`inspect()` when `scanDOM: false` (`@sremote/ready2use` uses `scanDOM: false`).
 - **Cross-Platform Host-SDK Bridge & Two-Phase Parent Kernel (`@sremote/userscript`, `@sremote/sdk`, `@sremote/shared`)**:
   - Replaced `Symbol.for('__sremote_native_driver__')` + `createExportedApi()` (`api.js` and `handlers/{instances,lifecycle,rpc}.js`) and `sremote:driver:ready` / `sremote:client:ping` with `HOST_BRIDGE_KEY` (`'__SREMOTE_HOST__'`), `HOST_EVENTS` (`sremote:host:ready` / `sremote:host:ping`), and a unified 3-method async `SRemoteHostBridge` contract (`getCapabilities`, `invoke`, `subscribe`) compatible with Userscript, Electron `contextBridge`, and Tauri IPC.
   - Rebuilt `initParentController()` around `createParentKernel()` (`standby` -> `active` -> `destroyed` lifecycle, lazy `topMediaTracker`, centralized teardown) and `exportUserscriptHostBridge()` (`exporter.js`), slimming `createHostBridge()` (`host-bridge.js`) down to essential SDK-only endpoints (`instances.list`, `instances.remove`, `lifecycle.hello`, `lifecycle.lock`, `window.postMessage`, plus `dispatchCommand`) with centralized `validateDomainAccess` enforcement.
-  - Updated `BridgeDriver` (`packages/sdk/src/drivers/bridge.js`), `SRemoteClient` (`client.js`), `FluentInstance`, `ConnectionManager`, `install-modal.js`, and `SdklessSandbox.vue` to use async `invoke()`, hydrate/sync the local `instanceManager` cache via `subscribe('*', ...)`, and resolve `getIframe()` DOM-locally.
 - **Unified Signal Protocol (`WirePacket` / `SRemoteCommand` / `SRemoteEvent`)**:
-  - Replaced legacy `{ id, type, action, payload, meta }` envelopes with flat `{ type, data }` `WirePacket` across `MessagePort` and `postMessage` (`packet.parse()` now strictly rejects legacy envelopes).
-  - Updated `createHandshakePacket()` / `isHandshakePacket()` to emit and validate flat `{ type: 'HANDSHAKE', data: { step, sessionId, instanceId?, payload? } }` without `protocol` or `version`.
-  - Changed `actions.run(target, cmd, logger)` to accept a pure, serializable `SRemoteCommand` (`{ id, action, value?, target, source }`, normalized via `toCmd()`) instead of `(target, action, value, options)`. Removed dead `isPureGet` flag from `ActionEngine` and `iframe/controller.js`.
-  - Replaced `normalizeIngressEvent` (`normalizeEvent`) + `buildEventPayload` with a single `toEvent(rawEvent, opts)` factory (`event-factory.js`), removing redundant `canonicalEvent` (including from `event-bus.js` outgoing payloads) and skipping redundant `toEvent()` wrapping in `instanceManager.emitGlobalEvent()`.
-  - Unified `isProgrammatic` and `causedBy` into a single `causedBy: string | null` field (`'sdk'`, `'parent'`, `'userscript'`, `'programmatic'`, or `null` for external/user interactions), backed by `withCause(instanceId, source, fn)` and `getCause(instanceId)`.
-  - Removed `runInActionScope`, `withActionScope`, `getActiveActionScope`, `getActionScope`, `isProgrammatic()`, `ACTION_METHODS` proxy wrapping in `wrapAdapter`, and internal `sourceDialect` leakage (event dialect translation now happens strictly at the public SDK `eventBus` boundary and adapter ingress via `toCanonical()`).
+  - Replaced legacy `{ id, type, action, payload, meta }` envelopes with flat `{ type, data }` `WirePacket` across `MessagePort` and `postMessage` (`packet.parse()` strictly rejects legacy envelopes), and updated `createHandshakePacket()` / `isHandshakePacket()` to flat `{ type: 'HANDSHAKE', data: { step, sessionId, instanceId?, payload? } }`.
+  - Changed `actions.run(target, cmd, logger)` to accept a serializable `SRemoteCommand` (`{ id, action, value?, target, source }`, normalized via `toCmd()`), replaced `normalizeIngressEvent` + `buildEventPayload` with `toEvent(rawEvent, opts)`, and unified `isProgrammatic`/`causedBy` into `causedBy: string | null` backed by `withCause()` / `getCause()`.
+  - Isolated `eventDialect` translation strictly to the public SDK `eventBus` boundary and adapter ingress via `toCanonical()`, removing `canonicalEvent`, `runInActionScope`, `isProgrammatic()`, and `ACTION_METHODS` proxy wrapping.
 - **Removed Legacy Shims & Deprecated APIs**:
-  - Removed `SRemoteClient.mode` (`'userscript'` stub) and the `'userscript'` driver priority alias in `@sremote/sdk` (use `'bridge'` in `driverPriority`).
-  - Removed `createRemoteProxy` (`remote-proxy.js`) from `@sremote/ready2use`: `mount()` and `create()` now return a real `@sremote/sdk` `FluentInstance` (`res.remote`) with `ACTION_REGISTRY` validation, `withCause` causality, and automatic survival across `swap()`.
-  - Removed unused `detach` from `createHiddenMountTarget()` (`dom-utils.js`), removed `sendMethod` from `createPlayerJsAdapter()` return object, and removed redundant URL resolver aliases (`mixcloud.feedUrl`, `facebook.href`, `vimeo.id`, `dailymotion.id`, `twitter.id`, `loom.id`).
-  - Removed legacy Handshake v4 / `sremote:syn` / `synChallenge` / `assignedInstanceId` / `treatAlmostEndAsEndSetter` shims from `@sremote/userscript`.
-  - Removed `stripPrefix` (`'sremote:'`) from `createCanonicalEventBus`, `rawAdapter.strict` (use `mode: 'raw'`), and duplicate `programmatic: true` from `ActionEngine`.
-  - Standardized `@sremote/ready2use` providers: missing `source` (`videoId`/`url`) now throws explicitly in `youtube` and `tiktok` instead of falling back to demo IDs; `volume` is strictly normalized to `0..1` across providers.
-  - Enforced strict `@sremote/shared/public`, `@sremote/shared/internal`, and `@sremote/shared/css/*` subpath boundaries across all packages and pruned unused internal exports (`resolveMediaElement` re-export, `events.MEDIA_EVENTS`, `normalizeMediaSnapshot` barrel export, userscript `MEDIA_EVENTS` / `NS` exports, and unused `getCapabilities` import).
+  - Removed `SRemoteClient.mode` (`'userscript'` stub), `'userscript'` driver priority alias (use `'bridge'`), `createRemoteProxy` (`remote-proxy.js` in `@sremote/ready2use`), Handshake v4 / `sremote:syn` / `synChallenge` / `assignedInstanceId` shims, `rawAdapter.strict` (use `mode: 'raw'`), and redundant URL resolver aliases.
+  - Standardized `@sremote/ready2use` providers: missing `source` (`videoId`/`url`) throws explicitly in `youtube`, `tiktok`, `bilibili`, and `niconico`; `volume` is strictly normalized to `0..1`.
+  - Enforced `@sremote/shared/public`, `@sremote/shared/internal`, and `@sremote/shared/css/*` subpath boundaries and pruned unused internal exports.
 
 ### Changed
-- **Core Contract Unification & Behavioral Consistency (`@sremote/shared`, `@sremote/sdk`, `@sremote/userscript`)**:
-  - Split `@sremote/shared` TypeScript declarations into `public.d.ts` and `internal.d.ts` (re-exported via `index.d.ts`, updated `package.json` exports and `scripts/check-api-docs.js`).
-  - Renamed `HierarchicalFSM` / `createFSM` to `ConnectionStateMachine` / `createConnectionStateMachine` and removed legacy `IFRAME_TRANSPORT_STATE` alias.
-  - Added `CONTROL_ACTIONS`, `DEFAULT_TIMEOUTS`, and `EVENT_CATALOG` (including `sremote:driver:ready` and `sremote:client:ping` in `system`) to `@sremote/shared/public`.
-  - Unified `SRemoteInstanceInfo` (`status` + `mediaState: SRemoteMediaState | null`) and `SRemoteSubscribeOptions` across `@sremote/shared/public`, `@sremote/sdk`, and `@sremote/userscript`.
-  - Added `bindMetadata` to `ACTION_REGISTRY`, `ACTION_MATRIX`, and `SREMOTE_ACTIONS`; standardized `ACTION_REGISTRY.*.validate()` and `actions.validate()` to return `ActionResult<T>`.
-  - Fixed `port-channel.js` to derive `status` / `transportState` from `ConnectionStateMachine`, wait for `item.authenticated` before flushing on `pong`, and handle `bridge_message` on the `CONTROL` path.
-  - Standardized multi-target fan-out in `userscript/src/parent/dispatch.js` (`summarizeBatchResults`) to surface errors when any target fails, and enforced `INVALID_ARGUMENT` when no `target` is given with multiple active players across `AdapterDriver`, `DomDriver`, and `userscript`.
-  - Tightened `isNativeSRemoteInstance` guard in `@sremote/sdk` and wrapped iframe RPC `getCapabilities`/`getMediaInfo` in `ok(...)`.
-  - Removed the duplicate `getCapabilities` internal alias in `@sremote/shared/internal` (standardized on `evaluateCapabilities`), and collapsed `#resolveStatus` + `#resolveCapabilities` in `SRemoteClient` into `#resolveDriverQuery()`.
-  - Added `classifyTarget()` (`@sremote/shared/internal`) to unify target classification across `FluentInstance`, `SRemoteClient`, and drivers.
-  - Flattened mega-closures across `userscript` (`parent/dispatch.js`, `parent/transport/port-channel.js`, `parent/transport/handshake.js`, `iframe/controller.js`) and dropped redundant `toggle` polyfill in `adapter-decorator.js` (handled by `ACTION_MATRIX.toggle.polyfill`).
-  - Updated `FluentGroupInstance.resolveInstances()` to include `client.instances.list()` and `getByTag()`, made `DomDriver` `autoTrack` conditional on `fallbackToDom && !bridgeDriver.isAvailable()`, and pruned dead/unreachable branches across `AdapterDriver._findConnectedAdapter()`, `BridgeDriver.isAvailable()`, `dom-hunter.js`, and `iframe/media-hunter.js`.
-  - Removed unused `instanceManager` properties (`broadcastToPorts`, `isSessionDenied`, `setSessionDenied`, `sessionDeniedOrigins`, `isOriginDenied`, `denyOrigin`, `clearDeniedOrigins`, `globalEventListeners`, `lastAcceptedData`/`lastStateData` getters, `getIframeCount`), `getHandshakeConfig()`, `ping { handshakeVerify: true }`, 120ms retry in `iframe/controller.js`, `MockMediaSession` unused `hasHandler()`/`setPositionState()`/DOM fallback, and no-op transport `ctx` fields (`blacklistedIframes`, `blacklistedSources`, `onMediaStateChange`, `onBridgeMessage`, `cancelReap`, `ctx.mediaPort`).
-- **`@sremote/ready2use`**:
-  - Extracted shared `resolveProviderTarget()` in `core/url-resolver.js` for `index.js` and `core/media-swapper.js`, and ensured `destroy()` calls `remoteClient.destroy()` when `instantiate()` created a temporary local client.
-  - Fixed `bunnystream` and `sproutvideo` returning early on `options.url` (dropping `autoplay`, `muted`, `loop`, and `startTime` query parameters), and added `EmbeddedPlayer/(album|track)=ID/` parsing to `url-resolver.js` and `bandcamp.js` with clearer errors for slug URLs.
-  - Wired `startTime` in `dailymotion` (`playerOptions.startTime`) and `niconico` (deferred `seek` command in ms on `loadComplete`), removed dead `repeatMode = 'all'` in `niconico`, emitted `seeking`/`seeked`/`volumechange` on `niconico` setters, and added `muted` to `getState()` in `niconico` and `peertube`.
-  - Fixed listener leak in `peertube.destroy()` by calling `adapter.destroy()`, included `element` and `capabilities` in `provider:swapped` payloads (`media-swapper.js`), and removed dead `getVolume`/`getDuration`/`getCurrentTime`/`getMuted` branches and `listenerSeq` from `playerjs-adapter.js`.
-  - Removed unreachable `parentNode === hiddenWrapper` checks across 12 providers (`apivideo`, `bunnystream`, `gumlet`, `kinescope`, `loom`, `mux`, `peertube`, `sproutvideo`, `twitch`, `vdocipher`, `vidyard`, `wistia`).
-  - Fixed missing `getCapabilities` import in `userscript/src/parent/handlers/instances.js` and `logLevel: 0` (`SILENT`) coercion bug (`?? null`) in `userscript/src/core/storage.js`.
+- **Core Contract Unification (`@sremote/shared`, `@sremote/sdk`, `@sremote/userscript`)**:
+  - Split `@sremote/shared` TypeScript declarations into `public.d.ts` and `internal.d.ts` (re-exported via `index.d.ts`), renamed `HierarchicalFSM` to `ConnectionStateMachine`, and added `CONTROL_ACTIONS`, `DEFAULT_TIMEOUTS`, and `EVENT_CATALOG` to `@sremote/shared/public`.
+  - Added `bindMetadata` to `ACTION_REGISTRY`, `ACTION_MATRIX`, and `SREMOTE_ACTIONS`; standardized `ACTION_REGISTRY.*.validate()` and `actions.validate()` to return `ActionResult<T>`, and unified `ACTION_MATRIX.mute` via `resolveAdapterMuted()`.
+  - Consolidated `adapter`, `dom`, and `iframe` tracking into `instanceManager` (`register()`, `has()`, `setNote()`, `toInfo()`, `list(filter?)`, `resolve()`, `dispose` hook, `destroy()`), deriving `AdapterDriver.adaptersMap` from `instanceManager.instances`.
+  - Standardized multi-target fan-out in `userscript/src/parent/dispatch.js` (`summarizeBatchResults`) and enforced `INVALID_ARGUMENT` when no target is given with multiple active players across `AdapterDriver`, `DomDriver`, and `userscript`.
+  - Split `userscript/src/parent/transport.js` into `handshake.js`, `port-channel.js`, `heartbeat.js`, and `dom-lifecycle.js`; flattened `iframe/dispatcher.js` and `iframe/controller.js`; unified `iframe/event-emitter.js` onto `events.bind({ useRVFC: true })`.
+- **`@sremote/shared` & `@sremote/ready2use`**:
+  - Broke the `dom-hunter.js` ↔ `action-matrix.js` circular dependency, added `actions.runMediaSession()`, deduplicated `captureMediaSnapshot()`, and simplified `origin-detector.js` (`withCause` / `getCause`).
+  - Extracted shared `resolveProviderTarget()` (`url-resolver.js`), fixed `bunnystream`/`sproutvideo` query parameter drops, wired `startTime` in `dailymotion`/`niconico`, fixed `peertube` listener leak, and removed unreachable `hiddenWrapper` checks across 12 providers.
   - Updated root `npm test` to run all workspace unit tests (`tests/*.test.mjs`, `packages/*/test/*.test.js`).
-- **`@sremote/shared`**:
-  - Broke the `dom-hunter.js` ↔ `action-matrix.js` circular dependency by moving `resolveMediaElement` and unified `AdapterClaim` helpers (`claimAdapter`, `getAdapterClaim`) into `dom-hunter.js`.
-  - Added unified `actions.runMediaSession()` powered by `ACTION_MATRIX.mediaSessionAction`.
-  - Simplified `origin-detector.js` to a single re-entrant-safe `Map<instanceId, source>` (`withCause` / `getCause`), eliminating nested `ActionEngine` → `wrapAdapter` source overwrites.
-  - Deduplicated `captureMediaSnapshot()` into `normalizeMediaSnapshot()` and added optional `useRVFC` support to `bindDomMedia()`.
-  - Renamed `resolvePrimaryCanonical()` to `toCanonical()` and updated `index.d.ts` with `SRemoteCommand`, `WirePacket`, `HandshakeData`, `SRemoteEvent`, `toCmd`, `toEvent`, `withCause`, and `getCause`.
-  - Kept concise internal aliases (`readSnapshot`, `getCapabilities`, `createEventBus`, `toResult`, `getNative`, `setNative`) and synced `index.d.ts`.
-- **`@sremote/sdk`**:
-  - Fixed asymmetric driver fallback in `SRemoteClient.#execute` (now iterates eligible drivers in `driverPriority` order) and routed `FluentInstance` `rpc`/`css`/`getCss`/`removeCss` through `#execute` and the connection queue.
-  - Simplified `MediaSessionDriver` via `actions.runMediaSession` and removed redundant `actions.resolve()`/`validate()` calls.
-  - Isolated `eventDialect` strictly to `SRemoteClient`'s public `eventBus`.
-- **`@sremote/userscript`**:
-  - Split `parent/transport.js` into focused modules under `parent/transport/` (`handshake.js`, `port-channel.js`, `heartbeat.js`, `dom-lifecycle.js`).
-  - Flattened `iframe/dispatcher.js` with concise helpers (`reply`, `replyErr`, `runCmd`) and removed `handleIncomingControl`; removed `helloWithInitiateTracking` and unused `NS` from `parent/api.js`.
-  - Unified `iframe/event-emitter.js` onto `@sremote/shared`'s `events.bind({ useRVFC: true })` with clean teardown, and tracked `attachShadow` `MutationObserver` instances in `hooks.js` for disconnect on unload.
-- **Tests**:
-  - Renamed `packages/shared/test/v42-media-inspection.test.js` → `media-inspection.test.js` and `v43-dialect-live.test.js` → `dialect-live.test.js`.
-  - Updated test suites (`envelope-contract`, `action-matrix`, `action-registry`, `media-inspection`, `dialect-live`, `two-way-channel`, and `tests/communication-pipeline.test.mjs`) for flat `WirePacket`, `SRemoteCommand`, `toEvent`, `withCause`/`getCause`, and `toCanonical`.
 
 ### Fixed
-- **Shadowing Recursion in `instances.js` `getCapabilities`**: Fixed infinite recursion caused by the local `getCapabilities` handler shadowing `@sremote/shared/internal`'s `getCapabilities` import.
-- **Getter-Only `transportState` `TypeError` (`userscript/parent/transport.js`)**: Replaced `item.transportState = ...` with `item.fsm?.transitionTransport?.(TransportState.TERMINATED)` so `terminateInstance()` no longer throws in ESM strict mode.
-- **Pre-ACK Dispatch & Queue Cleanup (`userscript/parent`)**: Guarded `executeSingleTarget()` on `target.authenticated !== false`, added `failPendingCommandsForInstance()` on `terminateInstance()`, and added `failQueuedCommands()` when permission is denied.
-- **SDK Cache-Replay, `destroy()`, & `ConnectionManager` Timer Leaks**: Fixed cache-replay `instanceId` in `SRemoteClient.#initEventHub()`, cleared pending `commandQueue` timers in `SRemoteClient.destroy()`, and added `_abortInFlight` cleanup to `ConnectionManager.disconnect()` / `terminate()`.
-- **Handshake ACK vs Command ACK Collision** (`userscript/parent/transport/port-channel.js`): Separated `PACKET_TYPE.ACK` from `PACKET_TYPE.HANDSHAKE` (`ack`) so Handshake v5 ACKs are no longer swallowed by the command ACK handler.
-- **Fullscreen Exit Event** (`shared/actions/action-matrix.js`): `ACTION_MATRIX.fullscreen.eventsToEmit` now emits `fullscreen: false` when exiting fullscreen.
-- **Player.js Ready Timeout Deadlock** (`ready2use/core/playerjs-adapter.js`): Flushes `pendingQueue` and stops queueing after `readyTimeout` instead of deadlocking indefinitely; removed optimistic synchronous `seeking`/`seeked`/`volumechange` emissions.
-- **Queue Deduplication Promise Leak** (`userscript/parent/queue.js`): Non-playback commands superseded during `flushPendingCommands` now resolve instead of leaking.
-- **DOM & URL Helpers**: Removed invalid `WeakSet.clear()` in `top-media.js`, fixed `parseTimeParam()` returning `0` on invalid strings in `url-resolver.js`, replaced `setInterval` with `MutationObserver` in `pollForElement()` (and dropped unused `_intervalMs` param), removed unused `options.providerName` JSDoc from `createPlayerJsAdapter()`, added `timeoutMs` to `loadScript()`, and fixed `domDriver.resolveTarget(null)` in `sdk/src/client.js`.
-- **Provider Hardening & Cleanup (`@sremote/ready2use`)**:
-  - Replaced hardcoded fallback IDs in `bilibili` (`BV1nTkRzLE5w`) and `niconico` (`so46693656`) with explicit `throw new Error(...)` when source options are missing.
-  - Changed `playerjs-adapter.js` `supports()` to return `false` (instead of optimistic `true`) when supported methods/events are unknown or timed out; removed dead `providerName` option and appended `iframe` before creating `createPlayerJsAdapter()` in `bunnystream`, `gumlet`, `loom`, and `mux`.
-  - Preserved `this` context via `loadFn.call(loadOwner, ...)` in `media-swapper.js`.
-  - Guarded `?.()` promise chains (`?.()?.then?.()` / `?.()?.catch?.()`) in `apivideo`, `peertube`, and `vimeo`.
-  - Added `Number.isFinite` guards in `setVolume` across `apivideo`, `dailymotion`, `facebook`, `kinescope`, `peertube`, `sproutvideo`, `twitch`, `vdocipher`, `vidyard`, `vimeo`, and `wistia` (including `volumechange` listener), and in `setCurrentTime` for `spotify` and `youtube`.
-  - Fixed `spotify` `setCurrentTime` only setting `isSeeking = true` when `EmbedController.seek` exists, guarded `SC?.Widget?.Events` in `soundcloud`, called `player?.destroy?.()` in `sproutvideo` `adapter.destroy()`, moved `subscriptions`/`boundHandlers` declarations before `adapter` to remove TDZ risk (`facebook`, `mixcloud`, `dailymotion`, `vimeo`), and ensured top-level `destroy()` invokes `adapter.destroy()` for direct `setup()` calls (`facebook`, `mixcloud`, `dailymotion`, `tiktok`, `twitch`, `vimeo`, `youtube`).
-- **Lifecycle, Registry & Audit Hardening (`@sremote/shared`, `@sremote/sdk`, `@sremote/ready2use`, `@sremote/userscript`)**:
-  - Consolidated `adapter`, `dom`, and `iframe` instance tracking into `instanceManager` (`register()`, `has()`, `setNote()`, `toInfo()`, `list(filter?)`, `resolve()`, `dispose` hook, `destroy()`), and derived `AdapterDriver.adaptersMap` from `instanceManager.instances`.
-  - Added `scanDOM` option (replacing `fallbackToDom`, kept as fallback): when `scanDOM: false`, `DomDriver` disables `dom.watch()` and returns `null` from `resolve()` and `inspect()` (`@sremote/ready2use` uses `scanDOM: false`).
-  - Fixed `userscript/parent/api.js` passing `passkey` into `broadcastHello`'s `target` instead of `options.key`, canonicalized DOM `'progress'` via `toCanonical(evtName, 'html5')` → `'buffer:progress'`, kept standalone `ready2use` `localClient` alive across `swap()`, and propagated `safePlayMedia()` failures (`NotAllowedError`) from `toggle.executeNative`.
-  - Fixed `top-media.js` `untrackElement()` to delete elements from `trackedElements` so `start() → stop() → start()` and SPA remounts re-track cleanly; replaced hardcoded `'dom-media'` fallback IDs in `DomDriver` with `_getOrAssignElementId()`.
-  - Completed teardown symmetry across `AdapterDriver.unregister()` (via `dispose` hook calling `wrapped.destroy()`), `DomDriver.destroy()` (`events.bind()` unbind + `_unbindInstanceManager`), `SRemoteClient.destroy()` (`adapterDriver.unregister()`, `domDriver.destroy()`, `instanceManager.destroy()`), `iframe/index.js` (`setupMediaHooks()` teardown, `disconnectShadowObservers()`, named `handleWindowMessage`, `handshake.resetConnection()`), `nativeDriver.destroy()` (`sremote:client:ping` listener + `instanceManager.eventBus.destroy()`), and `FluentInstance.off()`.
-  - Removed duplicate `options.emitter.emit()` path in `AdapterDriver`, fixed `FluentInstance.state` and `SRemoteClient.#isFullscreen` to pass non-string targets directly, and prevented `waitForIframeHandshake()` from resolving prematurely on iframe `load`.
-  - Fixed UI & bootstrap issues: added `isClosed` guard in `modal.js`, cleaned up `permission-dialog.js` dropdown `document` click listeners and removed duplicate `modal.close()`, fixed trailing `sremote` typo in `indicator-badge.js` tooltip, fixed `vi.menuReset` placeholder (`{domain}` → `{target}`), and moved `registerMenuCommands()` into the active branch of `initParentController()` to avoid duplicate menus on blocked pages.
-  - Pruned dead code & stale schema entries across packages (`instances.query`, `tagManager.listTags()`, `ConnectionManager` unused members, `permission-dialog.js` unused session Sets, `portToInstanceMap`, `IframeStyleEngine.init()`, `BridgeDriver.destroy()`, `ConnectionStateMachine` unused `canExecute`/`onChange`/`destroy`, `clearPersistentStore`, `clearIPCData`, and redundant wrappers).
-- **Action Consistency, Target Resolution & Lenient Resilience (`@sremote/shared`, `@sremote/sdk`)**:
-  - Unified `ACTION_MATRIX.mute` (`executeAdapter` & `polyfill`) via `resolveAdapterMuted()` so `undefined` toggles mute state consistently with `executeNative`, fixed `mute.polyfill` to snapshot `curVol` before muting so unmute restores prior volume, and removed `DEFAULT_COMMAND_ARGS` so `mute()`, `shuffle()`, and `repeat()` pass `undefined` when called without arguments.
-  - Added tag and DOM lookup to `DomDriver` and `#resolveDriverPipeline()`, and updated `SRemoteClient.#resolveDriverQuery()` to use the same `#resolveDriverPipeline()` as `#execute()`.
-  - Wrapped `FluentInstance._enqueue()` lenient retry in `try/catch` so a second failure logs a warning and continues the chain instead of rejecting; removed redundant `actionName !== 'bindMetadata'` guard in `SRemoteClient.#execute()`, removed unused `emits` metadata from `ACTION_REGISTRY`, and added registry-matrix toggle contract tests.
+- **Transport, Lifecycle & Teardown**:
+  - Fixed `instances.js` `getCapabilities` shadowing recursion, getter-only `transportState` `TypeError` in `terminateInstance()`, Handshake ACK vs Command ACK collision in `port-channel.js`, and pre-ACK dispatch / queue promise leaks (`executeSingleTarget`, `failPendingCommandsForInstance`, `failQueuedCommands`, `flushPendingCommands`).
+  - Completed teardown symmetry across `AdapterDriver`, `DomDriver`, `MediaSessionDriver`, `SRemoteClient`, `ConnectionManager`, `top-media.js` (`untrackElement`), `iframe/index.js`, and `FluentInstance.off()`.
+  - Fixed `ACTION_MATRIX.fullscreen.eventsToEmit` emitting `fullscreen: false` on exit, `playerjs-adapter.js` `readyTimeout` deadlock and `supports()` false positives, `url-resolver.js` `parseTimeParam()` invalid-string handling, `FluentInstance._enqueue()` lenient retry `try/catch`, and UI/bootstrap edge cases (`modal.js`, `permission-dialog.js`, `indicator-badge.js`, `storage.js` `logLevel: 0`).
+- **Provider Hardening (`@sremote/ready2use`)**:
+  - Added `Number.isFinite` guards in `setVolume` / `setCurrentTime` across 13 providers, fixed `spotify` `isSeeking` guard, guarded `SC?.Widget?.Events` in `soundcloud`, fixed TDZ declarations in `facebook`/`mixcloud`/`dailymotion`/`vimeo`, and ensured top-level `destroy()` invokes `adapter.destroy()`.
 
 ---
 
