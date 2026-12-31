@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [6.0.0] - 2026-12-31
 
-> Last release of the year 2026.
+> Last release of 2026.
 
 ### ⚠️ Migration Guide (v5.x → v6.0.0 Element-First)
 v6.0.0 replaces public string `instanceId` and `data-sremote-id` with **Element / Object reference** identity (`WeakMap` + `FluentInstance` handles):
@@ -53,8 +53,7 @@ v6.0.0 replaces public string `instanceId` and `data-sremote-id` with **Element 
   - Added `bindMetadata` to `ACTION_REGISTRY`, `ACTION_MATRIX`, and `SREMOTE_ACTIONS`; standardized `ACTION_REGISTRY.*.validate()` and `actions.validate()` to return `ActionResult<T>`, and unified `ACTION_MATRIX.mute` via `resolveAdapterMuted()`.
   - Consolidated `adapter`, `dom`, and `iframe` tracking into `instanceManager` (`register()`, `has()`, `setNote()`, `toInfo()`, `list(filter?)`, `resolve()`, `dispose` hook, `destroy()`), deriving `AdapterDriver.adaptersMap` from `instanceManager.instances`.
   - Standardized multi-target fan-out in `userscript/src/parent/dispatch.js` (`summarizeBatchResults`) and enforced `INVALID_ARGUMENT` when no target is given with multiple active players across `AdapterDriver`, `DomDriver`, and `userscript`.
-  - Decoupled `@sremote/userscript` `parent/transport/dom-lifecycle.js` and `heartbeat.js` into pure callback-driven modules orchestrated by `parent/transport.js`, skipping `MutationObserver` iframe scans and `heartbeat` ticks when idle.
-  - Split `userscript/src/parent/transport.js` into `handshake.js`, `port-channel.js`, `heartbeat.js`, and `dom-lifecycle.js`; flattened `iframe/dispatcher.js` and `iframe/controller.js`; unified `iframe/event-emitter.js` onto `events.bind({ useRVFC: true })`.
+  - Split `userscript/src/parent/transport.js` into callback-driven `handshake.js`, `port-channel.js`, `heartbeat.js`, and `dom-lifecycle.js` (skipping idle `MutationObserver` scans and heartbeat ticks); flattened `iframe/dispatcher.js` and `iframe/controller.js`; unified `iframe/event-emitter.js` onto `events.bind({ useRVFC: true })`.
 - **`@sremote/shared` & `@sremote/ready2use`**:
   - Broke the `dom-hunter.js` ↔ `action-matrix.js` circular dependency, added `actions.runMediaSession()`, deduplicated `captureMediaSnapshot()`, and simplified `origin-detector.js` (`withCause` / `getCause`).
   - Extracted shared `resolveProviderTarget()` (`url-resolver.js`), fixed `bunnystream`/`sproutvideo` query parameter drops, wired `startTime` in `dailymotion`/`niconico`, fixed `peertube` listener leak, and removed unreachable `hiddenWrapper` checks across 12 providers.
@@ -63,6 +62,7 @@ v6.0.0 replaces public string `instanceId` and `data-sremote-id` with **Element 
 ### Fixed
 - **Transport, Lifecycle & Teardown**:
   - Fixed `instances.js` `getCapabilities` shadowing recursion, getter-only `transportState` `TypeError` in `terminateInstance()`, Handshake ACK vs Command ACK collision in `port-channel.js`, and pre-ACK dispatch / queue promise leaks (`executeSingleTarget`, `failPendingCommandsForInstance`, `failQueuedCommands`, `flushPendingCommands`).
+  - Added `ERROR_CODE.NO_MEDIA_SOURCE` for `<video>`/`<audio>` elements with empty `src`, prevented `DataCloneError` when posting `HTMLIFrameElement` keys over `MessagePort`, prevented false-positive `noMedia` transitions on unsupported `MediaSession` actions, and hooked `MediaSession.prototype.playbackState`/`metadata` setters to sync external changes automatically.
   - Completed teardown symmetry across `AdapterDriver`, `DomDriver`, `MediaSessionDriver`, `SRemoteClient`, `ConnectionManager`, `top-media.js` (`untrackElement`), `iframe/index.js`, and `FluentInstance.off()`.
   - Fixed `ACTION_MATRIX.fullscreen.eventsToEmit` emitting `fullscreen: false` on exit, `playerjs-adapter.js` `readyTimeout` deadlock and `supports()` false positives, `url-resolver.js` `parseTimeParam()` invalid-string handling, `FluentInstance._enqueue()` lenient retry `try/catch`, and UI/bootstrap edge cases (`modal.js`, `permission-dialog.js`, `indicator-badge.js`, `storage.js` `logLevel: 0`).
 - **Provider Hardening (`@sremote/ready2use`)**:

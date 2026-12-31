@@ -211,7 +211,13 @@ export function initIframeAgent() {
   }
 
   // Hook constructors & MediaSession early
-  hookMediaSession();
+  hookMediaSession(() => {
+    if (!mediaPort) return;
+    if (!resolver.getActiveMedia()) resolver.resolveActiveMedia();
+    if (resolver.getMediaType() === 'mediasession') {
+      sendMediaSessionState();
+    }
+  });
   const teardownMediaHooks = setupMediaHooks({
     trackMediaElement,
     onElementAdded: () => {

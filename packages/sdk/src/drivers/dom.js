@@ -136,6 +136,10 @@ export class DomDriver {
       });
     }
 
+    if (['play', 'toggle', 'seek', 'seekTo', 'seekToLive', 'stop'].includes(action) && !dom.hasSource(resolved.instance)) {
+      return fail(ERROR_CODE.NO_MEDIA_SOURCE, `DOM media element has no source for '${action}'`, { action });
+    }
+
     if (this.logger?.scope) {
       const tagName = resolved.instance?.tagName ? resolved.instance.tagName.toLowerCase() : 'element';
       this.logger.scope('action').log(`(DomDriver) Executing '${action}' via In-Page DOM <${tagName}>`, { payload: command?.value });

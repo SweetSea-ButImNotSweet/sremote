@@ -52,7 +52,7 @@ export function createIframeDispatcher(options) {
 
     const res = await executeControl(cmd, canonical);
     if (!res?.ok) {
-      if (res?.error?.code === ERROR_CODE.NO_MEDIA_FOUND) {
+      if (res?.error?.code === ERROR_CODE.NO_MEDIA_FOUND && !resolver.getActiveMedia()) {
         logger.warn(`[sremote] Command '${action}' failed: No media element or MediaSession handler found in frame.`);
         emitToParent('noMedia', { action, reason: ERROR_CODE.NO_MEDIA_FOUND, message: res.error.message });
       } else if (res?.autoplayBlocked) {

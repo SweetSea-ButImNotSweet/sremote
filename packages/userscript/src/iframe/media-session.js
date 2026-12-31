@@ -51,7 +51,23 @@ class MockMediaSession {
 export const mockMediaSessionInstance = new MockMediaSession();
 export const activeMediaSession = navigator?.mediaSession || mockMediaSessionInstance;
 
-export function hookMediaSession() {
+function hookMediaSessionProperty(proto, prop, onMediaSessionChange) {
+  try {
+    const descriptor = proto ? Object.getOwnPropertyDescriptor(proto, prop) : null;
+    if (!descriptor || typeof descriptor.set !== 'function' || descriptor.configurable === false) return;
+    Object.defineProperty(proto, prop, {
+      configurable: true,
+      enumerable: descriptor.enumerable,
+      get: descriptor.get,
+      set(value) {
+        descriptor.set.call(this, value);
+        onMediaSessionChange?.(prop);
+      },
+    });
+  } catch {}
+}
+
+export function hookMediaSession(onMediaSessionChange = null) {
   try {
     const ms = pageWindow.navigator?.mediaSession || navigator?.mediaSession;
     if (!ms) return;
@@ -61,13 +77,18 @@ export function hookMediaSession() {
 
     const wrappedSet = function (action, handler) {
       mockMediaSessionInstance.setActionHandler(action, handler);
-      return originalSet.call(this, action, handler);
+      const result = originalSet.call(this, action, handler);
+      onMediaSessionChange?.('handlers');
+      return result;
     };
 
     if (proto) proto.setActionHandler = wrappedSet;
     try {
       ms.setActionHandler = wrappedSet;
     } catch {}
+
+    hookMediaSessionProperty(proto, 'playbackState', onMediaSessionChange);
+    hookMediaSessionProperty(proto, 'metadata', onMediaSessionChange);
   } catch (e) {
     logger.warn('[sremote] MediaSession hook warning:', e);
   }

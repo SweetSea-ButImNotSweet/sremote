@@ -13,8 +13,8 @@ function summarizeBatchResults({ results, action, instanceId, count, targets }) 
 
 async function executeTopMediaAction({ mediaElement, action, value }) {
   const hasSource = dom.hasSource(mediaElement);
-  if (['play', 'seek', 'stop'].includes(action) && !hasSource) {
-    return fail(ERROR_CODE.NO_MEDIA_FOUND, `Top DOM media has no source for '${action}'`, { action });
+  if (['play', 'toggle', 'seek', 'seekTo', 'seekToLive', 'stop'].includes(action) && !hasSource) {
+    return fail(ERROR_CODE.NO_MEDIA_SOURCE, `Top DOM media has no source for '${action}'`, { action });
   }
 
   logger.scope('action').log(`Top DOM executing -> ${action}`, { action, value });
