@@ -1,6 +1,8 @@
 import { TIMEUPDATE_LOG_THROTTLE_MS } from './events/constants.js';
 import { createCanonicalEventBus } from './events/event-bus.js';
 import { toEvent } from './events/event-factory.js';
+import { captureMediaSnapshot } from './events/snapshot.js';
+import { evaluateCapabilities } from './events/validator.js';
 import { createLogger, LOG_LEVELS } from './logger.js';
 import { createTagManager } from './tag-manager.js';
 
@@ -145,34 +147,138 @@ export function createInstanceManager(options = {}) {
     return eventBus.off(event, handler);
   }
 
+  function register(instanceId, entry = {}) {
+    if (!instanceId) return null;
+    const existing = instances.get(instanceId) || {};
+    const element = entry.element ?? entry.mediaElement ?? entry.iframeEl ?? existing.element ?? null;
+    const isAdapter = entry.source === 'adapter' || Boolean(entry.isAdapter ?? existing.isAdapter);
+    const isTopMedia = entry.source === 'dom' || Boolean(entry.isTopMedia ?? existing.isTopMedia);
+    const source = entry.source || (isAdapter ? 'adapter' : isTopMedia ? 'dom' : 'iframe');
+    const mediaType = entry.mediaType || existing.mediaType || (isAdapter ? 'adapter' : 'video');
+    const merged = {
+      ...existing,
+      ...entry,
+      instanceId,
+      source,
+      mediaType,
+      status: entry.status || existing.status || 'ready',
+      element,
+      note: entry.note !== undefined ? String(entry.note) : existing.note || '',
+      isAdapter,
+      isTopMedia,
+      lastSeen: entry.lastSeen ?? Date.now(),
+    };
+    instances.set(instanceId, merged);
+    if (element) {
+      tagManager.syncElement(instanceId, element);
+    }
+    return merged;
+  }
+
+  function update(instanceId, patch = {}) {
+    if (!instanceId || !instances.has(instanceId)) return null;
+    return register(instanceId, patch);
+  }
+
+  function get(instanceId) {
+    return instanceId ? instances.get(instanceId) || null : null;
+  }
+
+  function has(instanceId) {
+    return Boolean(instanceId && instances.has(instanceId));
+  }
+
+  function touch(instanceId, timestamp = Date.now()) {
+    const item = instances.get(instanceId);
+    if (!item) return;
+    item.lastSeen = timestamp;
+  }
+
+  function setNote(instanceId, note) {
+    const item = instances.get(instanceId);
+    if (!item) return false;
+    item.note = String(note);
+    return true;
+  }
+
+  function toInfo(id, info = instances.get(id)) {
+    if (!id || !info) return null;
+    const source = info.source || (info.isAdapter ? 'adapter' : info.isTopMedia ? 'dom' : 'iframe');
+    const element = info.element ?? info.mediaElement ?? info.iframeEl ?? null;
+    let mediaState = info.state || null;
+    let capabilities = info.capabilities || null;
+
+    if (source === 'adapter' && info.adapter) {
+      mediaState = captureMediaSnapshot(info.adapter);
+      capabilities = evaluateCapabilities(info.adapter);
+    } else if (source === 'dom' && element) {
+      mediaState = captureMediaSnapshot(element);
+      capabilities = evaluateCapabilities(element);
+    } else if (!capabilities) {
+      capabilities = { ...evaluateCapabilities(null), hasNative: Boolean(info.mediaType === 'video' || info.mediaType === 'audio') };
+    }
+
+    return {
+      instanceId: id,
+      source,
+      mediaType: info.mediaType,
+      status: info.status || 'ready',
+      mediaState,
+      capabilities,
+      tags: tagManager?.getTags(id) || [],
+      note: info.note || '',
+      ...(info.location !== undefined ? { location: info.location } : {}),
+      ...(info.origin !== undefined ? { origin: info.origin } : {}),
+      ...(info.lastSeen !== undefined ? { lastSeen: info.lastSeen } : {}),
+      ...(info.name ? { name: info.name } : {}),
+    };
+  }
+
+  function list(filter = null) {
+    const sourceFilter = filter?.source || null;
+    const out = [];
+    for (const [id, info] of instances.entries()) {
+      const entrySource = info.source || (info.isAdapter ? 'adapter' : info.isTopMedia ? 'dom' : 'iframe');
+      if (sourceFilter && entrySource !== sourceFilter) continue;
+      out.push(toInfo(id, info));
+    }
+    return out;
+  }
+
+  function resolve(target) {
+    if (!target) {
+      return instances.size === 1 ? Array.from(instances.keys())[0] : null;
+    }
+    const matched = tagManager?.resolve(target) || [];
+    return matched[0] || (typeof target === 'string' && instances.has(target) ? target : null);
+  }
+
+  function cleanupMaps(instanceId) {
+    assignedIframeIdMap.delete(instanceId);
+    tagManager.cleanupInstance(instanceId);
+    if (currentActiveInstanceId === instanceId) {
+      currentActiveInstanceId = null;
+    }
+  }
+
   function registerInstance(instanceId, adapterOrInfo, meta = {}) {
     if (!instanceId) return;
-    const existing = instances.get(instanceId) || {};
-    const entry = {
-      ...existing,
-      instanceId,
-      isAdapter: Boolean(meta.isAdapter),
-      mediaType: meta.mediaType || (meta.isAdapter ? 'adapter' : existing.mediaType || 'video'),
-      status: meta.status || existing.status || 'ready',
-      capabilities: meta.capabilities ?? existing.capabilities ?? null,
-      adapter: meta.isAdapter ? adapterOrInfo : existing.adapter,
-      lastSeen: Date.now(),
-    };
-    instances.set(instanceId, entry);
-    const el = adapterOrInfo?.mediaElement || adapterOrInfo?.element || meta.element;
-    if (el) {
-      tagManager.syncElement(instanceId, el);
-    }
-    return entry;
+    const isAdapter = Boolean(meta.isAdapter);
+    const element = adapterOrInfo?.mediaElement || adapterOrInfo?.element || meta.element || null;
+    return register(instanceId, {
+      ...meta,
+      source: isAdapter ? 'adapter' : meta.source || (meta.isTopMedia ? 'dom' : 'iframe'),
+      isAdapter,
+      adapter: isAdapter ? adapterOrInfo : undefined,
+      element,
+      ...(isAdapter && adapterOrInfo?.name ? { name: adapterOrInfo.name } : {}),
+    });
   }
 
   function unregisterInstance(instanceId) {
     if (!instanceId) return false;
     const existed = instances.delete(instanceId);
-    tagManager.cleanupInstance(instanceId);
-    if (currentActiveInstanceId === instanceId) {
-      currentActiveInstanceId = null;
-    }
+    cleanupMaps(instanceId);
     return existed;
   }
 
@@ -184,10 +290,7 @@ export function createInstanceManager(options = {}) {
       item.port?.close();
     } catch {}
     instances.delete(instanceId);
-    tagManager.cleanupInstance(instanceId);
-    if (currentActiveInstanceId === instanceId) {
-      currentActiveInstanceId = null;
-    }
+    cleanupMaps(instanceId);
     emitGlobalEvent('disconnect', { instanceId, reason, event: 'disconnect' });
   }
 
@@ -220,6 +323,15 @@ export function createInstanceManager(options = {}) {
     emitGlobalEvent,
     on,
     off,
+    register,
+    update,
+    get,
+    has,
+    touch,
+    setNote,
+    toInfo,
+    list,
+    resolve,
     registerInstance,
     unregisterInstance,
     removeInstance,

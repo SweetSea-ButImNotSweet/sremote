@@ -20,7 +20,26 @@
     "git": { "sortByChanges": false, "sortByChangesMaxCommits": 100, "includeDiffs": false, "includeLogs": false, "includeLogsCount": 50 }
   },
   "include": [],
-  "ignore": { "useGitignore": true, "useDotIgnore": true, "useDefaultPatterns": true, "customPatterns": ["docs"] },
+  "ignore": {
+    "useGitignore": true,
+    "useDotIgnore": true,
+    "useDefaultPatterns": true,
+    "customPatterns": [
+      "docs/**",
+      "**/*.md",
+      "**/*.d.ts",
+      "**/test/**",
+      "**/tests/**",
+      "README/**",
+      "CHANGELOG.md",
+      "FUTURE.md",
+      "LICENSE",
+      "tarballs/**",
+      ".github/**",
+      "docs/*",
+      "packages/ready2use/src/providers/**"
+    ]
+  },
   "security": { "enableSecurityCheck": true },
   "tokenCount": { "encoding": "o200k_base" }
 }

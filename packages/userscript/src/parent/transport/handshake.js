@@ -94,7 +94,7 @@ export function createHandshakeHandler(ctx) {
     }
 
     const existingInst = instances.get(instanceId);
-    if (existingInst && existingInst.sessionId === sessionId && existingInst.transportState === ctx.TRANSPORT_STATE.CONNECTED) {
+    if (existingInst?.sessionId === sessionId && existingInst.transportState === ctx.TRANSPORT_STATE.CONNECTED) {
       synLog.log(`Instance '${instanceId}' already connected with sessionId '${sessionId}'. Re-handshake skipped.`);
       return;
     }

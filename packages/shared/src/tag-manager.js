@@ -21,7 +21,7 @@ export function createTagManager(options = {}) {
     const attrId = el.getAttribute?.('data-sremote-id');
     if (attrId && instances.has(attrId)) return attrId;
     for (const [id, item] of instances.entries()) {
-      if (item.iframeEl === el || item.mediaElement === el || item.hostElement === el) {
+      if (item.element === el || item.iframeEl === el || item.mediaElement === el || item.hostElement === el) {
         return id;
       }
     }
