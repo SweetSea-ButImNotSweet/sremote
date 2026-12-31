@@ -1,7 +1,5 @@
 import { API_SPEC } from './schema.js';
 
-const DEFAULT_COMMAND_ARGS = Object.freeze({ mute: true, shuffle: true, repeat: true });
-
 /**
  * Installs standard fluent playback command methods onto a target prototype from API_SPEC.
  * Keeps FluentInstance and FluentGroupInstance in sync with a single source of truth.
@@ -14,7 +12,7 @@ const DEFAULT_COMMAND_ARGS = Object.freeze({ mute: true, shuffle: true, repeat: 
  */
 export function installApiCommands(targetProto, invoke, options = {}) {
   const excluded = new Set(options.exclude || []);
-  const defaults = { ...DEFAULT_COMMAND_ARGS, ...(options.defaults || {}) };
+  const defaults = { ...(options.defaults || {}) };
 
   for (const [methodName, spec] of Object.entries(API_SPEC.rootMethods)) {
     if (excluded.has(methodName)) continue;

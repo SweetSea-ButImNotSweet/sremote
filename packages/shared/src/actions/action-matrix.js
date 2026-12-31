@@ -122,6 +122,37 @@ function safePauseMedia(el) {
   }
 }
 
+async function resolveAdapterMuted(targetAdapter, actionPayload) {
+  if (typeof actionPayload === 'boolean') return actionPayload;
+  if (typeof targetAdapter.getMuted === 'function') {
+    try {
+      return !Boolean(await targetAdapter.getMuted());
+    } catch {}
+  }
+  if (typeof targetAdapter.muted === 'boolean') {
+    return !targetAdapter.muted;
+  }
+  if (typeof targetAdapter.muted === 'function') {
+    try {
+      return !Boolean(await targetAdapter.muted());
+    } catch {}
+  }
+  if (typeof targetAdapter.getState === 'function') {
+    try {
+      const state = targetAdapter.getState();
+      if (typeof state?.muted === 'boolean') return !state.muted;
+      if (typeof state?.volume === 'number') return state.volume > 0;
+    } catch {}
+  }
+  if (typeof targetAdapter.getVolume === 'function') {
+    try {
+      const volume = Number(await targetAdapter.getVolume());
+      if (Number.isFinite(volume)) return volume > 0;
+    } catch {}
+  }
+  return true;
+}
+
 /**
  * Central Fallback Matrix defining handlers and capabilities for all canonical actions.
  */
@@ -417,7 +448,7 @@ export const ACTION_MATRIX = {
 
   mute: {
     executeAdapter: async (targetAdapter, actionPayload) => {
-      const isMuted = Boolean(actionPayload);
+      const isMuted = await resolveAdapterMuted(targetAdapter, actionPayload);
       if (isMuted) {
         let curVol = 1;
         if (typeof targetAdapter.getVolume === 'function') {
@@ -441,7 +472,15 @@ export const ACTION_MATRIX = {
       return { handled: false };
     },
     polyfill: async (targetAdapter, actionPayload) => {
-      const isMuted = Boolean(actionPayload);
+      const isMuted = await resolveAdapterMuted(targetAdapter, actionPayload);
+      if (isMuted && typeof targetAdapter.getVolume === 'function') {
+        try {
+          const curVol = Number(await targetAdapter.getVolume());
+          if (Number.isFinite(curVol) && curVol > 0) {
+            adapterPreviousVolumeMap.set(targetAdapter, curVol);
+          }
+        } catch {}
+      }
       const prevVol = adapterPreviousVolumeMap.get(targetAdapter) || 1;
       if (typeof targetAdapter.setVolume === 'function') {
         await targetAdapter.setVolume(isMuted ? 0 : prevVol);

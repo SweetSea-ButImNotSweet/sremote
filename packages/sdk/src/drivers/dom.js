@@ -112,6 +112,54 @@ export class DomDriver {
     return this.instanceManager.list({ source: 'dom' });
   }
 
+  _findElementByIdOrTag(target) {
+    if (typeof target !== 'string') return null;
+    const trimmed = target.trim();
+    if (!trimmed) return null;
+
+    if (this.instanceManager?.has(trimmed)) {
+      const info = this.instanceManager.toInfo(trimmed);
+      if (info?.source === 'dom') {
+        const entry = this.instanceManager.instances.get(trimmed);
+        if (entry?.element) return dom.resolve(entry.element);
+      }
+    }
+
+    const taggedIds = this.instanceManager?.tagManager?.getByTag(trimmed) || [];
+    for (const id of taggedIds) {
+      const entry = this.instanceManager.instances.get(id);
+      if (entry?.source === 'dom' && entry?.element) {
+        return dom.resolve(entry.element);
+      }
+    }
+
+    if (typeof document !== 'undefined') {
+      const byId = typeof document.getElementById === 'function' ? document.getElementById(trimmed) : null;
+      if (byId) return dom.resolve(byId);
+      try {
+        const byAttr = document.querySelector(`[data-sremote-id="${trimmed}"]`);
+        if (byAttr) return dom.resolve(byAttr);
+      } catch {}
+    }
+
+    return null;
+  }
+
+  _resolveMediaTarget(target) {
+    if (target && typeof target === 'object' && target.nodeType === 1) {
+      return dom.resolve(target);
+    }
+    if (typeof target === 'string') {
+      const trimmed = target.trim();
+      if (!trimmed) return dom.resolve(null);
+      const isSelector = trimmed.startsWith('#') || trimmed.startsWith('.') || trimmed.includes('[') || trimmed.includes(' ');
+      if (!isSelector) {
+        return this._findElementByIdOrTag(trimmed);
+      }
+    }
+    return dom.resolve(target);
+  }
+
   resolveTarget(target) {
     if (!target && typeof document !== 'undefined') {
       const allMedia = dom.findAll();
@@ -119,7 +167,7 @@ export class DomDriver {
         return { ambiguous: true, count: allMedia.length };
       }
     }
-    const el = dom.resolve(target);
+    const el = this._resolveMediaTarget(target);
     if (el) {
       const instanceId = this._getOrAssignElementId(el);
       return { instance: el, instanceId };
@@ -150,7 +198,7 @@ export class DomDriver {
     if (!target && typeof document !== 'undefined' && dom.findAll().length > 1) {
       return null;
     }
-    return dom.resolve(target);
+    return this._resolveMediaTarget(target);
   }
 
   status(target) {

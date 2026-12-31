@@ -105,6 +105,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Removed duplicate `options.emitter.emit()` path in `AdapterDriver` (and unused `emitter` option in `SRemoteClient`), fixed `#isFullscreen` to pass non-string targets directly to `#resolveDriverQuery()`, and removed stale `instances.query` from `API_SPEC` (`schema.js`).
   - Added `isClosed` guard to `modal.js`, cleaned up dropdown `document` click listeners on re-render/close and removed duplicate `modal.close()` call in `permission-dialog.js`, fixed trailing `sremote` typo in `indicator-badge.js` tooltip, and moved `registerMenuCommands()` into the active branch of `initParentController()` to avoid duplicate menu entries on blocked pages.
   - Removed dead code: `instanceManager` (`registerInstance`, `update`, `get`, `touch`), `permission-dialog.js` (`sessionBlockedParents`, `sessionAllowedParents`), `parent/transport.js` & `port-channel.js` (`portToInstanceMap`), `IframeStyleEngine.init()`, `BridgeDriver.destroy()`, and `ConnectionStateMachine` (`canExecute`, `onChange`, `_notify`, `_listeners`, `destroy`).
+- **Action Consistency, Target Resolution & Lenient Resilience (`@sremote/shared`, `@sremote/sdk`)**:
+  - Unified `ACTION_MATRIX.mute` (`executeAdapter` & `polyfill`) via `resolveAdapterMuted()` so `undefined` toggles mute state consistently with `executeNative`, and fixed `mute.polyfill` to snapshot `curVol` before muting so unmute restores the prior volume.
+  - Removed `DEFAULT_COMMAND_ARGS` from `api/builder.js` so `mute()`, `shuffle()`, and `repeat()` pass `undefined` when called without arguments.
+  - Added `id_or_tag` lookup (`id`, `data-sremote-id`, and DOM tags) to `DomDriver` and `#pickDrivers()`, and updated `SRemoteClient.#resolveDriverQuery()` to respect `options.driverPriority` (including `MediaSessionDriver`).
+  - Wrapped `FluentInstance._enqueue()` lenient retry in `try/catch` so a second failure logs a warning and continues the chain instead of rejecting.
+  - Removed redundant `actionName !== 'bindMetadata'` guard in `SRemoteClient.#execute()`, removed unused `emits` metadata from `ACTION_REGISTRY`, and added registry-matrix toggle contract tests.
 
 ---
 

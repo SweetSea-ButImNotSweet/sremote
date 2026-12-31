@@ -118,15 +118,23 @@ export class FluentInstance extends FluentChainBase {
         }
         return this._exec(actionOrFn, payload);
       },
-      err => {
-        if (this._lenient) {
-          const logger = this.client?.[INTERNALS]?.logger;
-          if (logger?.warn) {
-            logger.warn(`[sremote:lenient] Skipped failed action '${typeof actionOrFn === 'string' ? actionOrFn : 'fn'}':`, err);
-          }
-          return typeof actionOrFn === 'function' ? actionOrFn() : this._exec(actionOrFn, payload);
+      async err => {
+        if (!this._lenient) {
+          throw err;
         }
-        throw err;
+        const logger = this.client?.[INTERNALS]?.logger;
+        const stepName = typeof actionOrFn === 'string' ? actionOrFn : 'fn';
+        if (logger?.warn) {
+          logger.warn(`[sremote:lenient] Skipped failed action '${stepName}':`, err);
+        }
+        try {
+          return await (typeof actionOrFn === 'function' ? actionOrFn() : this._exec(actionOrFn, payload));
+        } catch (retryErr) {
+          if (logger?.warn) {
+            logger.warn(`[sremote:lenient] Skipped failed retry action '${stepName}':`, retryErr);
+          }
+          return undefined;
+        }
       },
     );
     return this;

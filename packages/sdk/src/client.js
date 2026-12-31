@@ -273,6 +273,8 @@ export class SRemoteClient {
         } else if (classified.kind === 'selector') {
           const matchedEl = typeof document !== 'undefined' ? document.querySelector(classified.selector) : null;
           if (!isCrossOriginIframe(matchedEl)) picked.push(domDriver);
+        } else if (classified.kind === 'id_or_tag') {
+          if (domDriver.resolveTarget(classified.value)) picked.push(domDriver);
         } else if (classified.kind === 'default' && this.options.fallbackToDom && domDriver.resolveTarget(null)) {
           picked.push(domDriver);
         }
@@ -295,7 +297,7 @@ export class SRemoteClient {
     const isBridgeRpc = Boolean(context?.bridgeOnly);
 
     const canonical = actions.resolve(actionName);
-    if (!canonical && actionName !== 'bindMetadata' && !isBridgeRpc) {
+    if (!canonical && !isBridgeRpc) {
       return fail(ERROR_CODE.UNKNOWN_ACTION, `Unknown action '${actionName}'`, { action: String(actionName || '') });
     }
 
@@ -472,15 +474,32 @@ export class SRemoteClient {
   }
 
   #resolveDriverQuery(method, targetOrId, key) {
-    const { adapterDriver, bridgeDriver, domDriver } = this[SREMOTE_INTERNALS];
-    if (typeof targetOrId === 'string' && adapterDriver.has(targetOrId)) {
-      return adapterDriver[method](targetOrId);
-    }
-    if (!targetOrId && adapterDriver.isAvailable()) {
-      return adapterDriver[method]();
+    const { adapterDriver, mediaSessionDriver, bridgeDriver, domDriver } = this[SREMOTE_INTERNALS];
+    const priority = Array.isArray(this.options.driverPriority) ? this.options.driverPriority : ['adapter', 'mediasession', 'dom', 'bridge'];
+
+    for (const driverKey of priority) {
+      const norm = String(driverKey || '').toLowerCase();
+      if (norm === 'adapter' && adapterDriver) {
+        if (typeof targetOrId === 'string' && adapterDriver.has(targetOrId)) {
+          return adapterDriver[method](targetOrId);
+        }
+        if (!targetOrId && adapterDriver.isAvailable()) {
+          return adapterDriver[method]();
+        }
+      } else if (norm === 'mediasession' && mediaSessionDriver) {
+        if (mediaSessionDriver.resolveTarget(targetOrId)) {
+          return mediaSessionDriver[method]();
+        }
+      } else if (norm === 'bridge' && bridgeDriver?.isAvailable()) {
+        return bridgeDriver[method](targetOrId, { passkey: key || this.options.passkey });
+      } else if (norm === 'dom' && domDriver) {
+        if (domDriver.resolveTarget(targetOrId)) {
+          return domDriver[method](targetOrId);
+        }
+      }
     }
 
-    if (bridgeDriver.isAvailable()) {
+    if (bridgeDriver?.isAvailable()) {
       return bridgeDriver[method](targetOrId, { passkey: key || this.options.passkey });
     }
     return domDriver ? domDriver[method](targetOrId) : null;

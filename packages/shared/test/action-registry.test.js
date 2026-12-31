@@ -93,3 +93,42 @@ test('actions.can evaluates direct, polyfill, DOM fallback, and raw mode from re
   assert.equal(actions.can(rawAdapter, 'toggle'), false, 'raw mode disables polyfills');
   assert.equal(actions.can(rawAdapter, 'stop'), false, 'raw mode disables polyfills');
 });
+
+test('ACTION_REGISTRY and ACTION_MATRIX toggle contracts stay consistent', async () => {
+  for (const [id, def] of Object.entries(ACTION_REGISTRY)) {
+    assert.equal('emits' in def, false, `ACTION_REGISTRY.${id} should not carry unused emits metadata`);
+    if (def.kind === 'toggle') {
+      assert.equal(def.validate(undefined).ok, true, `toggle action '${id}' must accept undefined`);
+    }
+  }
+
+  let muted = false;
+  const adapter = {
+    play() {},
+    pause() {},
+    getMuted: () => muted,
+    setMuted: val => {
+      muted = val;
+    },
+  };
+  const first = await ACTION_MATRIX.mute.executeAdapter(adapter, undefined);
+  assert.equal(first.muted, true);
+  assert.equal(muted, true);
+  const second = await ACTION_MATRIX.mute.executeAdapter(adapter, undefined);
+  assert.equal(second.muted, false);
+  assert.equal(muted, false);
+
+  let volume = 0.8;
+  const polyfillAdapter = {
+    getVolume: () => volume,
+    setVolume: val => {
+      volume = val;
+    },
+  };
+  const polyFirst = await ACTION_MATRIX.mute.polyfill(polyfillAdapter, undefined);
+  assert.equal(polyFirst.muted, true);
+  assert.equal(volume, 0);
+  const polySecond = await ACTION_MATRIX.mute.polyfill(polyfillAdapter, undefined);
+  assert.equal(polySecond.muted, false);
+  assert.equal(volume, 0.8);
+});
