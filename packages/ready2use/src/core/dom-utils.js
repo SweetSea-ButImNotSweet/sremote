@@ -23,7 +23,7 @@ export function resolveElement(target) {
 
 let domNodeCounter = 0;
 
-export function nextDomKey(prefix = 'player') {
+function nextDomKey(prefix = 'player') {
   domNodeCounter += 1;
   return `${prefix}-${domNodeCounter}`;
 }

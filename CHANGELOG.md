@@ -7,7 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-## [6.0.0] - Unreleased
+## [6.0.0] - 2026-12-31
+
+> Last release of the year 2026.
 
 ### ⚠️ Migration Guide (v5.x → v6.0.0 Element-First)
 v6.0.0 replaces public string `instanceId` and `data-sremote-id` with **Element / Object reference** identity (`WeakMap` + `FluentInstance` handles):
