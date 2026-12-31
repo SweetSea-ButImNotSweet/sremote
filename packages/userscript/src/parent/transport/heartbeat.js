@@ -1,39 +1,40 @@
 import { CONTROL_ACTIONS, DEFAULT_TIMEOUTS, packet } from '@sremote/shared/public';
 import { logger } from '../../core/config.js';
 
-export function startHeartbeat({ instances, removeInstance, terminateInstance, scheduleReap }) {
-
+export function startHeartbeat({ instances, onTopMediaRemoved, onIframeDetached, onInstanceDead }) {
   const heartbeatInterval = setInterval(() => {
+    if (instances.size === 0) return;
+
     const now = Date.now();
     const isHidden = typeof document !== 'undefined' && document.hidden;
 
     for (const [id, item] of instances.entries()) {
       if (item.isTopMedia) {
         if (item.mediaElement && !item.mediaElement.isConnected) {
-          removeInstance(id, 'dom_removed');
+          onTopMediaRemoved(id);
         }
         continue;
       }
       if (item.iframeEl && !item.iframeEl.isConnected) {
-        scheduleReap(id);
+        onIframeDetached(id);
         continue;
       }
       const elapsed = now - (item.lastSeen || 0);
       if (elapsed > DEFAULT_TIMEOUTS.deadTimeoutMs && !isHidden) {
         logger.scope('transport').warn(`Transport instance '${id}' timed out (${elapsed}ms). Terminating...`);
-        terminateInstance(id, 'timeout');
+        onInstanceDead(id, 'timeout');
       } else if (elapsed > DEFAULT_TIMEOUTS.pingThresholdMs) {
         try {
           item.port?.postMessage(packet.control(CONTROL_ACTIONS.PING, null, id));
         } catch {
-          terminateInstance(id, 'port_error');
+          onInstanceDead(id, 'port_error');
         }
       }
     }
   }, DEFAULT_TIMEOUTS.heartbeatIntervalMs);
 
   const onVisibilityChange = () => {
-    if (typeof document === 'undefined' || document.hidden) return;
+    if (typeof document === 'undefined' || document.hidden || instances.size === 0) return;
     const now = Date.now();
     for (const [id, item] of instances.entries()) {
       if (item.isTopMedia) continue;
@@ -41,7 +42,7 @@ export function startHeartbeat({ instances, removeInstance, terminateInstance, s
       try {
         item.port?.postMessage(packet.control(CONTROL_ACTIONS.PING, null, id));
       } catch {
-        terminateInstance(id, 'port_error');
+        onInstanceDead(id, 'port_error');
       }
     }
   };

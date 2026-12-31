@@ -1,19 +1,18 @@
 import { logger } from '../../core/config.js';
 
-export function createDomLifecycle({ instances, isHelloInitiated, terminateInstance, discover }) {
+export function createDomLifecycle({ isTracked, hasTracked, shouldDiscover, onDetached, onDiscover }) {
   const GRACE_PERIOD_MS = 300;
   const pendingReapTimers = new Map();
   let scanDebounceTimer = null;
 
   function scheduleReap(targetKey) {
-    if (!targetKey || !instances.has(targetKey)) return;
+    if (!targetKey || !isTracked(targetKey)) return;
     if (pendingReapTimers.has(targetKey)) clearTimeout(pendingReapTimers.get(targetKey));
     const timer = setTimeout(() => {
       pendingReapTimers.delete(targetKey);
-      const inst = instances.get(targetKey);
-      if (inst?.iframeEl && !inst.iframeEl.isConnected) {
+      if (isTracked(targetKey) && !targetKey.isConnected) {
         logger.scope('lifecycle').log('Iframe confirmed removed after grace period');
-        terminateInstance(targetKey, 'dom_removed');
+        onDetached(targetKey);
       }
     }, GRACE_PERIOD_MS);
     pendingReapTimers.set(targetKey, timer);
@@ -27,46 +26,51 @@ export function createDomLifecycle({ instances, isHelloInitiated, terminateInsta
     }
   }
 
+  function scanNodeForIframes(node, onIframe) {
+    if (node.nodeType !== 1) return false;
+    if (node.tagName === 'IFRAME') {
+      onIframe(node);
+      return true;
+    }
+    if (!node.querySelectorAll) return false;
+    const subIframes = node.querySelectorAll('iframe');
+    for (let i = 0; i < subIframes.length; i++) {
+      onIframe(subIframes[i]);
+    }
+    return subIframes.length > 0;
+  }
+
   const observer = new MutationObserver(mutations => {
+    const canDiscover = shouldDiscover();
+    const trackingAny = hasTracked();
+    if (!canDiscover && !trackingAny) return;
+
     let hasNewIframe = false;
 
-    for (const m of mutations) {
-      for (let i = 0; i < m.addedNodes.length; i++) {
-        const node = m.addedNodes[i];
-        if (node.nodeType !== 1) continue;
-        if (node.tagName === 'IFRAME') {
-          hasNewIframe = true;
-          if (instances.has(node)) cancelReap(node);
-        } else if (node.querySelectorAll) {
-          const subIframes = node.querySelectorAll('iframe');
-          if (subIframes.length > 0) {
-            hasNewIframe = true;
-            for (let j = 0; j < subIframes.length; j++) {
-              if (instances.has(subIframes[j])) cancelReap(subIframes[j]);
-            }
-          }
+    for (const mutation of mutations) {
+      if (canDiscover || trackingAny) {
+        for (let i = 0; i < mutation.addedNodes.length; i++) {
+          const found = scanNodeForIframes(mutation.addedNodes[i], iframeEl => {
+            if (isTracked(iframeEl)) cancelReap(iframeEl);
+          });
+          if (found) hasNewIframe = true;
         }
       }
 
-      for (let i = 0; i < m.removedNodes.length; i++) {
-        const node = m.removedNodes[i];
-        if (node.nodeType !== 1) continue;
-        if (node.tagName === 'IFRAME') {
-          if (instances.has(node)) scheduleReap(node);
-        } else if (node.querySelectorAll) {
-          const subIframes = node.querySelectorAll('iframe');
-          for (let j = 0; j < subIframes.length; j++) {
-            if (instances.has(subIframes[j])) scheduleReap(subIframes[j]);
-          }
+      if (trackingAny) {
+        for (let i = 0; i < mutation.removedNodes.length; i++) {
+          scanNodeForIframes(mutation.removedNodes[i], iframeEl => {
+            if (isTracked(iframeEl)) scheduleReap(iframeEl);
+          });
         }
       }
     }
 
-    if (hasNewIframe && isHelloInitiated()) {
+    if (hasNewIframe && canDiscover) {
       if (scanDebounceTimer) clearTimeout(scanDebounceTimer);
       scanDebounceTimer = setTimeout(() => {
         logger.scope('lifecycle').log('New iframe detected in DOM. Auto-scanning with discover...');
-        discover();
+        onDiscover();
       }, 50);
     }
   });

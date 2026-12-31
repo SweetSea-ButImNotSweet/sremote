@@ -27,8 +27,19 @@ export function createParentTransport({ instanceManager, isHelloInitiated = () =
   }
 
   const handshake = createHandshakeHandler({ instanceManager, isHelloInitiated, terminateInstance });
-  const domLifecycle = createDomLifecycle({ instances, isHelloInitiated, terminateInstance, discover: handshake.discover });
-  const stopHeartbeat = startHeartbeat({ instances, removeInstance, terminateInstance, scheduleReap: domLifecycle.scheduleReap });
+  const domLifecycle = createDomLifecycle({
+    isTracked: key => instances.has(key),
+    hasTracked: () => instances.size > 0,
+    shouldDiscover: isHelloInitiated,
+    onDetached: key => terminateInstance(key, 'dom_removed'),
+    onDiscover: handshake.discover,
+  });
+  const stopHeartbeat = startHeartbeat({
+    instances,
+    onTopMediaRemoved: id => removeInstance(id, 'dom_removed'),
+    onIframeDetached: domLifecycle.scheduleReap,
+    onInstanceDead: terminateInstance,
+  });
 
   return {
     discover: handshake.discover,
