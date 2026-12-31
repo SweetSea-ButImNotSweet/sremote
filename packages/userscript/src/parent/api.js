@@ -17,7 +17,6 @@ export function createExportedApi({ instanceManager, dispatchCommand, validateDo
     if (scope === 'instances') {
       switch (action) {
         case 'list':
-        case 'query':
           return instancesHandlers.listInstances(passkey);
         case 'getByTag':
           return instancesHandlers.getByTag(payload, passkey);

@@ -1,4 +1,4 @@
-import { ConnectionStateMachine, MediaState, TransportState } from '../state/fsm.js';
+import { ConnectionStateMachine, TransportState } from '../state/fsm.js';
 
 /**
  * ConnectionManager
@@ -23,10 +23,6 @@ export class ConnectionManager {
 
   get isConnected() {
     return this.fsm.state.isConnected;
-  }
-
-  get isReady() {
-    return this.fsm.state.isReady;
   }
 
   /**
@@ -139,22 +135,6 @@ export class ConnectionManager {
     } else {
       this.fsm.transitionTransport(TransportState.CONNECTED, { mode: 'dom-direct', reason });
     }
-  }
-
-  notifyMediaChange(hasMedia, mediaState = MediaState.READY) {
-    if (this.fsm.transportState !== TransportState.CONNECTED) return;
-    if (hasMedia) {
-      this.fsm.transitionMedia(mediaState);
-    } else {
-      this.fsm.transitionMedia(MediaState.NO_MEDIA);
-    }
-  }
-
-  disconnect() {
-    this._abortInFlight?.();
-    this._readyPromise = null;
-    this._completeConnection = null;
-    this.fsm.transitionTransport(TransportState.DISCONNECTED);
   }
 
   terminate() {

@@ -130,7 +130,7 @@ export class SRemoteClient {
         }
 
         if (bridgeDriver.isAvailable()) {
-          const userList = bridgeDriver.request('instances', 'list', null, { passkey: this.options.passkey }, []) || [];
+          const userList = bridgeDriver.list({ passkey: this.options.passkey }) || [];
           for (const item of userList) {
             const id = typeof item === 'string' ? item : item.instanceId;
             if (id && !seenIds.has(id)) {
@@ -149,7 +149,6 @@ export class SRemoteClient {
         const ids = instanceManager.tagManager?.getByTag(tagName) || [];
         return ids.map(id => instanceManager.toInfo(id)).filter(Boolean);
       },
-      query: () => this.instances.list(),
       note: dict => {
         if (typeof dict === 'object' && dict) {
           for (const [id, note] of Object.entries(dict)) {
@@ -482,7 +481,7 @@ export class SRemoteClient {
     }
 
     if (bridgeDriver.isAvailable()) {
-      return bridgeDriver.request('instances', method, null, { targetId: targetOrId, passkey: key || this.options.passkey }, null);
+      return bridgeDriver[method](targetOrId, { passkey: key || this.options.passkey });
     }
     return domDriver ? domDriver[method](targetOrId) : null;
   }

@@ -83,7 +83,6 @@ export interface TagManager {
   resolve: (target: any) => string[];
   syncElement: (instanceId: string, el: any) => void;
   cleanupInstance: (instanceId: string) => void;
-  listTags: () => Record<string, string[]>;
 }
 
 export declare function createTagManager(options?: { instances?: Map<string, any>; iframeToAssignedIdMap?: WeakMap<any, string> }): TagManager;
@@ -136,10 +135,7 @@ export declare class ConnectionManager {
   constructor(options?: any);
   readonly state: any;
   readonly isConnected: boolean;
-  readonly isReady: boolean;
   connect(context?: any): Promise<boolean>;
-  notifyMediaChange(hasMedia: boolean, mediaState?: string): void;
-  disconnect(): void;
   terminate(): void;
 }
 

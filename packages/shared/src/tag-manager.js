@@ -172,14 +172,5 @@ export function createTagManager(options = {}) {
     }
   }
 
-  function listTags() {
-    const out = {};
-    for (const [tagName, tagSet] of tags.entries()) {
-      const active = Array.from(tagSet).filter(id => instances.has(id));
-      if (active.length > 0) out[tagName] = active;
-    }
-    return out;
-  }
-
-  return { tag, untag, getByTag, getTags, resolve, syncElement, cleanupInstance, listTags };
+  return { tag, untag, getByTag, getTags, resolve, syncElement, cleanupInstance };
 }
