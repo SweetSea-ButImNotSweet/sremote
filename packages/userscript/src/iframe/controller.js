@@ -1,6 +1,6 @@
-import { actions, ERROR_CODE, fail, ok } from '@sremote/shared/public';
 import { evaluateCapabilities, readSnapshot } from '@sremote/shared/internal';
-import { logger } from '../config.js';
+import { actions, ERROR_CODE, fail, ok } from '@sremote/shared/public';
+import { logger, pageWindow } from '../config.js';
 import { mockMediaSessionInstance } from './media-session.js';
 
 /**
@@ -67,6 +67,17 @@ function resolveActiveMedia(resolver) {
   return { media: resolver.getActiveMedia?.() || null, mediaType: resolver.getMediaType?.() || null };
 }
 
+function syncMockPlaybackState(media, mediaType) {
+  const realState = pageWindow?.navigator?.mediaSession?.playbackState;
+  if (realState === 'playing' || realState === 'paused') {
+    mockMediaSessionInstance.playbackState = realState;
+    return;
+  }
+  if (media && mediaType !== 'adapter' && typeof media.paused === 'boolean') {
+    mockMediaSessionInstance.playbackState = media.paused ? 'paused' : 'playing';
+  }
+}
+
 /**
  * Universal media controller for Iframe Agent.
  * Dispatches commands across Custom Adapters, Web MediaSession, and Native HTMLMediaElements.
@@ -97,6 +108,7 @@ export function createMediaController(options = {}) {
 
     const hasMockHandler = mockMediaSessionInstance._handlers.size > 0;
     if ((mediaType === 'mediasession' || hasMockHandler) && canMediaSessionHandle(canonical)) {
+      syncMockPlaybackState(media, mediaType);
       logger.scope('action').log(`(Userscript) Executing '${canonical}' via MediaSession [${instanceId}]`, { action: canonical, value: command.value, instanceId });
       const result = await actions.runMediaSession(mockMediaSessionInstance, canonical, command.value);
       if (result.ok) sendMediaSessionState?.(canonical);

@@ -36,6 +36,8 @@ class MockMediaSession {
     if (typeof handler === 'function') {
       try {
         await handler({ action, ...details });
+        if (action === 'play') this.playbackState = 'playing';
+        else if (action === 'pause' || action === 'stop') this.playbackState = 'paused';
         return true;
       } catch (e) {
         logger.warn(`[sremote] MockMediaSession handler for ${action} error:`, e);
