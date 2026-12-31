@@ -133,14 +133,16 @@ function evictReplacedIframe({ ctx, instanceId, iframeEl, newLocationOrOrigin })
 }
 
 export function setupPort(ctx, { instanceId, port, initialLocation, initialOrigin, iframeEl = null, initialTransportState = ctx.TRANSPORT_STATE.CONNECTED, sessionId = null }) {
-  const { instances, assignedIframeIdMap, tagManager, setCurrentActiveInstanceId } = ctx.instanceManager;
+  const { assignedIframeIdMap, tagManager, setCurrentActiveInstanceId, register } = ctx.instanceManager;
   evictReplacedIframe({ ctx, instanceId, iframeEl, newLocationOrOrigin: initialLocation || initialOrigin || '' });
 
   setCurrentActiveInstanceId(instanceId);
   if (port) ctx.portToInstanceMap.set(port, instanceId);
 
   const fsm = createConnectionStateMachine({ transportState: initialTransportState === ctx.TRANSPORT_STATE.CONNECTED ? TransportState.CONNECTED : TransportState.CONNECTING });
-  const item = {
+  const resolvedIframe = iframeEl || assignedIframeIdMap.get(instanceId) || null;
+  const item = register(instanceId, {
+    source: 'iframe',
     port,
     location: initialLocation,
     origin: initialOrigin,
@@ -150,19 +152,25 @@ export function setupPort(ctx, { instanceId, port, initialLocation, initialOrigi
     mediaType: null,
     capabilities: null,
     lastSeen: Date.now(),
-    get status() {
-      return fsm.transportState === TransportState.CONNECTED ? 'ready' : fsm.transportState.toLowerCase();
-    },
-    get transportState() {
-      return fsm.transportState;
-    },
+    status: fsm.transportState === TransportState.CONNECTED ? 'ready' : fsm.transportState.toLowerCase(),
     fsm,
-    iframeEl: iframeEl || assignedIframeIdMap.get(instanceId) || null,
+    element: resolvedIframe,
+    iframeEl: resolvedIframe,
     authenticated: false,
     hasMedia: false,
-  };
-  instances.set(instanceId, item);
-  if (item.iframeEl) tagManager?.syncElement(instanceId, item.iframeEl);
+  });
+  Object.defineProperties(item, {
+    status: {
+      enumerable: true,
+      configurable: true,
+      get: () => (fsm.transportState === TransportState.CONNECTED ? 'ready' : fsm.transportState.toLowerCase()),
+    },
+    transportState: {
+      enumerable: true,
+      configurable: true,
+      get: () => fsm.transportState,
+    },
+  });
 
   if (item.status === 'ready') {
     flushPendingCommands(instanceId, port, tagManager?.resolve);

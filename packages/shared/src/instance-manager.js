@@ -26,13 +26,13 @@ export function generateInstanceId(prefix = 'sv') {
 export function createInstanceManager(options = {}) {
   const { ns = 'sremote:', logger = {} } = options;
 
-  const log = typeof logger.log === 'function' ? logger.log : () => {};
-  const warn = typeof logger.warn === 'function' ? logger.warn : typeof console !== 'undefined' ? console.warn.bind(console) : () => {};
+  const log = typeof logger?.log === 'function' ? logger.log : () => {};
+  const warn = typeof logger?.warn === 'function' ? logger.warn : typeof console !== 'undefined' ? console.warn.bind(console) : () => {};
 
   const eventLogger = createLogger({
     prefix: 'event',
-    getLevel: typeof logger.level === 'number' ? () => logger.level : typeof logger.getLevel === 'function' ? logger.getLevel : undefined,
-    defaultLevel: typeof logger.level === 'number' ? logger.level : LOG_LEVELS.ERROR,
+    getLevel: typeof logger?.level === 'number' ? () => logger.level : typeof logger?.getLevel === 'function' ? logger.getLevel : undefined,
+    defaultLevel: typeof logger?.level === 'number' ? logger.level : LOG_LEVELS.ERROR,
   });
 
   const instances = new Map(); // instanceId -> { port, location, origin, note, state, mediaType, lastSeen, status, iframeEl, mediaElement, authenticated }
@@ -218,11 +218,17 @@ export function createInstanceManager(options = {}) {
       capabilities = { ...evaluateCapabilities(null), hasNative: Boolean(info.mediaType === 'video' || info.mediaType === 'audio') };
     }
 
+    const status = info.fsm?.transportState
+      ? info.fsm.transportState === 'CONNECTED'
+        ? 'ready'
+        : String(info.fsm.transportState).toLowerCase()
+      : info.status || 'ready';
+
     return {
       instanceId: id,
       source,
       mediaType: info.mediaType,
-      status: info.status || 'ready',
+      status,
       mediaState,
       capabilities,
       tags: tagManager?.getTags(id) || [],

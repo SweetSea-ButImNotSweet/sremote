@@ -8,7 +8,8 @@ import { ConnectionStateMachine, MediaState, TransportState } from '../state/fsm
  */
 export class ConnectionManager {
   constructor(options = {}) {
-    this.options = { timeout: 2000, fallbackToDom: true, ...options };
+    const scanDOM = options.scanDOM ?? options.fallbackToDom ?? true;
+    this.options = { timeout: 2000, scanDOM, fallbackToDom: scanDOM, ...options };
 
     this.logger = options.logger || null;
     this.fsm = options.fsm || new ConnectionStateMachine();
@@ -107,7 +108,7 @@ export class ConnectionManager {
       timer = setTimeout(() => {
         if (typeof checkUserscriptAvailable === 'function' && checkUserscriptAvailable()) {
           completeConnection('userscript', 'Userscript detected after wait timeout');
-        } else if (this.options.fallbackToDom) {
+        } else if (this.options.scanDOM) {
           completeConnection('dom-direct', 'Userscript not detected. Falling back to Mode: dom-direct');
         } else {
           resolved = true;

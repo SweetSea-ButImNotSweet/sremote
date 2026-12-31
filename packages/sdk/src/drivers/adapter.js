@@ -6,8 +6,17 @@ export class AdapterDriver {
   constructor(options = {}) {
     this.options = { passkey: null, ...options };
     this.logger = options.logger || null;
-    this.instanceManager = options.instanceManager || null;
-    this.adaptersMap = new Map();
+    this.instanceManager = options.instanceManager || instance.createManager({ ns: 'sremote:', logger: this.logger || undefined });
+  }
+
+  get adaptersMap() {
+    const map = new Map();
+    for (const [id, entry] of this.instanceManager.instances.entries()) {
+      if (entry.source === 'adapter' && entry.adapter) {
+        map.set(id, entry.adapter);
+      }
+    }
+    return map;
   }
 
   isAvailable() {
@@ -26,22 +35,7 @@ export class AdapterDriver {
   }
 
   list() {
-    const result = [];
-    for (const [id, adapter] of this.adaptersMap.entries()) {
-      const mediaState = readSnapshot(adapter);
-      result.push({
-        instanceId: id,
-        source: 'adapter',
-        mediaType: 'adapter',
-        status: 'ready',
-        mediaState,
-        capabilities: this.capabilities(id),
-        tags: this.instanceManager?.tagManager?.getTags(id) || [],
-        note: '',
-        name: adapter?.name || id,
-      });
-    }
-    return result;
+    return this.instanceManager.list({ source: 'adapter' });
   }
 
   register(rawAdapter, customInstanceId = null, adapterOptions = {}) {
@@ -66,13 +60,15 @@ export class AdapterDriver {
 
     const wrapped = actions.wrapAdapter(rawAdapter, { instanceId: targetId, logger: this.logger, onEmit, ...extraOpts });
 
-    this.adaptersMap.set(targetId, wrapped);
-
-    if (this.instanceManager?.registerInstance) {
-      try {
-        this.instanceManager.registerInstance(targetId, wrapped, { isAdapter: true, capabilities: evaluateCapabilities(wrapped) });
-      } catch {}
-    }
+    this.instanceManager.register(targetId, {
+      source: 'adapter',
+      mediaType: 'adapter',
+      status: 'ready',
+      adapter: wrapped,
+      element: wrapped.mediaElement || wrapped.element || null,
+      capabilities: evaluateCapabilities(wrapped),
+      name: wrapped?.name || targetId,
+    });
 
     if (this.logger?.scope) {
       this.logger.scope('adapter').log(`Registered Adapter [${wrapped.name || targetId}]`, { instanceId: targetId });
@@ -83,21 +79,10 @@ export class AdapterDriver {
 
   unregister(instanceId) {
     if (instanceId) {
-      const deleted = this.adaptersMap.delete(instanceId);
-      if (this.instanceManager?.unregisterInstance) {
-        try {
-          this.instanceManager.unregisterInstance(instanceId);
-        } catch {}
-      }
-      return deleted;
+      return this.instanceManager.unregisterInstance(instanceId);
     }
     for (const id of Array.from(this.adaptersMap.keys())) {
-      this.adaptersMap.delete(id);
-      if (this.instanceManager?.unregisterInstance) {
-        try {
-          this.instanceManager.unregisterInstance(id);
-        } catch {}
-      }
+      this.instanceManager.unregisterInstance(id);
     }
     return true;
   }
@@ -122,6 +107,7 @@ export class AdapterDriver {
     for (const [id, ad] of Array.from(map.entries())) {
       const el = ad?.mediaElement || ad?.element;
       if (typeof el?.isConnected !== 'undefined' && !el.isConnected) {
+        this.instanceManager.unregisterInstance(id);
         map.delete(id);
       }
     }

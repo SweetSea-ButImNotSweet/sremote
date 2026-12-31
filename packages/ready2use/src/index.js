@@ -219,7 +219,7 @@ async function instantiate(descriptor, options = {}, container = null) {
 
   const isLenient = typeof opts?.lenient === 'boolean' ? opts.lenient : Boolean(sremoteClient?.options?.lenient);
   const ownsLocalClient = !opts._localClient && typeof sremoteClient?.select !== 'function';
-  const remoteClient = opts._localClient || (typeof sremoteClient?.select === 'function' ? sremoteClient : createSRemote({ fallbackToDom: false, lenient: isLenient }));
+  const remoteClient = opts._localClient || (typeof sremoteClient?.select === 'function' ? sremoteClient : createSRemote({ scanDOM: false, lenient: isLenient }));
   if (remoteClient !== sremoteClient && adapter) {
     remoteClient.adapters.register(adapter, instanceId);
   }

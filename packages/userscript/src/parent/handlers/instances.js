@@ -1,32 +1,5 @@
-import { evaluateCapabilities, readSnapshot } from '@sremote/shared/internal';
-
-/**
- * Creates instances domain handlers for parent API.
- */
 export function createInstancesHandlers({ instanceManager, transportManager = null, validateDomainAccess, logger }) {
-  const { instances, assignedIframeIdMap, tagManager } = instanceManager;
-
-  const resolveFirstId = target => {
-    if (!target) {
-      return instances.size === 1 ? Array.from(instances.keys())[0] : null;
-    }
-    const matched = tagManager?.resolve(target) || [];
-    return matched[0] || (typeof target === 'string' && instances.has(target) ? target : null);
-  };
-
-  const toInstanceInfo = (id, info) => ({
-    instanceId: id,
-    source: info.isTopMedia ? 'dom' : 'iframe',
-    mediaType: info.mediaType,
-    status: info.status || 'ready',
-    mediaState: info.state || null,
-    capabilities: info.capabilities || null,
-    tags: tagManager?.getTags(id) || [],
-    note: info.note || '',
-    location: info.location,
-    origin: info.origin,
-    lastSeen: info.lastSeen,
-  });
+  const { instances, assignedIframeIdMap, tagManager, resolve, toInfo, list, setNote } = instanceManager;
 
   const removeInstance = (instanceId, key) => {
     if (!validateDomainAccess(key)) {
@@ -67,12 +40,7 @@ export function createInstancesHandlers({ instanceManager, transportManager = nu
       return [];
     }
     const ids = tagManager?.getByTag(tagName) || [];
-    return ids
-      .map(id => {
-        const info = instances.get(id);
-        return info ? toInstanceInfo(id, info) : null;
-      })
-      .filter(Boolean);
+    return ids.map(id => toInfo(id)).filter(Boolean);
   };
 
   const getIframeElement = (target, key) => {
@@ -80,10 +48,11 @@ export function createInstancesHandlers({ instanceManager, transportManager = nu
       logger.scope('auth').error('Blocked getIframe()! Valid Passkey is required.');
       return null;
     }
-    const instanceId = resolveFirstId(target);
+    const instanceId = resolve(target);
     if (!instanceId) return null;
     const inst = instances.get(instanceId);
-    if (inst?.iframeEl?.isConnected) return inst.iframeEl;
+    const el = inst?.element || inst?.iframeEl;
+    if (el?.isConnected) return el;
     return assignedIframeIdMap.get(instanceId) || null;
   };
 
@@ -92,16 +61,8 @@ export function createInstancesHandlers({ instanceManager, transportManager = nu
       logger.scope('auth').error('Blocked status()! Valid Passkey is required.');
       return null;
     }
-    const targetId = resolveFirstId(target);
-
-    if (targetId && instances.has(targetId)) {
-      const inst = instances.get(targetId);
-      if (inst.isTopMedia && inst.mediaElement) {
-        return readSnapshot(inst.mediaElement);
-      }
-      return inst.state || null;
-    }
-    return null;
+    const targetId = resolve(target);
+    return targetId ? toInfo(targetId)?.mediaState || null : null;
   };
 
   const getCapabilities = (target, key) => {
@@ -109,15 +70,8 @@ export function createInstancesHandlers({ instanceManager, transportManager = nu
       logger.scope('auth').error('Blocked capabilities()! Valid Passkey is required.');
       return null;
     }
-    const targetId = resolveFirstId(target);
-    if (targetId && instances.has(targetId)) {
-      const inst = instances.get(targetId);
-      if (inst.isTopMedia && inst.mediaElement) {
-        return evaluateCapabilities(inst.mediaElement);
-      }
-      return inst.capabilities || { ...evaluateCapabilities(null), hasNative: Boolean(inst.mediaType === 'video' || inst.mediaType === 'audio') };
-    }
-    return null;
+    const targetId = resolve(target);
+    return targetId ? toInfo(targetId)?.capabilities || null : null;
   };
 
   const listInstances = key => {
@@ -125,7 +79,7 @@ export function createInstancesHandlers({ instanceManager, transportManager = nu
       logger.scope('auth').error('Blocked list()! Valid Passkey is required.');
       return [];
     }
-    return Array.from(instances.entries()).map(([id, info]) => toInstanceInfo(id, info));
+    return list();
   };
 
   const annotateInstances = (notesDict, key) => {
@@ -135,8 +89,7 @@ export function createInstancesHandlers({ instanceManager, transportManager = nu
     }
     if (typeof notesDict === 'object' && notesDict) {
       for (const [id, note] of Object.entries(notesDict)) {
-        const inst = instances.get(id);
-        if (inst) inst.note = String(note);
+        setNote(id, note);
       }
     }
   };

@@ -29,13 +29,11 @@ export function setupTopMediaTracker(instanceManager, options = {}) {
 
     const customId = mediaEl.getAttribute?.('data-sremote-id') || mediaEl.id || generateInstanceId('top_media');
     const mediaType = mediaEl.tagName ? mediaEl.tagName.toLowerCase() : 'video';
-
-    // Build instance registration in instanceManager.instances
     const initialCapabilities = evaluateCapabilities(mediaEl);
     const initialState = readSnapshot(mediaEl);
 
-    const instanceInfo = {
-      instanceId: customId,
+    const instanceInfo = instanceManager.register(customId, {
+      source: 'dom',
       location: typeof location !== 'undefined' ? location.href : '',
       origin: typeof location !== 'undefined' ? location.origin : '',
       note: 'Top DOM Media',
@@ -45,8 +43,9 @@ export function setupTopMediaTracker(instanceManager, options = {}) {
       status: 'ready',
       lastSeen: Date.now(),
       isTopMedia: true,
+      element: mediaEl,
       mediaElement: mediaEl,
-    };
+    });
 
     if (instances.size > 0) {
       for (const [oldId, oldInst] of Array.from(instances.entries())) {
@@ -64,9 +63,7 @@ export function setupTopMediaTracker(instanceManager, options = {}) {
       }
     }
 
-    instances.set(customId, instanceInfo);
     topMediaElementsMap.set(customId, mediaEl);
-    instanceManager.tagManager?.syncElement(customId, mediaEl);
     if (!instanceManager.currentActiveInstanceId) {
       instanceManager.setCurrentActiveInstanceId(customId);
     }

@@ -52,7 +52,8 @@ export class DomDriver {
 
     this.trackedMediaElements.add(mediaEl);
     const instId = mediaEl.getAttribute?.('data-sremote-id') || mediaEl.id || 'dom-media';
-    this.instanceManager.tagManager?.syncElement(instId, mediaEl);
+    const mediaType = mediaEl.tagName ? mediaEl.tagName.toLowerCase() : 'video';
+    this.instanceManager.register(instId, { source: 'dom', mediaType, element: mediaEl, status: 'ready' });
     if (this.logger?.debug) {
       this.logger.debug(`DOM auto-tracking attached to media element:`, mediaEl, `(id: ${instId})`);
     }
@@ -79,29 +80,22 @@ export class DomDriver {
 
   getByTag(tagName) {
     const ids = this.instanceManager.tagManager?.getByTag(tagName) || [];
-    return this.list().filter(item => ids.includes(item.instanceId));
+    return ids.map(id => this.instanceManager.toInfo(id)).filter(item => item && item.source === 'dom');
   }
 
   list() {
-    const list = [];
     if (typeof document !== 'undefined') {
       const mediaElements = dom.findAll();
       for (const el of mediaElements) {
-        const id = el.getAttribute?.('data-sremote-id') || el.id || 'dom-media';
-        const mediaState = readSnapshot(el);
-        list.push({
-          instanceId: id,
-          source: 'dom',
-          mediaType: el.tagName ? el.tagName.toLowerCase() : 'video',
-          status: 'ready',
-          mediaState,
-          capabilities: evaluateCapabilities(el),
-          tags: this.instanceManager.tagManager?.getTags(id) || [],
-          note: '',
-        });
+        if (!dom.getAdapterClaim(el)) {
+          const id = el.getAttribute?.('data-sremote-id') || el.id || 'dom-media';
+          if (!this.instanceManager.has(id)) {
+            this.instanceManager.register(id, { source: 'dom', mediaType: el.tagName ? el.tagName.toLowerCase() : 'video', element: el, status: 'ready' });
+          }
+        }
       }
     }
-    return list;
+    return this.instanceManager.list({ source: 'dom' });
   }
 
   resolveTarget(target) {

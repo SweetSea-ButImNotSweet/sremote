@@ -47,9 +47,15 @@ export type {
 
 export interface SRemoteClientOptions {
   /**
-   * Whether to fallback to direct DOM query execution when the userscript is not available
+   * Whether to scan and track DOM media elements directly when the userscript is not available
    * (works only for same-origin iframes or media elements on the parent page).
+   * When `false`, `DomDriver` is not instantiated.
    * @default true
+   */
+  scanDOM?: boolean;
+
+  /**
+   * @deprecated Use `scanDOM` instead.
    */
   fallbackToDom?: boolean;
 

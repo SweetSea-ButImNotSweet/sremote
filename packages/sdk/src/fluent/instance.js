@@ -221,12 +221,10 @@ export class FluentInstance extends FluentChainBase {
   destroy() {
     return this._enqueue(() => {
       const target = this.resolveTarget();
-      const { adapterDriver, domDriver, bridgeDriver } = this.client[INTERNALS];
-      if (adapterDriver) {
-        adapterDriver.unregister(target);
-      }
-      if (domDriver) {
-        domDriver.instanceManager?.removeInstance?.(target, 'eager_destroy');
+      const { adapterDriver, instanceManager, bridgeDriver } = this.client[INTERNALS];
+      const removedAdapter = adapterDriver ? adapterDriver.unregister(target) : false;
+      if (!removedAdapter && instanceManager) {
+        instanceManager.removeInstance?.(target, 'eager_destroy');
       }
       if (bridgeDriver.isAvailable()) {
         return bridgeDriver.request('instances', 'remove', null, { targetId: target, passkey: this.options.key || this.client.options.passkey }, false);
