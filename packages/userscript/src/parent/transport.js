@@ -16,8 +16,9 @@ export function createParentTransport({ instanceManager, isHelloInitiated = () =
     const item = instances.get(instanceId);
     if (!item) return;
     item.fsm?.transitionTransport?.(TransportState.TERMINATED);
+    const wireId = item.channelToken || (typeof instanceId === 'string' ? instanceId : null);
     try {
-      item.port?.postMessage(packet.control('disconnect', { reason, instanceId }, instanceId));
+      item.port?.postMessage(packet.control('disconnect', { reason, instanceId: wireId }, wireId));
     } catch {}
     try {
       item.port?.close();

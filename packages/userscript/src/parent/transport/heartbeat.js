@@ -24,8 +24,9 @@ export function startHeartbeat({ instances, onTopMediaRemoved, onIframeDetached,
         logger.scope('transport').warn(`Transport instance '${id}' timed out (${elapsed}ms). Terminating...`);
         onInstanceDead(id, 'timeout');
       } else if (elapsed > DEFAULT_TIMEOUTS.pingThresholdMs) {
+        const wireId = item.channelToken || (typeof id === 'string' ? id : null);
         try {
-          item.port?.postMessage(packet.control(CONTROL_ACTIONS.PING, null, id));
+          item.port?.postMessage(packet.control(CONTROL_ACTIONS.PING, null, wireId));
         } catch {
           onInstanceDead(id, 'port_error');
         }
@@ -39,8 +40,9 @@ export function startHeartbeat({ instances, onTopMediaRemoved, onIframeDetached,
     for (const [id, item] of instances.entries()) {
       if (item.isTopMedia) continue;
       item.lastSeen = now;
+      const wireId = item.channelToken || (typeof id === 'string' ? id : null);
       try {
-        item.port?.postMessage(packet.control(CONTROL_ACTIONS.PING, null, id));
+        item.port?.postMessage(packet.control(CONTROL_ACTIONS.PING, null, wireId));
       } catch {
         onInstanceDead(id, 'port_error');
       }

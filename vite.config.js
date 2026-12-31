@@ -14,6 +14,7 @@ export default defineConfig(({ command }) => {
         '@sremote/sdk': path.resolve(import.meta.dirname, 'packages/sdk/src/index.js'),
         '@sremote/shared/public': path.resolve(import.meta.dirname, 'packages/shared/src/public.js'),
         '@sremote/shared/internal': path.resolve(import.meta.dirname, 'packages/shared/src/internal.js'),
+        '@sremote/shared/dom': path.resolve(import.meta.dirname, 'packages/shared/src/dom.js'),
         '@sremote/shared/css': path.resolve(import.meta.dirname, 'packages/shared/src/css'),
         '@sremote/shared/src': path.resolve(import.meta.dirname, 'packages/shared/src'),
         '@sremote/shared': path.resolve(import.meta.dirname, 'packages/shared/src/index.js'),
@@ -48,7 +49,7 @@ export default defineConfig(({ command }) => {
         ? [
             monkey({
               entry: path.resolve(import.meta.dirname, 'packages/userscript/src/main.js'),
-              server: { open: false },
+              scriptFile: isMinify ? 'sremote.min.user.js' : 'sremote.user.js',
               userscript: {
                 name: 'SRemote Frame Controller',
                 namespace: 'sweetsea.sremote',
@@ -59,9 +60,7 @@ export default defineConfig(({ command }) => {
                 match: ['*://*/*', 'http://*/*', 'https://*/*', 'file:///*'],
                 include: ['*'],
                 'run-at': 'document-start',
-                grant: ['GM_getValue', 'GM_setValue', 'GM_deleteValue', 'GM_listValues', 'GM_registerMenuCommand', 'unsafeWindow'],
               },
-              build: { fileName: isMinify ? 'sremote.min.user.js' : 'sremote.user.js' },
             }),
           ]
         : []),
