@@ -11,8 +11,9 @@ export class DomDriver {
 
     this._eventBus = options.eventBus || createEventBus({ logger: this.logger });
 
+    this._unbindInstanceManager = null;
     if (this.instanceManager?.on) {
-      this.instanceManager.on('*', payload => {
+      this._unbindInstanceManager = this.instanceManager.on('*', payload => {
         const event = payload?.event;
         if (event) {
           this.emit(event, payload);
@@ -21,6 +22,7 @@ export class DomDriver {
     }
 
     this.trackedMediaElements = new WeakSet();
+    this._elementIdMap = new WeakMap();
     this._unbindFns = new Set();
     this.treatAlmostEndAsEnd = Boolean(options.treatAlmostEndAsEnd);
 
@@ -43,6 +45,18 @@ export class DomDriver {
     );
   }
 
+  _getOrAssignElementId(mediaEl) {
+    if (!mediaEl) return 'dom-media';
+    const explicitId = mediaEl.getAttribute?.('data-sremote-id') || mediaEl.id;
+    if (explicitId) return explicitId;
+    let assignedId = this._elementIdMap.get(mediaEl);
+    if (!assignedId) {
+      assignedId = instance.generateId('dom_media');
+      this._elementIdMap.set(mediaEl, assignedId);
+    }
+    return assignedId;
+  }
+
   trackMediaElement(mediaEl) {
     if (!mediaEl || this.trackedMediaElements.has(mediaEl)) return;
 
@@ -51,7 +65,7 @@ export class DomDriver {
     }
 
     this.trackedMediaElements.add(mediaEl);
-    const instId = mediaEl.getAttribute?.('data-sremote-id') || mediaEl.id || 'dom-media';
+    const instId = this._getOrAssignElementId(mediaEl);
     const mediaType = mediaEl.tagName ? mediaEl.tagName.toLowerCase() : 'video';
     this.instanceManager.register(instId, { source: 'dom', mediaType, element: mediaEl, status: 'ready' });
     if (this.logger?.debug) {
@@ -88,7 +102,7 @@ export class DomDriver {
       const mediaElements = dom.findAll();
       for (const el of mediaElements) {
         if (!dom.getAdapterClaim(el)) {
-          const id = el.getAttribute?.('data-sremote-id') || el.id || 'dom-media';
+          const id = this._getOrAssignElementId(el);
           if (!this.instanceManager.has(id)) {
             this.instanceManager.register(id, { source: 'dom', mediaType: el.tagName ? el.tagName.toLowerCase() : 'video', element: el, status: 'ready' });
           }
@@ -107,7 +121,7 @@ export class DomDriver {
     }
     const el = dom.resolve(target);
     if (el) {
-      const instanceId = el.getAttribute?.('data-sremote-id') || el.id || 'dom-media';
+      const instanceId = this._getOrAssignElementId(el);
       return { instance: el, instanceId };
     }
     return null;
@@ -124,7 +138,7 @@ export class DomDriver {
     return executeResolvedTarget(this, actionName, payload, context, {
       notFoundCode: ERROR_CODE.NO_MEDIA_FOUND,
       notFoundMessage: target => `No DOM media element found for target '${target || 'default'}'`,
-      getInstanceId: resolved => resolved.instance?.getAttribute?.('data-sremote-id') || resolved.instance?.id || 'dom-media',
+      getInstanceId: resolved => this._getOrAssignElementId(resolved.instance),
       formatLog: (canonical, resolved, instId) => {
         const tagName = resolved.instance?.tagName ? resolved.instance.tagName.toLowerCase() : 'element';
         return `(DomDriver) Executing '${canonical}' via In-Page DOM <${tagName}> [${instId}]`;
@@ -175,6 +189,12 @@ export class DomDriver {
       try {
         unbind();
       } catch {}
+    }
+    if (typeof this._unbindInstanceManager === 'function') {
+      try {
+        this._unbindInstanceManager();
+      } catch {}
+      this._unbindInstanceManager = null;
     }
     this._unbindFns.clear();
     this._eventBus.destroy();

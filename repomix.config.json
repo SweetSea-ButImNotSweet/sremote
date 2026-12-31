@@ -37,7 +37,9 @@
       "tarballs/**",
       ".github/**",
       "docs/*",
-      "packages/ready2use/src/providers/**"
+      "packages/ready2use/",
+      "packages/**/src/ui/**",
+      "packages/shared/src/css/**"
     ]
   },
   "security": { "enableSecurityCheck": true },

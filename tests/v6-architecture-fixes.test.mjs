@@ -22,18 +22,17 @@ test('v6: ACTION_MATRIX.fullscreen.eventsToEmit emits fullscreen:false on exit',
   }
 });
 
-test('v6: ConnectionStateMachine.canExecute uses ACTION_REGISTRY and destroy() notifies listeners', () => {
+test('v6: ConnectionStateMachine enforces valid transport and media transitions', () => {
   const stateMachine = createConnectionStateMachine({ transportState: TransportState.CONNECTED });
-  assert.equal(stateMachine.canExecute('play'), false);
-  assert.equal(stateMachine.canExecute('load'), true);
+  assert.equal(stateMachine.state.isConnected, true);
+  assert.equal(stateMachine.state.isReady, false);
 
-  let notified = null;
-  stateMachine.onChange((_state, event) => {
-    notified = event;
-  });
-  stateMachine.destroy();
+  assert.equal(stateMachine.transitionMedia('READY'), true);
+  assert.equal(stateMachine.state.isReady, true);
+
+  assert.equal(stateMachine.transitionTransport(TransportState.TERMINATED), true);
   assert.equal(stateMachine.transportState, TransportState.TERMINATED);
-  assert.equal(notified?.to, TransportState.TERMINATED);
+  assert.equal(stateMachine.transitionTransport(TransportState.CONNECTED), false);
 });
 
 test('v6: dom.claimAdapter and dom.getAdapterClaim share consistent AdapterClaim shape', () => {

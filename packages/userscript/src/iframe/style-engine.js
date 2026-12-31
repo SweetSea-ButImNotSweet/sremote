@@ -36,11 +36,6 @@ export const IframeStyleEngine = (function initIframeStyleEngine() {
   }
 
   return {
-    init(initialCss = '') {
-      if (initialCss) {
-        applyDynamicCSS(initialCss);
-      }
-    },
     setDynamicCSS(css) {
       applyDynamicCSS(css);
     },

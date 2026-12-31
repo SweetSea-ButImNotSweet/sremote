@@ -49,12 +49,9 @@ export class AdapterDriver {
     }
     targetId = targetId || instance.generateId('adapter');
 
-    const onEmit = (ev, payload) => {
-      if (this.options.emitter && typeof this.options.emitter.emit === 'function') {
-        this.options.emitter.emit(ev, payload);
-      }
+    const onEmit = (event, payload) => {
       if (this.instanceManager?.emitGlobalEvent) {
-        this.instanceManager.emitGlobalEvent(ev, payload);
+        this.instanceManager.emitGlobalEvent(event, payload);
       }
     };
 
@@ -68,6 +65,7 @@ export class AdapterDriver {
       element: wrapped.mediaElement || wrapped.element || null,
       capabilities: evaluateCapabilities(wrapped),
       name: wrapped?.name || targetId,
+      dispose: () => wrapped.destroy?.(),
     });
 
     if (this.logger?.scope) {

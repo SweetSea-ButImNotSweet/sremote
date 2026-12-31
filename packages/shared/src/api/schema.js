@@ -46,7 +46,6 @@ export const API_SPEC = Object.freeze({
     instances: {
       list: { type: 'handler', handler: 'listInstances', args: [] },
       getByTag: { type: 'handler', handler: 'getByTag', args: ['tagName'] },
-      query: { type: 'handler', handler: 'queryInstances', args: [] },
       note: { type: 'handler', handler: 'annotateInstances', args: ['dict'] },
     },
     adapters: {

@@ -151,6 +151,7 @@ export function createInstanceManager(options = {}) {
     if (!instanceId) return null;
     const existing = instances.get(instanceId) || {};
     const element = entry.element ?? entry.mediaElement ?? entry.iframeEl ?? existing.element ?? null;
+    const dispose = typeof entry.dispose === 'function' ? entry.dispose : existing.dispose || null;
     const isAdapter = entry.source === 'adapter' || Boolean(entry.isAdapter ?? existing.isAdapter);
     const isTopMedia = entry.source === 'dom' || Boolean(entry.isTopMedia ?? existing.isTopMedia);
     const source = entry.source || (isAdapter ? 'adapter' : isTopMedia ? 'dom' : 'iframe');
@@ -163,6 +164,7 @@ export function createInstanceManager(options = {}) {
       mediaType,
       status: entry.status || existing.status || 'ready',
       element,
+      dispose,
       note: entry.note !== undefined ? String(entry.note) : existing.note || '',
       isAdapter,
       isTopMedia,
@@ -175,23 +177,8 @@ export function createInstanceManager(options = {}) {
     return merged;
   }
 
-  function update(instanceId, patch = {}) {
-    if (!instanceId || !instances.has(instanceId)) return null;
-    return register(instanceId, patch);
-  }
-
-  function get(instanceId) {
-    return instanceId ? instances.get(instanceId) || null : null;
-  }
-
   function has(instanceId) {
     return Boolean(instanceId && instances.has(instanceId));
-  }
-
-  function touch(instanceId, timestamp = Date.now()) {
-    const item = instances.get(instanceId);
-    if (!item) return;
-    item.lastSeen = timestamp;
   }
 
   function setNote(instanceId, note) {
@@ -267,25 +254,21 @@ export function createInstanceManager(options = {}) {
     }
   }
 
-  function registerInstance(instanceId, adapterOrInfo, meta = {}) {
-    if (!instanceId) return;
-    const isAdapter = Boolean(meta.isAdapter);
-    const element = adapterOrInfo?.mediaElement || adapterOrInfo?.element || meta.element || null;
-    return register(instanceId, {
-      ...meta,
-      source: isAdapter ? 'adapter' : meta.source || (meta.isTopMedia ? 'dom' : 'iframe'),
-      isAdapter,
-      adapter: isAdapter ? adapterOrInfo : undefined,
-      element,
-      ...(isAdapter && adapterOrInfo?.name ? { name: adapterOrInfo.name } : {}),
-    });
+  function runEntryDispose(item) {
+    if (typeof item?.dispose !== 'function') return;
+    try {
+      item.dispose();
+    } catch {}
   }
 
   function unregisterInstance(instanceId) {
     if (!instanceId) return false;
-    const existed = instances.delete(instanceId);
+    const item = instances.get(instanceId);
+    if (!item) return false;
+    instances.delete(instanceId);
     cleanupMaps(instanceId);
-    return existed;
+    runEntryDispose(item);
+    return true;
   }
 
   function removeInstance(instanceId, reason = 'disconnected') {
@@ -297,7 +280,17 @@ export function createInstanceManager(options = {}) {
     } catch {}
     instances.delete(instanceId);
     cleanupMaps(instanceId);
+    runEntryDispose(item);
     emitGlobalEvent('disconnect', { instanceId, reason, event: 'disconnect' });
+  }
+
+  function destroy() {
+    for (const [id, item] of Array.from(instances.entries())) {
+      instances.delete(id);
+      cleanupMaps(id);
+      runEntryDispose(item);
+    }
+    eventBus?.destroy?.();
   }
 
   return {
@@ -330,17 +323,14 @@ export function createInstanceManager(options = {}) {
     on,
     off,
     register,
-    update,
-    get,
     has,
-    touch,
     setNote,
     toInfo,
     list,
     resolve,
-    registerInstance,
     unregisterInstance,
     removeInstance,
+    destroy,
   };
 }
 

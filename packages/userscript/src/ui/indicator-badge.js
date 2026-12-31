@@ -57,7 +57,7 @@ export function showConnectedIndicator(origin, primaryAuthorizedOrigin) {
   tooltip.className = 'sv-tooltip';
   const tooltipInner = document.createElement('div');
   tooltipInner.className = 'sv-tooltip-inner';
-  tooltipInner.textContent = `${t('badgeTooltipPrefix')}${targetOrigin}${t('badgeTooltipSuffix')}sremote`;
+  tooltipInner.textContent = `${t('badgeTooltipPrefix')}${targetOrigin}${t('badgeTooltipSuffix')}`;
   tooltip.append(tooltipInner);
 
   wrapper.append(dotBtn, label, actions, tooltip);

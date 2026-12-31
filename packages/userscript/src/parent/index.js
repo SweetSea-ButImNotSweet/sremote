@@ -6,6 +6,7 @@ import { GM, Storage } from '../core/storage.js';
 import { normalizeOrigin } from '../core/utils.js';
 import { createExportedApi } from './api.js';
 import { createCommandDispatcher } from './dispatch.js';
+import { registerMenuCommands } from './menu.js';
 import { setupTopMediaTracker } from './top-media.js';
 import { createParentTransport } from './transport.js';
 
@@ -69,6 +70,7 @@ export function initParentController() {
     return;
   }
 
+  registerMenuCommands();
   logger.log(`%c[sremote v${VERSION}] Parent Controller Initialized`, 'background: #0f172a; color: #38bdf8; font-weight: bold; padding: 2px 6px;');
   syncStoredLogLevel();
 

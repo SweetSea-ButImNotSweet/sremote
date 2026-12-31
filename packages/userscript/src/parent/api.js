@@ -59,6 +59,8 @@ export function createExportedApi({ instanceManager, dispatchCommand, validateDo
     return null;
   };
 
+  let dispatchReady = () => {};
+
   const nativeDriver = Object.freeze({
     execute: (action, payload, ctx = {}) => dispatchCommand(action, payload, ctx?.targetId ?? null, ctx?.passkey ?? null, ctx?.cmdId ?? null),
     request,
@@ -70,12 +72,16 @@ export function createExportedApi({ instanceManager, dispatchCommand, validateDo
       return logger.level;
     },
     destroy() {
+      try {
+        targetWin?.removeEventListener?.(clientPingEventName, dispatchReady);
+      } catch {}
       if (transportManager && typeof transportManager.destroy === 'function') {
         transportManager.destroy();
       }
       if (topMediaTracker && typeof topMediaTracker.destroy === 'function') {
         topMediaTracker.destroy();
       }
+      instanceManager?.eventBus?.destroy?.();
     },
   });
 
@@ -94,7 +100,7 @@ export function createExportedApi({ instanceManager, dispatchCommand, validateDo
   const clientPingEventName = EVENT_CATALOG.system[4];
 
   // Proactively dispatch 'sremote:driver:ready' and listen for late-loading SDK ping
-  const dispatchReady = () => {
+  dispatchReady = () => {
     try {
       if (typeof targetWin?.dispatchEvent === 'function') {
         const driverDetail = { version: VERSION, isSremoteNative: true };

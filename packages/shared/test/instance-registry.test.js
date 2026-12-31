@@ -43,3 +43,23 @@ test('InstanceRegistry unifies adapter, dom, and iframe entries with toInfo, fil
   assert.equal(manager.has('ad-1'), false);
   assert.deepEqual(manager.tagManager.getByTag('hero'), ['dom-1']);
 });
+
+test('InstanceRegistry invokes dispose hooks on unregisterInstance, removeInstance, and destroy', () => {
+  const manager = createInstanceManager({ ns: 'sremote:' });
+  const disposed = [];
+
+  manager.register('a', { source: 'adapter', dispose: () => disposed.push('a') });
+  manager.register('b', { source: 'dom', dispose: () => disposed.push('b') });
+  manager.register('c', { source: 'iframe', dispose: () => disposed.push('c') });
+
+  assert.equal(manager.unregisterInstance('a'), true);
+  assert.equal(manager.unregisterInstance('a'), false);
+  assert.deepEqual(disposed, ['a']);
+
+  manager.removeInstance('b', 'dom_removed');
+  assert.deepEqual(disposed, ['a', 'b']);
+
+  manager.destroy();
+  assert.deepEqual(disposed, ['a', 'b', 'c']);
+  assert.equal(manager.list().length, 0);
+});

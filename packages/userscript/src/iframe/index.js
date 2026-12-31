@@ -260,7 +260,8 @@ export function initIframeAgent() {
   }
 
   // Listen to Window PostMessages
-  window.addEventListener('message', event => dispatcher.dispatchWindowMessage(event, mediaPort));
+  const handleWindowMessage = event => dispatcher.dispatchWindowMessage(event, mediaPort);
+  window.addEventListener('message', handleWindowMessage);
 
   function boot() {
     if (resolver.resolveActiveMedia()) onMediaAvailable();
@@ -286,6 +287,8 @@ export function initIframeAgent() {
         livenessScheduled = null;
       }
       try {
+        window.removeEventListener('message', handleWindowMessage);
+        handshake.resetConnection?.(ev?.type || 'page_unload');
         observer?.disconnect();
         teardownMediaHooks?.();
         disconnectShadowObservers();

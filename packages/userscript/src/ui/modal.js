@@ -37,7 +37,11 @@ export function createModal({ titleText = 'SRemote', bodyElement = null, bodyTex
   const buttonsContainer = document.createElement('div');
   buttonsContainer.className = 'sv-buttons';
 
+  let isClosed = false;
+
   function close(result) {
+    if (isClosed) return;
+    isClosed = true;
     try {
       dialog.close();
     } catch {}

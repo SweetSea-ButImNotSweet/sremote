@@ -119,11 +119,4 @@ export class BridgeDriver {
       return api.off(event, callback, this.getPasskey(key));
     }
   }
-
-  destroy() {
-    const api = this.getApi();
-    if (api && typeof api.destroy === 'function') {
-      api.destroy();
-    }
-  }
 }

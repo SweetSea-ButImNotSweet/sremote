@@ -107,6 +107,10 @@ export function setupTopMediaTracker(instanceManager, options = {}) {
   }
 
   function untrackElement(customId) {
+    const mediaEl = topMediaElementsMap.get(customId);
+    if (mediaEl) {
+      trackedElements.delete(mediaEl);
+    }
     const unbind = unbindFns.get(customId);
     if (unbind) {
       try {

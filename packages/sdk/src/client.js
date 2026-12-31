@@ -67,7 +67,7 @@ export class SRemoteClient {
     const domDriver = this.options.scanDOM
       ? new DomDriver({ ...driverOptions, instanceManager, autoTrack: !bridgeDriver.isAvailable() })
       : null;
-    const adapterDriver = new AdapterDriver({ ...driverOptions, instanceManager, emitter: domDriver || instanceManager });
+    const adapterDriver = new AdapterDriver({ ...driverOptions, instanceManager });
     const mediaSessionDriver = new MediaSessionDriver(driverOptions);
     const fsm = options.fsm || new ConnectionStateMachine();
     const connectionManager = new ConnectionManager({ ...this.options, logger: clientLogger, fsm });
@@ -455,7 +455,7 @@ export class SRemoteClient {
       }
       if (!targetOrId) return true;
     }
-    return Boolean(this.#resolveDriverQuery('status', typeof targetOrId === 'string' ? targetOrId : undefined, key)?.fullscreen);
+    return Boolean(this.#resolveDriverQuery('status', targetOrId, key)?.fullscreen);
   }
 
   eventDialect(dialect) {
@@ -643,6 +643,7 @@ export class SRemoteClient {
         internals.domDriver.destroy();
       } catch {}
     }
+    internals.instanceManager?.destroy?.();
     internals.readyPromise = null;
   }
 

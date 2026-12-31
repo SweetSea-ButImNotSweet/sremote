@@ -18,7 +18,6 @@ export function createParentTransport({ instanceManager, isHelloInitiated = () =
     instanceManager,
     isHelloInitiated,
     handshakeConfig,
-    portToInstanceMap: new WeakMap(),
     sourceWindowToInstanceMap: new WeakMap(),
     pendingSynQueue: new Map(),
     terminateInstance: null,

@@ -137,7 +137,6 @@ export function setupPort(ctx, { instanceId, port, initialLocation, initialOrigi
   evictReplacedIframe({ ctx, instanceId, iframeEl, newLocationOrOrigin: initialLocation || initialOrigin || '' });
 
   setCurrentActiveInstanceId(instanceId);
-  if (port) ctx.portToInstanceMap.set(port, instanceId);
 
   const fsm = createConnectionStateMachine({ transportState: initialTransportState === ctx.TRANSPORT_STATE.CONNECTED ? TransportState.CONNECTED : TransportState.CONNECTING });
   const resolvedIframe = iframeEl || assignedIframeIdMap.get(instanceId) || null;

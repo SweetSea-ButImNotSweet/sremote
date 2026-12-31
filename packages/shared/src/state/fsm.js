@@ -1,5 +1,3 @@
-import { ACTION_REGISTRY } from '../actions/registry.js';
-
 /**
  * Zero-Dependency Hierarchical Finite State Machine Engine
  *
@@ -33,7 +31,6 @@ export class ConnectionStateMachine {
   constructor(initialOptions = {}) {
     this.transportState = initialOptions.transportState || TransportState.DISCONNECTED;
     this.mediaState = this.transportState === TransportState.CONNECTED ? initialOptions.mediaState || MediaState.NO_MEDIA : MediaState.NONE;
-    this._listeners = new Set();
   }
 
   get state() {
@@ -58,9 +55,8 @@ export class ConnectionStateMachine {
     return allowed.includes(nextState);
   }
 
-  transitionTransport(nextState, meta = {}) {
+  transitionTransport(nextState) {
     if (!this.canTransitionTransport(nextState)) return false;
-    const prev = this.transportState;
     this.transportState = nextState;
 
     if (nextState !== TransportState.CONNECTED) {
@@ -69,54 +65,13 @@ export class ConnectionStateMachine {
       this.mediaState = MediaState.NO_MEDIA;
     }
 
-    this._notify({ type: 'transport', from: prev, to: nextState, meta });
     return true;
   }
 
-  transitionMedia(nextState, meta = {}) {
+  transitionMedia(nextState) {
     if (!this.canTransitionMedia(nextState)) return false;
-    const prev = this.mediaState;
     this.mediaState = nextState;
-
-    this._notify({ type: 'media', from: prev, to: nextState, meta });
     return true;
-  }
-
-  canExecute(action) {
-    if (this.transportState !== TransportState.CONNECTED) return false;
-    const def = ACTION_REGISTRY[action];
-    const needsMedia = !def || ['playback', 'timeline', 'audio', 'tracks', 'playlist'].includes(def.category);
-    if (needsMedia) {
-      return this.mediaState === MediaState.READY || this.mediaState === MediaState.PLAYING || this.mediaState === MediaState.PAUSED || this.mediaState === MediaState.ENDED;
-    }
-    return true;
-  }
-
-  onChange(listener) {
-    if (typeof listener !== 'function') return () => {};
-    this._listeners.add(listener);
-    return () => this._listeners.delete(listener);
-  }
-
-  _notify(changeEvent) {
-    const current = this.state;
-    for (const listener of Array.from(this._listeners)) {
-      try {
-        listener(current, changeEvent);
-      } catch (err) {
-        if (typeof console !== 'undefined') console.error('[SRemote:FSM] Listener error:', err);
-      }
-    }
-  }
-
-  destroy() {
-    const prev = this.transportState;
-    this.transportState = TransportState.TERMINATED;
-    this.mediaState = MediaState.NONE;
-    if (prev !== TransportState.TERMINATED) {
-      this._notify({ type: 'transport', from: prev, to: TransportState.TERMINATED, meta: { reason: 'destroy' } });
-    }
-    this._listeners.clear();
   }
 }
 
