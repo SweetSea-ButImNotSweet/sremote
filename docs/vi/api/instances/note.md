@@ -1,8 +1,13 @@
 # sremote.instances.note
-Gán ghi chú định danh (label/tag) cho từng media instance để dễ quản lý trong môi trường nhiều iframe.
+Gán ghi chú mô tả (label) cho media instance để dễ phân biệt trong môi trường nhiều player.
+
+## Cách dùng Fluent (Khuyên dùng)
+```javascript
+sremote('#hero-player').note('Main Video');
+```
 
 ## Tham số
 | Tên tham số | Kiểu dữ liệu | Mặc định | Mô tả |
 | :--- | :--- | :--- | :--- |
-| `notesDict` | `Record<string, string>` | **Bắt buộc** | Đối tượng từ điển ánh xạ giữa `instanceId` và chuỗi ghi chú (Ví dụ: `{ "sv_123": "Main Video", "sv_456": "Side Video" }`). |
-| `key` | `string` | `null` | Passkey xác thực nếu domain bị khoá. |
+| `targetOrMap` | `Element \| object \| string \| Map` | **Bắt buộc** | Target (`Element`, adapter, selector, tag) hoặc một `Map` ánh xạ target → ghi chú. |
+| `note` | `string` | — | Chuỗi ghi chú khi truyền một target đơn lẻ. |

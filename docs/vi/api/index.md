@@ -40,7 +40,7 @@ Khởi tạo bắt tay kết nối, quản lý lắng nghe sự kiện, đồng 
 ---
 
 ### 🎮 B. Điều khiển Fluent (`sremote(target)` / `sremote.all(selector)`)
-Chọn target (`selector`, `HTMLElement`, `tag`, hoặc `instanceId`) qua `sremote(target, { key })` (hoặc `sremote()` cho mặc định) để chain lệnh:
+Chọn target (`selector`, `HTMLElement`, `tag`, hoặc `target`) qua `sremote(target, { key })` (hoặc `sremote()` cho mặc định) để chain lệnh:
 
 | Hàm API | Cú pháp | Mô tả |
 | :--- | :--- | :--- |
@@ -77,9 +77,9 @@ Chọn target (`selector`, `HTMLElement`, `tag`, hoặc `instanceId`) qua `sremo
 
 | Hàm API | Cú pháp | Mô tả |
 | :--- | :--- | :--- |
-| **Đăng ký Adapter** | `adapters.register(adapter, instanceId?, options?)` | Đăng ký một custom adapter cho player nhúng đặc thù |
-| **Hủy Adapter** | `adapters.unregister(instanceId)` | Gỡ bỏ adapter đã đăng ký khỏi hệ thống |
-| **Lấy Adapter** | `adapters.get(instanceId?)` | Lấy đối tượng adapter đang hoạt động |
+| **Đăng ký Adapter** | `adapters.register(adapter, target?, options?)` | Đăng ký một custom adapter cho player nhúng đặc thù |
+| **Hủy Adapter** | `adapters.unregister(target)` | Gỡ bỏ adapter đã đăng ký khỏi hệ thống |
+| **Lấy Adapter** | `adapters.get(target?)` | Lấy đối tượng adapter đang hoạt động |
 
 ---
 

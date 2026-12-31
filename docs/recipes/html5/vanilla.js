@@ -5,7 +5,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // [cmt_html5_handshake_listen]
   window.sremote.on('accept', data => {
-    console.log('✅ HTML5 Media connected:', data.instanceId);
+    console.log('✅ HTML5 Media connected:', data.target || data.element);
   });
 
   // [cmt_html5_track_progress]

@@ -4,7 +4,7 @@ Thoát chế độ toàn màn hình trên trang chủ và/hoặc trình phát đ
 ## Tham số
 | Tên tham số | Kiểu dữ liệu | Mặc định | Mô tả |
 | :--- | :--- | :--- | :--- |
-| `targetOrId` | `string \| HTMLElement` | `null` | CSS selector, tag, phần tử DOM hoặc `instanceId`. |
+| `targetOrId` | `string \| HTMLElement` | `null` | CSS selector, tag, phần tử DOM hoặc `target`. |
 
 ## Giá trị trả về
 - `Promise<ActionResult>`: Hoàn thành với `{ ok, data, error }`.

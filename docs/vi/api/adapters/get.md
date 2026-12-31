@@ -1,11 +1,11 @@
 # sremote.adapters.get
-Lấy đối tượng Custom Adapter đã được đăng ký trước đó.
+Lấy đối tượng Custom Adapter đã đăng ký trước đó.
 
 ## Tham số
-| Tên tham số | Kiểu dữ liệu | Mặc định | Mô tả |
+| Tham số | Kiểu dữ liệu | Mặc định | Mô tả |
 | :--- | :--- | :--- | :--- |
-| `instanceId` | `string` | `null` | Mã định danh của adapter cần lấy. Nếu không truyền và chỉ có 1 adapter tồn tại, sẽ trả về adapter đó. |
-| `key` | `string` | `null` | Passkey xác thực nếu domain bị khoá. |
+| `target` | `object \| HTMLElement \| string` | `null` | Reference của adapter, DOM element đã claim, hoặc tag của adapter cần lấy. Nếu bỏ qua và chỉ có 1 adapter thì trả về adapter đó. |
+| `key` | `string` | `null` | Passkey xác thực nếu đã bật domain lock. |
 
 ## Giá trị trả về
 Trả về đối tượng `adapter` tương ứng hoặc `null` nếu không tìm thấy.

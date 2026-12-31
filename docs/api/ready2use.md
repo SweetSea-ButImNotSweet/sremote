@@ -83,19 +83,19 @@ await yt.remote.setVolume(0.8);
 await yt.remote.toggle();     // Toggle play / pause
 
 // 2. Approach 2: Control via SRemote wrapper instance (Fluent selector):
-await sremote(yt.instanceId).play();
-await sremote(yt.instanceId).seek(45);
-// Or chaining: await sremote(yt.instanceId).play().seek(45);
+await sremote(yt.target).play();
+await sremote(yt.target).seek(45);
+// Or chaining: await sremote(yt.target).play().seek(45);
 
 // Listen to real-time playback events (timeupdate, play, pause, ended...):
 sremote.on('timeupdate', (data) => {
-  if (data.instanceId === yt.instanceId) {
+  if (data.target === yt.target) {
     console.log(`⏱️ Time: ${Math.round(data.state.currentTime)}s / ${Math.round(data.state.duration)}s`);
   }
 });
 
 sremote.on('ended', (data) => {
-  if (data.instanceId === yt.instanceId) {
+  if (data.target === yt.target) {
     console.log('🎉 Video finished playing!');
   }
 });
@@ -110,7 +110,7 @@ Generates the DOM element, adapter, and controller **without** attaching it to t
 ```javascript
 import { create, soundcloud } from '@sremote/ready2use';
 
-const { iframe, remote, instanceId, destroy } = await create(soundcloud, {
+const { iframe, remote, target, destroy } = await create(soundcloud, {
   trackUrl: 'https://api.soundcloud.com/tracks/293',
   color: '#ff5500'
 });
@@ -135,7 +135,7 @@ interface ProviderMountResult {
   remote: RemoteController;     // Direct standalone Promise-based player controller
   adapter: SRemoteCustomAdapter | null; // SRemote Custom Adapter (null for SDK-less or load-only iframe providers)
   player: any;                  // Native Player instance from third-party SDK (YT.Player, Vimeo.Player...)
-  instanceId: string;           // Unique instance identifier
+  target: string;           // Unique instance identifier
   capabilities: SRemoteCapabilities; // Feature support matrix
   destroy: () => void;          // Cleanup function to teardown player and remove DOM nodes
 }
@@ -148,7 +148,7 @@ interface ProviderMountResult {
 
 ## 5. Standalone Fluent Remote Controller (`remote` / `FluentRemoteProxy`)
 
-The `remote` object returned by `mount()` and `create()` supports SRemote's Clean Fluent API chaining, enabling seamless asynchronous invocation without passing an `instanceId`:
+The `remote` object returned by `mount()` and `create()` supports SRemote's Clean Fluent API chaining, enabling seamless asynchronous invocation without passing an `target`:
 
 | Method / Property | Signature | Description |
 | :--- | :--- | :--- |
@@ -218,7 +218,7 @@ import { mount, registerProvider } from '@sremote/ready2use';
 
 export const myCustomVideo = {
   name: 'my-custom-video',
-  async setup(options, { instanceId, emit }) {
+  async setup(options, { target, emit }) {
     const SDK = window.MySDK;
 
     const iframe = document.createElement('iframe');

@@ -12,7 +12,7 @@ Lắng nghe các thông điệp/message tùy ý được gửi từ iframe lên 
 
 ## Dữ liệu callback
 Callback nhận được một object chứa:
-- `instanceId` (`string`): ID của iframe gửi thông điệp.
+- `target` (`string`): ID của iframe gửi thông điệp.
 - `data` (`any`): Nội dung thông điệp.
 - `origin` (`string`): Origin của trang iframe.
 - `location` (`string`): Đường dẫn URL đầy đủ của iframe.
@@ -20,7 +20,7 @@ Callback nhận được một object chứa:
 ## Ví dụ
 ```javascript
 const unbind = sremote.rpc.onMessage(payload => {
-  console.log(`Nhận tin nhắn từ instance ${payload.instanceId}:`, payload.data);
+  console.log(`Nhận tin nhắn từ instance ${payload.target}:`, payload.data);
 });
 
 // Khi cần gỡ bỏ lắng nghe:

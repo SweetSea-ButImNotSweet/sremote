@@ -8,7 +8,7 @@ Quét và phát hiện các media instance đang hoạt động thông qua cơ c
 
 ## Giá trị trả về
 Trả về mảng `Array<Object>` các báo cáo instance tìm được, gồm:
-- `instanceId` (`string`): Mã định danh instance.
+- `target` (`string`): Mã định danh instance.
 - `location` (`string`): URL trang chứa media.
 - `origin` (`string`): Nguồn origin.
 - `title` (`string`): Tiêu đề trang (`document.title`).

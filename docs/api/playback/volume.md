@@ -5,7 +5,7 @@ Adjusts the volume level of the media.
 | Parameter | Type | Default | Description |
 | :--- | :--- | :--- | :--- |
 | `vol` | `number` | **Required** | Target volume level. Accepts a range from `0.0` to `1.0` or `1` to `100`. |
-| `instanceId` | `string` | `null` | Identifier of the media instance to adjust volume for. |
+| `target` | `Element \| object \| string` | `null` | Identifier of the media instance to adjust volume for. |
 | `key` | `string` | `null` | Passkey authentication if domain lock is enabled. |
 
 ## Notes

@@ -4,7 +4,7 @@ Tua luồng phát trực tiếp (livestream) tới điểm live mới nhất (s�
 ## Tham số
 | Tên tham số | Kiểu dữ liệu | Mặc định | Mô tả |
 | :--- | :--- | :--- | :--- |
-| `targetOrId` | `string \| HTMLElement` | `null` | CSS selector, tag, phần tử DOM hoặc `instanceId`. |
+| `targetOrId` | `string \| HTMLElement` | `null` | CSS selector, tag, phần tử DOM hoặc `target`. |
 | `key` | `string` | `null` | Passkey xác thực nếu domain bị khoá. |
 
 ## Giá trị trả về

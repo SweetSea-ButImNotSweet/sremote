@@ -4,7 +4,7 @@ Stops media playback completely and resets playback time to 0 seconds.
 ## Parameters
 | Parameter | Type | Default | Description |
 | :--- | :--- | :--- | :--- |
-| `instanceId` | `string` | `null` | Identifier of the media instance to stop. |
+| `target` | `Element \| object \| string` | `null` | Identifier of the media instance to stop. |
 | `key` | `string` | `null` | Passkey authentication if domain lock is enabled. |
 
 ## Notes

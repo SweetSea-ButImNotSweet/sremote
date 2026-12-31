@@ -5,7 +5,7 @@ Retrieves a snapshot of the current state of a media instance or custom adapter.
 ## Parameters
 | Parameter | Type | Default | Description |
 | :--- | :--- | :--- | :--- |
-| `instanceId` | `string \| HTMLElement` | `null` | Identifier of the media instance to query. If omitted, queries the most recently active instance. |
+| `target` | `string \| HTMLElement` | `null` | Identifier of the media instance to query. If omitted, queries the most recently active instance. |
 | `key` | `string` | `null` | Passkey authentication if domain lock is enabled. |
 
 ## Return Value

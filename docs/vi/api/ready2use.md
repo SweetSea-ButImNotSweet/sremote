@@ -83,19 +83,19 @@ await yt.remote.setVolume(0.8);
 await yt.remote.toggle();     // Đảo trạng thái Play / Pause
 
 // 2. Cách 2: Điều khiển qua SRemote wrapper instance (Fluent selector):
-await sremote(yt.instanceId).play();
-await sremote(yt.instanceId).seek(45);
-// Hoặc chaining: await sremote(yt.instanceId).play().seek(45);
+await sremote(yt.target).play();
+await sremote(yt.target).seek(45);
+// Hoặc chaining: await sremote(yt.target).play().seek(45);
 
 // Lắng nghe sự kiện phát theo thời gian thực (timeupdate, play, pause, ended...):
 sremote.on('timeupdate', (data) => {
-  if (data.instanceId === yt.instanceId) {
+  if (data.target === yt.target) {
     console.log(`⏱️ Thời gian: ${Math.round(data.state.currentTime)}s / ${Math.round(data.state.duration)}s`);
   }
 });
 
 sremote.on('ended', (data) => {
-  if (data.instanceId === yt.instanceId) {
+  if (data.target === yt.target) {
     console.log('🎉 Video đã phát xong!');
   }
 });
@@ -110,7 +110,7 @@ Tạo DOM iframe, adapter và controller mà **không** tự động gắn vào 
 ```javascript
 import { create, soundcloud } from '@sremote/ready2use';
 
-const { iframe, remote, instanceId, destroy } = await create(soundcloud, {
+const { iframe, remote, target, destroy } = await create(soundcloud, {
   trackUrl: 'https://api.soundcloud.com/tracks/293',
   color: '#ff5500'
 });
@@ -135,7 +135,7 @@ interface ProviderMountResult {
   remote: RemoteController;     // Trình điều khiển trực tiếp độc lập (standalone Promise-based)
   adapter: SRemoteCustomAdapter | null; // SRemote Custom Adapter (null với provider không có SDK hoặc chỉ có load)
   player: any;                  // Native Player instance từ SDK bên thứ 3 (YT.Player, Vimeo.Player...)
-  instanceId: string;           // Mã định danh instance duy nhất
+  target: string;           // Mã định danh instance duy nhất
   capabilities: SRemoteCapabilities; // Ma trận tính năng hỗ trợ
   destroy: () => void;          // Hàm hủy player, gỡ listener và xóa DOM an toàn
 }
@@ -148,7 +148,7 @@ interface ProviderMountResult {
 
 ## 5. Trình điều khiển Fluent độc lập (`remote` / `FluentRemoteProxy`)
 
-Đối tượng `remote` trả về từ `mount()` và `create()` hỗ trợ cú pháp Fluent chaining chuẩn Clean API của SRemote, cho phép bạn gọi chuỗi async mượt mà mà không cần truyền `instanceId`:
+Đối tượng `remote` trả về từ `mount()` và `create()` hỗ trợ cú pháp Fluent chaining chuẩn Clean API của SRemote, cho phép bạn gọi chuỗi async mượt mà mà không cần truyền `target`:
 
 | Phương thức / Thuộc tính | Cú pháp | Mô tả |
 | :--- | :--- | :--- |
@@ -161,7 +161,7 @@ interface ProviderMountResult {
 | `volume()` | `remote.volume(val)` | Đặt âm lượng (`0.0` đến `1.0`). |
 | `mute()` | `remote.mute(muted?)` | Bật hoặc tắt tiếng. |
 | `speed()` | `remote.speed(rate)` | Thay đổi tốc độ phát. |
-| `swap()` | `remote.swap(urlOrOptions)` | Đổi nguồn/URL media in-place mà không làm mất instanceId hay event listener. |
+| `swap()` | `remote.swap(urlOrOptions)` | Đổi nguồn/URL media in-place mà không làm mất target hay event listener. |
 | `tap()` | `remote.tap((state, lastResult) => ...)` | Đọc snapshot trạng thái và kết quả bước trước giữa chừng trong chuỗi lệnh fluent. |
 | `getQualities()` / `getSubtitles()` | `remote.getQualities()` / `remote.getSubtitles()` | Truy vấn danh sách chất lượng/phụ đề (chainable; đọc qua `await` hoặc `.tap((_s, res) => ...)`). |
 | `state` | `remote.state` | Getter đồng bộ đọc tức thì snapshot trạng thái (`currentTime`, `paused`, `volume`...). |
@@ -227,7 +227,7 @@ import { mount, registerProvider } from '@sremote/ready2use';
 
 export const myCustomVideo = {
   name: 'my-custom-video',
-  async setup(options, { instanceId, emit }) {
+  async setup(options, { target, emit }) {
     const SDK = window.MySDK;
 
     const iframe = document.createElement('iframe');

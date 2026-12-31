@@ -1,13 +1,13 @@
 # sremote.adapters.register
 
-Đăng ký một Custom Adapter cho các dịch vụ nhúng hoặc player JavaScript đặc thù (YouTube Iframe API, SoundCloud Widget, Spotify Embed, Vimeo SDK, Twitch Player, TikTok Embed, HTML5 Audio/Video, v.v.).
+Đăng ký một Custom Adapter cho các dịch vụ nhúng hoặc player JavaScript đặc thù (YouTube Iframe API, SoundCloud Widget, Spotify Embed, Vimeo SDK, Twitch Player, TikTok Embed, HTML5 Audio/Video, v.v.) và trả về một `FluentInstance` handle gắn với adapter đó.
 
 ---
 
 ## Cú pháp
 
 ```javascript
-sremote.adapters.register(adapter, instanceId?, options?);
+const handle = sremote.adapters.register(adapter, optionsOrTag?);
 ```
 
 ---
@@ -17,8 +17,13 @@ sremote.adapters.register(adapter, instanceId?, options?);
 | Tên tham số | Kiểu dữ liệu | Mặc định | Mô tả |
 | :--- | :--- | :--- | :--- |
 | `adapter` | `object` | **Bắt buộc** | Đối tượng chứa các hàm triển khai: `play()`, `pause()`, `toggle()`, `seek(offset)`, `seekTo(sec)`, `volume(vol)`, `mute(bool)`, `getCurrentTime()`, `getDuration()`, `paused()`. |
-| `instanceId` | `string` | Tự sinh | Tên định danh cho adapter (ví dụ: `'youtube_player'`). |
-| `options` | `object` | `{}` | Tùy chọn cấu hình bổ sung cho adapter (như `source` hoặc metadata tùy chỉnh). |
+| `optionsOrTag` | `string \| object` | `{}` | Tên tag tùy chọn (ví dụ: `'youtube_player'`) hoặc object cấu hình (`{ tag, source, ... }`). |
+
+---
+
+## Giá trị trả về
+
+Trả về một `FluentInstance` handle gắn với adapter vừa đăng ký (`await handle.play()`), hoặc `null` nếu không hợp lệ.
 
 ---
 
@@ -35,7 +40,8 @@ const adapter = {
   paused() { return player.getPlayerState() !== 1; }
 };
 
-sremote.adapters.register(adapter, 'youtube_player');
+const handle = sremote.adapters.register(adapter, 'youtube_player');
+await handle.play();
 
 // Lắng nghe sự kiện từ SDK bên thứ 3 và đồng bộ vào SRemote:
 player.on('timeupdate', () => {

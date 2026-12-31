@@ -9,7 +9,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   // [cmt_html5_handshake_listen]
   sremote.on('accept', data => {
-    console.log('✅ HTML5 Media connected via Wrapper:', data.instanceId);
+    console.log('✅ HTML5 Media connected via Wrapper:', data.target || data.element);
   });
 
   // [cmt_html5_track_progress]

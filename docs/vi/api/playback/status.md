@@ -5,7 +5,7 @@ Lấy snapshot thông tin trạng thái phát hiện tại của một media ins
 ## Tham số
 | Tham số | Kiểu dữ liệu | Mặc định | Mô tả |
 | :--- | :--- | :--- | :--- |
-| `instanceId` | `string \| HTMLElement` | `null` | Định danh instance cần truy vấn. Nếu bỏ trống, sẽ truy vấn instance active gần nhất. |
+| `target` | `string \| HTMLElement` | `null` | Định danh instance cần truy vấn. Nếu bỏ trống, sẽ truy vấn instance active gần nhất. |
 | `key` | `string` | `null` | Passkey xác thực nếu đã bật domain lock. |
 
 ## Giá trị trả về

@@ -6,6 +6,6 @@ document.addEventListener('DOMContentLoaded', async () => {
   sremote.hello();
 
   sremote.on('accept', data => {
-    console.log('✅ Connected to Streamable video via SRemote:', data.instanceId);
+    console.log('✅ Connected to Streamable video via SRemote:', data.target || data.element);
   });
 });

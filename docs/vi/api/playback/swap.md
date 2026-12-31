@@ -5,7 +5,7 @@ Hoán đổi nóng (hot-swap) nguồn phát hoặc provider đang chạy trên p
 | Tên tham số | Kiểu dữ liệu | Mặc định | Mô tả |
 | :--- | :--- | :--- | :--- |
 | `source` | `string \| { src?: string, url?: string, [key: string]: any }` | **Bắt buộc** | Chuỗi URL nguồn mới hoặc object cấu hình nguồn phát. |
-| `targetOrId` | `string \| HTMLElement` | `null` | CSS selector, tag, phần tử DOM hoặc `instanceId`. |
+| `targetOrId` | `string \| HTMLElement` | `null` | CSS selector, tag, phần tử DOM hoặc `target`. |
 | `key` | `string` | `null` | Passkey xác thực nếu domain bị khoá. |
 
 ## Giá trị trả về

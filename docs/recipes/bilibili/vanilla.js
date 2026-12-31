@@ -4,6 +4,6 @@ document.addEventListener('DOMContentLoaded', () => {
   window.sremote.hello();
 
   window.sremote.on('accept', data => {
-    console.log('✅ Connected to Bilibili media:', data.instanceId);
+    console.log('✅ Connected to Bilibili media:', data.target || data.element);
   });
 });

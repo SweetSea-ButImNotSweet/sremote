@@ -5,7 +5,7 @@ Hot-swaps the active media source or provider on a target player (falling back t
 | Parameter | Type | Default | Description |
 | :--- | :--- | :--- | :--- |
 | `source` | `string \| { src?: string, url?: string, [key: string]: any }` | **Required** | New media URL string or source options object. |
-| `targetOrId` | `string \| HTMLElement` | `null` | CSS selector, tag, DOM element, or `instanceId`. |
+| `targetOrId` | `string \| HTMLElement` | `null` | CSS selector, tag, DOM element, or `target`. |
 | `key` | `string` | `null` | Passkey authentication if domain lock is enabled. |
 
 ## Returns
