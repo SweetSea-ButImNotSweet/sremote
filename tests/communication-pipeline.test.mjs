@@ -3,7 +3,7 @@ import { registerHooks } from 'node:module';
 import test from 'node:test';
 import { AdapterDriver } from '../packages/sdk/src/drivers/adapter.js';
 import { BridgeDriver } from '../packages/sdk/src/drivers/bridge.js';
-import { ERROR_CODE, ok } from '../packages/shared/src/index.js';
+import { ERROR_CODE, ok } from '../packages/shared/src/public.js';
 import { ConnectionStateMachine, InstanceManager, normalizeTarget, TransportState } from '../packages/shared/src/internal.js';
 import { ConnectionManager } from '../packages/sdk/src/connection-manager.js';
 import { createHostBridge } from '../packages/userscript/src/parent/host-bridge.js';

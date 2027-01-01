@@ -1,5 +1,6 @@
 import { registerHooks } from 'node:module';
-import { actions, evaluateCapabilities, events, readSnapshot, serializeTimeRanges, wrapAdapter } from '../src/index.js';
+import { evaluateCapabilities, events, readSnapshot, serializeTimeRanges, wrapAdapter } from '../src/internal.js';
+import { actions } from '../src/public.js';
 
 registerHooks({
   load(url, context, nextLoad) {

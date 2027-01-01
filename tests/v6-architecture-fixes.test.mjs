@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { ACTION_MATRIX, actions, ConnectionStateMachine, dom, ERROR_CODE, TransportState } from '../packages/shared/src/index.js';
+import { ACTION_MATRIX, ConnectionStateMachine, dom, TransportState } from '../packages/shared/src/internal.js';
+import { actions, ERROR_CODE } from '../packages/shared/src/public.js';
 import { resolveProviderFromUrl } from '../packages/ready2use/src/core/url-resolver.js';
 
 test('v6: ACTION_MATRIX.fullscreen.eventsToEmit emits fullscreen:false on exit', async () => {

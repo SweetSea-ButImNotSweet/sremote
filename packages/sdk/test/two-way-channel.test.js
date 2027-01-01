@@ -1,4 +1,5 @@
-import { actions, getCause, withCause } from '@sremote/shared';
+import { getCause, withCause } from '@sremote/shared/internal';
+import { actions } from '@sremote/shared/public';
 
 let passed = 0;
 let failed = 0;
@@ -21,7 +22,7 @@ async function runTests() {
   // TEST 1: Purge Verification of Legacy Tracker
   // ----------------------------------------------------
   console.log('Test 1: Verification that ActionTransactionTracker & getTracker are purged');
-  const shared = await import('@sremote/shared');
+  const shared = { ...(await import('@sremote/shared/public')), ...(await import('@sremote/shared/internal')) };
   assert(typeof shared.getTracker === 'undefined', 'shared.getTracker is completely removed');
   assert(typeof shared.createTracker === 'undefined', 'shared.createTracker is completely removed');
   assert(typeof shared.pipeline === 'undefined', 'shared.pipeline namespace is removed');

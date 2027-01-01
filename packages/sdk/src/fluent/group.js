@@ -50,7 +50,7 @@ export class FluentGroupInstance extends FluentChainBase {
 
   /**
    * Synchronous reactive state snapshots for all instances in group.
-   * @returns {Array<import('@sremote/shared').SRemoteMediaState>}
+   * @returns {Array<import('@sremote/shared/public').SRemoteMediaState>}
    */
   get state() {
     return this.resolveInstances().map(inst => inst.state);

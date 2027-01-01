@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createHandshakePacket, ERROR_CODE, fail, isHandshakePacket, ok, PACKET_TYPE, packet, toCommand, toEvent } from '../src/index.js';
+import { toEvent } from '../src/internal.js';
+import { createHandshakePacket, ERROR_CODE, fail, isHandshakePacket, ok, PACKET_TYPE, packet, toCommand } from '../src/public.js';
 
 test('flat WirePacket builders round-trip cleanly', () => {
   const cmd = packet.command('currentTime', 42, { id: 'cmd_1', target: 'v1', source: 'parent' });

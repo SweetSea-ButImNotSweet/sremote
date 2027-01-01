@@ -2,7 +2,8 @@ import { createSRemote } from '../../sdk/dist/index.mjs';
 import { createHostBridge } from '../../userscript/src/parent/host-bridge.js';
 import { CANONICAL_EVENTS, EVENT_DIALECT_TABLE, normalizeDialect, resolveCanonicalEvents, toCanonical, toDialectEvent } from '../src/events/dialect.js';
 import { normalizeMediaSnapshot } from '../src/events/snapshot.js';
-import { actions, EventBus, InstanceManager, readSnapshot, toEvent } from '../src/index.js';
+import { EventBus, InstanceManager, readSnapshot, toEvent } from '../src/internal.js';
+import { actions } from '../src/public.js';
 
 let passed = 0;
 let failed = 0;
