@@ -89,7 +89,7 @@ export function createCommandDispatcher({ instanceManager, validateDomainAccess,
   const dispatchSingle = (canonical, value, targetKey, commandId) =>
     executeSingleTarget({ canonical, value, targetId: targetKey, target: instances.get(targetKey), commandId, triggerPendingWakeup });
 
-  return async function dispatchCommand(action, value, targetInput = null, key = null, commandId = null) {
+  return async function dispatchCommand(action, value, targetInput = null, key = null, commandId = null, options = {}) {
     const resolvedAction = actions.resolve(action);
     const canonical = resolvedAction || String(action || '');
 
@@ -105,14 +105,14 @@ export function createCommandDispatcher({ instanceManager, validateDomainAccess,
       }
     }
 
-    if (targetInput === 'all') {
+    if (options?.all) {
       if (instances.size === 0) {
         triggerPendingWakeup();
         return enqueuePendingCommand({ action: canonical, value, targetInstanceId: null, cmdId: commandId });
       }
       const entries = Array.from(instances.keys());
       const results = await Promise.all(entries.map(id => dispatchSingle(canonical, value, id, commandId)));
-      return summarizeBatchResults({ results, action: canonical, instanceId: 'all', count: entries.length });
+      return summarizeBatchResults({ results, action: canonical, instanceId: null, count: entries.length });
     }
 
     if (!targetInput) {
@@ -124,8 +124,8 @@ export function createCommandDispatcher({ instanceManager, validateDomainAccess,
         const onlyId = Array.from(instances.keys())[0];
         return dispatchSingle(canonical, value, onlyId, commandId);
       }
-      logger.error(`[sremote] Multiple medias detected; target (tag, selector, element, or 'all') is required for command '${canonical}'.`);
-      return fail(ERROR_CODE.INVALID_ARGUMENT, `Multiple medias detected; target (tag, selector, element, or 'all') is required for command '${canonical}'`, { action: canonical });
+      logger.error(`[sremote] Multiple medias detected; target (tag, selector, or element) is required for command '${canonical}' (or use sremote.all()).`);
+      return fail(ERROR_CODE.INVALID_ARGUMENT, `Multiple medias detected; target (tag, selector, or element) is required for command '${canonical}'`, { action: canonical });
     }
 
     const resolvedIds = tagManager ? tagManager.resolve(targetInput) : [];

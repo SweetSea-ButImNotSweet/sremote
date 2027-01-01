@@ -167,7 +167,7 @@ export declare function withCause<T>(instanceId: string, source: string, fn: () 
 export declare function getCause(instanceId?: string): string | null;
 export declare function wrapAdapter(rawAdapter: any, options?: { instanceId?: string; onEmit?: (event: string, payload: any) => void; source?: string }): any;
 export declare function classifyTarget(target: any): {
-  kind: 'default' | 'all' | 'element' | 'selector' | 'tag' | 'adapter';
+  kind: 'default' | 'element' | 'selector' | 'tag' | 'adapter';
   element?: Element;
   selector?: string;
   value?: string;
@@ -175,7 +175,7 @@ export declare function classifyTarget(target: any): {
 };
 export declare function normalizeTarget(target: any): {
   __normalizedTarget: true;
-  kind: 'default' | 'all' | 'element' | 'selector' | 'tag' | 'adapter';
+  kind: 'default' | 'element' | 'selector' | 'tag' | 'adapter';
   tag: string | null;
   element: Element | null;
   selector: string | null;

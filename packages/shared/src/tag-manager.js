@@ -29,7 +29,6 @@ export function createTagManager(options = {}) {
 
   function resolve(target) {
     if (!target) return [];
-    if (target === 'all') return Array.from(instances.keys());
 
     const matched = new Set();
 

@@ -19,10 +19,10 @@ test('TagManager supports 1-to-N tagging, resolution, untagging, and cleanup', (
   assert.deepEqual(tagManager.getByTag('bgm'), ['inst_2']);
   assert.deepEqual(tagManager.getTags('inst_2'), ['feed', 'bgm']);
 
-  // Target resolution (tag, internal id, 'all', unknown)
+  // Target resolution (tag, internal id, unknown)
   assert.deepEqual(tagManager.resolve('feed'), ['inst_1', 'inst_2']);
   assert.deepEqual(tagManager.resolve('inst_3'), ['inst_3']);
-  assert.deepEqual(tagManager.resolve('all'), ['inst_1', 'inst_2', 'inst_3']);
+  assert.deepEqual(tagManager.resolve('all'), []);
   assert.deepEqual(tagManager.resolve('nonexistent'), []);
 
   // Selective untagging

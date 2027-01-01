@@ -326,7 +326,7 @@ export class SRemoteClient {
       if (resolved?.ambiguous) {
         return fail(
           ERROR_CODE.INVALID_ARGUMENT,
-          `Multiple medias detected (${resolved.count}); target (instanceId, tag, selector, element, or 'all') is required for command '${effectiveAction}'`,
+          `Multiple medias detected (${resolved.count}); target (tag, selector, or element) is required for command '${effectiveAction}' (or use sremote.all())`,
           { action: effectiveAction },
         );
       }

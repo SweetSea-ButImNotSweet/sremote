@@ -5,15 +5,11 @@ import { dom } from './dom/dom-hunter.js';
  * and tag managers share identical target semantics without duplicate parsing.
  *
  * @param {*} target
- * @returns {{ kind: 'default' | 'all' | 'element' | 'selector' | 'tag' | 'adapter', element?: Element, selector?: string, value?: string, adapter?: Object }}
+ * @returns {{ kind: 'default' | 'element' | 'selector' | 'tag' | 'adapter', element?: Element, selector?: string, value?: string, adapter?: Object }}
  */
 export function classifyTarget(target) {
   if (!target) {
     return { kind: 'default' };
-  }
-
-  if (target === 'all') {
-    return { kind: 'all' };
   }
 
   if (typeof target === 'object') {
@@ -26,7 +22,6 @@ export function classifyTarget(target) {
   if (typeof target === 'string') {
     const trimmed = target.trim();
     if (!trimmed) return { kind: 'default' };
-    if (trimmed === 'all') return { kind: 'all' };
     if (trimmed.startsWith('#') || trimmed.startsWith('.') || trimmed.includes('[') || trimmed.includes(' ')) {
       return { kind: 'selector', selector: trimmed };
     }
@@ -41,7 +36,7 @@ export function classifyTarget(target) {
  * returning an idempotent descriptor consumed by all drivers without duplicate DOM queries.
  *
  * @param {*} target
- * @returns {{ __normalizedTarget: true, kind: 'default' | 'all' | 'element' | 'selector' | 'tag' | 'adapter', tag: string|null, element: Element|null, selector: string|null, adapter: Object|null, raw: * }}
+ * @returns {{ __normalizedTarget: true, kind: 'default' | 'element' | 'selector' | 'tag' | 'adapter', tag: string|null, element: Element|null, selector: string|null, adapter: Object|null, raw: * }}
  */
 export function normalizeTarget(target) {
   if (target && typeof target === 'object' && target.__normalizedTarget === true) {

@@ -112,7 +112,7 @@ export function createHostBridge({ kernel, logger, version }) {
 
     const entry = registry.get(methodName);
     if (!entry) {
-      return kernel.dispatchCommand(methodName, payload, targetId, passkey, commandId);
+      return kernel.dispatchCommand(methodName, payload, targetId, passkey, commandId, { all: Boolean(context?.all) });
     }
 
     if (entry.requiresAuth && !kernel.validateDomainAccess(passkey)) {

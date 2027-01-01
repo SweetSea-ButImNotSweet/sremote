@@ -237,10 +237,10 @@ test('executeSingleTarget queues command when port exists but authenticated is f
   assert.equal(result.ok, false);
 });
 
-test('classifyTarget classifies default, all, element, selector, tag, and adapter consistently', () => {
+test('classifyTarget classifies default, element, selector, tag, and adapter consistently', () => {
   assert.deepEqual(classifyTarget(null), { kind: 'default' });
   assert.deepEqual(classifyTarget(''), { kind: 'default' });
-  assert.deepEqual(classifyTarget('all'), { kind: 'all' });
+  assert.deepEqual(classifyTarget('all'), { kind: 'tag', value: 'all' });
   assert.deepEqual(classifyTarget('#hero'), { kind: 'selector', selector: '#hero' });
   assert.deepEqual(classifyTarget('.player'), { kind: 'selector', selector: '.player' });
   assert.deepEqual(classifyTarget('hero'), { kind: 'tag', value: 'hero' });

@@ -17,7 +17,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Allowed `name` in `@sremote/ready2use` options and `sremote.adapters.register(adapter, { name })` to auto-register as a `TagManager` tag (`tag` takes precedence when both are provided).
 
 ### Removed
-- **SDK `MediaSessionDriver` & Dead v5 Types (`@sremote/sdk`, `@sremote/shared`)**:
+- **Magic `'all'` Target, SDK `MediaSessionDriver` & Dead v5 Types (`@sremote/sdk`, `@sremote/shared`, `@sremote/userscript`)**:
+  - Removed `'all'` as a reserved magic target string in `classifyTarget()`, `TagManager.resolve()`, and `userscript/parent/dispatch.js` (replaced with explicit `sremote.all()` and `{ all: true }` host-bridge context).
   - Removed `MediaSessionDriver` from `@sremote/sdk` (default `driverPriority` is now `['adapter', 'dom', 'bridge']`), keeping `MediaSession` fallback exclusively inside `@sremote/userscript` for cross-origin iframes.
   - Removed dead `SRemoteClientMode` type, `'userscript'` `driverPriority` alias, and unused `instance.generateId` namespace property.
 
@@ -38,6 +39,7 @@ v6.0.0 replaces public string `instanceId` and `data-sremote-id` with **Element 
 | **Instance Notes** | `sremote.instances.note({ [id]: 'Main Video' })` | `sremote('#slot-1').note('Main Video')` *(or `sremote.instances.note(target, 'Main Video')`)* |
 | **Events & `instances.list()`** | `payload.instanceId` / `info.instanceId` | `payload.target` / `payload.element` and `info.target` / `info.element` |
 | **Ready2Use** | `const { instanceId, remote } = await ready2use.mount(el, url, { instanceId: 'slot_1' })` | `const { element, adapter, remote } = await ready2use.mount(el, url, { name: 'slot_1' })` *(or `{ tag: 'slot_1' }`; `name` auto-registers as a tag when `tag` is omitted, including SDK-less elements)* |
+| **Broadcast / All Targets** | `await sremote('all').play()` | `await sremote.all().play()` *(`'all'` is no longer a reserved magic target string)* |
 | **Almost-End & Handshake CSS** | `sremote({ treatAlmostEndAsEnd: true })` / `sremote.hello({ css })` | `sremote.on('almostend', ...)` and `sremote(target).css(cssString)` *(post-connect RPC)* |
 
 ### ⚠️ Breaking Changes
