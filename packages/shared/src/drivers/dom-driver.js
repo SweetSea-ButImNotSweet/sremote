@@ -85,12 +85,7 @@ export class DomDriver {
   async execute(command) {
     const action = command?.action;
     const resolved = command?.resolved || resolveTarget(command?.target, { instanceManager: this.instanceManager, scanDOM: this.enabled });
-    if (!resolved || resolved.source !== 'dom' || !resolved.instance) {
-      if (resolved?.ambiguous) {
-        return fail(ERROR_CODE.INVALID_ARGUMENT, `Multiple medias detected (${resolved.count}); target (element, tag, selector, or 'all') is required for command '${action}'`, {
-          action,
-        });
-      }
+    if (resolved?.source !== 'dom' || !resolved.instance) {
       return fail(ERROR_CODE.NO_MEDIA_FOUND, `No DOM media element found for target '${command?.target || 'default'}'`, { action });
     }
 
@@ -98,23 +93,7 @@ export class DomDriver {
       return fail(ERROR_CODE.NO_MEDIA_SOURCE, `DOM media element has no source for '${action}'`, { action });
     }
 
-    if (this.logger?.scope) {
-      const tagName = resolved.instance?.tagName ? resolved.instance.tagName.toLowerCase() : 'element';
-      this.logger.scope('action').log(`(DomDriver) Executing '${action}' via In-Page DOM <${tagName}>`, { payload: command?.value });
-    }
-
-    return actions.run(
-      resolved.instance,
-      {
-        id: command?.commandId ?? null,
-        action,
-        ...(command?.value !== undefined ? { value: command.value } : {}),
-        target: resolved.targetKey,
-        source: command?.source || 'sdk',
-        validated: Boolean(command?.validated),
-      },
-      this.logger,
-    );
+    return actions.run(resolved.instance, { ...command, target: resolved.targetKey, source: command?.source || 'sdk' }, this.logger);
   }
 
   destroy() {

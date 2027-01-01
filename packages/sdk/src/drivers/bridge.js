@@ -120,7 +120,7 @@ export class BridgeDriver {
   async invoke(method, payload = null, context = {}) {
     const instanceId = context?.targetId ?? null;
     const passkey = this.getPasskey(context?.passkey);
-    const commandId = context?.commandId ?? context?.cmdId ?? null;
+    const commandId = context?.id ?? context?.commandId ?? context?.cmdId ?? null;
     const methodName = String(method || '');
 
     try {

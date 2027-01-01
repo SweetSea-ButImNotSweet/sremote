@@ -3,9 +3,11 @@ import {
   ConnectionStateMachine,
   createEventBus,
   dom,
+  evaluateCapabilities,
   getGlobalLogLevel,
   instance,
   normalizeDialect,
+  readSnapshot,
   resolveTarget,
   setGlobalLogLevel,
   logger as sharedLogger,
@@ -330,12 +332,13 @@ export class SRemoteClient {
       }
 
       const command = {
+        id: commandId,
+        commandId,
         action: effectiveAction,
-        value: effectivePayload,
+        ...(effectivePayload !== undefined ? { value: effectivePayload } : {}),
         target: resolved?.targetKey ?? resolved?.instanceId ?? targetOrId,
         resolved,
         passkey,
-        commandId,
         source: i === 0 ? context?.source || 'sdk-client' : 'sdk-fallback',
         validated: Boolean(canonical),
       };
@@ -506,7 +509,9 @@ export class SRemoteClient {
 
     for (const { driver, resolved } of pipeline) {
       if (resolved?.ambiguous) continue;
-      const inspection = driver?.inspect(resolved?.instance ? resolved : (resolved?.targetKey ?? resolved?.instanceId ?? targetOrId), { passkey });
+      const inspection = resolved?.instance
+        ? { state: readSnapshot(resolved.instance), capabilities: evaluateCapabilities(resolved.instance) }
+        : driver?.inspect(resolved?.targetKey ?? resolved?.instanceId ?? targetOrId, { passkey });
       if (inspection?.[field] != null) {
         return inspection[field];
       }

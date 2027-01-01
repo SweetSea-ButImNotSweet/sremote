@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [Unreleased]
+
+### Changed
+- **Centralized Target Resolution & Thin Drivers (`@sremote/shared`, `@sremote/sdk`)**:
+  - Added unified `resolveTarget()` (`@sremote/shared/internal`) enforcing `adapter` → `tag` → `getElementById` → `element` / `querySelector` → `default` (only-one) priority before driver dispatch, and lifted `SRemoteCommand` normalization and local `inspect()` snapshot/capability reads into `SRemoteClient`.
+  - Moved `DomDriver` and shared `MediaSession` hook helpers (`createMediaSessionHook`, `getMediaSessionCapabilities`) into `@sremote/shared/internal` for reuse across `@sremote/sdk` and `@sremote/userscript`.
+  - Updated `SRemoteClient({ scanDOM: false })` to act as a strict adapter-only mode, disabling both `DomDriver` and `BridgeDriver`.
+  - Allowed `name` in `@sremote/ready2use` options and `sremote.adapters.register(adapter, { name })` to auto-register as a `TagManager` tag (`tag` takes precedence when both are provided).
+
+### Removed
+- **SDK `MediaSessionDriver` & Dead v5 Types (`@sremote/sdk`, `@sremote/shared`)**:
+  - Removed `MediaSessionDriver` from `@sremote/sdk` (default `driverPriority` is now `['adapter', 'dom', 'bridge']`), keeping `MediaSession` fallback exclusively inside `@sremote/userscript` for cross-origin iframes.
+  - Removed dead `SRemoteClientMode` type, `'userscript'` `driverPriority` alias, and unused `instance.generateId` namespace property.
+
+---
+
 ## [6.0.0] - 2026-12-31
 
 > Last release of 2026.

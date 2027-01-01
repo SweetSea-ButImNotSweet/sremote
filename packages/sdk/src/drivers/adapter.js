@@ -116,31 +116,11 @@ export class AdapterDriver {
   async execute(command) {
     const action = command?.action;
     const resolved = command?.resolved || this._resolveAdapter(command?.target);
-    if (!resolved) {
+    if (!resolved || resolved.ambiguous || !resolved.instance) {
       return fail(ERROR_CODE.INSTANCE_NOT_FOUND, `Adapter target '${command?.target || 'default'}' not found`, { action });
     }
-    if (resolved.ambiguous) {
-      return fail(ERROR_CODE.INVALID_ARGUMENT, `Multiple medias detected (${resolved.count}); target (element, tag, selector, or 'all') is required for command '${action}'`, {
-        action,
-      });
-    }
 
-    if (this.logger?.scope) {
-      this.logger.scope('action').log(`(AdapterDriver) Executing '${action}' via Adapter [${resolved.instance?.name || 'adapter'}]`, { payload: command?.value });
-    }
-
-    return actions.run(
-      resolved.instance,
-      {
-        id: command?.commandId ?? null,
-        action,
-        ...(command?.value !== undefined ? { value: command.value } : {}),
-        target: resolved.targetKey,
-        source: command?.source || 'sdk',
-        validated: Boolean(command?.validated),
-      },
-      this.logger,
-    );
+    return actions.run(resolved.instance, { ...command, target: resolved.targetKey, source: command?.source || 'sdk' }, this.logger);
   }
 
   destroy() {
