@@ -3,7 +3,7 @@
 Tất cả các hàm được cung cấp qua đối tượng toàn cục `window.sremote` (hoặc instance client từ `@sremote/sdk`).
 
 > [!NOTE]
-> **v5.0.0 100% Fluent API**: Mọi thao tác playback, kiểm tra trạng thái, CSS, RPC và gắn tag đều được scope qua `sremote(target, { key })` hoặc `sremote.all(selector, { key })`. Đối tượng root `sremote` chỉ giữ các API vòng đời, sự kiện và registry toàn cục (`hello`, `lock`, `on`, `off`, `instances`, `adapters`, `rpc.postMessage`/`onMessage`). Xem [Chẩn đoán & Xử lý sự cố](/vi/guides/advanced/troubleshooting-and-debugging) để tra cứu bảng mã lỗi `ERROR_CODE`.
+> **v6.0.0 Element-First Fluent API**: Mọi thao tác playback, kiểm tra trạng thái, CSS, RPC và gắn tag đều được scope qua `sremote(target, { key })` hoặc `sremote.all(selector, { key })`. Đối tượng root `sremote` chỉ giữ các API vòng đời, sự kiện và registry toàn cục (`hello`, `lock`, `on`, `off`, `instances`, `adapters`, `rpc.postMessage`/`onMessage`). Xem [Chẩn đoán & Xử lý sự cố](/vi/guides/advanced/troubleshooting-and-debugging) để tra cứu bảng mã lỗi `ERROR_CODE`.
 
 ---
 
@@ -16,7 +16,7 @@ Bộ Preset và Adapter dựng sẵn cho YouTube, Vimeo, Spotify, SoundCloud, Tw
 ```javascript
 import { mount, youtube } from '@sremote/ready2use';
 
-const { remote } = await mount('#player-container', youtube, { videoId: 'dQw4w9WgXcQ' });
+const { remote } = await mount('#player-container', youtube, { id: 'dQw4w9WgXcQ' });
 await remote.play();
 ```
 
@@ -49,14 +49,13 @@ Chọn target (`selector`, `HTMLElement`, `tag`, hoặc `target`) qua `sremote(t
 | **Tua thời gian** | `seek(offset)` / `seekTo(time)` | Tua tương đối hoặc tuyệt đối theo giây (chainable) |
 | **Âm lượng / Mute / Tốc độ** | `volume(vol)` / `mute(muted?)` / `speed(rate)` | Điều chỉnh âm lượng, mute và tốc độ phát (chainable) |
 | **Nạp / Hoán đổi nguồn** | `load(source)` / `swap(source)` | Nạp nguồn mới hoặc hoán đổi nóng provider (chainable) |
-| **Chất lượng / Phụ đề** | `quality(level)` / `subtitle(track)`<br>`getQualities()` / `getSubtitles()` | Thiết lập hoặc truy vấn danh sách chất lượng/phụ đề (chainable; đọc qua `await` hoặc `.tap((state, res) => ...)`) |
+| **Chất lượng / Phụ đề** | `quality(level)` / `subtitle(track)` | Thiết lập chất lượng hoặc track phụ đề (đọc danh sách qua `state.qualities` / `state.subtitles`) |
 | **Trộn / Lặp / Chuyển bài** | `shuffle(enable?)` / `repeat(mode?)` / `next()` / `previous()` | Điều khiển playlist (chainable) |
-| **Toàn màn hình** | `fullscreen(enable?)` / `requestFullscreen()` / `exitFullscreen()`<br>`isFullscreen()` | Bật, tắt, đảo hoặc kiểm tra trạng thái toàn màn hình |
-| **Livestream** | `isLive()` / `seekToLive()` | Kiểm tra luồng trực tiếp hoặc tua tới điểm live mới nhất |
-| **Vùng đệm & Tua** | `bufferedRanges()` / `seekableRanges()` | Đọc các khoảng thời gian đã đệm và có thể tua (`{ start, end }[]`) |
-| **Trạng thái & Tính năng** | `status()` / `capabilities()` / `state` | Đọc snapshot trạng thái media hoặc capabilities |
+| **Toàn màn hình** | `fullscreen(enable?)` | Bật, tắt hoặc đảo trạng thái toàn màn hình (đọc qua `state.fullscreen`) |
+| **Livestream** | `seekToLive()` | Tua tới điểm live mới nhất (kiểm tra `state.isLive`) |
+| **Trạng thái & Tính năng** | `state` *(getter)* / `capabilities()` | Đọc snapshot trạng thái media (gồm `isLive`, `fullscreen`, `qualities`, `subtitles`, `bufferedRanges`, `seekableRanges`) hoặc capabilities |
 | **Metadata & Tag** | `bindMetadata(meta)` / `tag(tagName)` / `untag(tagName)` | Cập nhật metadata hoặc gắn/gỡ tag 1-N (chainable) |
-| **CSS Iframe động** | `css(cssText)` / `removeCss()` / `getCss()` | Inject, xóa hoặc đọc CSS hiện tại (chainable; đọc qua `await` hoặc `.tap((state, res) => ...)`) |
+| **CSS Iframe động** | `css(cssText)` / `getCss()` | Inject, xóa (`css(null)`) hoặc đọc CSS hiện tại (chainable; đọc qua `await` hoặc `.tap((state, res) => ...)`) |
 | **Kiểm tra & Lỗi** | `tap((state, lastResult) => ...)` / `lenient()` / `strict()` | Đọc state & kết quả bước trước giữa chuỗi hoặc đổi chế độ lỗi |
 | **RPC & Iframe** | `rpc(action, params?)` / `getIframe()` / `destroy()` | Gọi RPC tùy biến, lấy thẻ iframe hoặc hủy instance |
 
@@ -68,7 +67,6 @@ Chọn target (`selector`, `HTMLElement`, `tag`, hoặc `target`) qua `sremote(t
 | :--- | :--- | :--- |
 | **Tra cứu theo Tag** | `instances.getByTag(tagName)` | Lấy danh sách instance đang mang tag |
 | **Danh sách Instance** | `instances.list()` | Liệt kê tất cả các instance & adapter đang kết nối |
-| **Quét chủ động GM** | `instances.query()` | Kích hoạt quét tìm các frame đang phát ngầm qua GM Storage |
 | **Ghi chú Instance** | `instances.note(dict)` | Đặt nhãn/ghi chú gợi nhớ cho các instance |
 
 ---

@@ -59,10 +59,10 @@ import { mount, registerProvider } from '@sremote/ready2use';
 
 export const myProvider = {
   name: 'my-provider',
-  async setup(options, { instanceId }) {
+  async setup(options, { domKey }) {
     const video = document.createElement('video');
-    video.id = `my-provider-${instanceId}`;
-    video.src = options.src;
+    video.dataset.domKey = domKey || '';
+    video.src = options.url || options.src;
     video.controls = true;
 
     const adapter = {
@@ -100,7 +100,7 @@ export const myProvider = {
 };
 
 registerProvider(myProvider);
-const handle = await mount('#slot', 'my-provider', { src: 'https://example.com/video.mp4' });
+const handle = await mount('#slot', 'my-provider', { url: 'https://example.com/video.mp4' });
 await handle.remote.play();
 ```
 

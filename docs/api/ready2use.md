@@ -23,7 +23,7 @@ pnpm add @sremote/ready2use
 
 ---
 
-## 2. Supported Out-of-the-Box Providers (22 Platforms)
+## 2. Supported Out-of-the-Box Providers (32 Platforms: 22 Standard + 10 Experimental B2B)
 
 All exported providers are plain `{ name, setup }` descriptors passed to `mount(container, provider, options)` or `create(provider, options)`:
 
@@ -66,36 +66,34 @@ Generates the iframe/element, appends it into a target DOM container, returns a 
 import { mount, youtube, vimeo } from '@sremote/ready2use';
 import { sremote } from '@sremote/sdk';
 
-// Mount YouTube Player directly into element #player-box
+// Mount YouTube Player directly into element #player-box using Ready2UseOptions
 const yt = await mount('#player-box', youtube, {
-  videoId: 'dQw4w9WgXcQ',
-  playerVars: {
-    autoplay: 0,
-    controls: 1
-  }
+  id: 'dQw4w9WgXcQ',
+  autoplay: false,
+  controls: true
 });
 
 // 1. Approach 1: Direct control via standalone `remote` controller:
 await yt.remote.play();
 await yt.remote.seekTo(30);   // Absolute seek to 30s
 await yt.remote.seek(10);     // Relative seek forward 10s
-await yt.remote.setVolume(0.8);
+await yt.remote.volume(0.8);
 await yt.remote.toggle();     // Toggle play / pause
 
-// 2. Approach 2: Control via SRemote wrapper instance (Fluent selector):
-await sremote(yt.target).play();
-await sremote(yt.target).seek(45);
-// Or chaining: await sremote(yt.target).play().seek(45);
+// 2. Approach 2: Control via SRemote fluent instance (Element/Selector):
+await sremote(yt.element).play();
+await sremote('#player-box').seek(45);
+// Or chaining: await sremote(yt.element).play().seek(45);
 
 // Listen to real-time playback events (timeupdate, play, pause, ended...):
 sremote.on('timeupdate', (data) => {
-  if (data.target === yt.target) {
+  if (data.element === yt.element) {
     console.log(`⏱️ Time: ${Math.round(data.state.currentTime)}s / ${Math.round(data.state.duration)}s`);
   }
 });
 
 sremote.on('ended', (data) => {
-  if (data.target === yt.target) {
+  if (data.element === yt.element) {
     console.log('🎉 Video finished playing!');
   }
 });
@@ -110,8 +108,8 @@ Generates the DOM element, adapter, and controller **without** attaching it to t
 ```javascript
 import { create, soundcloud } from '@sremote/ready2use';
 
-const { iframe, remote, target, destroy } = await create(soundcloud, {
-  trackUrl: 'https://api.soundcloud.com/tracks/293',
+const { iframe, remote, destroy } = await create(soundcloud, {
+  url: 'https://api.soundcloud.com/tracks/293',
   color: '#ff5500'
 });
 
@@ -129,15 +127,15 @@ await remote.play();
 Both `mount()` and `create()` return a Promise resolving to a unified context object:
 
 ```typescript
-interface ProviderMountResult {
-  element: HTMLElement;         // Generated DOM element (wrapper div or iframe)
-  iframe?: HTMLIFrameElement;   // The iframe element (if provider generates an iframe)
-  remote: RemoteController;     // Direct standalone Promise-based player controller
+interface ProviderMountResult<TPlayer = any> {
+  element: HTMLElement;              // Generated DOM element (wrapper div or iframe)
+  iframe?: HTMLIFrameElement;        // The iframe element (if provider generates an iframe)
+  remote: PlayerRemoteControl;       // Direct standalone Promise-based player controller
   adapter: SRemoteCustomAdapter | null; // SRemote Custom Adapter (null for SDK-less or load-only iframe providers)
-  player: any;                  // Native Player instance from third-party SDK (YT.Player, Vimeo.Player...)
-  target: string;           // Unique instance identifier
+  player: TPlayer;                   // Native Player instance from third-party SDK (YT.Player, Vimeo.Player...)
   capabilities: SRemoteCapabilities; // Feature support matrix
-  destroy: () => void;          // Cleanup function to teardown player and remove DOM nodes
+  swap: (source: string | Ready2UseOptions) => Promise<ProviderMountResult<TPlayer>>; // Swap media source
+  destroy: () => void;               // Cleanup function to teardown player and remove DOM nodes
 }
 ```
 
@@ -161,10 +159,9 @@ The `remote` object returned by `mount()` and `create()` supports SRemote's Clea
 | `volume()` | `remote.volume(val)` | Sets volume level (`0.0` to `1.0`). |
 | `mute()` | `remote.mute(muted?)` | Sets or toggles mute state. |
 | `speed()` | `remote.speed(rate)` | Changes playback speed. |
-| `swap()` | `remote.swap(urlOrOptions)` | Swaps media source/URL in-place while preserving instance ID and listeners. |
+| `swap()` | `remote.swap(urlOrOptions)` | Swaps media source/URL in-place while preserving element reference and listeners. |
 | `tap()` | `remote.tap((state, lastResult) => ...)` | Inspects state snapshot and previous step result midway through a fluent chain. |
-| `getQualities()` / `getSubtitles()` | `remote.getQualities()` / `remote.getSubtitles()` | Queries qualities/subtitles (chainable; read via `await` or `.tap((_s, res) => ...)`). |
-| `state` | `remote.state` | Synchronous getter for instant playback state snapshot. |
+| `state` | `remote.state` | Synchronous getter for instant playback state snapshot (including `qualities`, `subtitles`, `fullscreen`, `isLive`). |
 | `next()` | `remote.next()` | Advances to next track/video in playlist. |
 | `previous()` | `remote.previous()` | Returns to previous track/video in playlist. |
 | `load()` | `remote.load(source)` | Loads a new track, video ID, or source. |
@@ -195,7 +192,7 @@ All adapters built in `@sremote/ready2use` adhere to the `HTML5MediaElement` sta
 ```javascript
 import * as ready2use from '@sremote/ready2use';
 
-// Mount directly from any supported URL across 22 platforms:
+// Mount directly from any supported URL across 32 platforms:
 const player = await ready2use.mount('#player-box', 'https://www.youtube.com/watch?v=dQw4w9WgXcQ');
 await player.remote.play().seek(15).volume(0.9);
 
@@ -218,11 +215,11 @@ import { mount, registerProvider } from '@sremote/ready2use';
 
 export const myCustomVideo = {
   name: 'my-custom-video',
-  async setup(options, { target, emit }) {
+  async setup(options, { domKey, container, emit }) {
     const SDK = window.MySDK;
 
     const iframe = document.createElement('iframe');
-    iframe.src = `https://example.com/embed/${options.videoId}`;
+    iframe.src = `https://example.com/embed/${options.id}`;
     iframe.style.width = options.width || '100%';
     iframe.style.height = options.height || '400px';
 
@@ -278,5 +275,5 @@ export const myCustomVideo = {
 };
 
 registerProvider(myCustomVideo);
-const { remote } = await mount('#player-box', myCustomVideo, { videoId: '123' });
+const { remote } = await mount('#player-box', myCustomVideo, { id: '123' });
 ```

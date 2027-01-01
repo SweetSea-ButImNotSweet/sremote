@@ -27,11 +27,11 @@ Tự tạo player bên trong `container`, đăng ký adapter với `sremote`, v�
 import { sremote } from '@sremote/sdk';
 import { mount, youtube } from '@sremote/ready2use';
 
-const yt = await mount('#player', youtube, { videoId: 'dQw4w9WgXcQ' });
+const yt = await mount('#player', youtube, { id: 'dQw4w9WgXcQ' });
 
-await sremote(yt.id).play();
-await sremote(yt.id).volume(0.8);
-await sremote(yt.id).seekTo(30);
+await sremote(yt.element).play();
+await sremote(yt.element).volume(0.8);
+await sremote(yt.element).seekTo(30);
 
 // Dọn dẹp khi unmount
 yt.destroy();
@@ -43,7 +43,7 @@ Dùng khi bạn muốn tự gắn element vào DOM (ví dụ trong framework ref
 ```javascript
 import { create, vimeo } from '@sremote/ready2use';
 
-const vm = await create(vimeo, { videoId: '76979871' });
+const vm = await create(vimeo, { id: '76979871' });
 document.querySelector('#slot').appendChild(vm.element);
 await vm.remote.play();
 ```

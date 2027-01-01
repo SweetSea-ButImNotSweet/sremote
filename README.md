@@ -136,10 +136,10 @@ spotify.addListener('playback_update', ...);
 
 ```javascript
 // Unified schema across all providers:
-remote.on('play', ({ state, instanceId }) => {
+remote.on('play', ({ state, target }) => {
   socket.emit('sync_play', {
     currentTime: state.currentTime,
-    instanceId
+    target
   });
 });
 ```
@@ -154,7 +154,7 @@ remote.on('play', ({ state, instanceId }) => {
 
 | Package | Purpose | Documentation |
 | :--- | :--- | :--- |
-| **`@sremote/sdk`** | Client-side SDK to auto-discover, connect, control players, and show install prompts | [Wrapper README](packages/wrapper/README.md) |
+| **`@sremote/sdk`** | Client-side SDK to auto-discover, connect, control players, and show install prompts | [SDK README](packages/sdk/README.md) |
 | **`@sremote/ready2use`** | Pre-configured player presets & official SDK adapters (YouTube, Spotify, Apple Music, etc.) | [Ready2Use README](packages/ready2use/README.md) |
 | **`@sremote/userscript`** | The companion Userscript bridging cross-origin iframes without native APIs | [Userscript Guide](packages/userscript/README.md) |
 
@@ -197,7 +197,7 @@ import { mount, youtube } from '@sremote/ready2use';
 
 // Mount YouTube player and auto-bind to SRemote
 const yt = await mount('#player-container', youtube, {
-  videoId: 'dQw4w9WgXcQ'
+  id: 'dQw4w9WgXcQ'
 });
 
 await yt.remote.play();
@@ -210,7 +210,7 @@ await yt.remote.seek(15);
 <script src="https://cdn.jsdelivr.net/npm/@sremote/sdk/dist/index.global.js"></script>
 <script>
   window.sremote.hello();
-  window.sremote.on('accept', (data) => console.log('Connected:', data.instanceId));
+  window.sremote.on('accept', ({ target, element }) => console.log('Connected:', target || element));
   window.sremote().play();
 </script>
 ```
@@ -242,9 +242,9 @@ If a website redirected you here to install the SRemote Userscript:
 
 ## 📖 Documentation & Links
 
-- 📘 **Technical Documentation:** [SRemote Documentation](docs/index.html)
-- 🍳 **Cookbook / Embed Recipes:** [Code Samples](docs/code-samples.html)
-- 🎮 **Developer Test Harness:** [Live Demo](demo/index.html)
+- 📘 **Technical Documentation:** [SRemote Documentation](https://sweetsea-butimnotsweet.github.io/sremote/)
+- 🍳 **Cookbook / Embed Recipes:** [Playground & Recipes](https://sweetsea-butimnotsweet.github.io/sremote/playground)
+- 🎮 **SDK-less Cross-Origin Demo:** [Sandbox Demo](https://sweetsea-butimnotsweet.github.io/sremote/sdkless-demo)
 
 ---
 

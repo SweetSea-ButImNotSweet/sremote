@@ -3,7 +3,7 @@
 All methods are available on the global `window.sremote` object (or the client instance created from `@sremote/sdk`).
 
 > [!NOTE]
-> **v5.0.0 100% Fluent API**: All playback, inspection, CSS, RPC, and tag operations are scoped via `sremote(target, { key })` or `sremote.all(selector, { key })`. Root `sremote` only exposes global lifecycle, event, and registry APIs (`hello`, `lock`, `on`, `off`, `instances`, `adapters`, `rpc.postMessage`/`onMessage`). See [Troubleshooting & Debugging](/guides/advanced/troubleshooting-and-debugging) for the canonical `ERROR_CODE` reference.
+> **v6.0.0 Element-First Fluent API**: All playback, inspection, CSS, RPC, and tag operations are scoped via `sremote(target, { key })` or `sremote.all(selector, { key })`. Root `sremote` only exposes global lifecycle, event, and registry APIs (`hello`, `lock`, `on`, `off`, `instances`, `adapters`, `rpc.postMessage`/`onMessage`). See [Troubleshooting & Debugging](/guides/advanced/troubleshooting-and-debugging) for the canonical `ERROR_CODE` reference.
 
 ---
 
@@ -16,7 +16,7 @@ Player presets and adapters for YouTube, Vimeo, Spotify, SoundCloud, Twitch, Dai
 ```javascript
 import { mount, youtube } from '@sremote/ready2use';
 
-const { remote } = await mount('#player-container', youtube, { videoId: 'dQw4w9WgXcQ' });
+const { remote } = await mount('#player-container', youtube, { id: 'dQw4w9WgXcQ' });
 await remote.play();
 ```
 
@@ -49,14 +49,13 @@ Select a target (`selector`, `HTMLElement`, `tag`, or `target`) via `sremote(tar
 | **Seek** | `seek(offset)` / `seekTo(time)` | Relative or absolute seek in seconds (chainable) |
 | **Volume / Mute / Speed** | `volume(vol)` / `mute(muted?)` / `speed(rate)` | Audio & playback rate controls (chainable) |
 | **Load / Swap** | `load(source)` / `swap(source)` | Loads or hot-swaps media source (chainable) |
-| **Quality / Subtitle** | `quality(level)` / `subtitle(track)`<br>`getQualities()` / `getSubtitles()` | Sets or queries available qualities/subtitles (chainable; read via `await` or `.tap((state, res) => ...)`) |
+| **Quality / Subtitle** | `quality(level)` / `subtitle(track)` | Sets playback quality or subtitle track (read available lists via `state.qualities` / `state.subtitles`) |
 | **Shuffle / Repeat / Track** | `shuffle(enable?)` / `repeat(mode?)` / `next()` / `previous()` | Playlist controls (chainable) |
-| **Fullscreen** | `fullscreen(enable?)` / `requestFullscreen()` / `exitFullscreen()`<br>`isFullscreen()` | Enters, exits, toggles, or checks fullscreen state |
-| **Live Stream** | `isLive()` / `seekToLive()` | Checks live stream status or catches up to live edge |
-| **Media Ranges** | `bufferedRanges()` / `seekableRanges()` | Reads buffered and seekable time ranges (`{ start, end }[]`) |
-| **Status & Capabilities** | `status()` / `capabilities()` / `state` | Reads current media state snapshot or capabilities |
+| **Fullscreen** | `fullscreen(enable?)` | Enters, exits, or toggles fullscreen (read state via `state.fullscreen`) |
+| **Live Stream** | `seekToLive()` | Catches up to the live edge (check `state.isLive`) |
+| **State & Capabilities** | `state` *(getter)* / `capabilities()` | Reads current media state snapshot (including `isLive`, `fullscreen`, `qualities`, `subtitles`, `bufferedRanges`, `seekableRanges`) or capabilities |
 | **Metadata & Tags** | `bindMetadata(meta)` / `tag(tagName)` / `untag(tagName)` | Sets media metadata or manages 1-to-N tags (chainable) |
-| **Dynamic Iframe CSS** | `css(cssText)` / `removeCss()` / `getCss()` | Injects, removes, or reads custom CSS (chainable; read via `await` or `.tap((state, res) => ...)`) |
+| **Dynamic Iframe CSS** | `css(cssText)` / `getCss()` | Injects, removes (`css(null)`), or reads custom CSS (chainable; read via `await` or `.tap((state, res) => ...)`) |
 | **Inspect & Error** | `tap((state, lastResult) => ...)` / `lenient()` / `strict()` | Inspects state & previous result mid-chain or toggles error handling |
 | **Scoped RPC & Iframe** | `rpc(action, params?)` / `getIframe()` / `destroy()` | Invokes custom RPC, retrieves iframe node, or destroys instance |
 
@@ -68,7 +67,6 @@ Select a target (`selector`, `HTMLElement`, `tag`, or `target`) via `sremote(tar
 | :--- | :--- | :--- |
 | **Get By Tag** | `instances.getByTag(tagName)` | Lists all connected instances matching a tag |
 | **List Instances** | `instances.list()` | Enumerates all connected media instances & adapters |
-| **Active GM Query** | `instances.query()` | Proactively discovers background frames via GM storage |
 | **Annotate Instance**| `instances.note(dict)` | Assigns semantic labels/notes to instances |
 
 ---

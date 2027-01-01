@@ -18,7 +18,7 @@ pnpm add @sremote/ready2use @sremote/sdk
 
 ---
 
-## 🎯 Supported Providers (22 Platforms)
+## 🎯 Supported Providers (32 Platforms: 22 Standard + 10 Experimental B2B)
 
 All exported providers are plain descriptors `{ name, setup }` used with `mount(container, provider, options)` and `create(provider, options)`.
 
@@ -54,17 +54,17 @@ All exported providers are plain descriptors `{ name, setup }` used with `mount(
 
 ## 🚀 Usage
 
-Both `mount()` and `create()` return a unified object:
+Both `mount()` and `create()` return a unified object (`ProviderCreateResult` / `ProviderMountResult`):
 ```typescript
-interface ProviderResult {
-  element: HTMLElement;         // Generated root DOM element
-  iframe?: HTMLIFrameElement;   // Iframe element (if provider uses iframe)
-  remote: RemoteController;     // Direct standalone Promise-based player controller
+interface ProviderCreateResult<TPlayer = any> {
+  element: HTMLElement;              // Generated root DOM element
+  iframe?: HTMLIFrameElement;        // Iframe element (if provider uses iframe)
+  remote: PlayerRemoteControl;       // Direct fluent player controller (wraps adapter)
   adapter: SRemoteCustomAdapter | null; // HTML5 Media Element compliant adapter
-  player: any;                  // Native SDK instance (e.g. YT.Player, Vimeo.Player)
-  instanceId: string;           // Unique instance identifier
+  player: TPlayer;                   // Native SDK instance (e.g. YT.Player, Vimeo.Player)
   capabilities: SRemoteCapabilities; // Supported feature matrix
-  destroy: () => void;          // Cleanup and teardown function
+  swap: (source: string | Ready2UseOptions) => Promise<ProviderCreateResult<TPlayer>>; // Swap media source
+  destroy: () => void;               // Cleanup and teardown function
 }
 ```
 
@@ -75,10 +75,11 @@ interface ProviderResult {
 ```javascript
 import { mount, youtube } from '@sremote/ready2use';
 
-// Mount YouTube Player into '#player-box'
+// Mount YouTube Player into '#player-box' using unified Ready2UseOptions
 const yt = await mount('#player-box', youtube, {
-  videoId: 'dQw4w9WgXcQ',
-  playerVars: { autoplay: 0, controls: 1 }
+  id: 'dQw4w9WgXcQ',
+  autoplay: false,
+  controls: true
 });
 
 // Control immediately with the standalone remote controller:
@@ -105,14 +106,15 @@ By default, `mount()` and `create()` automatically register the adapter (when pr
 import { mount, vimeo } from '@sremote/ready2use';
 import { sremote } from '@sremote/sdk';
 
-const { instanceId } = await mount('#vimeo-box', vimeo, {
-  videoId: '76979871'
+const { element } = await mount('#vimeo-box', vimeo, {
+  id: '76979871',
+  name: 'hero-vimeo' // optional tag alias
 });
 
-// Control via SRemote Fluent SDK
-await sremote(instanceId).play().seek(30);
+// Control via SRemote Fluent SDK using selector, element, or tag
+await sremote('#vimeo-box').play().seek(30);
 
-sremote(instanceId).on('timeupdate', ({ state }) => {
+sremote('hero-vimeo').on('timeupdate', ({ state }) => {
   console.log(`Playback: ${state.currentTime}s / ${state.duration}s`);
 });
 ```
@@ -127,7 +129,7 @@ Use `create()` to prepare DOM elements and adapters without immediate attachment
 import { create, soundcloud } from '@sremote/ready2use';
 
 const { iframe, remote, destroy } = await create(soundcloud, {
-  trackUrl: 'https://api.soundcloud.com/tracks/293',
+  url: 'https://api.soundcloud.com/tracks/293',
   color: '#ff5500'
 });
 
@@ -163,7 +165,7 @@ import { mount, registerProvider } from '@sremote/ready2use';
 
 export const customPlayer = {
   name: 'custom-player',
-  async setup(options, { instanceId, emit }) {
+  async setup(options, { domKey, container, emit }) {
     const iframe = document.createElement('iframe');
     iframe.src = `https://example.com/embed/${options.id}`;
     const player = new window.CustomSDK.Player(iframe);

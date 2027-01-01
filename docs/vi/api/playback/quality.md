@@ -15,5 +15,5 @@ Thiết lập chất lượng / độ phân giải video trên player hoặc ifr
 ## Giá trị trả về
 Trả về `FluentInstance` (`this`) để nối chuỗi; `await` trả về `ActionResult`.
 
-## Hàm liên quan
-- [`getQualities`](./getQualities.md): Lấy danh sách độ phân giải được hỗ trợ.
+## Trạng thái liên quan
+- `sremote(target).state.qualities`: Getter đồng bộ trả về danh sách độ phân giải được hỗ trợ.

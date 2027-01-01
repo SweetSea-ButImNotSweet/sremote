@@ -13,10 +13,9 @@ Namespace **`sremote.instances`** cung cấp bộ công cụ toàn diện để 
 ```javascript
 import { sremote } from '@sremote/sdk';
 
-// Lấy mảng chứa toàn bộ instance ID đang kết nối
+// Lấy mảng các object InstanceInfo ({ target, element, source, note, tags, ... })
 const activeInstances = sremote.instances.list();
 console.log('Các player đang online:', activeInstances);
-// Kết quả: ['sv_youtube_1', 'sv_vimeo_2', 'slot_course_intro']
 ```
 
 ---
@@ -33,10 +32,12 @@ await sremote('.feed-video').tag('feed').pause();
 Nếu cần phát độc quyền (tự pause các player khác khi có 1 player phát), bạn có thể viết gọn trong vài dòng với `sremote.on('play', ...)`:
 
 ```javascript
-sremote.on('play', ({ instanceId }) => {
+sremote.on('play', ({ element, target }) => {
+  const activeTarget = element || target;
   for (const inst of sremote.instances.list()) {
-    if (inst.instanceId !== instanceId) {
-      sremote(inst.instanceId).pause();
+    const instTarget = inst.element || inst.target;
+    if (instTarget && instTarget !== activeTarget) {
+      sremote(instTarget).pause();
     }
   }
 });
@@ -46,7 +47,7 @@ sremote.on('play', ({ instanceId }) => {
 
 ## 3. Gắn Tag khai báo qua `data-sremote-tag`
 
-Mặc định, các instance sẽ được cấp mã định danh ngẫu nhiên (ví dụ `sv_youtube_1a2b3c`). Để code dễ đọc và bảo trì, bạn có thể gắn tag trực tiếp trong HTML hoặc qua `.tag()`:
+Mặc định, các instance được định danh theo **tham chiếu Element hoặc Object** (lưu qua `WeakMap`). Để code dễ đọc và bảo trì, bạn có thể gắn tag trực tiếp trong HTML hoặc qua `.tag()`:
 
 ```html
 <iframe src="..." data-sremote-tag="hero-player featured"></iframe>

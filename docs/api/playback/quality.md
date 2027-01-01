@@ -15,5 +15,5 @@ Sets the video resolution quality level on the target player or iframe (chainabl
 ## Return Value
 Returns `FluentInstance` (`this`) for chaining; awaiting resolves to `ActionResult`.
 
-## Related Methods
-- [`getQualities`](./getQualities.md): Retrieves the list of supported quality resolutions.
+## Related State
+- `sremote(target).state.qualities`: Synchronous getter for the list of supported quality resolutions.

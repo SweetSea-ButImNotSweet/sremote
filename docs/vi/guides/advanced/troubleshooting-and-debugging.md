@@ -1,12 +1,12 @@
 # Chẩn đoán & Xử lý sự cố (Troubleshooting & Debugging)
 
-Tài liệu này tổng hợp các kỹ thuật kiểm thử, cấu hình log runtime, cách đọc `ActionResult` và hướng dẫn xử lý các vấn đề phổ biến nhất khi tích hợp SRemote v5.
+Tài liệu này tổng hợp các kỹ thuật kiểm thử, cấu hình log runtime, cách đọc `ActionResult` và hướng dẫn xử lý các vấn đề phổ biến nhất khi tích hợp SRemote v6.
 
 ---
 
 ## 1. Công cụ chẩn đoán Runtime (`sremote.logLevel` & `ActionResult`)
 
-SRemote v5 cung cấp cơ chế chẩn đoán gọn nhẹ thông qua `sremote.logLevel`, `sremote.instances` và chuẩn kết quả `ActionResult<T>`:
+SRemote v6 cung cấp cơ chế chẩn đoán gọn nhẹ thông qua `sremote.logLevel`, `sremote.instances` và chuẩn kết quả `ActionResult<T>`:
 
 ```javascript
 import { sremote } from '@sremote/sdk';
@@ -49,7 +49,7 @@ if (!res.ok) {
   1. Nếu là Iframe khác domain: Người dùng chưa cài Userscript hoặc script chưa bật quyền chạy trên domain của iframe.
   2. Thẻ `<iframe>` bị chặn bởi thuộc tính `sandbox` thiếu cờ `allow-scripts` hoặc `allow-same-origin`.
   3. Gọi `hello()` quá sớm khi iframe chưa kịp tải xong HTML.
-- **Cách khắc phục**: Gọi `sremote.hello()` bên trong sự kiện `iframe.onload` hoặc `DOMContentLoaded`, đồng thời kiểm tra `sremote.mode` (`'userscript'`, `'dom-direct'`, hoặc `'unsupported'`).
+- **Cách khắc phục**: Gọi `sremote.hello()` bên trong sự kiện `iframe.onload` hoặc `DOMContentLoaded`, đồng thời kiểm tra `sremote.isUserscriptAvailable()` và kết quả `ActionResult<T>` trả về từ từng lệnh.
 
 ### Sự cố 3: Lỗi `NO_MEDIA_FOUND`
 - **Hiện tượng**: Lệnh trả về `{ ok: false, error: { code: 'NO_MEDIA_FOUND', message: '...' } }`.
@@ -64,21 +64,21 @@ Mọi lệnh trên `FluentInstance` và `.rpc()` đều trả về `ActionResult
 
 | Mã lỗi | Ý nghĩa | Hướng xử lý |
 | :--- | :--- | :--- |
-| `INVALID_ARGUMENT` | Tham số đầu vào không hợp lệ theo `ACTION_REGISTRY` | Kiểm tra kiểu dữ liệu và giới hạn tham số trong tài liệu API |
+| `INVALID_ARGUMENT` | Tham số đầu vào không hợp lệ theo `ACTION_REGISTRY`, hoặc không xác định được target duy nhất khi có nhiều instance | Kiểm tra kiểu dữ liệu/giới hạn hoặc truyền rõ selector, tag, phần tử DOM |
 | `UNKNOWN_ACTION` | Tên action chưa được đăng ký trong `ACTION_REGISTRY` | Kiểm tra lại tên action hoặc alias |
 | `UNSUPPORTED_ACTION` | Player/adapter mục tiêu không hỗ trợ hành động này | Kiểm tra `sremote().capabilities()` trước khi gọi |
-| `NO_MEDIA_FOUND` | Không tìm thấy thẻ `<video>`/`<audio>` hoặc nguồn phát | Đợi media mount hoặc dùng `@sremote/ready2use` |
+| `NO_MEDIA_FOUND` | Không tìm thấy thẻ `<video>`/`<audio>` trong target | Đợi media mount hoặc dùng `@sremote/ready2use` |
+| `NO_MEDIA_SOURCE` | Thẻ `<video>`/`<audio>` tồn tại nhưng chưa có `src` | Nạp nguồn phát hợp lệ trước khi gọi lệnh |
 | `NOT_ALLOWED_ERROR` | Bị trình duyệt chặn quyền Autoplay hoặc quyền hệ thống | Thêm `allow="autoplay"` và gọi từ thao tác người dùng |
 | `METHOD_NOT_FOUND` | Không tìm thấy hàm RPC tương ứng trong iframe | Kiểm tra lại tên action truyền vào `sremote().rpc()` |
 | `RPC_ERROR` | Hàm RPC phía iframe gặp lỗi khi thực thi | Kiểm tra `error.message` trả về từ handler |
-| `TIMEOUT` | Quá thời gian chờ bắt tay hoặc phản hồi lệnh | Kiểm tra Userscript, `sremote.mode` và tùy chọn `timeout` |
+| `TIMEOUT` | Quá thời gian chờ bắt tay hoặc phản hồi lệnh | Kiểm tra `sremote.isUserscriptAvailable()` và tùy chọn `timeout` |
 | `DISCONNECTED` | Kênh truyền đã ngắt kết nối hoặc bị hủy | Khởi tạo lại kết nối qua `sremote.ready()` / `hello()` |
-| `AUTH_FAILED` | Sai passkey hoặc bị khóa xác thực domain | Truyền đúng `key` qua `sremote.lock(key)` hoặc tùy chọn target |
+| `AUTH_FAILED` | Sai passkey hoặc bị khóa xác thực domain | Truyền đúng `key` qua `sremote.lock()` hoặc tùy chọn target |
 | `INSTANCE_NOT_FOUND` | Không tìm thấy instance tương ứng với target/tag | Kiểm tra selector, `data-sremote-tag` hoặc `sremote.instances.list()` |
-| `INVALID_ARGUMENT` | Tham số không hợp lệ hoặc không xác định được target duy nhất khi có nhiều instance | Kiểm tra tham số hoặc truyền rõ selector, tag, phần tử DOM hoặc `instanceId` |
 | `COMMAND_FAILED` | Lỗi thực thi chung ở tầng driver/adapter | Bật `sremote.logLevel = 4` để xem chi tiết nguyên nhân |
 
 ---
 
 ## ⏭️ Bước tiếp theo
-- Tra cứu danh sách 22 nền tảng tại [Bảng ma trận tương thích](./compatibility-matrix.md).
+- Tra cứu danh sách 32 nền tảng tại [Bảng ma trận tương thích](./compatibility-matrix.md).

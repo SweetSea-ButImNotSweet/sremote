@@ -95,13 +95,13 @@ The SDK Client runs a mirror FSM that transitions deterministically upon receivi
 
 ### 3.3. Multi-Instance Topology
 - **1 Global Transport FSM**: Governs top-window connectivity with the Userscript host bridge.
-- **`Map<instanceId, InstanceMediaFSM>`**: Each iframe/player instance maintains an isolated Media Sub-FSM. Player A can be `PLAYING` while Player B is `PAUSED` or `NO_MEDIA`.
+- **`Map<target, InstanceMediaFSM>`**: Each iframe/player instance maintains an isolated Media Sub-FSM. Player A can be `PLAYING` while Player B is `PAUSED` or `NO_MEDIA`.
 
 ---
 
 ## 4. Technical Specification of the FSM Engine (`@sremote/shared`)
 
-`HierarchicalFSM` (`packages/shared/src/state/fsm.js`) is a lightweight (~115 LoC, zero external dependencies) deterministic state machine:
+`ConnectionStateMachine` (`packages/shared/src/fsm.js`) is a lightweight, zero-dependency deterministic state machine:
 
 ### 4.1. States & Transition API
 - **`TransportState`**: `DISCONNECTED`, `CONNECTING`, `CONNECTED`, `TERMINATED`
@@ -111,7 +111,7 @@ The SDK Client runs a mirror FSM that transitions deterministically upon receivi
 const fsm = createFSM({ transportState: TransportState.DISCONNECTED });
 
 fsm.transitionTransport(TransportState.CONNECTING, { reason: 'connect' });
-fsm.transitionTransport(TransportState.CONNECTED, { mode: 'userscript' });
+fsm.transitionTransport(TransportState.CONNECTED, { mode: 'bridge' });
 fsm.transitionMedia(MediaState.READY);
 
 const unbind = fsm.onChange((state, changeEvent) => {

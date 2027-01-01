@@ -15,5 +15,5 @@ Kích hoạt ngôn ngữ/track phụ đề, hoặc tắt phụ đề trên playe
 ## Giá trị trả về
 Trả về `FluentInstance` (`this`) để nối chuỗi; `await` trả về `ActionResult`.
 
-## Hàm liên quan
-- [`getSubtitles`](./getSubtitles.md): Lấy danh sách các track phụ đề có sẵn.
+## Trạng thái liên quan
+- `sremote(target).state.subtitles`: Getter đồng bộ trả về danh sách các track phụ đề có sẵn.

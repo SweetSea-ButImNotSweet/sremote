@@ -42,7 +42,7 @@ describe('playground recipesData helpers', () => {
 
   it('getProviderPresets covers all non-html5 platforms in platforms.json', () => {
     const presets = getProviderPresets('example.com');
-    assert.equal(presets.twitch.parent, 'example.com');
+    assert.equal(presets.twitch.twitch_parent, 'example.com');
     for (const p of platformsJson.platforms) {
       if (p.id === 'html5') continue;
       assert.ok(presets[p.id], `Missing provider preset for ${p.id}`);

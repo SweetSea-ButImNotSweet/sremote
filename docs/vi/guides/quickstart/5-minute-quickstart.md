@@ -17,14 +17,14 @@ flowchart LR
     end
 
     subgraph Players["Trình phát Media mục tiêu"]
-        R2U["22 Nền tảng (YouTube, Spotify...)"]
+        R2U["32 Nền tảng (YouTube, Spotify...)"]
         DOM["HTML5 &lt;video&gt; / &lt;audio&gt; cùng trang"]
         Cross["Iframe Cross-Origin (Bilibili, Kick...)"]
     end
 
     SDK -->|"@sremote/ready2use"| R2U
-    SDK -->|"Chế độ dom-direct"| DOM
-    SDK -.->|"Userscript MessageBridge"| Cross
+    SDK -->|"DomDriver"| DOM
+    SDK -.->|"Userscript HostBridge"| Cross
 ```
 
 ---
@@ -83,8 +83,9 @@ import { mount, youtube } from '@sremote/ready2use';
 
 // 1. Gắn player vào container
 await mount('#player-box', youtube, {
-  videoId: 'dQw4w9WgXcQ',
-  playerVars: { controls: 1, autoplay: 0 }
+  id: 'dQw4w9WgXcQ',
+  controls: true,
+  autoplay: false
 });
 
 // 2. Điều khiển fluent thông qua sremote:
@@ -109,15 +110,15 @@ sremote.on('timeupdate', ({ state }) => {
 import React, { useEffect, useRef } from 'react';
 import { mount, youtube } from '@sremote/ready2use';
 
-export function VideoPlayer({ videoId }) {
+export function VideoPlayer({ id }) {
   const containerRef = useRef(null);
 
   useEffect(() => {
     let instance = null;
 
     async function init() {
-      // mount() trả về đối tượng { remote, destroy }
-      instance = await mount(containerRef.current, youtube, { videoId });
+      // mount() trả về đối tượng { element, adapter, remote, swap, destroy }
+      instance = await mount(containerRef.current, youtube, { id });
     }
 
     init();
@@ -126,7 +127,7 @@ export function VideoPlayer({ videoId }) {
     return () => {
       if (instance) instance.destroy();
     };
-  }, [videoId]);
+  }, [id]);
 
   return <div ref={containerRef} style={{ width: '100%', aspectRatio: '16/9' }} />;
 }
@@ -136,5 +137,5 @@ export function VideoPlayer({ videoId }) {
 
 ## 3. Các Bước Tiếp Theo
 
-- **Tra cứu nền tảng**: Xem [Ma trận tương thích 22 dịch vụ](../advanced/compatibility-matrix.md).
+- **Tra cứu nền tảng**: Xem [Ma trận tương thích 32 dịch vụ](../advanced/compatibility-matrix.md).
 - **Tra cứu hàm & sự kiện**: Mở [Tài liệu API Reference](../../api/index.md).

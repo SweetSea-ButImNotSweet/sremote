@@ -136,10 +136,10 @@ spotify.addListener('playback_update', ...);
 
 ```javascript
 // SRemote tự chuẩn hóa event cho toàn bộ player:
-remote.on('play', ({ state, instanceId }) => {
+remote.on('play', ({ state, target }) => {
   socket.emit('sync_play', {
     currentTime: state.currentTime,
-    instanceId
+    target
   });
 });
 ```
@@ -154,7 +154,7 @@ remote.on('play', ({ state, instanceId }) => {
 
 | Gói | Mục đích | Tài liệu |
 | :--- | :--- | :--- |
-| **`@sremote/sdk`** | SDK phía client giúp tự động nhận diện, kết nối, điều khiển player và hiển thị modal hướng dẫn cài đặt | [Wrapper README](../packages/wrapper/README.md) |
+| **`@sremote/sdk`** | SDK phía client giúp tự động nhận diện, kết nối, điều khiển player và hiển thị modal hướng dẫn cài đặt | [SDK README](../packages/sdk/README.md) |
 | **`@sremote/ready2use`** | Bộ preset & adapter dựng sẵn cho nhiều nền tảng (YouTube, Spotify, Apple Music, v.v.) | [Ready2Use README](../packages/ready2use/README.md) |
 | **`@sremote/userscript`** | Cầu nối Userscript cho trình duyệt giúp điều khiển các iframe bị chặn bởi Same-Origin Policy | [Userscript Hướng Dẫn](../packages/userscript/README/vi.md) |
 
@@ -179,10 +179,11 @@ if (!remote.isUserscriptAvailable()) {
   remote.showInstallModal();
 }
 
-// Điều khiển thống nhất tất cả player
-await remote.play();
-await remote.seek(10);
-await remote.volume(0.8);
+// Điều khiển thống nhất tất cả player (100% Fluent API)
+await remote().play().seek(10).volume(0.8);
+
+// Hoặc nhắm đích một iframe/phần tử/tag cụ thể
+await remote('#hero-video').play().seek(10);
 ```
 
 ### 2. Dùng gói preset `@sremote/ready2use` (Preset dựng sẵn cho YouTube, Spotify...)
@@ -192,11 +193,11 @@ npm install @sremote/ready2use @sremote/sdk
 ```
 
 ```javascript
-import { youtube, spotify } from '@sremote/ready2use';
+import { mount, youtube } from '@sremote/ready2use';
 
 // Tự động chèn iframe YouTube vào DOM và kết nối sẵn với SRemote
-const yt = await youtube.mount('#player-container', {
-  videoId: 'dQw4w9WgXcQ'
+const yt = await mount('#player-container', youtube, {
+  id: 'dQw4w9WgXcQ'
 });
 
 await yt.remote.play();
@@ -209,8 +210,8 @@ await yt.remote.seek(15);
 <script src="https://cdn.jsdelivr.net/npm/@sremote/sdk/dist/index.global.js"></script>
 <script>
   window.sremote.hello();
-  window.sremote.on('accept', (data) => console.log('Đã kết nối:', data.instanceId));
-  window.sremote.play();
+  window.sremote.on('accept', ({ target, element }) => console.log('Đã kết nối:', target || element));
+  window.sremote().play();
 </script>
 ```
 
@@ -241,9 +242,9 @@ Nếu bạn được trang web chuyển hướng sang đây để cài Userscrip
 
 ## 📖 Tài liệu kỹ thuật & Tham khảo
 
-- 📘 **Tài liệu Kỹ thuật:** [SRemote Documentation](../docs/index.html)
-- 🍳 **Cookbook / Thư viện code mẫu:** [Code Samples](../docs/code-samples.html)
-- 🎮 **Test Harness:** [Demo](../demo/index.html)
+- 📘 **Tài liệu Kỹ thuật:** [SRemote Documentation](https://sweetsea-butimnotsweet.github.io/sremote/vi/)
+- 🍳 **Cookbook / Thư viện code mẫu:** [Playground & Recipes](https://sweetsea-butimnotsweet.github.io/sremote/vi/playground)
+- 🎮 **Demo Cross-Origin không cần SDK:** [Sandbox Demo](https://sweetsea-butimnotsweet.github.io/sremote/vi/sdkless-demo)
 
 ---
 

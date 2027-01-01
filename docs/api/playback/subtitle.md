@@ -15,5 +15,5 @@ Sets the active subtitle/closed-caption track, or disables subtitles on the targ
 ## Return Value
 Returns `FluentInstance` (`this`) for chaining; awaiting resolves to `ActionResult`.
 
-## Related Methods
-- [`getSubtitles`](./getSubtitles.md): Retrieves available subtitle tracks.
+## Related State
+- `sremote(target).state.subtitles`: Synchronous getter for available subtitle tracks.

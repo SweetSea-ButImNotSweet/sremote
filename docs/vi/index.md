@@ -21,13 +21,13 @@ features:
     details: Client phía trang cha để bắt tay iframe, gửi lệnh phát, nhận sự kiện, gọi RPC, chèn CSS và đăng ký adapter tùy chỉnh.
     link: /vi/packages/sdk
   - title: "@sremote/ready2use"
-    details: Hàm mount và adapter dựng sẵn cho 22 trình phát nhúng (YouTube, Vimeo, Spotify, SoundCloud, Twitch, HTML5, v.v.).
+    details: "Hàm mount và adapter dựng sẵn cho 32 trình phát nhúng (22 phổ thông + 10 B2B thử nghiệm: YouTube, Vimeo, Spotify, SoundCloud, Twitch, v.v.)."
     link: /vi/packages/ready2use
   - title: "SRemote Userscript"
     details: Chạy bên trong iframe cross-origin (Tampermonkey / Violentmonkey) để điều khiển thẻ media HTML5 khi không có API chính thức.
     link: /vi/packages/userscript
   - title: "Quản lý đa Instance"
-    details: Gán ID cho từng iframe, truy vấn danh sách kết nối và bật chế độ phát độc quyền khi có nhiều player trên cùng trang.
+    details: Gắn tag 1-to-N, nhắm đích bằng CSS selector hoặc DOM element, và điều phối nhiều player trên cùng một trang.
     link: /vi/guides/advanced/multi-instance-management
 ---
 
@@ -36,8 +36,8 @@ features:
 ```js
 import { sremote } from '@sremote/sdk';
 
-sremote.on('accept', ({ instanceId }) => {
-  console.log('Đã kết nối:', instanceId);
+sremote.on('accept', ({ target, element }) => {
+  console.log('Đã kết nối:', target || element);
 });
 
 await sremote.hello(document.querySelector('iframe'));
