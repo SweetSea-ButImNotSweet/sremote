@@ -5,9 +5,9 @@ export const niconico = {
   async setup(options, { domKey }) {
     const width = options.width || '100%';
     const height = options.height || '100%';
-    const watchId = options.watchId || options.videoId || options.id;
+    const watchId = options.id;
     if (!watchId) {
-      throw new Error('[sremote:niconico] Missing required source option (watchId, videoId, or id).');
+      throw new Error('[sremote:niconico] Missing required source option (id).');
     }
     const playerId = `niconico-player-${domKey}`;
 

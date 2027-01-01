@@ -124,7 +124,7 @@ async function runTests() {
   console.log('1. Testing Lifecycle Events on Successful Mount:');
   capturedEvents.length = 0;
 
-  const result1 = await ready2use.mount(mockContainer, audioProv, { sremote: mockSRemoteClient, tag: 'test_inst_1', videoId: 'song_abc' });
+  const result1 = await ready2use.mount(mockContainer, audioProv, { sremote: mockSRemoteClient, tag: 'test_inst_1', id: 'song_abc' });
 
   assert(result1.name === 'mock-audio', 'Mount returned provider name');
   assert(typeof result1.swap === 'function', 'Mount result exposes swap() function');
@@ -154,9 +154,9 @@ async function runTests() {
   console.log('\n3. Testing In-Place Media Swap (Same Platform Native Load):');
   capturedEvents.length = 0;
 
-  await result1.swap({ provider: 'mock-audio', videoId: 'song_xyz', startTime: 15 });
+  await result1.swap({ provider: 'mock-audio', id: 'song_xyz', startTime: 15 });
 
-  assert(audioState.loadedSources.includes('song_xyz'), 'Native load() was called with new videoId');
+  assert(audioState.loadedSources.includes('song_xyz'), 'Native load() was called with new id');
   assert(audioState.destroyed === false, 'Existing player was NOT destroyed on in-place swap');
 
   const swappedEvt = capturedEvents.find(e => e.event === 'provider:swapped');
@@ -168,7 +168,7 @@ async function runTests() {
   console.log('\n4. Testing Hot DOM Swap (Cross-Platform):');
   capturedEvents.length = 0;
 
-  const result2 = await result1.swap({ provider: 'mock-video', videoId: 'clip_789' });
+  const result2 = await result1.swap({ provider: 'mock-video', id: 'clip_789' });
 
   assert(audioState.destroyed === true, 'Old provider player was destroyed on cross-platform swap');
   assert(result2.adapter.name === 'mock-video', 'New adapter is active');
@@ -181,11 +181,11 @@ async function runTests() {
   assert(Boolean(crossSwapEvt?.payload?.capabilities), 'provider:swapped includes capabilities on cross swap');
 
   console.log('\n5. Testing Top-Level ready2use.create() and ready2use.mount():');
-  const autoCreated = await ready2use.create({ provider: 'mock-audio', videoId: 'track_123' });
+  const autoCreated = await ready2use.create({ provider: 'mock-audio', id: 'track_123' });
   assert(Boolean(autoCreated.element), 'ready2use.create({ provider }) created player element without container');
   assert(autoCreated.element.getAttribute('data-sremote-provider') === 'mock-audio', 'Target provider is mock-audio');
 
-  const autoMounted = await ready2use.mount(mockContainer, { provider: 'mock-video', videoId: 'video_456' });
+  const autoMounted = await ready2use.mount(mockContainer, { provider: 'mock-video', id: 'video_456' });
   assert(Boolean(autoMounted.element), 'ready2use.mount() mounted player into container');
   assert(autoMounted.element.getAttribute('data-sremote-provider') === 'mock-video', 'Mounted provider is mock-video');
 

@@ -50,7 +50,7 @@ export class MediaSwapper {
       const loadOwner = mountContext.load ? mountContext : currentResult?.load ? currentResult : currentResult?.adapter?.load ? currentResult.adapter : null;
       const loadFn = loadOwner?.load;
       if (isSamePlatform && typeof loadFn === 'function') {
-        const source = targetOptions.videoId || targetOptions.trackUrl || targetOptions.url || targetOptions.id || targetOptions;
+        const source = targetOptions.id || targetOptions.channel || targetOptions.url || targetOptions;
         await loadFn.call(loadOwner, source, targetOptions);
 
         const payload = {

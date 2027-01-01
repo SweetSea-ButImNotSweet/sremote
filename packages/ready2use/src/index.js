@@ -160,7 +160,12 @@ function hasAdapterMethods(adapter) {
 
 async function instantiate(descriptor, options = {}, container = null) {
   const providerName = descriptor?.name || 'custom-provider';
-  const opts = typeof options === 'string' ? { videoId: options } : { ...options };
+  const opts =
+    typeof options === 'string'
+      ? /^(?:https?:\/\/|spotify:)/i.test(options.trim())
+        ? { url: options.trim() }
+        : { id: options }
+      : { ...options };
   const domKey = `${providerName}-${++providerCounter}`;
 
   const shouldRegister = opts.register !== false;
@@ -290,7 +295,7 @@ async function instantiate(descriptor, options = {}, container = null) {
     return destroyInstance(options);
   };
 
-  const result = { name: providerName, element, iframe, adapter, remote, player, capabilities, destroy, swap: swapper };
+  const result = { name: providerName, element, iframe, adapter, remote, player, capabilities, destroy, swap: targetUrlOrOptions => swapper.swap(targetUrlOrOptions) };
   mountContext.currentResult = result;
   emitLifecycle('provider:ready', { provider: providerName, target: adapter || element, capabilities, element });
 

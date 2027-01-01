@@ -141,49 +141,54 @@ test('All B2B providers (Batch 1 + Batch 2) are registered and marked experiment
 test('resolveProviderFromUrl resolves Batch 1 and Batch 2 B2B URLs', () => {
   const muxRes = resolveProviderFromUrl('https://player.mux.com/abc123XYZ?start-time=15');
   assert.equal(muxRes?.providerName, 'mux');
-  assert.equal(muxRes?.options.playbackId, 'abc123XYZ');
+  assert.equal(muxRes?.options.id, 'abc123XYZ');
   assert.equal(muxRes?.options.startTime, 15);
 
   const gumletRes = resolveProviderFromUrl('https://play.gumlet.io/embed/asset_98765?t=30');
   assert.equal(gumletRes?.providerName, 'gumlet');
-  assert.equal(gumletRes?.options.assetId, 'asset_98765');
+  assert.equal(gumletRes?.options.id, 'asset_98765');
   assert.equal(gumletRes?.options.startTime, 30);
 
   const bunnyRes = resolveProviderFromUrl('https://player.mediadelivery.net/play/12345/abcd-efgh?t=10');
   assert.equal(bunnyRes?.providerName, 'bunnystream');
-  assert.equal(bunnyRes?.options.libraryId, '12345');
-  assert.equal(bunnyRes?.options.videoId, 'abcd-efgh');
+  assert.equal(bunnyRes?.options.bunnystream_libraryId, '12345');
+  assert.equal(bunnyRes?.options.id, 'abcd-efgh');
   assert.equal(bunnyRes?.options.startTime, 10);
 
   const loomRes = resolveProviderFromUrl('https://www.loom.com/share/feedbeef12345?t=20');
   assert.equal(loomRes?.providerName, 'loom');
-  assert.equal(loomRes?.options.videoId, 'feedbeef12345');
+  assert.equal(loomRes?.options.id, 'feedbeef12345');
   assert.equal(loomRes?.options.startTime, 20);
 
   const wistiaRes = resolveProviderFromUrl('https://fast.wistia.net/embed/iframe/abcde12345');
   assert.equal(wistiaRes?.providerName, 'wistia');
-  assert.equal(wistiaRes?.options.hashedId, 'abcde12345');
+  assert.equal(wistiaRes?.options.id, 'abcde12345');
 
   const vidyardRes = resolveProviderFromUrl('https://share.vidyard.com/watch/xyz987654');
   assert.equal(vidyardRes?.providerName, 'vidyard');
-  assert.equal(vidyardRes?.options.uuid, 'xyz987654');
+  assert.equal(vidyardRes?.options.id, 'xyz987654');
 
   const apiVideoRes = resolveProviderFromUrl('https://embed.api.video/vod/vi54sj9dAakOHJXKrUycCQZp');
   assert.equal(apiVideoRes?.providerName, 'apivideo');
-  assert.equal(apiVideoRes?.options.videoId, 'vi54sj9dAakOHJXKrUycCQZp');
-  assert.equal(apiVideoRes?.options.live, false);
+  assert.equal(apiVideoRes?.options.id, 'vi54sj9dAakOHJXKrUycCQZp');
+  assert.equal(apiVideoRes?.options.isLive, false);
+
+  const apiVideoLiveRes = resolveProviderFromUrl('https://embed.api.video/live/liLiveStream123');
+  assert.equal(apiVideoLiveRes?.providerName, 'apivideo');
+  assert.equal(apiVideoLiveRes?.options.id, 'liLiveStream123');
+  assert.equal(apiVideoLiveRes?.options.isLive, true);
 
   const sproutRes = resolveProviderFromUrl('https://videos.sproutvideo.com/embed/vid123/tok456');
   assert.equal(sproutRes?.providerName, 'sproutvideo');
-  assert.equal(sproutRes?.options.videoId, 'vid123');
-  assert.equal(sproutRes?.options.securityToken, 'tok456');
+  assert.equal(sproutRes?.options.id, 'vid123');
+  assert.equal(sproutRes?.options.sproutvideo_securityToken, 'tok456');
 
   const vdoRes = resolveProviderFromUrl('https://player.vdocipher.com/v2/?otp=MY_OTP&playbackInfo=MY_INFO');
   assert.equal(vdoRes?.providerName, 'vdocipher');
-  assert.equal(vdoRes?.options.otp, 'MY_OTP');
-  assert.equal(vdoRes?.options.playbackInfo, 'MY_INFO');
+  assert.equal(vdoRes?.options.vdocipher_otp, 'MY_OTP');
+  assert.equal(vdoRes?.options.vdocipher_playbackInfo, 'MY_INFO');
 
   const kinescopeRes = resolveProviderFromUrl('https://kinescope.io/embed/200123456');
   assert.equal(kinescopeRes?.providerName, 'kinescope');
-  assert.equal(kinescopeRes?.options.videoId, '200123456');
+  assert.equal(kinescopeRes?.options.id, '200123456');
 });

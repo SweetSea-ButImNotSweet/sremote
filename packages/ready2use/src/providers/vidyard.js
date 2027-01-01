@@ -5,9 +5,9 @@ import { applyElementAttributes, createTempNode } from '../core/dom-utils.js';
 import { loadVidyardSdk } from '../core/sdk-loader.js';
 
 function extractVidyardUuid(options) {
-  const input = options.uuid || options.videoId || options.id || options.url;
+  const input = options.id || options.url;
   if (!input) {
-    throw new Error('[sremote:vidyard] Missing required source option (uuid, videoId, id, or url).');
+    throw new Error('[sremote:vidyard] Missing required source option (id or url).');
   }
   const str = String(input).trim();
   const match = str.match(/vidyard\.com\/(?:watch|embed)\/([a-zA-Z0-9_-]+)/i);
@@ -30,7 +30,7 @@ export const vidyard = {
     img.src = `https://play.vidyard.com/${encodeURIComponent(uuid)}.jpg`;
     img.setAttribute('data-uuid', uuid);
     img.setAttribute('data-v', '4');
-    img.setAttribute('data-type', options.type || 'inline');
+    img.setAttribute('data-type', options.vidyard_type || 'inline');
     img.style.width = '100%';
     img.style.margin = 'auto';
     img.style.display = 'block';

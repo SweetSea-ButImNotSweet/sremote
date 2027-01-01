@@ -8,7 +8,7 @@ import { loadFacebookSdk } from '../core/sdk-loader.js';
  */
 function normalizeFacebookUrl(input) {
   if (!input) {
-    throw new Error('[sremote:facebook] Missing required source option (videoUrl, url, id, or videoId).');
+    throw new Error('[sremote:facebook] Missing required source option (url or id).');
   }
   const str = String(input).trim();
   return str;
@@ -173,7 +173,7 @@ export const facebook = {
   async setup(options, { domKey }) {
     const width = options.width || '500px';
     const height = options.height || 'auto';
-    const rawUrl = options.videoUrl || options.url || options.id || options.videoId || '';
+    const rawUrl = options.url || options.id || '';
     const videoUrl = normalizeFacebookUrl(rawUrl);
     const fbDomId = `sremote-facebook-video-${domKey}`;
 
@@ -184,7 +184,7 @@ export const facebook = {
     fbVideo.className = 'fb-video';
     fbVideo.setAttribute('data-href', videoUrl);
     fbVideo.setAttribute('data-width', typeof width === 'number' ? `${width}` : width);
-    fbVideo.setAttribute('data-show-text', options.showText ? 'true' : 'false');
+    fbVideo.setAttribute('data-show-text', options.facebook_showText ? 'true' : 'false');
     fbVideo.setAttribute('data-autoplay', options.autoplay ? 'true' : 'false');
     fbVideo.setAttribute('data-allowfullscreen', 'true');
     if (options.controls !== undefined) {
@@ -196,7 +196,7 @@ export const facebook = {
 
     tempNode.appendChild(fbVideo);
 
-    const FB = await loadFacebookSdk(options.appId || '');
+    const FB = await loadFacebookSdk(options.facebook_appId || '');
 
     return new Promise(resolve => {
       let resolved = false;

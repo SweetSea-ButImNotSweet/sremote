@@ -1,4 +1,5 @@
 import { applyElementAttributes, createHiddenMountTarget } from '../core/dom-utils.js';
+import { extractPrefixedOptions } from '../core/options-utils.js';
 import { loadDailymotionSdk } from '../core/sdk-loader.js';
 
 export const dailymotion = {
@@ -7,9 +8,9 @@ export const dailymotion = {
     const dailymotionSdk = await loadDailymotionSdk();
     const width = options.width || '100%';
     const height = options.height || '100%';
-    const video = options.video || options.videoId;
+    const video = options.id;
     if (!video) {
-      throw new Error('[sremote:dailymotion] Missing required source option (video or videoId).');
+      throw new Error('[sremote:dailymotion] Missing required source option (id).');
     }
 
     const { targetNode, cleanup: cleanupTemp } = createHiddenMountTarget(options, domKey, 'dailymotion', width, height);
@@ -19,8 +20,8 @@ export const dailymotion = {
     const playerOptions = {
       video,
       ...(hasStartTime ? { startTime: parsedStartTime } : {}),
-      params: { autoplay: options.autoplay ?? false, mute: options.mute ?? options.muted ?? false, ...options.params },
-      ...options.playerOptions,
+      params: { autoplay: options.autoplay ?? false, mute: options.muted ?? false },
+      ...extractPrefixedOptions(options, 'dailymotion_'),
     };
 
     const targetId = targetNode.id || `sremote-dailymotion-${domKey}`;

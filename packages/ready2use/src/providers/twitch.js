@@ -1,4 +1,5 @@
 import { applyElementAttributes, createTempNode } from '../core/dom-utils.js';
+import { extractPrefixedOptions } from '../core/options-utils.js';
 import { loadTwitchSdk } from '../core/sdk-loader.js';
 
 export const twitch = {
@@ -12,22 +13,23 @@ export const twitch = {
     const { tempNode, cleanup } = createTempNode(domKey, width, height);
 
     const currentHost = typeof window !== 'undefined' ? window.location.hostname || 'localhost' : 'localhost';
-    const parentList = Array.isArray(options.parent) ? options.parent : [options.parent || currentHost];
+    const rawParent = options.twitch_parent;
+    const parentList = Array.isArray(rawParent) ? rawParent : [rawParent || currentHost];
 
-    if (!options.channel && !options.video && !options.videoId && !options.collection) {
-      throw new Error('[sremote:twitch] Missing required source option (channel, video, videoId, or collection).');
+    if (!options.channel && !options.id && !options.twitch_collection) {
+      throw new Error('[sremote:twitch] Missing required source option (channel, id, or twitch_collection).');
     }
 
     const playerOptions = {
       width: '100%',
       height: '100%',
       channel: options.channel,
-      video: options.video || options.videoId,
-      collection: options.collection,
+      video: options.id,
+      collection: options.twitch_collection,
       parent: parentList,
       autoplay: options.autoplay ?? false,
       muted: options.muted ?? false,
-      ...options.playerOptions,
+      ...extractPrefixedOptions(options, 'twitch_', ['collection', 'parent']),
     };
 
     const player = new Twitch.Player(tempNode.id, playerOptions);
@@ -63,9 +65,7 @@ export const twitch = {
     const isLive = Boolean(
       context?.options?.isLive !== undefined
         ? context.options.isLive
-        : context?.options?.live !== undefined
-          ? context.options.live
-          : context?.options?.channel || (!context?.options?.video && !context?.options?.videoId && !context?.options?.collection),
+        : context?.options?.channel || (!context?.options?.id && !context?.options?.twitch_collection),
     );
 
     const adapter = {

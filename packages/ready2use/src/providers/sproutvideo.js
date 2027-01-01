@@ -10,10 +10,10 @@ function buildSproutVideoEmbedUrl(options) {
   if (options.url && /^https?:\/\//i.test(String(options.url).trim())) {
     url = new URL(String(options.url).trim());
   } else {
-    const videoId = options.videoId || options.id;
-    const securityToken = options.securityToken || options.token;
+    const videoId = options.id;
+    const securityToken = options.sproutvideo_securityToken;
     if (!videoId || !securityToken) {
-      throw new Error('[sremote:sproutvideo] Missing required source option (url, or videoId + securityToken).');
+      throw new Error('[sremote:sproutvideo] Missing required source option (url, or id + sproutvideo_securityToken).');
     }
     url = new URL(`https://videos.sproutvideo.com/embed/${encodeURIComponent(videoId)}/${encodeURIComponent(securityToken)}`);
   }
@@ -41,7 +41,7 @@ export const sproutvideo = {
 
     let player = null;
     if (SV?.Player) {
-      const videoId = options.videoId || options.id;
+      const videoId = options.id;
       player = new SV.Player({ videoId, iframe });
       await new Promise(resolve => {
         const timer = setTimeout(resolve, options.timeout || 3500);

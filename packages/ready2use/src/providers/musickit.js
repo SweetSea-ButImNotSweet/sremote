@@ -1,3 +1,4 @@
+import { extractPrefixedOptions } from '../core/options-utils.js';
 import { loadMusicKitSdk } from '../core/sdk-loader.js';
 
 export const applemusickit = {
@@ -5,14 +6,14 @@ export const applemusickit = {
   async setup(options = {}) {
     const MusicKit = await loadMusicKitSdk();
 
-    if (!options.developerToken) {
-      console.warn('[sremote:applemusickit] developerToken is required to configure Apple MusicKit JS.');
+    if (!options.musickit_developerToken) {
+      console.warn('[sremote:applemusickit] musickit_developerToken is required to configure Apple MusicKit JS.');
     }
 
     const config = {
-      developerToken: options.developerToken || '',
-      app: { name: options.appName || 'sremote App', build: options.appBuild || '1.0.0' },
-      ...options.musicKitOptions,
+      developerToken: options.musickit_developerToken || '',
+      app: { name: options.musickit_appName || 'sremote App', build: options.musickit_appBuild || '1.0.0' },
+      ...extractPrefixedOptions(options, 'musickit_', ['developerToken', 'appName', 'appBuild']),
     };
 
     let musicKitInstance;
@@ -26,9 +27,9 @@ export const applemusickit = {
       musicKitInstance = MusicKit.getInstance() || MusicKit;
     }
 
-    if (options.song || options.album || options.playlist || options.url || options.id) {
+    if (options.track || options.album || options.playlist || options.url || options.id) {
       try {
-        const item = options.song || options.album || options.playlist || options.url || options.id;
+        const item = options.track || options.album || options.playlist || options.url || options.id;
         if (typeof item === 'string') {
           await musicKitInstance.setQueue({ url: item });
         } else if (typeof item === 'object') {

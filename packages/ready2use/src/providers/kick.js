@@ -7,7 +7,7 @@ import { createSimpleIframe } from '../core/dom-utils.js';
  */
 function buildKickEmbedUrl(input) {
   if (!input) {
-    throw new Error('[sremote:kick] Missing required source option (channel, user, username, or url).');
+    throw new Error('[sremote:kick] Missing required source option (channel, id, or url).');
   }
   const str = String(input).trim();
   if (str.startsWith('http')) {
@@ -22,7 +22,7 @@ function buildKickEmbedUrl(input) {
 export const kick = {
   name: 'kick',
   async setup(options, { domKey }) {
-    const channel = options.channel || options.user || options.username || options.url;
+    const channel = options.channel || options.id || options.url;
     const iframe = await createSimpleIframe('kick', options, domKey, { src: buildKickEmbedUrl(channel), allow: 'autoplay; fullscreen; encrypted-media' });
     return {
       element: iframe,

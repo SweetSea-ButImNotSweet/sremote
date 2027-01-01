@@ -5,13 +5,13 @@ import { applyElementAttributes, createTempNode } from '../core/dom-utils.js';
 import { loadApiVideoSdk } from '../core/sdk-loader.js';
 
 function buildApiVideoEmbedUrl(options) {
-  const input = options.videoId || options.id || options.url;
+  const input = options.id || options.url;
   if (!input) {
-    throw new Error('[sremote:apivideo] Missing required source option (videoId, id, or url).');
+    throw new Error('[sremote:apivideo] Missing required source option (id or url).');
   }
   const str = String(input).trim();
   if (/^https?:\/\//i.test(str)) return str;
-  const kind = options.live ? 'live' : 'vod';
+  const kind = options.isLive ? 'live' : 'vod';
   const url = new URL(`https://embed.api.video/${kind}/${encodeURIComponent(str)}`);
   if (options.autoplay) url.searchParams.set('autoplay', '1');
   if (options.muted) url.searchParams.set('muted', '1');
@@ -50,16 +50,20 @@ export const apivideo = {
     cleanup();
     applyElementAttributes(iframe, width, height, domKey);
 
+    const isLive = Boolean(options.isLive);
     let isPlaying = false;
     let currentTime = 0;
     let duration = 0;
     let volume = 1;
     let muted = false;
 
-    const getState = () => ({ paused: !isPlaying, currentTime, duration, volume: muted ? 0 : volume, muted, playbackRate: 1 });
+    const getState = () => ({ paused: !isPlaying, isLive, currentTime, duration, volume: muted ? 0 : volume, muted, playbackRate: 1 });
 
     const adapter = {
       interventions: { autoEmit: false },
+      isLive() {
+        return isLive;
+      },
       play() {
         player?.play?.();
       },
@@ -153,7 +157,7 @@ export const apivideo = {
       element: iframe,
       adapter,
       load(source) {
-        const nextOpts = typeof source === 'string' ? { videoId: source } : { ...options, ...source };
+        const nextOpts = typeof source === 'string' ? { id: source } : { ...options, ...source };
         iframe.src = buildApiVideoEmbedUrl(nextOpts);
       },
       destroy() {

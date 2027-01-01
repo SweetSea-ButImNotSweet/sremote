@@ -42,6 +42,60 @@ v6.0.0 replaces public string `instanceId` and `data-sremote-id` with **Element 
 
 ---
 
+## 4. `@sremote/ready2use` Unified Input Contract (`Ready2UseOptions`)
+
+v6.0.0 consolidates all 32 `*PlayerOptions` interfaces into a single flat `Ready2UseOptions` contract (clean cut, no legacy option aliases):
+
+### Common Options
+| v5.x (Removed) | v6.0.0 (`Ready2UseOptions`) | Applies To |
+| :--- | :--- | :--- |
+| `videoUrl`, `trackUrl`, `postUrl`, `embedUrl`, `src` | `url` | All providers |
+| `videoId`, `video`, `watchId`, `playbackId`, `assetId`, `guid`, `hashedId`, `uuid`, `shortcode`, `code`, `tweetId`, `claim`, `uri`, `feed` | `id` | All ID-based providers *(for Bilibili, `id: 'BV...'` or `id: 'av...'` auto-detects; `bilibili_bvid`/`bilibili_aid` also accepted)* |
+| `user`, `username` | `channel` | `twitch`, `kick` |
+| `playlistId`, `list` | `playlist` | `youtube`, `applemusic`, `applemusickit` |
+| `albumId` | `album` | `bandcamp`, `applemusic`, `applemusickit` |
+| `trackId`, `song`, `songId` | `track` | `bandcamp`, `applemusic`, `applemusickit` |
+| `auto_play` | `autoplay` | `soundcloud`, `mixcloud`, and all providers |
+| `mute` | `muted` | `dailymotion`, `vimeo`, and all providers |
+| `repeat` | `loop` | `vimeo`, and all providers |
+| `t` | `startTime` | `bilibili`, and all providers |
+| `live` | `isLive` | `apivideo`, `twitch`, `youtube` *(also propagates to `remote.state.isLive`)* |
+| `light` | `theme: 'light' \| 'dark'` | `twitter`, `mixcloud`, `spotify` |
+| `linkcol` | `color` | `soundcloud`, `vimeo`, `youtube`, `bandcamp` |
+
+### Flattened Provider-Exclusive Options (`<provider>_*`)
+Nested option bags (`playerVars`, `playerOptions`, `controllerOptions`, `tweetOptions`, `params`, `musicKitOptions`) are removed. Pass provider-specific flags flat at the top level with `<provider>_`:
+
+| v5.x (Removed) | v6.0.0 (`Ready2UseOptions`) |
+| :--- | :--- |
+| `playerVars: { playsinline: 1, rel: 0 }` | `youtube_playsinline: 1, youtube_rel: 0` *(common `autoplay`, `muted`, `loop`, `controls`, `startTime`, `playlist`, `color` are auto-mapped)* |
+| `bvid`, `aid`, `avid`, `cid`, `page`, `danmaku`, `highQuality`, `high_quality`, `sandbox` | `bilibili_bvid`, `bilibili_aid`, `bilibili_cid`, `bilibili_page`, `bilibili_danmaku`, `bilibili_highQuality`, `bilibili_sandbox` |
+| `collection`, `parent` | `twitch_collection`, `twitch_parent` |
+| `libraryId` | `bunnystream_libraryId` |
+| `securityToken`, `token` | `sproutvideo_securityToken` |
+| `otp`, `playbackInfo` | `vdocipher_otp`, `vdocipher_playbackInfo` |
+| `storefront`, `country` | `applemusic_storefront` |
+| `developerToken`, `appName`, `appBuild` | `musickit_developerToken`, `musickit_appName`, `musickit_appBuild` |
+| `appId`, `showText` | `facebook_appId`, `facebook_showText` |
+| `musicInfo`, `description` | `tiktok_musicInfo`, `tiktok_description` |
+| `align`, `conversation`, `cards` | `twitter_align`, `twitter_conversation`, `twitter_cards` |
+| `captioned` | `instagram_captioned` |
+| `username` *(Threads)* | `threads_username` |
+| `visual`, `showTeaser` | `soundcloud_visual`, `soundcloud_showTeaser` |
+| `mini` | `mixcloud_mini` |
+| `size`, `artwork`, `bgcol` | `bandcamp_size`, `bandcamp_artwork`, `bandcamp_bgcol` |
+| `type` *(Vidyard)* | `vidyard_type` |
+
+```js
+// v5.x
+await mount('#player', youtube, { videoId: 'dQw4w9WgXcQ', playerVars: { autoplay: 1, mute: 1, playsinline: 1 } });
+
+// v6.0.0
+await mount('#player', youtube, { id: 'dQw4w9WgXcQ', autoplay: true, muted: true, youtube_playsinline: 1 });
+```
+
+---
+
 ## v4.x → v5.0.0
 
 v5.0.0 drops all v4.x backward-compatibility shims and moves to a **100% Fluent Public API** with strict Public/Internal encapsulation. *(Items struck through below were later superseded/removed in [v6.0.0](#v5x--v600)).*

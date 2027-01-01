@@ -1,4 +1,5 @@
 import { applyElementAttributes, createHiddenMountTarget } from '../core/dom-utils.js';
+import { extractPrefixedOptions } from '../core/options-utils.js';
 import { loadYouTubeIframeApi } from '../core/sdk-loader.js';
 
 /**
@@ -332,12 +333,25 @@ export const youtube = {
     const YT = await loadYouTubeIframeApi();
     const width = options.width || '100%';
     const height = options.height || '100%';
-    const videoId = extractYouTubeId(options.videoId || options.url || options.id);
+    const videoId = extractYouTubeId(options.id || options.url);
     if (!videoId) {
-      throw new Error('[sremote:youtube] Missing required source option (videoId or url)');
+      throw new Error('[sremote:youtube] Missing required source option (id or url)');
     }
 
     const { targetNode, cleanup: cleanupTemp } = createHiddenMountTarget(options, domKey, 'youtube', width, height);
+
+    const playerVars = {
+      enablejsapi: 1,
+      origin: typeof window !== 'undefined' ? window.location.origin : undefined,
+      ...(options.autoplay !== undefined ? { autoplay: options.autoplay ? 1 : 0 } : {}),
+      ...(options.muted !== undefined ? { mute: options.muted ? 1 : 0 } : {}),
+      ...(options.controls !== undefined ? { controls: options.controls ? 1 : 0 } : {}),
+      ...(options.startTime !== undefined ? { start: Number(options.startTime) } : {}),
+      ...(options.playlist ? { list: String(options.playlist) } : {}),
+      ...(options.loop !== undefined ? { loop: options.loop ? 1 : 0, ...(!options.playlist && options.loop ? { playlist: videoId } : {}) } : {}),
+      ...(options.color ? { color: options.color } : {}),
+      ...extractPrefixedOptions(options, 'youtube_'),
+    };
 
     return new Promise((resolve, reject) => {
       let player = null;
@@ -346,7 +360,7 @@ export const youtube = {
         width,
         height,
         videoId,
-        playerVars: { enablejsapi: 1, origin: typeof window !== 'undefined' ? window.location.origin : undefined, ...options.playerVars },
+        playerVars,
         events: {
           onReady: () => {
             const iframe = player.getIFrame ? player.getIFrame() : document.getElementById(targetNode.id);

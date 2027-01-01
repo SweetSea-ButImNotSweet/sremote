@@ -12,51 +12,108 @@ import type {
 export type { LoadSourceDTO, RepeatModeDTO, SRemoteActionResult, SRemoteCapabilities, SRemoteClient, SRemoteCustomAdapter, SRemoteFluentActions };
 
 /**
- * Standard options accepted by all player providers
+ * Unified input options accepted by all `@sremote/ready2use` providers.
  */
-export interface BaseProviderOptions {
-  /**
-   * Width of the player element / iframe.
-   * @default "100%"
-   */
+export interface Ready2UseOptions {
+  // --- Common Media Source ---
+  /** Universal media URL (or `spotify:` URI). */
+  url?: string;
+  /** Universal media/item identifier (video ID, track ID, tweet ID, playback ID, etc.). */
+  id?: string | number;
+  /** Channel name for livestreaming platforms (`twitch`, `kick`). */
+  channel?: string;
+  /** Playlist ID or object (`youtube`, `applemusic`, `musickit`). */
+  playlist?: string | object;
+  /** Album ID or object (`bandcamp`, `applemusic`, `musickit`). */
+  album?: string | object;
+  /** Track or song ID/object (`bandcamp`, `applemusic`, `musickit`). */
+  track?: string | object;
+
+  // --- Common Playback & State ---
+  /** Start playback automatically when supported. */
+  autoplay?: boolean;
+  /** Start muted when supported. */
+  muted?: boolean;
+  /** Loop playback when supported. */
+  loop?: boolean;
+  /** Initial playback offset in seconds. */
+  startTime?: number;
+  /** Show or hide native player controls when supported. */
+  controls?: boolean;
+  /** Explicitly mark stream as live (propagates to `remote.state.isLive`). */
+  isLive?: boolean;
+
+  // --- Common Layout & UI ---
+  /** Width of the player element / iframe. @default "100%" */
   width?: number | string;
-
-  /**
-   * Height of the player element / iframe.
-   * @default "100%"
-   */
+  /** Height of the player element / iframe. @default "100%" */
   height?: number | string;
+  /** Light/dark theme (`twitter`, `mixcloud`, `spotify`). */
+  theme?: 'dark' | 'light';
+  /** Accent color (`soundcloud`, `vimeo`, `youtube`, `bandcamp`). */
+  color?: string;
+  /** Hide cover artwork (`soundcloud`, `mixcloud`). */
+  hideCover?: boolean;
 
-  /**
-   * Optional tag to attach to the registered player.
-   */
+  // --- SRemote Lifecycle ---
+  /** Provider initialization timeout in milliseconds. */
+  timeout?: number;
+  /** Optional tag to attach to the registered player. */
   tag?: string;
-
-  /**
-   * Optional instance name (auto-registers as a tag when `tag` is omitted).
-   */
+  /** Optional instance name (auto-registers as a tag when `tag` is omitted). */
   name?: string;
-
-  /**
-   * Optional custom SRemote client instance.
-   */
+  /** Optional custom SRemote client instance. */
   sremote?: SRemoteClient;
-
-  /**
-   * Automatically register the created adapter with SRemote if available.
-   * @default true
-   */
+  /** Automatically register the created adapter with SRemote if available. @default true */
   register?: boolean;
-
-  /**
-   * Start `res.remote` in lenient mode (failed commands log warnings instead of throwing).
-   * Inherits `sremote.options.lenient` if omitted.
-   * @default false
-   */
+  /** Start `res.remote` in lenient mode (failed commands log warnings instead of throwing). @default false */
   lenient?: boolean;
+  /** Skip adding SRemote DOM annotation attributes when true. */
+  bare?: boolean;
+
+  // --- Provider-Exclusive Options (`<provider>_*`) ---
+  bilibili_bvid?: string;
+  bilibili_aid?: string | number;
+  bilibili_cid?: string | number;
+  bilibili_page?: number;
+  bilibili_danmaku?: boolean;
+  bilibili_highQuality?: boolean;
+  bilibili_sandbox?: string | boolean;
+
+  twitch_collection?: string;
+  twitch_parent?: string | string[];
+
+  bunnystream_libraryId?: string | number;
+  sproutvideo_securityToken?: string;
+  vdocipher_otp?: string;
+  vdocipher_playbackInfo?: string;
+
+  applemusic_storefront?: string;
+  musickit_developerToken?: string;
+  musickit_appName?: string;
+  musickit_appBuild?: string;
+
+  facebook_appId?: string;
+  facebook_showText?: boolean;
+  tiktok_musicInfo?: boolean;
+  tiktok_description?: boolean;
+  twitter_align?: 'left' | 'right' | 'center';
+  twitter_conversation?: 'none' | 'all';
+  twitter_cards?: 'visible' | 'hidden';
+  instagram_captioned?: boolean;
+  threads_username?: string;
+  soundcloud_visual?: boolean;
+  soundcloud_showTeaser?: boolean;
+  mixcloud_mini?: boolean;
+  bandcamp_size?: 'small' | 'large';
+  bandcamp_artwork?: 'small' | 'large' | 'none';
+  bandcamp_bgcol?: string;
+  vidyard_type?: 'inline' | 'lightbox';
 
   [key: string]: any;
 }
+
+export type BaseProviderOptions = Ready2UseOptions;
 
 /**
  * Unified fluent remote control interface for player instance.
@@ -157,433 +214,43 @@ export declare function hasProvider(name: string): boolean;
 export declare function registerProvider(nameOrDescriptor: string | ProviderDescriptor, maybeDescriptor?: ProviderDescriptor): void;
 export declare function listProviders(): string[];
 
-// --- YouTube Provider Definitions ---
-
-export interface YouTubePlayerOptions extends BaseProviderOptions {
-  /** YouTube video ID (e.g. "dQw4w9WgXcQ") */
-  videoId?: string;
-  /** Standard YouTube playerVars configuration. */
-  playerVars?: Record<string, any>;
-}
+// --- Unified Provider Declarations ---
 
 export type YouTubePlayerCreateResult = ProviderCreateResult<any>;
 export type YouTubePlayerMountResult = ProviderMountResult<any>;
 
-export declare const youtube: ProviderDescriptor<YouTubePlayerOptions, any>;
-
-// --- Vimeo Provider Definitions ---
-
-export interface VimeoPlayerOptions extends BaseProviderOptions {
-  /** Vimeo video ID or URL (e.g. "76979871" or "https://vimeo.com/76979871") */
-  videoId?: string | number;
-  url?: string;
-  autoplay?: boolean;
-  muted?: boolean;
-  playerOptions?: Record<string, any>;
-}
-
-export declare const vimeo: ProviderDescriptor<VimeoPlayerOptions, any>;
-
-// --- SoundCloud Provider Definitions ---
-
-export interface SoundCloudPlayerOptions extends BaseProviderOptions {
-  /** SoundCloud track or playlist URL */
-  trackUrl?: string;
-  url?: string;
-  color?: string;
-  autoplay?: boolean;
-  visual?: boolean;
-  hideCover?: boolean;
-  showTeaser?: boolean;
-}
-
-export declare const soundcloud: ProviderDescriptor<SoundCloudPlayerOptions, any>;
-
-// --- Dailymotion Provider Definitions ---
-
-export interface DailymotionPlayerOptions extends BaseProviderOptions {
-  /** Dailymotion video ID (e.g. "x7tgad0") */
-  video?: string;
-  videoId?: string;
-  autoplay?: boolean;
-  muted?: boolean;
-  params?: Record<string, any>;
-  playerOptions?: Record<string, any>;
-}
-
-export declare const dailymotion: ProviderDescriptor<DailymotionPlayerOptions, any>;
-
-// --- Twitch Provider Definitions ---
-
-export interface TwitchPlayerOptions extends BaseProviderOptions {
-  /** Twitch channel name */
-  channel?: string;
-  /** Twitch video ID */
-  video?: string;
-  /** Twitch collection ID */
-  collection?: string;
-  /** Domain(s) of parent window */
-  parent?: string | string[];
-  autoplay?: boolean;
-  muted?: boolean;
-  playerOptions?: Record<string, any>;
-}
-
-export declare const twitch: ProviderDescriptor<TwitchPlayerOptions, any>;
-
-// --- Mixcloud Provider Definitions ---
-
-export interface MixcloudPlayerOptions extends BaseProviderOptions {
-  /** Mixcloud feed key / URL (e.g. "/spartacus/party-time/") */
-  feed?: string;
-  url?: string;
-  autoplay?: boolean;
-  mini?: boolean;
-  hideCover?: boolean;
-  light?: boolean;
-}
-
-export declare const mixcloud: ProviderDescriptor<MixcloudPlayerOptions, any>;
-
-// --- Spotify Provider Definitions ---
-
-export interface SpotifyPlayerOptions extends BaseProviderOptions {
-  /** Spotify URI (e.g. "spotify:track:4cOdK2wGLETKBW3PvgPWqT") */
-  uri?: string;
-  url?: string;
-  compact?: boolean;
-  controllerOptions?: Record<string, any>;
-}
-
-export declare const spotify: ProviderDescriptor<SpotifyPlayerOptions, any>;
-
-// --- TikTok Provider Definitions ---
-
-export interface TikTokPlayerOptions extends BaseProviderOptions {
-  /** TikTok Video ID (e.g. "6718335390845095173") */
-  videoId?: string;
-  id?: string;
-  musicInfo?: boolean;
-  description?: boolean;
-  autoplay?: boolean;
-}
-
-export declare const tiktok: ProviderDescriptor<TikTokPlayerOptions, any>;
-
-// --- NicoNico Provider Definitions ---
-
-export interface NicoNicoPlayerOptions extends BaseProviderOptions {
-  /** NicoNico Watch ID (e.g. "so46693656") */
-  watchId?: string;
-  videoId?: string;
-  id?: string;
-  autoplay?: boolean;
-}
-
-export declare const niconico: ProviderDescriptor<NicoNicoPlayerOptions, any>;
-
-// --- Bilibili Provider Definitions ---
-
-export interface BilibiliPlayerOptions extends BaseProviderOptions {
-  /** Bilibili BV ID (e.g. "BV1xx411c7mD") */
-  bvid?: string;
-  /** Bilibili AV ID (e.g. 170001, "av170001") */
-  aid?: string | number;
-  avid?: string | number;
-  /** Video segment / episode CID */
-  cid?: string | number;
-  videoId?: string | number;
-  id?: string | number;
-  page?: number;
-  t?: number;
-  startTime?: number;
-  autoplay?: boolean;
-  danmaku?: boolean;
-  highQuality?: boolean;
-  high_quality?: boolean;
-}
-
-export declare const bilibili: ProviderDescriptor<BilibiliPlayerOptions, any>;
-
-// --- Facebook Provider Definitions ---
-
-export interface FacebookPlayerOptions extends BaseProviderOptions {
-  /** Facebook Video URL (e.g. "https://www.facebook.com/facebook/videos/10153231379946729/") */
-  videoUrl?: string;
-  url?: string;
-  showText?: boolean;
-  autoplay?: boolean;
-  controls?: boolean;
-  muted?: boolean;
-  appId?: string;
-  timeout?: number;
-}
-
-export declare const facebook: ProviderDescriptor<FacebookPlayerOptions, any>;
-
-// --- Twitter / X Provider Definitions ---
-
-export interface TwitterPlayerOptions extends BaseProviderOptions {
-  /** Tweet ID (e.g. "1234567890") or Tweet URL */
-  tweetId?: string | number;
-  id?: string | number;
-  url?: string;
-  videoId?: string;
-  theme?: 'dark' | 'light';
-  align?: 'left' | 'right' | 'center';
-  conversation?: 'none' | 'all';
-  cards?: 'visible' | 'hidden';
-  tweetOptions?: Record<string, any>;
-  timeout?: number;
-}
-
-export declare const twitter: ProviderDescriptor<TwitterPlayerOptions, any>;
-
-// --- PeerTube Provider Definitions ---
-
-export interface PeerTubePlayerOptions extends BaseProviderOptions {
-  /** PeerTube Video URL or Embed URL */
-  videoUrl?: string;
-  url?: string;
-  videoId?: string;
-  timeout?: number;
-}
-
-export declare const peertube: ProviderDescriptor<PeerTubePlayerOptions, any>;
-
-// --- Rumble Provider Definitions ---
-
-export interface RumblePlayerOptions extends BaseProviderOptions {
-  video?: string;
-  videoId?: string;
-  url?: string;
-  timeout?: number;
-}
-
-export declare const rumble: ProviderDescriptor<RumblePlayerOptions, any>;
-
-// --- Kick Provider Definitions ---
-
-export interface KickPlayerOptions extends BaseProviderOptions {
-  channel?: string;
-  user?: string;
-  username?: string;
-  url?: string;
-  timeout?: number;
-}
-
-export declare const kick: ProviderDescriptor<KickPlayerOptions, any>;
-
-// --- Streamable Provider Definitions ---
-
-export interface StreamablePlayerOptions extends BaseProviderOptions {
-  shortcode?: string;
-  code?: string;
-  url?: string;
-  videoId?: string;
-  timeout?: number;
-}
-
-export declare const streamable: ProviderDescriptor<StreamablePlayerOptions, any>;
-
-// --- Odysee Provider Definitions ---
-
-export interface OdyseePlayerOptions extends BaseProviderOptions {
-  video?: string;
-  url?: string;
-  claim?: string;
-  timeout?: number;
-}
-
-export declare const odysee: ProviderDescriptor<OdyseePlayerOptions, any>;
-
-// --- Bandcamp Provider Definitions ---
-
-export interface BandcampPlayerOptions extends BaseProviderOptions {
-  albumId?: string | number;
-  album?: string | number;
-  trackId?: string | number;
-  track?: string | number;
-  size?: 'small' | 'large';
-  bgcol?: string;
-  linkcol?: string;
-  artwork?: 'small' | 'large' | 'none';
-  timeout?: number;
-}
-
-export declare const bandcamp: ProviderDescriptor<BandcampPlayerOptions, any>;
-
-// --- Instagram Provider Definitions ---
-export interface InstagramPlayerOptions extends BaseProviderOptions {
-  postUrl?: string;
-  url?: string;
-  id?: string;
-  captioned?: boolean;
-}
-
-export declare const instagram: ProviderDescriptor<InstagramPlayerOptions, any>;
-
-// --- Threads Provider Definitions ---
-export interface ThreadsPlayerOptions extends BaseProviderOptions {
-  postUrl?: string;
-  url?: string;
-  id?: string;
-}
-
-export declare const threads: ProviderDescriptor<ThreadsPlayerOptions, any>;
-
-// --- Apple Music Embed Provider Definitions ---
-export interface AppleMusicPlayerOptions extends BaseProviderOptions {
-  url?: string;
-  src?: string;
-  albumId?: string;
-  playlistId?: string;
-  songId?: string;
-}
-
-export declare const applemusic: ProviderDescriptor<AppleMusicPlayerOptions, any>;
-
-// --- Apple MusicKit JS Provider Definitions ---
-export interface AppleMusicKitPlayerOptions extends BaseProviderOptions {
-  developerToken?: string;
-  appName?: string;
-  appBuild?: string;
-  song?: string | object;
-  album?: string | object;
-  playlist?: string | object;
-  musicKitOptions?: Record<string, any>;
-}
-
-export declare const applemusickit: ProviderDescriptor<AppleMusicKitPlayerOptions, any>;
-
-// --- Mux Provider Definitions ---
-export interface MuxPlayerOptions extends BaseProviderOptions {
-  playbackId?: string;
-  videoId?: string;
-  url?: string;
-  autoplay?: boolean;
-  muted?: boolean;
-  loop?: boolean;
-  startTime?: number;
-  timeout?: number;
-}
-
-export declare const mux: ProviderDescriptor<MuxPlayerOptions, any>;
-
-// --- Gumlet Provider Definitions ---
-export interface GumletPlayerOptions extends BaseProviderOptions {
-  assetId?: string;
-  videoId?: string;
-  url?: string;
-  autoplay?: boolean;
-  muted?: boolean;
-  loop?: boolean;
-  startTime?: number;
-  timeout?: number;
-}
-
-export declare const gumlet: ProviderDescriptor<GumletPlayerOptions, any>;
-
-// --- Bunny Stream Provider Definitions ---
-export interface BunnyStreamPlayerOptions extends BaseProviderOptions {
-  libraryId?: string | number;
-  videoId?: string;
-  guid?: string;
-  url?: string;
-  embedUrl?: string;
-  autoplay?: boolean;
-  muted?: boolean;
-  loop?: boolean;
-  startTime?: number;
-  timeout?: number;
-}
-
-export declare const bunnystream: ProviderDescriptor<BunnyStreamPlayerOptions, any>;
-
-// --- Loom Provider Definitions ---
-export interface LoomPlayerOptions extends BaseProviderOptions {
-  videoId?: string;
-  id?: string;
-  url?: string;
-  autoplay?: boolean;
-  muted?: boolean;
-  startTime?: number;
-  timeout?: number;
-}
-
-export declare const loom: ProviderDescriptor<LoomPlayerOptions, any>;
-
-// --- Wistia Provider Definitions (Experimental / Unverified) ---
-export interface WistiaPlayerOptions extends BaseProviderOptions {
-  hashedId?: string;
-  videoId?: string;
-  id?: string;
-  url?: string;
-  timeout?: number;
-}
-
-export declare const wistia: ProviderDescriptor<WistiaPlayerOptions, any>;
-
-// --- Vidyard Provider Definitions (Experimental / Unverified) ---
-export interface VidyardPlayerOptions extends BaseProviderOptions {
-  uuid?: string;
-  videoId?: string;
-  id?: string;
-  url?: string;
-  type?: 'inline' | 'lightbox';
-  timeout?: number;
-}
-
-export declare const vidyard: ProviderDescriptor<VidyardPlayerOptions, any>;
-
-// --- api.video Provider Definitions (Experimental / Unverified) ---
-export interface ApiVideoPlayerOptions extends BaseProviderOptions {
-  videoId?: string;
-  id?: string;
-  url?: string;
-  live?: boolean;
-  autoplay?: boolean;
-  muted?: boolean;
-  loop?: boolean;
-  timeout?: number;
-}
-
-export declare const apivideo: ProviderDescriptor<ApiVideoPlayerOptions, any>;
-
-// --- SproutVideo Provider Definitions (Experimental / Unverified) ---
-export interface SproutVideoPlayerOptions extends BaseProviderOptions {
-  videoId?: string;
-  id?: string;
-  securityToken?: string;
-  token?: string;
-  url?: string;
-  autoplay?: boolean;
-  loop?: boolean;
-  timeout?: number;
-}
-
-export declare const sproutvideo: ProviderDescriptor<SproutVideoPlayerOptions, any>;
-
-// --- VdoCipher Provider Definitions (Experimental / Unverified) ---
-export interface VdoCipherPlayerOptions extends BaseProviderOptions {
-  otp?: string;
-  playbackInfo?: string;
-  url?: string;
-}
-
-export declare const vdocipher: ProviderDescriptor<VdoCipherPlayerOptions, any>;
-
-// --- Kinescope Provider Definitions (Experimental / Unverified) ---
-export interface KinescopePlayerOptions extends BaseProviderOptions {
-  videoId?: string;
-  id?: string;
-  url?: string;
-  autoplay?: boolean;
-  muted?: boolean;
-  loop?: boolean;
-}
-
-export declare const kinescope: ProviderDescriptor<KinescopePlayerOptions, any>;
+export declare const youtube: ProviderDescriptor<Ready2UseOptions, any>;
+export declare const vimeo: ProviderDescriptor<Ready2UseOptions, any>;
+export declare const soundcloud: ProviderDescriptor<Ready2UseOptions, any>;
+export declare const dailymotion: ProviderDescriptor<Ready2UseOptions, any>;
+export declare const twitch: ProviderDescriptor<Ready2UseOptions, any>;
+export declare const mixcloud: ProviderDescriptor<Ready2UseOptions, any>;
+export declare const spotify: ProviderDescriptor<Ready2UseOptions, any>;
+export declare const tiktok: ProviderDescriptor<Ready2UseOptions, any>;
+export declare const niconico: ProviderDescriptor<Ready2UseOptions, any>;
+export declare const bilibili: ProviderDescriptor<Ready2UseOptions, any>;
+export declare const facebook: ProviderDescriptor<Ready2UseOptions, any>;
+export declare const twitter: ProviderDescriptor<Ready2UseOptions, any>;
+export declare const peertube: ProviderDescriptor<Ready2UseOptions, any>;
+export declare const rumble: ProviderDescriptor<Ready2UseOptions, any>;
+export declare const kick: ProviderDescriptor<Ready2UseOptions, any>;
+export declare const streamable: ProviderDescriptor<Ready2UseOptions, any>;
+export declare const odysee: ProviderDescriptor<Ready2UseOptions, any>;
+export declare const bandcamp: ProviderDescriptor<Ready2UseOptions, any>;
+export declare const instagram: ProviderDescriptor<Ready2UseOptions, any>;
+export declare const threads: ProviderDescriptor<Ready2UseOptions, any>;
+export declare const applemusic: ProviderDescriptor<Ready2UseOptions, any>;
+export declare const applemusickit: ProviderDescriptor<Ready2UseOptions, any>;
+export declare const mux: ProviderDescriptor<Ready2UseOptions, any>;
+export declare const gumlet: ProviderDescriptor<Ready2UseOptions, any>;
+export declare const bunnystream: ProviderDescriptor<Ready2UseOptions, any>;
+export declare const loom: ProviderDescriptor<Ready2UseOptions, any>;
+export declare const wistia: ProviderDescriptor<Ready2UseOptions, any>;
+export declare const vidyard: ProviderDescriptor<Ready2UseOptions, any>;
+export declare const apivideo: ProviderDescriptor<Ready2UseOptions, any>;
+export declare const sproutvideo: ProviderDescriptor<Ready2UseOptions, any>;
+export declare const vdocipher: ProviderDescriptor<Ready2UseOptions, any>;
+export declare const kinescope: ProviderDescriptor<Ready2UseOptions, any>;
 
 declare const _default: {
   create: typeof create;

@@ -9,9 +9,9 @@ import { createPlayerJsAdapter } from '../core/playerjs-adapter.js';
  * Live verification is recommended whenever Loom updates its embed player.
  */
 function buildLoomEmbedUrl(options) {
-  const input = options.videoId || options.id || options.url;
+  const input = options.id || options.url;
   if (!input) {
-    throw new Error('[sremote:loom] Missing required source option (videoId, id, or url).');
+    throw new Error('[sremote:loom] Missing required source option (id or url).');
   }
   const str = String(input).trim();
   if (/^https?:\/\//i.test(str)) {
@@ -69,7 +69,7 @@ export const loom = {
       element: iframe,
       adapter,
       load(source) {
-        const nextOpts = typeof source === 'string' ? { videoId: source } : { ...options, ...source };
+        const nextOpts = typeof source === 'string' ? { id: source } : { ...options, ...source };
         iframe.src = buildLoomEmbedUrl(nextOpts);
       },
       destroy,
