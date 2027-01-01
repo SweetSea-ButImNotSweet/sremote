@@ -46,11 +46,13 @@ export class AdapterDriver {
     if (!rawAdapter || typeof rawAdapter !== 'object') return null;
 
     const opts = typeof optionsOrTag === 'string' ? { tag: optionsOrTag } : optionsOrTag || {};
+    const resolvedTag = opts.tag ?? opts.name;
     const onEmit = (event, payload) => {
       this.instanceManager?.emitGlobalEvent?.(event, payload);
     };
 
     const wrapped = actions.wrapAdapter(rawAdapter, { logger: this.logger, onEmit, ...opts });
+    const adapterName = wrapped?.name || 'adapter';
 
     this.instanceManager.register(rawAdapter, {
       source: 'adapter',
@@ -60,16 +62,16 @@ export class AdapterDriver {
       rawAdapter,
       element: wrapped.mediaElement || wrapped.element || null,
       capabilities: evaluateCapabilities(wrapped),
-      name: wrapped?.name || 'adapter',
+      name: adapterName,
       dispose: () => wrapped.destroy?.(),
     });
 
-    if (opts.tag) {
-      this.instanceManager.tagManager?.tag(rawAdapter, opts.tag);
+    if (resolvedTag) {
+      this.instanceManager.tagManager?.tag(rawAdapter, resolvedTag);
     }
 
     if (this.logger?.scope) {
-      this.logger.scope('adapter').log(`Registered Adapter [${wrapped.name || 'adapter'}]`);
+      this.logger.scope('adapter').log(`Registered Adapter [${adapterName}]`);
     }
 
     return rawAdapter;

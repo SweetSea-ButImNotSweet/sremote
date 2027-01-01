@@ -24,6 +24,11 @@ export interface BaseProviderOptions {
   tag?: string;
 
   /**
+   * Optional instance name (auto-registers as a tag when `tag` is omitted).
+   */
+  name?: string;
+
+  /**
    * Optional custom SRemote client instance.
    */
   sremote?: SRemoteClient;

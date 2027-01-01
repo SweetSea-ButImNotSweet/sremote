@@ -16,19 +16,19 @@ v6.0.0 replaces public string `instanceId` and `data-sremote-id` with **Element 
 
 | Area | v5.x (Removed) | v6.0.0 (Element-First) |
 | :--- | :--- | :--- |
-| **Adapter Registration** | `const id = sremote.adapters.register(adapter, 'hero_id'); await sremote(id).play();` | `const handle = sremote.adapters.register(adapter, 'hero'); await handle.play();` *(or `sremote(adapter).play()` / `sremote('hero').play()`)* |
+| **Adapter Registration** | `const id = sremote.adapters.register(adapter, 'hero_id'); await sremote(id).play();` | `const handle = sremote.adapters.register(adapter, 'hero'); await handle.play();` *(or `{ tag: 'hero' }` / `{ name: 'hero' }` → auto-tags via `TagManager`, then `sremote('hero').play()`)* |
 | **Adapter Lookup / Removal** | `sremote.adapters.get(id)` / `unregister(id)` | `sremote.adapters.get(adapterOrTag)` / `unregister(adapterOrTag)` |
 | **Cross-Origin Iframes** | `<iframe data-sremote-id="slot_1">` + `sremote('slot_1').play()` | `<iframe id="slot-1">` + `sremote('#slot-1').play()` *(or `sremote(iframeEl).play()`; userscript pairs via `event.source === iframe.contentWindow`)* |
 | **Instance Notes** | `sremote.instances.note({ [id]: 'Main Video' })` | `sremote('#slot-1').note('Main Video')` *(or `sremote.instances.note(target, 'Main Video')`)* |
 | **Events & `instances.list()`** | `payload.instanceId` / `info.instanceId` | `payload.target` / `payload.element` and `info.target` / `info.element` |
-| **Ready2Use** | `const { instanceId, remote } = await ready2use.mount(el, url, { instanceId: 'slot_1' })` | `const { element, adapter, remote } = await ready2use.mount(el, url, { tag: 'slot_1' })` |
+| **Ready2Use** | `const { instanceId, remote } = await ready2use.mount(el, url, { instanceId: 'slot_1' })` | `const { element, adapter, remote } = await ready2use.mount(el, url, { name: 'slot_1' })` *(or `{ tag: 'slot_1' }`; `name` auto-registers as a tag when `tag` is omitted, including SDK-less elements)* |
 | **Almost-End & Handshake CSS** | `sremote({ treatAlmostEndAsEnd: true })` / `sremote.hello({ css })` | `sremote.on('almostend', ...)` and `sremote(target).css(cssString)` *(post-connect RPC)* |
 
 ### ⚠️ Breaking Changes
 - **Element-First Identity (Removed Public `instanceId` & `data-sremote-id`)**:
   - Replaced public `instanceId` and auto-generated `sv_...` / `dom_media_...` IDs across `@sremote/shared`, `@sremote/sdk`, `@sremote/userscript`, and `@sremote/ready2use` with **Element / Object reference** identity (`WeakMap` + internal ephemeral `channelToken` strictly for IPC transport).
   - Updated `@sremote/userscript` Parent ↔ Cross-origin Iframe handshake (`handshake.js`) to pair via `event.source === iframe.contentWindow` directly against `HTMLIFrameElement` without `data-sremote-id` or `window.name` `sremote_id=` attributes, and dropped nested-iframe (iframe-inside-iframe) support.
-  - Migrated `@sremote/ready2use` (`index.js`, `dom-utils.js`, `media-swapper.js`, and all providers) to drop `instanceId` from `create()`/`mount()` results, lifecycle events, and `setup(options, { domKey, container, ... })`.
+  - Migrated `@sremote/ready2use` (`index.js`, `dom-utils.js`, `media-swapper.js`, and all providers) to drop `instanceId` from `create()`/`mount()` results, lifecycle events, and `setup(options, { domKey, container, ... })`, while allowing `name` (in `Ready2Use` options and `adapters.register(adapter, { name })`) to auto-register as a `TagManager` tag (`tag` takes precedence when both are provided).
 - **Unified Private Driver Contract & Simplified Public-to-Driver Pipeline (`@sremote/sdk`, `@sremote/shared`)**:
   - Standardized all 4 private SDK drivers (`AdapterDriver`, `DomDriver`, `MediaSessionDriver`, `BridgeDriver`) on a 4-method contract (`name`, `resolve(target)`, `execute(command)`, `inspect(target)`, `destroy()`), removing `exec-helper.js` and `installApiCommands` (`packages/shared/src/api/builder.js`).
   - Added `normalizeTarget(target)` (`@sremote/shared/internal`) to parse targets and query CSS selectors once at the input boundary, and removed `FluentInstance.resolveTarget()`.

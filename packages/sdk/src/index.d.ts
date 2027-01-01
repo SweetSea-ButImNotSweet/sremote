@@ -229,8 +229,9 @@ export interface SRemoteInstancesNamespace {
 export interface SRemoteAdaptersNamespace {
   /**
    * Register a custom adapter object for third-party player SDKs.
+   * Accepts a tag string or options object (`{ tag?, name? }`, where `name` aliases `tag`).
    */
-  register(adapter: SRemoteCustomAdapter, optionsOrTag?: string | Record<string, any>): SRemoteFluentInstance | null;
+  register(adapter: SRemoteCustomAdapter, optionsOrTag?: string | { tag?: string; name?: string; [key: string]: any }): SRemoteFluentInstance | null;
 
   /**
    * Unregister and remove a custom adapter.

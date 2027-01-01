@@ -230,6 +230,53 @@ console.log('\n3. Auditing SDK-less & Custom Plain Object Providers:');
   assert(res.capabilities.hasAdapter === false, 'SDK-less provider sets capabilities.hasAdapter = false');
   assert(registered === false, 'SDK-less provider skips sremoteClient.adapters.register()');
   assert(typeof res.remote?.play === 'function', 'SDK-less provider still returns remote proxy');
+
+  // SDK-less provider with `name` tags the element via select(element).tag(name)
+  let taggedTarget = null;
+  let taggedName = null;
+  const mockSdkTag = {
+    adapters: { register() {}, unregister() {} },
+    select(target) {
+      return {
+        tag(tagName) {
+          taggedTarget = target;
+          taggedName = tagName;
+          return this;
+        },
+      };
+    },
+    emit() {},
+  };
+  const sdklessNamedRes = await ready2use.create(sdklessProvider, { sremote: mockSdkTag, name: 'sdkless-hero' });
+  assert(taggedTarget === sdklessNamedRes.element && taggedName === 'sdkless-hero', 'SDK-less provider tags element with options.name');
+}
+
+// Adapter provider `name` auto-registers as `tag` (with `tag` taking precedence)
+{
+  const registerCalls = [];
+  const mockSdk = {
+    adapters: {
+      register(adapter, opts) {
+        registerCalls.push({ adapter, opts });
+      },
+      unregister() {},
+    },
+    emit() {},
+  };
+  const adapterProvider = {
+    name: 'custom-adapter-provider',
+    async setup(_opts, { domKey }) {
+      const el = { tagName: 'DIV', id: domKey, setAttribute() {}, getAttribute() {}, hasAttribute() {} };
+      return { element: el, adapter: { name: 'custom-adapter-provider', play() {}, pause() {} } };
+    },
+  };
+
+  const namedRes = await ready2use.create(adapterProvider, { sremote: mockSdk, name: 'hero' });
+  assert(namedRes.name === 'custom-adapter-provider', 'create() preserves provider descriptor name in result.name');
+  assert(registerCalls[0]?.opts?.tag === 'hero', 'options.name auto-registers adapter with tag');
+
+  await ready2use.create(adapterProvider, { sremote: mockSdk, name: 'Hero Display', tag: 'explicit-tag' });
+  assert(registerCalls[1]?.opts?.tag === 'explicit-tag', 'explicit options.tag takes precedence over options.name');
 }
 
 console.log(`\n=== Summary ===`);

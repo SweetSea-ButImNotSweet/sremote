@@ -159,9 +159,9 @@ function hasAdapterMethods(adapter) {
 }
 
 async function instantiate(descriptor, options = {}, container = null) {
-  const name = descriptor?.name || 'custom-provider';
+  const providerName = descriptor?.name || 'custom-provider';
   const opts = typeof options === 'string' ? { videoId: options } : { ...options };
-  const domKey = `${name}-${++providerCounter}`;
+  const domKey = `${providerName}-${++providerCounter}`;
 
   const shouldRegister = opts.register !== false && opts.autoRegister !== false;
   const sremoteClient = shouldRegister ? resolveSRemote(opts) : null;
@@ -172,7 +172,7 @@ async function instantiate(descriptor, options = {}, container = null) {
     } catch {}
   };
 
-  emitLifecycle('provider:loading', { provider: name, options: opts });
+  emitLifecycle('provider:loading', { provider: providerName, options: opts });
 
   let setupRes;
   const earlyEvents = [];
@@ -187,7 +187,7 @@ async function instantiate(descriptor, options = {}, container = null) {
       }
     }
   } catch (err) {
-    emitLifecycle('provider:error', { provider: name, error: err, diagnostics: { message: err?.message, name: err?.name } });
+    emitLifecycle('provider:error', { provider: providerName, error: err, diagnostics: { message: err?.message, name: err?.name } });
     throw err;
   }
 
@@ -210,11 +210,14 @@ async function instantiate(descriptor, options = {}, container = null) {
     adapter.capabilities = capabilities;
   }
 
-  annotateElement(element, name, adapter, opts.bare);
+  annotateElement(element, providerName, adapter, opts.bare);
 
-  const registerOpts = opts.tag ? { tag: opts.tag } : undefined;
+  const resolvedTag = opts.tag ?? opts.name;
+  const registerOpts = resolvedTag ? { tag: resolvedTag } : undefined;
   if (sremoteClient && adapter && typeof sremoteClient?.adapters?.register === 'function') {
     sremoteClient.adapters.register(adapter, registerOpts);
+  } else if (sremoteClient && !adapter && element && resolvedTag) {
+    sremoteClient.select?.(element)?.tag?.(resolvedTag);
   }
 
   const isLenient = typeof opts?.lenient === 'boolean' ? opts.lenient : Boolean(sremoteClient?.options?.lenient);
@@ -222,6 +225,8 @@ async function instantiate(descriptor, options = {}, container = null) {
   const remoteClient = opts._localClient || (typeof sremoteClient?.select === 'function' ? sremoteClient : createSRemote({ scanDOM: false, lenient: isLenient }));
   if (remoteClient !== sremoteClient && adapter) {
     remoteClient.adapters.register(adapter, registerOpts);
+  } else if (remoteClient !== sremoteClient && !adapter && element && resolvedTag) {
+    remoteClient.select?.(element)?.tag?.(resolvedTag);
   }
 
   const mountContext = {
@@ -285,9 +290,9 @@ async function instantiate(descriptor, options = {}, container = null) {
     return destroyInstance(options);
   };
 
-  const result = { name, element, iframe, adapter, remote, player, capabilities, destroy, swap: swapper };
+  const result = { name: providerName, element, iframe, adapter, remote, player, capabilities, destroy, swap: swapper };
   mountContext.currentResult = result;
-  emitLifecycle('provider:ready', { provider: name, target: adapter || element, capabilities, element });
+  emitLifecycle('provider:ready', { provider: providerName, target: adapter || element, capabilities, element });
 
   return result;
 }
