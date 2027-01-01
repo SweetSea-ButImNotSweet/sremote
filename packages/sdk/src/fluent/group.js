@@ -40,11 +40,7 @@ export class FluentGroupInstance extends FluentChainBase {
    */
   resolveInstances() {
     const internals = this.#client?.[INTERNALS];
-    const targets = resolveTarget(this.#selector, {
-      instanceManager: internals?.instanceManager || null,
-      scanDOM: this.#client?.options?.scanDOM !== false,
-      multiple: true,
-    });
+    const targets = resolveTarget(this.#selector, { instanceManager: internals?.instanceManager || null, scanDOM: this.#client?.options?.scanDOM !== false, multiple: true });
     return Array.isArray(targets) ? targets.map(target => new FluentInstance(this.#client, target, this.#options)) : [];
   }
 

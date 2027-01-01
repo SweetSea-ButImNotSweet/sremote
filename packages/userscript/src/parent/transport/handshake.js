@@ -110,12 +110,7 @@ export function createHandshakeHandler({ instanceManager, isHelloInitiated, term
         inst.lastSeen = Date.now();
       }
 
-      const synAckPacket = createHandshakePacket({
-        step: HANDSHAKE_STEPS.SYN_ACK,
-        sessionId,
-        instanceId: channelToken,
-        payload: { allowed: true, parentOrigin: location.origin },
-      });
+      const synAckPacket = createHandshakePacket({ step: HANDSHAKE_STEPS.SYN_ACK, sessionId, instanceId: channelToken, payload: { allowed: true, parentOrigin: location.origin } });
 
       try {
         event.source.postMessage(synAckPacket, iframeOrigin && iframeOrigin !== 'null' ? iframeOrigin : '*', [channel.port2]);
@@ -153,11 +148,7 @@ export function createHandshakeHandler({ instanceManager, isHelloInitiated, term
   };
 
   function discover(targetWindow = null) {
-    const discoverPacket = createHandshakePacket({
-      step: HANDSHAKE_STEPS.DISCOVER,
-      sessionId: generateInstanceId('disc'),
-      payload: { parentOrigin: location.origin },
-    });
+    const discoverPacket = createHandshakePacket({ step: HANDSHAKE_STEPS.DISCOVER, sessionId: generateInstanceId('disc'), payload: { parentOrigin: location.origin } });
 
     if (targetWindow && typeof targetWindow.postMessage === 'function') {
       try {

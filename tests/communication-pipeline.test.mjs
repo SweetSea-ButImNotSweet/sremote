@@ -332,11 +332,7 @@ test('createMediaSessionHook captures setActionHandler and runs via actions.runM
   const { actions } = await import('../packages/shared/src/public.js');
   let playCalled = 0;
   const handlers = new Map();
-  const fakeMediaSession = {
-    playbackState: 'paused',
-    metadata: { title: 'Test Track', artist: 'Test Artist', album: '' },
-    setActionHandler() {},
-  };
+  const fakeMediaSession = { playbackState: 'paused', metadata: { title: 'Test Track', artist: 'Test Artist', album: '' }, setActionHandler() {} };
 
   const unhook = createMediaSessionHook({ mediaSession: fakeMediaSession, handlers });
   fakeMediaSession.setActionHandler('play', () => {
@@ -436,11 +432,7 @@ test('resolveTarget resolves string targets via tag first, then falls back to qu
   const videoEl = { nodeType: 1, tagName: 'VIDEO', src: 'https://example.com/a.mp4', play() {}, pause() {} };
   const taggedEl = { nodeType: 1, tagName: 'VIDEO', src: 'https://example.com/tagged.mp4', play() {}, pause() {} };
 
-  globalThis.document = {
-    querySelector: sel => (sel === 'video' ? videoEl : null),
-    querySelectorAll: sel => (sel === 'video' ? [videoEl] : []),
-    getElementById: () => null,
-  };
+  globalThis.document = { querySelector: sel => (sel === 'video' ? videoEl : null), querySelectorAll: sel => (sel === 'video' ? [videoEl] : []), getElementById: () => null };
 
   try {
     const normalized = normalizeTarget('video');
@@ -482,13 +474,7 @@ test('createSRemote({ scanDOM: false }) disables DomDriver and BridgeDriver, and
 
   Object.defineProperty(globalThis, 'navigator', {
     configurable: true,
-    value: {
-      mediaSession: {
-        playbackState: 'playing',
-        metadata: { title: 'Test' },
-        setActionHandler: originalSetActionHandler,
-      },
-    },
+    value: { mediaSession: { playbackState: 'playing', metadata: { title: 'Test' }, setActionHandler: originalSetActionHandler } },
   });
   globalThis[HOST_BRIDGE_KEY] = {
     getCapabilities: () => ({ host: 'userscript', version: '6.0.0' }),
@@ -589,17 +575,10 @@ test('FluentGroupInstance.off() unbinds listeners registered via FluentGroupInst
 
 test('captureMediaSnapshot populates qualities and subtitles in state', async () => {
   const { readSnapshot } = await import('../packages/shared/src/internal.js');
-  const adapterSnap = readSnapshot({
-    getState: () => ({ paused: true, currentTime: 0, duration: 10, qualities: ['1080p', '720p'], subtitles: [{ id: 'en', label: 'English' }] }),
-  });
+  const adapterSnap = readSnapshot({ getState: () => ({ paused: true, currentTime: 0, duration: 10, qualities: ['1080p', '720p'], subtitles: [{ id: 'en', label: 'English' }] }) });
   assert.deepEqual(adapterSnap.qualities, ['1080p', '720p']);
   assert.deepEqual(adapterSnap.subtitles, [{ id: 'en', label: 'English' }]);
 
-  const domSnap = readSnapshot({
-    paused: true,
-    currentTime: 0,
-    duration: 10,
-    textTracks: [{ id: 'vi', label: 'Vietnamese', language: 'vi', kind: 'subtitles', mode: 'showing' }],
-  });
+  const domSnap = readSnapshot({ paused: true, currentTime: 0, duration: 10, textTracks: [{ id: 'vi', label: 'Vietnamese', language: 'vi', kind: 'subtitles', mode: 'showing' }] });
   assert.deepEqual(domSnap.subtitles, [{ id: 'vi', label: 'Vietnamese', language: 'vi', kind: 'subtitles', mode: 'showing' }]);
 });

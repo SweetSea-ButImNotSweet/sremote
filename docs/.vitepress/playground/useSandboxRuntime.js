@@ -180,16 +180,7 @@ export function useSandboxRuntime({ isVi, totalSlots = 6, defaultUrl = '', hostR
     try {
       slot.iframeEl?.remove();
     } catch {}
-    Object.assign(slot, {
-      iframeEl: null,
-      loadedUrl: '',
-      connectionStatus: 'idle',
-      controlsEnabled: false,
-      paused: true,
-      currentTime: 0,
-      duration: 0,
-      mediaText: '',
-    });
+    Object.assign(slot, { iframeEl: null, loadedUrl: '', connectionStatus: 'idle', controlsEnabled: false, paused: true, currentTime: 0, duration: 0, mediaText: '' });
   }
 
   function sendSlotCommand(slot, action, arg) {

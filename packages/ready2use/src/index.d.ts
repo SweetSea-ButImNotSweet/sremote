@@ -1,4 +1,13 @@
-import type { LoadSourceDTO, RepeatModeDTO, SRemoteActionResult, SRemoteCapabilities, SRemoteClient, SRemoteCustomAdapter, SRemoteFluentActions, SRemoteFluentInstance } from '@sremote/sdk';
+import type {
+  LoadSourceDTO,
+  RepeatModeDTO,
+  SRemoteActionResult,
+  SRemoteCapabilities,
+  SRemoteClient,
+  SRemoteCustomAdapter,
+  SRemoteFluentActions,
+  SRemoteFluentInstance,
+} from '@sremote/sdk';
 
 export type { LoadSourceDTO, RepeatModeDTO, SRemoteActionResult, SRemoteCapabilities, SRemoteClient, SRemoteCustomAdapter, SRemoteFluentActions };
 

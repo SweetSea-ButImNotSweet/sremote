@@ -44,15 +44,11 @@ export class FluentInstance extends FluentChainBase {
   }
 
   #getPasskey() {
-    return this.#options.key !== undefined ? this.#options.key : this.#client?.options?.passkey ?? null;
+    return this.#options.key !== undefined ? this.#options.key : (this.#client?.options?.passkey ?? null);
   }
 
   async #execute(action, payload, lenient, extraContext = {}) {
-    const result = await this.#controller.dispatch(action, payload, {
-      targetId: this.#target,
-      passkey: this.#getPasskey(),
-      ...extraContext,
-    });
+    const result = await this.#controller.dispatch(action, payload, { targetId: this.#target, passkey: this.#getPasskey(), ...extraContext });
     if (!lenient && result && typeof result === 'object' && result.ok === false) {
       const code = result.error?.code || 'COMMAND_FAILED';
       const message = result.error?.message || `[SRemote:Fluent] Command '${action}' failed with code '${code}'`;
@@ -164,10 +160,7 @@ export class FluentInstance extends FluentChainBase {
     };
 
     wrappedMap.set(handler, wrappedHandler);
-    const subscribeOptions =
-      typeof options === 'object' && options !== null
-        ? { ...options, key: options.key ?? this.#getPasskey() }
-        : { key: options || this.#getPasskey() };
+    const subscribeOptions = typeof options === 'object' && options !== null ? { ...options, key: options.key ?? this.#getPasskey() } : { key: options || this.#getPasskey() };
     const unbind = this.#client.on(eventKey, wrappedHandler, subscribeOptions);
 
     return () => {

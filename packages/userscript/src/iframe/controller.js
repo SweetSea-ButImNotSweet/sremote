@@ -21,10 +21,7 @@ export function getIframeCapabilities(resolver, overrideMedia = null) {
   const msHandlers = mockMediaSessionInstance._handlers;
   const msCaps = getMediaSessionCapabilities(msHandlers, caps);
 
-  return {
-    ...msCaps,
-    hasMediaSession: Boolean((typeof navigator !== 'undefined' && navigator.mediaSession) || msHandlers.size > 0),
-  };
+  return { ...msCaps, hasMediaSession: Boolean((typeof navigator !== 'undefined' && navigator.mediaSession) || msHandlers.size > 0) };
 }
 
 /**

@@ -50,10 +50,7 @@ export class InstanceManager {
     });
 
     this.tagManager = new TagManager({ instances: this.instances, elementToKeyMap: this.elementToKeyMap });
-    this.eventBus = new EventBus({
-      logger: { warn },
-      onSubscribe: ({ event, handler }) => this.#replayStickyEvent(event, handler),
-    });
+    this.eventBus = new EventBus({ logger: { warn }, onSubscribe: ({ event, handler }) => this.#replayStickyEvent(event, handler) });
   }
 
   get currentActiveInstanceId() {

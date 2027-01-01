@@ -25,15 +25,7 @@ function replaceStaleTopMedia(instanceManager, activeElement) {
  */
 export function setupTopMediaTracker(instanceManager, options = {}) {
   if (typeof document === 'undefined') {
-    return {
-      start: () => {},
-      stop: () => {},
-      destroy: () => {},
-      untrackElement: () => {},
-      suppressMediaElement: () => {},
-      isTracking: false,
-      topMediaElementsMap: new Map(),
-    };
+    return { start: () => {}, stop: () => {}, destroy: () => {}, untrackElement: () => {}, suppressMediaElement: () => {}, isTracking: false, topMediaElementsMap: new Map() };
   }
 
   const topMediaElementsMap = new Map();

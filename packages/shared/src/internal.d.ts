@@ -132,12 +132,7 @@ export declare const TIMEUPDATE_THROTTLE_MS: number;
 export declare function normalizeDialect(dialect?: string): SRemoteEventDialect;
 export declare function toEvent(rawEvent: string, options?: Record<string, any>): SRemoteEvent;
 export declare class EventBus {
-  constructor(options?: {
-    defaultDialect?: SRemoteEventDialect;
-    logger?: any;
-    onSubscribe?: (meta: any) => void;
-    provenanceCacheSize?: number;
-  });
+  constructor(options?: { defaultDialect?: SRemoteEventDialect; logger?: any; onSubscribe?: (meta: any) => void; provenanceCacheSize?: number });
   on(event: string, handler: (data: any) => void, keyOrOptions?: string | { key?: string | null; dialect?: SRemoteEventDialect; signal?: AbortSignal } | null): () => void;
   off(event: string, handler?: (data: any) => void): void;
   emit(canonicalEvent: string, payload?: any): void;

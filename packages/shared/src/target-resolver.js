@@ -53,15 +53,7 @@ export function normalizeTarget(target) {
         matchedElement = document.querySelector(rawValue);
       } catch {}
     }
-    return {
-      __normalizedTarget: true,
-      kind: classified.kind,
-      tag: rawValue || null,
-      element: matchedElement,
-      selector: rawValue || null,
-      adapter: null,
-      raw: target,
-    };
+    return { __normalizedTarget: true, kind: classified.kind, tag: rawValue || null, element: matchedElement, selector: rawValue || null, adapter: null, raw: target };
   }
 
   return { __normalizedTarget: true, kind: classified.kind, tag: null, element: null, selector: null, adapter: null, raw: target };

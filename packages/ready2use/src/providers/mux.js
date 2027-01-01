@@ -63,10 +63,6 @@ export const mux = {
       iframe.src = buildMuxEmbedUrl(nextOpts);
     };
 
-    return {
-      element: iframe,
-      adapter,
-      destroy,
-    };
+    return { element: iframe, adapter, destroy };
   },
 };

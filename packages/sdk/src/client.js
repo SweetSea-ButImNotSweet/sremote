@@ -305,12 +305,7 @@ export class SRemoteClient {
             ? false
             : typeof payload === 'boolean'
               ? payload
-              : !isHostFullscreen({
-                  targetOrId,
-                  instanceManager,
-                  adapterDriver,
-                  resolveDriverState: () => this.#resolveDriverQuery('state', targetOrId, passkey),
-                });
+              : !isHostFullscreen({ targetOrId, instanceManager, adapterDriver, resolveDriverState: () => this.#resolveDriverQuery('state', targetOrId, passkey) });
       effectiveAction = shouldEnter ? 'enterFullscreen' : 'exitFullscreen';
       effectivePayload = shouldEnter;
       const hostResult = await tryHostFullscreen({ shouldEnter, targetOrId, instanceManager, adapterDriver, logger });
@@ -392,13 +387,7 @@ export class SRemoteClient {
     const result = this.#resolveDriverQuery(field, targetOrId, passkey);
     if (field === 'state') {
       const { instanceManager, adapterDriver } = this[SREMOTE_INTERNALS];
-      const fullscreen = isHostFullscreen({
-        targetOrId,
-        baseState: result,
-        instanceManager,
-        adapterDriver,
-        resolveDriverState: () => result,
-      });
+      const fullscreen = isHostFullscreen({ targetOrId, baseState: result, instanceManager, adapterDriver, resolveDriverState: () => result });
       return result ? { ...result, fullscreen } : { fullscreen };
     }
     return result;
@@ -494,38 +483,38 @@ export class SRemoteClient {
     const { logger, bridgeDriver, domDriver, adapterDriver } = internals;
 
     internals.eventBus = new EventBus({
-        defaultDialect: this.options.eventDialect,
-        logger,
-        onSubscribe: ({ event, handler, key }) => {
-          if (bridgeDriver.isAvailable()) {
-            if (!internals.unbindBridgeDriver) {
-              this.#bindBridgeEvents();
-            }
-            bridgeDriver.invoke('lifecycle.hello', { trackParent: true }, { passkey: key || this.options.passkey }).catch(() => {});
+      defaultDialect: this.options.eventDialect,
+      logger,
+      onSubscribe: ({ event, handler, key }) => {
+        if (bridgeDriver.isAvailable()) {
+          if (!internals.unbindBridgeDriver) {
+            this.#bindBridgeEvents();
           }
+          bridgeDriver.invoke('lifecycle.hello', { trackParent: true }, { passkey: key || this.options.passkey }).catch(() => {});
+        }
 
-          try {
-            if ((event === 'state' || event === 'accept' || event === '*') && !bridgeDriver.isAvailable()) {
-              const curStatus = this.#resolveDriverQuery('state');
-              if (curStatus) {
-                const firstInfo = adapterDriver.list()[0];
-                const replayPayload = {
-                  event: event === '*' ? 'state' : event,
-                  state: curStatus,
-                  source: 'cache-replay',
-                  target: firstInfo?.target || domDriver?.lastActiveTarget || null,
-                  element: firstInfo?.element || null,
-                };
-                setTimeout(() => {
-                  try {
-                    handler(replayPayload);
-                  } catch {}
-                }, 0);
-              }
+        try {
+          if ((event === 'state' || event === 'accept' || event === '*') && !bridgeDriver.isAvailable()) {
+            const curStatus = this.#resolveDriverQuery('state');
+            if (curStatus) {
+              const firstInfo = adapterDriver.list()[0];
+              const replayPayload = {
+                event: event === '*' ? 'state' : event,
+                state: curStatus,
+                source: 'cache-replay',
+                target: firstInfo?.target || domDriver?.lastActiveTarget || null,
+                element: firstInfo?.element || null,
+              };
+              setTimeout(() => {
+                try {
+                  handler(replayPayload);
+                } catch {}
+              }, 0);
             }
-          } catch {}
-        },
-      });
+          }
+        } catch {}
+      },
+    });
 
     internals.dispatchClientEvent = (event, payload) => {
       const isReadyEvent = payload && typeof payload === 'object' && typeof payload.eventId === 'number' && 'causedBy' in payload && payload.event === event;
