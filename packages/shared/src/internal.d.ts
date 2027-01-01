@@ -59,10 +59,8 @@ export declare class InstanceManager {
   instances: Map<any, any>;
   channelMap: Map<string, any>;
   elementToKeyMap: WeakMap<Element, any>;
-  eventBus: ReturnType<typeof createEventBus>;
+  eventBus: EventBus;
   currentActiveInstanceId: any;
-  setCurrentActiveInstanceId: (target: any) => void;
-  getLatestActiveInstanceId: () => any;
   getLatestActiveKey: () => any;
   tagManager: TagManager;
   emitGlobalEvent: (event: string, payload?: any) => void;
@@ -71,17 +69,16 @@ export declare class InstanceManager {
   removeInstance: (target: any, reason?: string) => void;
 }
 
-export interface TagManager {
-  tag: (target: any, tagName: string) => boolean;
-  untag: (tagName: string, target?: any) => boolean;
-  getByTag: (tagName: string) => any[];
-  getTags: (targetKey: any) => string[];
-  resolve: (target: any) => any[];
-  syncElement: (targetKey: any, el: any) => void;
-  cleanupInstance: (targetKey: any) => void;
+export declare class TagManager {
+  constructor(options?: { instances?: Map<any, any>; elementToKeyMap?: WeakMap<Element, any> });
+  tag(target: any, tagName: string): boolean;
+  untag(tagName: string, target?: any): boolean;
+  getByTag(tagName: string): any[];
+  getTags(targetKey: any): string[];
+  resolve(target: any): any[];
+  syncElement(targetKey: any, el: any): void;
+  cleanupInstance(targetKey: any): void;
 }
-
-export declare function createTagManager(options?: { instances?: Map<any, any>; elementToKeyMap?: WeakMap<Element, any> }): TagManager;
 
 export interface Logger {
   readonly level: number;
@@ -125,12 +122,13 @@ export declare const TIMEUPDATE_LOG_THROTTLE_MS: number;
 export declare const TIMEUPDATE_THROTTLE_MS: number;
 export declare function normalizeDialect(dialect?: string): SRemoteEventDialect;
 export declare function toEvent(rawEvent: string, options?: Record<string, any>): SRemoteEvent;
-export declare function createEventBus(options?: {
-  defaultDialect?: SRemoteEventDialect;
-  logger?: any;
-  onSubscribe?: (meta: any) => void;
-  provenanceCacheSize?: number;
-}): {
+export declare class EventBus {
+  constructor(options?: {
+    defaultDialect?: SRemoteEventDialect;
+    logger?: any;
+    onSubscribe?: (meta: any) => void;
+    provenanceCacheSize?: number;
+  });
   on(event: string, handler: (data: any) => void, keyOrOptions?: string | { key?: string | null; dialect?: SRemoteEventDialect; signal?: AbortSignal } | null): () => void;
   off(event: string, handler?: (data: any) => void): void;
   emit(canonicalEvent: string, payload?: any): void;
@@ -138,7 +136,7 @@ export declare function createEventBus(options?: {
   setDialect(dialect: SRemoteEventDialect): SRemoteEventDialect;
   destroy(): void;
   readonly buckets: Map<string, Set<any>>;
-};
+}
 
 export declare function readSnapshot(target: any): SRemoteMediaState | null;
 export declare function serializeTimeRanges(ranges: TimeRanges | Array<{ start: number; end: number }> | null | undefined): Array<{ start: number; end: number }>;
@@ -150,13 +148,6 @@ export declare function setNativeProperty(element: any, property: string, value:
 export declare function withCause<T>(instanceId: string, source: string, fn: () => T): T;
 export declare function getCause(instanceId?: string): string | null;
 export declare function wrapAdapter(rawAdapter: any, options?: { instanceId?: string; onEmit?: (event: string, payload: any) => void; source?: string }): any;
-export declare function classifyTarget(target: any): {
-  kind: 'default' | 'element' | 'selector' | 'tag' | 'adapter';
-  element?: Element;
-  selector?: string;
-  value?: string;
-  adapter?: Record<string, any>;
-};
 export declare function normalizeTarget(target: any): {
   __normalizedTarget: true;
   kind: 'default' | 'element' | 'selector' | 'tag' | 'adapter';
@@ -169,15 +160,20 @@ export declare function normalizeTarget(target: any): {
 
 export declare function resolveTarget(
   target: any,
-  options?: { instanceManager?: InstanceManager | null; scanDOM?: boolean; isCrossOriginIframe?: (el: Element | null) => boolean },
-): { source: 'adapter' | 'dom' | 'bridge' | string; instance: any; targetKey: any } | { ambiguous: true; count: number } | null;
+  options?: { instanceManager?: InstanceManager | null; scanDOM?: boolean; isCrossOriginIframe?: (el: Element | null) => boolean; multiple?: boolean },
+): { source: 'adapter' | 'dom' | 'bridge' | string; instance: any; targetKey: any } | { ambiguous: true; count: number } | any[] | null;
 
 export declare class DomDriver {
   name: string;
   enabled: boolean;
+  readonly isTracking: boolean;
   constructor(options?: Record<string, any>);
+  start(): void;
+  stop(): void;
+  trackMediaElement(mediaElement: any): void;
+  untrackMediaElement(mediaElement: any): void;
+  suppressMediaElement(mediaElementOrNode: any): void;
   list(): any[];
-  resolve(target: any): any;
   inspect(target: any): any;
   execute(command: any): Promise<any>;
   destroy(): void;

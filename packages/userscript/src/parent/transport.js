@@ -10,7 +10,7 @@ import { startHeartbeat } from './transport/heartbeat.js';
  * Orchestrates handshake, MessagePort channel, DOM lifecycle, and heartbeat.
  */
 export function createParentTransport({ instanceManager, isHelloInitiated = () => false }) {
-  const { instances, removeInstance } = instanceManager;
+  const { instances } = instanceManager;
 
   function terminateInstance(instanceId, reason = 'disconnected') {
     const item = instances.get(instanceId);
@@ -24,7 +24,7 @@ export function createParentTransport({ instanceManager, isHelloInitiated = () =
       item.port?.close();
     } catch {}
     failPendingCommandsForInstance(instanceId, ERROR_CODE.DISCONNECTED, `Instance '${instanceId}' terminated (${reason})`);
-    removeInstance(instanceId, reason);
+    instanceManager.removeInstance(instanceId, reason);
   }
 
   const handshake = createHandshakeHandler({ instanceManager, isHelloInitiated, terminateInstance });
@@ -37,7 +37,7 @@ export function createParentTransport({ instanceManager, isHelloInitiated = () =
   });
   const stopHeartbeat = startHeartbeat({
     instances,
-    onTopMediaRemoved: id => removeInstance(id, 'dom_removed'),
+    onTopMediaRemoved: id => instanceManager.removeInstance(id, 'dom_removed'),
     onIframeDetached: domLifecycle.scheduleReap,
     onInstanceDead: terminateInstance,
   });

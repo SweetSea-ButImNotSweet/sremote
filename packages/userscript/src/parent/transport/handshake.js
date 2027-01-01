@@ -38,7 +38,7 @@ function sendSynReject({ source, sessionId, channelToken, iframeOrigin }) {
 }
 
 export function createHandshakeHandler({ instanceManager, isHelloInitiated, terminateInstance }) {
-  const { instances, setCurrentActiveInstanceId } = instanceManager;
+  const { instances } = instanceManager;
   const sourceWindowToInstanceMap = new WeakMap();
   const pendingSynQueue = new Map();
 
@@ -102,7 +102,7 @@ export function createHandshakeHandler({ instanceManager, isHelloInitiated, term
       if (inst) {
         inst.authenticated = false;
         inst.sessionId = sessionId;
-        setCurrentActiveInstanceId(targetKey);
+        instanceManager.currentActiveInstanceId = targetKey;
         inst.hasMedia = Boolean(payload.hasMedia);
         if (payload.state) inst.state = payload.state;
         if (payload.mediaType) inst.mediaType = payload.mediaType;

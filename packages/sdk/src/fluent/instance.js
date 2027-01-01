@@ -1,3 +1,4 @@
+import { normalizeTarget } from '@sremote/shared/internal';
 import { ENQUEUE_STEP, FluentChainBase } from './base.js';
 
 const INTERNALS = Symbol.for('__sremote_internals__');
@@ -11,8 +12,6 @@ export class FluentInstance extends FluentChainBase {
   #options;
   #controller;
   #scopedListeners = new Map();
-  #cachedElement = null;
-  #cachedSelector = null;
 
   /**
    * @param {import('../client.js').SRemoteClient} client
@@ -110,21 +109,6 @@ export class FluentInstance extends FluentChainBase {
     return this;
   }
 
-  #resolveCachedSelectorElement(selector) {
-    if (typeof document === 'undefined') return null;
-    if (this.#cachedSelector === selector && this.#cachedElement?.isConnected) {
-      return this.#cachedElement;
-    }
-    try {
-      const element = document.querySelector(selector);
-      this.#cachedSelector = selector;
-      this.#cachedElement = element || null;
-      return this.#cachedElement;
-    } catch {
-      return null;
-    }
-  }
-
   #matchesTarget(payload) {
     const payloadTarget = payload?.target;
     const payloadElement = payload?.element;
@@ -147,7 +131,7 @@ export class FluentInstance extends FluentChainBase {
       return true;
     }
 
-    const queried = this.#resolveCachedSelectorElement(this.#target);
+    const queried = normalizeTarget(this.#target).element;
     return Boolean(queried && (queried === payloadElement || queried === payloadTarget));
   }
 

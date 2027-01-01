@@ -3,7 +3,7 @@
 export { wrapAdapter } from './adapter-decorator.js';
 export * from './constants.js';
 export * from './dialect.js';
-export { createEventBus } from './event-bus.js';
+export { EventBus } from './event-bus.js';
 export { toEvent } from './event-factory.js';
 export { getCause, withCause } from './origin-detector.js';
 export { readSnapshot, serializeTimeRanges, setMediaDiagnostics } from './snapshot.js';

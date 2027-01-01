@@ -5,7 +5,7 @@ import { GM, Storage } from '../core/storage.js';
 import { normalizeOrigin } from '../core/utils.js';
 import { exportUserscriptHostBridge } from './exporter.js';
 import { createHostBridge } from './host-bridge.js';
-import { createParentKernel } from './kernel.js';
+import { ParentKernel } from './kernel.js';
 import { registerMenuCommands } from './menu.js';
 
 function registerBlockedPageMenu(currentOrigin, normOrigin) {
@@ -54,7 +54,7 @@ export function initParentController() {
   logger.log(`%c[sremote v${VERSION}] Parent Controller Initialized`, 'background: #0f172a; color: #38bdf8; font-weight: bold; padding: 2px 6px;');
   syncStoredLogLevel();
 
-  const kernel = createParentKernel();
+  const kernel = new ParentKernel();
   const hostBridge = createHostBridge({ kernel, logger, version: VERSION });
   const cleanupExport = exportUserscriptHostBridge(hostBridge, { version: VERSION, logger });
   kernel.onDestroy(cleanupExport);

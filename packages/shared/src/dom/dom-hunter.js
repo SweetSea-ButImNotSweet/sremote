@@ -179,6 +179,7 @@ export function findAllMedia(options = {}) {
  * @param {Object} [options]
  * @param {() => Array<ShadowRoot|Node>} [options.getKnownShadowRoots] - Hook for closed shadow roots
  * @param {Document} [options.doc] - Document root
+ * @param {(node: Element) => void} [options.onMediaRemoved] - Callback when a DOM node is removed
  * @returns {{ disconnect: () => void, scanNow: () => HTMLMediaElement[] }}
  */
 function createMediaWatcher(onMediaAdded, options = {}) {
@@ -188,6 +189,7 @@ function createMediaWatcher(onMediaAdded, options = {}) {
 
   const doc = options.doc || document;
   const seenMedia = new WeakSet();
+  const onMediaRemoved = typeof options.onMediaRemoved === 'function' ? options.onMediaRemoved : null;
 
   const handleMedia = el => {
     if (!el || seenMedia.has(el)) return;
@@ -238,6 +240,13 @@ function createMediaWatcher(onMediaAdded, options = {}) {
                     }
                   } catch {}
                 }
+              }
+            }
+          }
+          if (onMediaRemoved) {
+            for (const node of m.removedNodes) {
+              if (node.nodeType === 1) {
+                onMediaRemoved(node);
               }
             }
           }

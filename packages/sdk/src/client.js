@@ -1,7 +1,6 @@
 import {
   ConnectionStateMachine,
-  createEventBus,
-  dom,
+  EventBus,
   evaluateCapabilities,
   getGlobalLogLevel,
   InstanceManager,
@@ -19,6 +18,7 @@ import { BridgeDriver } from './drivers/bridge.js';
 import { DomDriver } from './drivers/dom.js';
 import { FluentGroupInstance } from './fluent/group.js';
 import { FluentInstance } from './fluent/instance.js';
+import { getIframeElement, isHostFullscreen, tryHostFullscreen } from './host-fullscreen.js';
 import { showInstallModal } from './ui/install-modal.js';
 
 const SREMOTE_INTERNALS = Symbol.for('__sremote_internals__');
@@ -297,11 +297,23 @@ export class SRemoteClient {
     let effectivePayload = payload;
 
     if (!isBridgeRpc && (actionKey === 'fullscreen' || actionKey === 'enterFullscreen' || actionKey === 'exitFullscreen')) {
+      const { instanceManager, adapterDriver } = this[SREMOTE_INTERNALS];
       const shouldEnter =
-        actionKey === 'enterFullscreen' ? true : actionKey === 'exitFullscreen' ? false : typeof payload === 'boolean' ? payload : !this.#isFullscreen(targetOrId, passkey);
+        actionKey === 'enterFullscreen'
+          ? true
+          : actionKey === 'exitFullscreen'
+            ? false
+            : typeof payload === 'boolean'
+              ? payload
+              : !isHostFullscreen({
+                  targetOrId,
+                  instanceManager,
+                  adapterDriver,
+                  resolveDriverState: () => this.#resolveDriverQuery('state', targetOrId, passkey),
+                });
       effectiveAction = shouldEnter ? 'enterFullscreen' : 'exitFullscreen';
       effectivePayload = shouldEnter;
-      const hostResult = await this.#tryHostFullscreen(shouldEnter, targetOrId, passkey);
+      const hostResult = await tryHostFullscreen({ shouldEnter, targetOrId, instanceManager, adapterDriver, logger });
       if (hostResult) return hostResult;
     }
 
@@ -376,84 +388,17 @@ export class SRemoteClient {
     return new FluentGroupInstance(this, selector, options);
   }
 
-  #getIframe(target = null) {
-    if (typeof document === 'undefined') return null;
-    if (target && typeof target === 'object' && target.nodeType === 1 && target.tagName === 'IFRAME') {
-      return target.isConnected ? target : null;
-    }
-    const { instanceManager } = this[SREMOTE_INTERNALS];
-    const resolvedKey = target ? instanceManager.resolve(target) : instanceManager.getLatestActiveKey?.();
-    if (!resolvedKey) return null;
-
-    const entry = instanceManager.instances.get(resolvedKey);
-    const element = entry?.element || entry?.iframeEl;
-    if (element?.isConnected && element.tagName === 'IFRAME') return element;
-    return null;
-  }
-
-  #resolveHostFullscreenElement(targetOrId = null) {
-    if (typeof document === 'undefined') return null;
-    const { adapterDriver } = this[SREMOTE_INTERNALS];
-    if (targetOrId && typeof targetOrId === 'object' && targetOrId.nodeType === 1) {
-      return targetOrId;
-    }
-    if (typeof targetOrId === 'string') {
-      const iframe = this.#getIframe(targetOrId);
-      if (iframe) return iframe;
-      const adapter = adapterDriver?.get?.(targetOrId);
-      if (adapter?.iframe || adapter?.element) return adapter.iframe || adapter.element;
-      try {
-        const byId = typeof document.getElementById === 'function' ? document.getElementById(targetOrId) : null;
-        if (byId) return byId;
-        const el = document.querySelector(targetOrId);
-        if (el) return el;
-      } catch {}
-    }
-    const defaultIframe = this.#getIframe(null);
-    if (defaultIframe) return defaultIframe;
-    const defaultAdapter = adapterDriver?.get?.();
-    return defaultAdapter?.iframe || defaultAdapter?.element || null;
-  }
-
-  async #tryHostFullscreen(shouldEnter, targetOrId = null, _passkey = null) {
-    const { logger } = this[SREMOTE_INTERNALS];
-    if (shouldEnter) {
-      const hostElement = this.#resolveHostFullscreenElement(targetOrId);
-      if (!hostElement) return null;
-      try {
-        if (await dom.requestFullscreen(hostElement)) {
-          return ok(true, { action: 'enterFullscreen', source: 'parent-dom' });
-        }
-      } catch (err) {
-        logger?.debug?.('Parent requestFullscreen failed, falling back to driver:', err);
-      }
-      return null;
-    }
-
-    try {
-      const exitedParent = await dom.exitFullscreen();
-      if (exitedParent) {
-        return ok(true, { action: 'exitFullscreen', source: 'parent-dom' });
-      }
-    } catch {}
-    return null;
-  }
-
-  #isFullscreen(targetOrId = null, key = null, baseState = undefined) {
-    if (dom.getFullscreenElement()) {
-      const hostElement = this.#resolveHostFullscreenElement(targetOrId);
-      if (dom.isElementFullscreen(hostElement) || !targetOrId) {
-        return true;
-      }
-    }
-    const resolvedState = baseState !== undefined ? baseState : this.#resolveDriverQuery('state', targetOrId, key);
-    return Boolean(resolvedState?.fullscreen);
-  }
-
   #query(field, targetOrId = null, passkey = null) {
     const result = this.#resolveDriverQuery(field, targetOrId, passkey);
     if (field === 'state') {
-      const fullscreen = this.#isFullscreen(targetOrId, passkey, result);
+      const { instanceManager, adapterDriver } = this[SREMOTE_INTERNALS];
+      const fullscreen = isHostFullscreen({
+        targetOrId,
+        baseState: result,
+        instanceManager,
+        adapterDriver,
+        resolveDriverState: () => result,
+      });
       return result ? { ...result, fullscreen } : { fullscreen };
     }
     return result;
@@ -471,7 +416,7 @@ export class SRemoteClient {
       return Boolean(instanceManager.tagManager?.untag(payload, targetOrId));
     }
     if (operation === 'getIframe') {
-      return this.#getIframe(targetOrId);
+      return getIframeElement({ instanceManager, target: targetOrId });
     }
     if (operation === 'destroy') {
       return this.#destroyInstance(targetOrId, passkey);
@@ -548,9 +493,7 @@ export class SRemoteClient {
     const internals = this[SREMOTE_INTERNALS];
     const { logger, bridgeDriver, domDriver, adapterDriver } = internals;
 
-    internals.eventBus =
-      this.options.eventBus ||
-      createEventBus({
+    internals.eventBus = new EventBus({
         defaultDialect: this.options.eventDialect,
         logger,
         onSubscribe: ({ event, handler, key }) => {

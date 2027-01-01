@@ -1,13 +1,6 @@
 import { dom } from './dom/dom-hunter.js';
 
-/**
- * Classifies a raw target input once at the boundary so drivers, fluent wrappers,
- * and tag managers share identical target semantics without duplicate parsing.
- *
- * @param {*} target
- * @returns {{ kind: 'default' | 'element' | 'selector' | 'tag' | 'adapter', element?: Element, selector?: string, value?: string, adapter?: Object }}
- */
-export function classifyTarget(target) {
+function classifyTarget(target) {
   if (!target) {
     return { kind: 'default' };
   }
@@ -33,7 +26,7 @@ export function classifyTarget(target) {
 
 /**
  * Normalizes a raw target input once at the entry boundary (including CSS selector lookup),
- * returning an idempotent descriptor consumed by all drivers without duplicate DOM queries.
+ * returning an idempotent descriptor consumed by drivers without duplicate DOM queries.
  *
  * @param {*} target
  * @returns {{ __normalizedTarget: true, kind: 'default' | 'element' | 'selector' | 'tag' | 'adapter', tag: string|null, element: Element|null, selector: string|null, adapter: Object|null, raw: * }}
@@ -101,15 +94,72 @@ function resolveClaimedElement(instances, element) {
   return null;
 }
 
+function resolveMultipleTargets(target, { instanceManager = null, scanDOM = true } = {}) {
+  const results = [];
+  const addUnique = key => {
+    if (key && !results.includes(key)) {
+      results.push(key);
+    }
+  };
+
+  if (!target) {
+    const listed = instanceManager?.list?.() || [];
+    for (const item of listed) {
+      addUnique(item?.target || item?.element);
+    }
+    if (scanDOM && typeof document !== 'undefined') {
+      for (const element of dom.findAll()) {
+        addUnique(element);
+      }
+      try {
+        for (const iframe of document.querySelectorAll('iframe[data-sremote-provider]')) {
+          addUnique(iframe);
+        }
+      } catch {}
+    }
+    return results;
+  }
+
+  if (Array.isArray(target)) {
+    return target;
+  }
+
+  if (typeof target === 'string') {
+    const taggedKeys = instanceManager?.tagManager?.getByTag?.(target) || [];
+    const instances = instanceManager?.instances;
+    const activeTagged = instances ? taggedKeys.filter(key => instances.has(key)) : taggedKeys;
+    if (activeTagged.length > 0) {
+      return activeTagged;
+    }
+
+    if (scanDOM && typeof document !== 'undefined') {
+      try {
+        const elements = document.querySelectorAll(target);
+        if (elements.length > 0) {
+          return Array.from(elements);
+        }
+      } catch {}
+    }
+    return [target];
+  }
+
+  return results;
+}
+
 /**
  * Unified target resolver executed once before dispatching to drivers.
  * Priority: `default` (only-one) -> `adapter` -> `tag` -> `element` / `querySelector`.
+ * When `options.multiple` is true, returns an array of matched target keys/elements.
  *
  * @param {*} target
  * @param {Object} [options={}]
- * @returns {{ source: 'adapter' | 'dom' | 'bridge', instance: any, targetKey: any } | { ambiguous: true, count: number } | null}
+ * @returns {{ source: 'adapter' | 'dom' | 'bridge', instance: any, targetKey: any } | { ambiguous: true, count: number } | Array<any> | null}
  */
 export function resolveTarget(target, options = {}) {
+  if (options.multiple) {
+    return resolveMultipleTargets(target, options);
+  }
+
   const { instanceManager = null, scanDOM = true, isCrossOriginIframe = null } = options;
   const descriptor = normalizeTarget(target);
   const instances = instanceManager?.instances || null;

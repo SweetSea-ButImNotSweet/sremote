@@ -2,7 +2,7 @@ import { createSRemote } from '../../sdk/dist/index.mjs';
 import { createHostBridge } from '../../userscript/src/parent/host-bridge.js';
 import { CANONICAL_EVENTS, EVENT_DIALECT_TABLE, normalizeDialect, resolveCanonicalEvents, toCanonical, toDialectEvent } from '../src/events/dialect.js';
 import { normalizeMediaSnapshot } from '../src/events/snapshot.js';
-import { actions, createEventBus, InstanceManager, readSnapshot, toEvent } from '../src/index.js';
+import { actions, EventBus, InstanceManager, readSnapshot, toEvent } from '../src/index.js';
 
 let passed = 0;
 let failed = 0;
@@ -197,7 +197,7 @@ async function runTests() {
 
   // 10. Runtime Dialect Switching (Snapshot Policy), AbortSignal, Re-entrancy & Provenance Dedup
   console.log('\nTest 10: CanonicalEventBus Snapshot Policy, AbortSignal, Re-entrancy & Provenance Dedup');
-  const bus = createEventBus({ defaultDialect: 'html5' });
+  const bus = new EventBus({ defaultDialect: 'html5' });
   let html5ProgressHits = 0;
   let sremoteProgressHits = 0;
   bus.on('progress', () => html5ProgressHits++); // Snapshot: html5 -> buffer:progress

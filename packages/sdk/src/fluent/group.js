@@ -1,3 +1,4 @@
+import { resolveTarget } from '@sremote/shared/internal';
 import { ENQUEUE_STEP, FluentChainBase } from './base.js';
 import { FluentInstance } from './instance.js';
 
@@ -38,49 +39,13 @@ export class FluentGroupInstance extends FluentChainBase {
    * @returns {Array<FluentInstance>}
    */
   resolveInstances() {
-    const instances = [];
-    const selector = this.#selector;
-
-    if (!selector) {
-      const listed = this.#client.instances?.list?.() || [];
-      for (const item of listed) {
-        const key = item?.target || item?.element;
-        if (key && !instances.some(inst => inst.target === key)) {
-          instances.push(new FluentInstance(this.#client, key, this.#options));
-        }
-      }
-      if (typeof document !== 'undefined') {
-        const domElements = document.querySelectorAll('video, audio, iframe[data-sremote-provider]');
-        for (const element of domElements) {
-          if (!instances.some(inst => inst.target === element)) {
-            instances.push(new FluentInstance(this.#client, element, this.#options));
-          }
-        }
-      }
-      return instances;
-    }
-
-    if (Array.isArray(selector)) {
-      return selector.map(target => new FluentInstance(this.#client, target, this.#options));
-    }
-
-    if (typeof selector === 'string') {
-      const tagged = this.#client.instances?.getByTag?.(selector) || [];
-      if (tagged.length > 0) {
-        return tagged.map(item => new FluentInstance(this.#client, item.target || item.element || item, this.#options));
-      }
-      if (typeof document !== 'undefined') {
-        try {
-          const elements = document.querySelectorAll(selector);
-          if (elements.length > 0) {
-            return Array.from(elements).map(element => new FluentInstance(this.#client, element, this.#options));
-          }
-        } catch {}
-      }
-      return [new FluentInstance(this.#client, selector, this.#options)];
-    }
-
-    return instances;
+    const internals = this.#client?.[INTERNALS];
+    const targets = resolveTarget(this.#selector, {
+      instanceManager: internals?.instanceManager || null,
+      scanDOM: this.#client?.options?.scanDOM !== false,
+      multiple: true,
+    });
+    return Array.isArray(targets) ? targets.map(target => new FluentInstance(this.#client, target, this.#options)) : [];
   }
 
   /**

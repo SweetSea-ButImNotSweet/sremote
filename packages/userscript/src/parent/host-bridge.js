@@ -10,7 +10,7 @@ function resolveIframeElement(instanceManager, target) {
 }
 
 function sendWindowMessage({ instanceManager, logger, payload, targetId }) {
-  const resolvedKey = targetId ? instanceManager.resolve(targetId) : instanceManager.getLatestActiveInstanceId();
+  const resolvedKey = targetId ? instanceManager.resolve(targetId) : instanceManager.getLatestActiveKey();
   const message = payload?.message;
   const targetOrigin = typeof payload?.targetOrigin === 'string' ? payload.targetOrigin : '*';
   const fromSource = String(payload?.from || 'parent').toLowerCase();

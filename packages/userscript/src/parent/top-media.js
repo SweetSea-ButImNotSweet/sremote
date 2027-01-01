@@ -1,248 +1,109 @@
-import { dom, evaluateCapabilities, events, readSnapshot, TIMEUPDATE_LOG_THROTTLE_MS } from '@sremote/shared/internal';
+import { dom, DomDriver, evaluateCapabilities, readSnapshot, TIMEUPDATE_LOG_THROTTLE_MS } from '@sremote/shared/internal';
 import { logger } from '../core/config.js';
 
+function replaceStaleTopMedia(instanceManager, activeElement) {
+  for (const [oldKey, oldInstance] of Array.from(instanceManager.instances.entries())) {
+    if (oldKey === activeElement) continue;
+    const oldElement = oldInstance?.mediaElement || oldInstance?.iframeEl;
+    if (activeElement && oldElement && (oldElement === activeElement || oldElement.contains?.(activeElement) || activeElement.contains?.(oldElement))) {
+      continue;
+    }
+    if (oldInstance?.isTopMedia && oldElement && !oldElement.isConnected) {
+      logger.log('%c[SRemote:lifecycle] Replacing stale disconnected top-media', 'color: #f59e0b;');
+      instanceManager.removeInstance(oldKey, 'replaced_by_new_instance');
+    }
+  }
+}
+
 /**
- * Sets up lightweight auto-tracking of <video> and <audio> elements on the Top DOM.
- * Does NOT overwrite or hook native prototypes.
+ * Sets up lightweight auto-tracking of <video> and <audio> elements on the Top DOM
+ * by delegating DOM observation, registration, and event binding to shared DomDriver.
  *
  * @param {Object} instanceManager - SRemote instance manager
  * @param {Object} [options={}]
- * @returns {{ destroy: Function, topMediaElementsMap: Map<string, HTMLMediaElement> }}
+ * @returns {{ start: Function, stop: Function, destroy: Function, untrackElement: Function, suppressMediaElement: Function, isTracking: boolean, topMediaElementsMap: Map<any, HTMLMediaElement> }}
  */
 export function setupTopMediaTracker(instanceManager, options = {}) {
   if (typeof document === 'undefined') {
-    return { destroy: () => {}, topMediaElementsMap: new Map() };
+    return {
+      start: () => {},
+      stop: () => {},
+      destroy: () => {},
+      untrackElement: () => {},
+      suppressMediaElement: () => {},
+      isTracking: false,
+      topMediaElementsMap: new Map(),
+    };
   }
 
-  const { instances, emitGlobalEvent } = instanceManager;
-  const trackedElements = new WeakSet();
-  const unbindFns = new Map(); // instanceId -> unbindFunction
-  const topMediaElementsMap = new Map(); // instanceId -> HTMLMediaElement
+  const topMediaElementsMap = new Map();
+  let lastTimeupdateLog = 0;
 
-  function isElementClaimed(mediaEl) {
-    return Boolean(dom.getAdapterClaim(mediaEl));
-  }
-
-  function trackElement(mediaEl) {
-    if (!dom.isValid(mediaEl) || trackedElements.has(mediaEl) || isElementClaimed(mediaEl)) return;
-    trackedElements.add(mediaEl);
-
-    const mediaType = mediaEl.tagName ? mediaEl.tagName.toLowerCase() : 'video';
-    const initialCapabilities = evaluateCapabilities(mediaEl);
-    const initialState = readSnapshot(mediaEl);
-
-    const instanceInfo = instanceManager.register(mediaEl, {
-      source: 'dom',
+  const driver = new DomDriver({
+    instanceManager,
+    logger,
+    autoTrack: options.autoStart === true,
+    eventSource: 'top-dom',
+    buildMetadata: (mediaElement, baseMetadata) => ({
+      ...baseMetadata,
       location: typeof location !== 'undefined' ? location.href : '',
       origin: typeof location !== 'undefined' ? location.origin : '',
       note: 'Top DOM Media',
-      mediaType,
-      capabilities: initialCapabilities,
-      state: initialState,
-      status: 'ready',
+      capabilities: evaluateCapabilities(mediaElement),
+      state: readSnapshot(mediaElement),
       lastSeen: Date.now(),
       isTopMedia: true,
-      element: mediaEl,
-      mediaElement: mediaEl,
-    });
-
-    if (instances.size > 0) {
-      for (const [oldKey, oldInst] of Array.from(instances.entries())) {
-        if (oldKey !== mediaEl) {
-          const oldEl = oldInst?.mediaElement || oldInst?.iframeEl;
-          if (mediaEl && oldEl && (oldEl === mediaEl || oldEl.contains?.(mediaEl) || mediaEl.contains?.(oldEl))) {
-            continue;
-          }
-          // Replace stale disconnected top-media DOM node
-          if (oldInst?.isTopMedia && oldEl && !oldEl.isConnected) {
-            logger.log('%c[SRemote:lifecycle] Replacing stale disconnected top-media', 'color: #f59e0b;');
-            instanceManager.removeInstance(oldKey, 'replaced_by_new_instance');
-          }
-        }
+      mediaElement,
+    }),
+    onTracked: mediaElement => {
+      if (instanceManager.instances.size > 0) {
+        replaceStaleTopMedia(instanceManager, mediaElement);
       }
-    }
-
-    topMediaElementsMap.set(mediaEl, mediaEl);
-    if (!instanceManager.currentActiveInstanceId) {
-      instanceManager.setCurrentActiveInstanceId(mediaEl);
-    }
-
-    let lastTimeupdateLog = 0;
-
-    // Standard event listener binding without prototype hooking
-    const unbind = events.bind(
-      mediaEl,
-      (evtName, payload) => {
-        // Late check in case element was claimed by an adapter after initial tracking
-        if (isElementClaimed(mediaEl)) {
-          untrackElement(mediaEl);
-          return;
-        }
-
-        const now = Date.now();
-        instanceInfo.lastSeen = now;
-
-        if (payload?.state) {
-          instanceInfo.state = payload.state;
-        }
-
-        if (evtName === 'play' || evtName === 'playing') {
-          if (dom.hasSource(mediaEl)) {
-            instanceManager.setCurrentActiveInstanceId(mediaEl);
-          }
-        }
-
-        if (evtName !== 'timeupdate' || now - lastTimeupdateLog >= TIMEUPDATE_LOG_THROTTLE_MS) {
-          if (evtName === 'timeupdate') lastTimeupdateLog = now;
-          logger.scope('dom').debug(`Top DOM media event -> ${evtName}`, payload);
-        }
-        emitGlobalEvent(evtName, payload);
-      },
-      { target: mediaEl, element: mediaEl, source: 'top-dom', mediaType },
-    );
-
-    unbindFns.set(mediaEl, unbind);
-    emitGlobalEvent('accept', { source: 'top-dom', target: mediaEl, element: mediaEl, mediaType, location: location.href, origin: location.origin, event: 'accept' });
-  }
-
-  function untrackElement(customId) {
-    const mediaEl = topMediaElementsMap.get(customId);
-    if (mediaEl) {
-      trackedElements.delete(mediaEl);
-    }
-    const unbind = unbindFns.get(customId);
-    if (unbind) {
-      try {
-        unbind();
-      } catch {}
-      unbindFns.delete(customId);
-    }
-    topMediaElementsMap.delete(customId);
-    if (instances.has(customId)) {
-      instanceManager.removeInstance(customId, 'dom-removed');
-    }
-  }
-
-  function suppressMediaElement(mediaElOrId) {
-    if (!mediaElOrId) return;
-    if (typeof mediaElOrId === 'string') {
-      untrackElement(mediaElOrId);
-      return;
-    }
-    for (const [id, el] of topMediaElementsMap.entries()) {
-      if (el === mediaElOrId || mediaElOrId.contains?.(el)) {
-        untrackElement(id);
+      topMediaElementsMap.set(mediaElement, mediaElement);
+      if (!instanceManager.currentActiveInstanceId) {
+        instanceManager.currentActiveInstanceId = mediaElement;
       }
-    }
-  }
-
-  let isTracking = false;
-  let observer = null;
-  let pendingMutations = [];
-  let mutationMicrotaskScheduled = false;
-
-  function processPendingMutations() {
-    mutationMicrotaskScheduled = false;
-    if (!isTracking || pendingMutations.length === 0) return;
-
-    const mutations = pendingMutations;
-    pendingMutations = [];
-
-    for (const m of mutations) {
-      // 1. Handle added nodes
-      for (const node of m.addedNodes) {
-        if (node.nodeType === 1) {
-          if (node.tagName === 'VIDEO' || node.tagName === 'AUDIO') {
-            trackElement(node);
-          } else if (node.childElementCount > 0 && node.querySelectorAll) {
-            const nested = node.querySelectorAll('video, audio');
-            for (const n of nested) {
-              trackElement(n);
-            }
-          }
-        }
-      }
-
-      // 2. Handle removed nodes - only if there are tracked elements to clean up
-      if (topMediaElementsMap.size > 0) {
-        for (const node of m.removedNodes) {
-          if (node.nodeType === 1) {
-            for (const [id, el] of topMediaElementsMap.entries()) {
-              if (el === node || node.contains?.(el)) {
-                untrackElement(id);
-              }
-            }
-          }
-        }
-      }
-    }
-  }
-
-  function start() {
-    if (isTracking) return;
-    isTracking = true;
-
-    // 1. Initial scan of existing media elements (batch silently)
-    try {
-      const mediaEls = document.querySelectorAll('video, audio');
-      if (mediaEls.length > 0) {
-        for (const el of mediaEls) {
-          trackElement(el);
-        }
-      }
-    } catch {}
-
-    // 2. Observe DOM mutations with microtask batching for dynamically added/removed media elements
-    if (typeof MutationObserver !== 'undefined' && !observer) {
-      observer = new MutationObserver(mutations => {
-        if (!isTracking) return;
-        pendingMutations.push(...mutations);
-        if (!mutationMicrotaskScheduled) {
-          mutationMicrotaskScheduled = true;
-          Promise.resolve().then(processPendingMutations);
-        }
+      const mediaType = mediaElement.tagName ? mediaElement.tagName.toLowerCase() : 'video';
+      instanceManager.emitGlobalEvent('accept', {
+        source: 'top-dom',
+        target: mediaElement,
+        element: mediaElement,
+        mediaType,
+        location: location.href,
+        origin: location.origin,
+        event: 'accept',
       });
-
-      try {
-        observer.observe(document.documentElement || document.body, { childList: true, subtree: true });
-      } catch {}
-    }
-  }
-
-  function stop() {
-    if (!isTracking) return;
-    isTracking = false;
-    pendingMutations = [];
-    mutationMicrotaskScheduled = false;
-
-    if (observer) {
-      try {
-        observer.disconnect();
-      } catch {}
-      observer = null;
-    }
-    for (const id of Array.from(topMediaElementsMap.keys())) {
-      untrackElement(id);
-    }
-  }
-
-  function destroy() {
-    stop();
-  }
-
-  // Auto-start if enabled (default false, opt-in via hello({ trackParent: true }))
-  if (options.autoStart === true) {
-    start();
-  }
+    },
+    onElementEvent: (eventName, payload, instanceInfo, mediaElement) => {
+      const now = Date.now();
+      instanceInfo.lastSeen = now;
+      if (payload?.state) {
+        instanceInfo.state = payload.state;
+      }
+      if ((eventName === 'play' || eventName === 'playing') && dom.hasSource(mediaElement)) {
+        instanceManager.currentActiveInstanceId = mediaElement;
+      }
+      if (eventName !== 'timeupdate' || now - lastTimeupdateLog >= TIMEUPDATE_LOG_THROTTLE_MS) {
+        if (eventName === 'timeupdate') lastTimeupdateLog = now;
+        logger.scope('dom').debug(`Top DOM media event -> ${eventName}`, payload);
+      }
+    },
+    onUntracked: mediaElement => {
+      topMediaElementsMap.delete(mediaElement);
+      if (instanceManager.instances.has(mediaElement)) {
+        instanceManager.removeInstance(mediaElement, 'dom-removed');
+      }
+    },
+  });
 
   return {
-    start,
-    stop,
-    destroy,
-    untrackElement,
-    suppressMediaElement,
+    start: () => driver.start(),
+    stop: () => driver.stop(),
+    destroy: () => driver.destroy(),
+    untrackElement: element => driver.untrackMediaElement(element),
+    suppressMediaElement: targetOrElement => driver.suppressMediaElement(targetOrElement),
     get isTracking() {
-      return isTracking;
+      return driver.isTracking;
     },
     topMediaElementsMap,
   };

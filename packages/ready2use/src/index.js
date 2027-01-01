@@ -1,7 +1,7 @@
 import { createSRemote } from '@sremote/sdk';
 import { evaluateCapabilities } from '@sremote/shared/internal';
 import { annotateElement, resolveElement } from './core/dom-utils.js';
-import { createSwapper } from './core/media-swapper.js';
+import { MediaSwapper } from './core/media-swapper.js';
 import { getProvider, hasProvider, listProviders, registerProvider } from './core/provider-registry.js';
 import { isSupportedMediaUrl, resolveProviderFromUrl, resolveProviderTarget } from './core/url-resolver.js';
 import { apivideo } from './providers/apivideo.js';
@@ -239,9 +239,9 @@ async function instantiate(descriptor, options = {}, container = null) {
     commonOptions: opts,
     mountProvider: (nextContainer, nextDescriptor, nextOpts) => instantiate(nextDescriptor, nextOpts, nextContainer),
   };
-  const swapper = createSwapper(mountContext);
+  const swapper = new MediaSwapper(mountContext);
   const remote = remoteClient.select(adapter || element, { lenient: isLenient });
-  remote.swap = swapper;
+  remote.swap = targetUrlOrOptions => swapper.swap(targetUrlOrOptions);
 
   let isDestroyed = false;
   const destroyInstance = ({ keepLocalClient = false } = {}) => {

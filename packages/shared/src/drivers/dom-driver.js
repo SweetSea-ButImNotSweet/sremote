@@ -17,11 +17,17 @@ export class DomDriver {
     this.instanceManager = options.instanceManager || new InstanceManager({ ns: 'sremote:', logger: this.logger });
 
     this.trackedMediaElements = new WeakSet();
-    this._unbindFns = new Set();
+    this._unbindFns = new Map();
+    this._mediaWatcher = null;
+    this._isTracking = false;
 
     if (this.enabled && options.autoTrack !== false && typeof document !== 'undefined') {
-      this.initDomAutoTracking();
+      this.start();
     }
+  }
+
+  get isTracking() {
+    return this._isTracking;
   }
 
   get lastActiveTarget() {
@@ -29,12 +35,38 @@ export class DomDriver {
   }
 
   initDomAutoTracking() {
-    this._mediaWatcher = dom.watch(
-      mediaElement => {
-        this.trackMediaElement(mediaElement);
-      },
-      { doc: typeof document !== 'undefined' ? document : null },
-    );
+    this.start();
+  }
+
+  start() {
+    if (!this.enabled || this._isTracking || typeof document === 'undefined') return;
+    this._isTracking = true;
+    this._mediaWatcher = dom.watch(mediaElement => this.trackMediaElement(mediaElement), {
+      doc: typeof document !== 'undefined' ? document : null,
+      onMediaRemoved: removedNode => this.#handleRemovedNode(removedNode),
+    });
+  }
+
+  stop() {
+    if (!this._isTracking) return;
+    this._isTracking = false;
+    if (this._mediaWatcher) {
+      try {
+        this._mediaWatcher.disconnect();
+      } catch {}
+      this._mediaWatcher = null;
+    }
+    for (const mediaElement of Array.from(this._unbindFns.keys())) {
+      this.untrackMediaElement(mediaElement);
+    }
+  }
+
+  #handleRemovedNode(removedNode) {
+    for (const mediaElement of Array.from(this._unbindFns.keys())) {
+      if (mediaElement === removedNode || removedNode.contains?.(mediaElement)) {
+        this.untrackMediaElement(mediaElement);
+      }
+    }
   }
 
   trackMediaElement(mediaElement) {
@@ -43,20 +75,65 @@ export class DomDriver {
 
     this.trackedMediaElements.add(mediaElement);
     const mediaType = mediaElement.tagName ? mediaElement.tagName.toLowerCase() : 'video';
-    this.instanceManager.register(mediaElement, { source: 'dom', mediaType, element: mediaElement, status: 'ready' });
+    const baseMetadata = { source: 'dom', mediaType, element: mediaElement, status: 'ready' };
+    const metadata = typeof this.options.buildMetadata === 'function' ? this.options.buildMetadata(mediaElement, baseMetadata) : baseMetadata;
+    const instanceInfo = this.instanceManager.register(mediaElement, metadata);
+
+    if (typeof this.options.onTracked === 'function') {
+      this.options.onTracked(mediaElement, instanceInfo);
+    }
+
     if (this.logger?.debug) {
       this.logger.debug('DOM auto-tracking attached to media element:', mediaElement);
     }
 
+    const eventSource = this.options.eventSource || 'dom';
     const unbind = events.bind(
       mediaElement,
       (eventName, payload) => {
+        if (dom.getAdapterClaim(mediaElement)) {
+          this.untrackMediaElement(mediaElement);
+          return;
+        }
+        if (typeof this.options.onElementEvent === 'function') {
+          this.options.onElementEvent(eventName, payload, instanceInfo, mediaElement);
+        }
         this.instanceManager?.emitGlobalEvent?.(eventName, payload);
       },
-      { target: mediaElement, element: mediaElement, source: 'dom' },
+      { target: mediaElement, element: mediaElement, source: eventSource, mediaType },
     );
     if (typeof unbind === 'function') {
-      this._unbindFns.add(unbind);
+      this._unbindFns.set(mediaElement, unbind);
+    }
+  }
+
+  untrackMediaElement(mediaElement) {
+    if (!mediaElement) return;
+    this.trackedMediaElements.delete(mediaElement);
+    const unbind = this._unbindFns.get(mediaElement);
+    if (unbind) {
+      try {
+        unbind();
+      } catch {}
+      this._unbindFns.delete(mediaElement);
+    }
+    if (typeof this.options.onUntracked === 'function') {
+      this.options.onUntracked(mediaElement);
+    } else if (this.instanceManager.instances.has(mediaElement)) {
+      this.instanceManager.removeInstance(mediaElement, 'dom-removed');
+    }
+  }
+
+  suppressMediaElement(mediaElementOrNode) {
+    if (!mediaElementOrNode) return;
+    if (this._unbindFns.has(mediaElementOrNode)) {
+      this.untrackMediaElement(mediaElementOrNode);
+      return;
+    }
+    for (const mediaElement of Array.from(this._unbindFns.keys())) {
+      if (mediaElement === mediaElementOrNode || mediaElementOrNode.contains?.(mediaElement)) {
+        this.untrackMediaElement(mediaElement);
+      }
     }
   }
 
@@ -93,17 +170,6 @@ export class DomDriver {
   }
 
   destroy() {
-    if (this._mediaWatcher) {
-      try {
-        this._mediaWatcher.disconnect();
-      } catch {}
-      this._mediaWatcher = null;
-    }
-    for (const unbind of this._unbindFns) {
-      try {
-        unbind();
-      } catch {}
-    }
-    this._unbindFns.clear();
+    this.stop();
   }
 }

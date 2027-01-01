@@ -4,7 +4,7 @@ import test from 'node:test';
 import { AdapterDriver } from '../packages/sdk/src/drivers/adapter.js';
 import { BridgeDriver } from '../packages/sdk/src/drivers/bridge.js';
 import { ERROR_CODE, ok } from '../packages/shared/src/index.js';
-import { classifyTarget, ConnectionStateMachine, InstanceManager, TransportState } from '../packages/shared/src/internal.js';
+import { ConnectionStateMachine, InstanceManager, normalizeTarget, TransportState } from '../packages/shared/src/internal.js';
 import { ConnectionManager } from '../packages/sdk/src/connection-manager.js';
 import { createHostBridge } from '../packages/userscript/src/parent/host-bridge.js';
 
@@ -238,17 +238,19 @@ test('executeSingleTarget queues command when port exists but authenticated is f
   assert.equal(result.ok, false);
 });
 
-test('classifyTarget classifies default, element, selector, tag, and adapter consistently', () => {
-  assert.deepEqual(classifyTarget(null), { kind: 'default' });
-  assert.deepEqual(classifyTarget(''), { kind: 'default' });
-  assert.deepEqual(classifyTarget('all'), { kind: 'tag', value: 'all' });
-  assert.deepEqual(classifyTarget('#hero'), { kind: 'selector', selector: '#hero' });
-  assert.deepEqual(classifyTarget('.player'), { kind: 'selector', selector: '.player' });
-  assert.deepEqual(classifyTarget('hero'), { kind: 'tag', value: 'hero' });
+test('normalizeTarget classifies default, element, selector, tag, and adapter consistently', () => {
+  assert.equal(normalizeTarget(null).kind, 'default');
+  assert.equal(normalizeTarget('').kind, 'default');
+  assert.equal(normalizeTarget('all').kind, 'tag');
+  assert.equal(normalizeTarget('#hero').kind, 'selector');
+  assert.equal(normalizeTarget('.player').kind, 'selector');
+  assert.equal(normalizeTarget('hero').kind, 'tag');
   const fakeEl = { nodeType: 1, id: 'vid-1', getAttribute: () => null };
-  assert.deepEqual(classifyTarget(fakeEl), { kind: 'element', element: fakeEl });
+  assert.equal(normalizeTarget(fakeEl).kind, 'element');
+  assert.equal(normalizeTarget(fakeEl).element, fakeEl);
   const fakeAdapter = { play() {} };
-  assert.deepEqual(classifyTarget(fakeAdapter), { kind: 'adapter', adapter: fakeAdapter });
+  assert.equal(normalizeTarget(fakeAdapter).kind, 'adapter');
+  assert.equal(normalizeTarget(fakeAdapter).adapter, fakeAdapter);
 });
 
 test('terminateInstance transitions getter-only transportState FSM without throwing TypeError', async () => {
@@ -390,9 +392,9 @@ test('SRemoteClient skips DomDriver when scanDOM is false and delivers adapter e
 
 test('ParentKernel transitions standby -> active -> destroyed and HostBridge enforces auth', async () => {
   globalThis.location ??= { hostname: 'example.com', origin: 'https://example.com', href: 'https://example.com/' };
-  const { createParentKernel } = await import('../packages/userscript/src/parent/kernel.js');
+  const { ParentKernel } = await import('../packages/userscript/src/parent/kernel.js');
   const instanceManager = new InstanceManager();
-  const kernel = createParentKernel({ instanceManager, validateDomainAccess: key => key === 'valid-key' });
+  const kernel = new ParentKernel({ instanceManager, validateDomainAccess: key => key === 'valid-key' });
 
   try {
     assert.equal(kernel.state, 'standby');

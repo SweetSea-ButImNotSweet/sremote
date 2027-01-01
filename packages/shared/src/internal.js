@@ -7,7 +7,7 @@ export { ACTION_MATRIX } from './actions/action-matrix.js';
 export { ADAPTER_CLAIM_SYM, claimAdapter, dom, getAdapterClaim } from './dom/dom-hunter.js';
 export { getNativeProperty, setNativeProperty } from './dom/native-media.js';
 export {
-  createEventBus,
+  EventBus,
   evaluateCapabilities,
   events,
   getCause,
@@ -26,6 +26,6 @@ export { generateInstanceId, InstanceManager } from './instance-manager.js';
 export { getGlobalLogLevel, logger, setGlobalLogLevel } from './logger.js';
 export { toActionResult } from './protocol/result.js';
 export { ConnectionStateMachine, MediaState, TransportState } from './fsm.js';
-export { createTagManager } from './tag-manager.js';
-export { classifyTarget, normalizeTarget, resolveTarget } from './target-resolver.js';
+export { TagManager } from './tag-manager.js';
+export { normalizeTarget, resolveTarget } from './target-resolver.js';
 export { DomDriver } from './drivers/dom-driver.js';

@@ -24,78 +24,72 @@ function createAccessValidator(sessionManager) {
 }
 
 /**
- * Creates the parent host kernel managing lifecycle, auth, transport, and command dispatch.
+ * Parent host kernel managing lifecycle, auth, transport, and command dispatch.
  */
-export function createParentKernel(options = {}) {
-  const instanceManager = options.instanceManager || new InstanceManager();
-  const sessionManager = options.sessionManager || new SessionManager();
-  const validateDomainAccess = options.validateDomainAccess || createAccessValidator(sessionManager);
-  const teardownCallbacks = new Set();
+export class ParentKernel {
+  #state = 'standby';
+  #topMediaTracker = null;
+  #teardownCallbacks = new Set();
 
-  let state = 'standby';
-  let topMediaTracker = null;
+  constructor(options = {}) {
+    this.instanceManager = options.instanceManager || new InstanceManager();
+    this.sessionManager = options.sessionManager || new SessionManager();
+    this.validateDomainAccess = options.validateDomainAccess || createAccessValidator(this.sessionManager);
+    this.transportManager = createParentTransport({ instanceManager: this.instanceManager, isHelloInitiated: () => this.#state === 'active' });
+    this.dispatchCommand = createCommandDispatcher({
+      instanceManager: this.instanceManager,
+      validateDomainAccess: this.validateDomainAccess,
+      triggerPendingWakeup: targetWindow => this.activate({ target: targetWindow }),
+    });
+  }
 
-  const ensureTopMediaTracker = () => {
-    if (!topMediaTracker) {
-      topMediaTracker = setupTopMediaTracker(instanceManager);
+  get state() {
+    return this.#state;
+  }
+
+  #ensureTopMediaTracker() {
+    if (!this.#topMediaTracker) {
+      this.#topMediaTracker = setupTopMediaTracker(this.instanceManager);
     }
-    return topMediaTracker;
-  };
+    return this.#topMediaTracker;
+  }
 
-  const transportManager = createParentTransport({ instanceManager, isHelloInitiated: () => state === 'active' });
-
-  const activate = (activateOptions = {}) => {
-    if (state === 'destroyed') return false;
-    state = 'active';
+  activate(activateOptions = {}) {
+    if (this.#state === 'destroyed') return false;
+    this.#state = 'active';
 
     const { target = null, trackParent } = activateOptions;
     if (trackParent === true) {
-      ensureTopMediaTracker().start();
-    } else if (trackParent === false && topMediaTracker) {
-      topMediaTracker.stop();
+      this.#ensureTopMediaTracker().start();
+    } else if (trackParent === false && this.#topMediaTracker) {
+      this.#topMediaTracker.stop();
     }
 
-    transportManager.flushPendingSyns();
-    transportManager.discover(target);
+    this.transportManager.flushPendingSyns();
+    this.transportManager.discover(target);
     return true;
-  };
+  }
 
-  const dispatchCommand = createCommandDispatcher({ instanceManager, validateDomainAccess, triggerPendingWakeup: targetWindow => activate({ target: targetWindow }) });
-
-  const onDestroy = callback => {
+  onDestroy(callback) {
     if (typeof callback === 'function') {
-      teardownCallbacks.add(callback);
+      this.#teardownCallbacks.add(callback);
     }
-    return () => teardownCallbacks.delete(callback);
-  };
+    return () => this.#teardownCallbacks.delete(callback);
+  }
 
-  const destroy = () => {
-    if (state === 'destroyed') return;
-    state = 'destroyed';
+  destroy() {
+    if (this.#state === 'destroyed') return;
+    this.#state = 'destroyed';
 
-    for (const callback of teardownCallbacks) {
+    for (const callback of this.#teardownCallbacks) {
       try {
         callback();
       } catch {}
     }
-    teardownCallbacks.clear();
+    this.#teardownCallbacks.clear();
 
-    transportManager?.destroy?.();
-    topMediaTracker?.destroy?.();
-    instanceManager?.eventBus?.destroy?.();
-  };
-
-  return {
-    get state() {
-      return state;
-    },
-    instanceManager,
-    sessionManager,
-    transportManager,
-    validateDomainAccess,
-    activate,
-    dispatchCommand,
-    onDestroy,
-    destroy,
-  };
+    this.transportManager?.destroy?.();
+    this.#topMediaTracker?.destroy?.();
+    this.instanceManager?.eventBus?.destroy?.();
+  }
 }
