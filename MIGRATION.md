@@ -1,4 +1,6 @@
-# SRemote Migration Guide (v5.x → v6.0.0)
+# SRemote Migration Guide
+
+## v5.x → v6.0.0
 
 v6.0.0 replaces public string `instanceId` and `data-sremote-id` with **Element / Object reference** identity (`WeakMap` + `FluentInstance` handles), streamlines the Fluent API, and isolates `MediaSession` fallback inside `@sremote/userscript`.
 
@@ -34,4 +36,37 @@ v6.0.0 replaces public string `instanceId` and `data-sremote-id` with **Element 
 | **Buffered Ranges** | `handle.bufferedRanges()` | `handle.state.bufferedRanges` |
 | **Seekable Ranges** | `handle.seekableRanges()` | `handle.state.seekableRanges` |
 | **Live Stream Flag** | `handle.isLive()` | `handle.state.isLive` |
+| **Quality Levels** | `await handle.getQualities()` | `handle.state.qualities` |
+| **Subtitle Tracks** | `await handle.getSubtitles()` | `handle.state.subtitles` |
 | **Almost-End & Handshake CSS** | `sremote({ treatAlmostEndAsEnd: true })` / `sremote.hello({ css })` | `sremote.on('almostend', ...)` and `sremote(target).css(cssString)` *(post-connect RPC)* |
+
+---
+
+## v4.x → v5.0.0
+
+v5.0.0 drops all v4.x backward-compatibility shims and moves to a **100% Fluent Public API** with strict Public/Internal encapsulation. *(Items struck through below were later superseded/removed in [v6.0.0](#v5x--v600)).*
+
+### `@sremote/sdk`
+| v4.x (Removed) | v5.0.0 (100% Fluent) |
+| :--- | :--- |
+| `await sremote.play(id, key)` | `await sremote(`~~`id`~~`, { key }).play()` *(or `await sremote().play()`; v6.0 uses tag/selector/element instead of `id`)* |
+| `sremote.status(id, key)` | `sremote(`~~`id`~~`, { key }).`~~`status()`~~ *(removed in v6.0 → `.state`)* |
+| `sremote.capabilities(id, key)` | `sremote(`~~`id`~~`, { key }).capabilities()` |
+| `await sremote.getQualities()` | ~~`await sremote().getQualities()`~~ *(removed in v6.0 → `.state.qualities`)* |
+| `await sremote.css.set(css, id, key)` | `await sremote(`~~`id`~~`, { key }).css(css)` |
+| `await sremote.css.get(id, key)` | `await sremote(`~~`id`~~`, { key }).getCss()` |
+| `await sremote.css.remove(id, key)` | `await sremote(`~~`id`~~`, { key }).`~~`removeCss()`~~ *(removed in v6.0 → `.css(null)`)* |
+| `await sremote.rpc.call(act, p, id, key)` | `await sremote(`~~`id`~~`, { key }).rpc(act, p)` |
+| `sremote.instances.tag(t, tag, key)` | `sremote(t, { key }).tag(tag)` |
+| `sremote.instances.untag(tag, t, key)` | `sremote(t, { key }).untag(tag)` |
+| `sremote.instances.getIframe(t, key)` | `sremote(t, { key }).getIframe()` |
+| `sremote.instances.remove(id, key)` | `await sremote(`~~`id`~~`, { key }).destroy()` |
+| `sremote.bindMetadata(meta, id, key)` | `await sremote(`~~`id`~~`, { key }).bindMetadata(meta)` |
+
+### `@sremote/ready2use`
+| v4.x (Removed) | v5.0.0 |
+| :--- | :--- |
+| `youtube.mount('#el', opts)` | `mount('#el', youtube, opts)` |
+| `youtube.create(opts)` | `create(youtube, opts)` |
+| `class Custom extends BaseProvider` / `defineProvider(...)` | `const custom = { name: 'custom', setup(opts, ctx) { ... } }` |
+| `registerProvider('custom', CustomClass)` | `registerProvider(custom)` *(or `registerProvider('custom', custom)`)* |

@@ -78,7 +78,9 @@ export interface SRemoteMediaState {
   repeat?: 'off' | 'one' | 'all' | boolean;
   fullscreen?: boolean;
   quality?: string | number;
+  qualities?: QualityDTO[];
   subtitle?: string | null;
+  subtitles?: SubtitleDTO[];
   shuffle?: boolean;
   [key: string]: any;
 }
@@ -184,9 +186,7 @@ export declare const SREMOTE_ACTIONS: {
   readonly FULLSCREEN: 'fullscreen';
   readonly LOAD: 'load';
   readonly QUALITY: 'quality';
-  readonly GET_QUALITIES: 'getQualities';
   readonly SUBTITLE: 'subtitle';
-  readonly GET_SUBTITLES: 'getSubtitles';
   readonly SHUFFLE: 'shuffle';
   readonly REPEAT: 'repeat';
   readonly NEXT: 'next';

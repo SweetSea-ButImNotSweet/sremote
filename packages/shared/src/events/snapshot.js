@@ -56,6 +56,23 @@ export function serializeTimeRanges(ranges) {
   return result;
 }
 
+function serializeTextTracks(trackList) {
+  if (!trackList?.length) return undefined;
+  const tracks = [];
+  for (let i = 0; i < trackList.length; i++) {
+    const track = trackList[i];
+    if (!track) continue;
+    tracks.push({
+      id: track.id || String(i),
+      label: track.label || track.language || `Track ${i + 1}`,
+      language: track.language || '',
+      ...(track.kind ? { kind: track.kind } : {}),
+      ...(track.mode ? { mode: track.mode } : {}),
+    });
+  }
+  return tracks;
+}
+
 /**
  * Normalizes a snapshot object so all v4.2 inspection fields are consistently populated.
  *
@@ -71,6 +88,8 @@ export function normalizeMediaSnapshot(raw = {}, media = null) {
 
   const bufferedRanges = serializeTimeRanges(raw.bufferedRanges ?? media?.buffered);
   const seekableRanges = serializeTimeRanges(raw.seekableRanges ?? media?.seekable);
+  const qualities = Array.isArray(raw.qualities) ? raw.qualities : Array.isArray(media?.qualities) ? media.qualities : undefined;
+  const subtitles = Array.isArray(raw.subtitles) ? raw.subtitles : Array.isArray(media?.subtitles) ? media.subtitles : serializeTextTracks(media?.textTracks);
   const bufferedEnd = raw.buffered ?? (bufferedRanges.length > 0 ? bufferedRanges[bufferedRanges.length - 1].end : 0);
   const readyState = raw.readyState ?? media?.readyState ?? 0;
   const networkState = raw.networkState ?? media?.networkState ?? 0;
@@ -98,6 +117,8 @@ export function normalizeMediaSnapshot(raw = {}, media = null) {
     videoWidth,
     videoHeight,
     aspectRatio,
+    ...(qualities !== undefined ? { qualities } : {}),
+    ...(subtitles !== undefined ? { subtitles } : {}),
   };
 }
 

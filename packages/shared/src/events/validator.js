@@ -100,7 +100,7 @@ export function evaluateCapabilities(target) {
       hasFn('requestFullscreen') ||
       hasFn('fullscreen'),
     quality: hasFn('setQuality'),
-    subtitles: Boolean(hasNative && target.textTracks?.length > 0) || hasFn('setSubtitle') || hasFn('getSubtitles'),
+    subtitles: Boolean(hasNative && target.textTracks?.length > 0) || hasFn('setSubtitle') || Array.isArray(target?.subtitles),
     shuffle: hasFn('setShuffle') || hasFn('shuffle'),
     repeat: hasNative || hasFn('setRepeat') || hasFn('repeat'),
     next: hasFn('next'),

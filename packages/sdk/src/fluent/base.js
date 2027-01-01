@@ -119,14 +119,8 @@ export class FluentChainBase {
   quality(level) {
     return this.#enqueueAction('quality', level);
   }
-  getQualities() {
-    return this.#enqueueAction('getQualities');
-  }
   subtitle(track) {
     return this.#enqueueAction('subtitle', track);
-  }
-  getSubtitles() {
-    return this.#enqueueAction('getSubtitles');
   }
   shuffle(enable) {
     return this.#enqueueAction('shuffle', enable);

@@ -181,17 +181,6 @@ export const ACTION_REGISTRY = Object.freeze({
     validate: v => ((typeof v === 'string' && v.length > 0) || isFiniteNum(v) ? valid(v) : invalid('quality requires a non-empty string or finite number')),
   }),
 
-  getQualities: Object.freeze({
-    id: 'getQualities',
-    aliases: ['getqualities'],
-    html5Aliases: [],
-    kind: 'query',
-    category: 'tracks',
-    adapterMethods: ['getQualities'],
-    polyfillRequires: [],
-    validate: () => valid(undefined),
-  }),
-
   subtitle: Object.freeze({
     id: 'subtitle',
     aliases: ['setSubtitle'],
@@ -201,17 +190,6 @@ export const ACTION_REGISTRY = Object.freeze({
     adapterMethods: ['setSubtitle'],
     polyfillRequires: [],
     validate: v => (v === null || typeof v === 'boolean' || typeof v === 'string' || isFiniteNum(v) ? valid(v) : invalid('subtitle requires string, number, boolean, or null')),
-  }),
-
-  getSubtitles: Object.freeze({
-    id: 'getSubtitles',
-    aliases: ['getsubtitles'],
-    html5Aliases: [],
-    kind: 'query',
-    category: 'tracks',
-    adapterMethods: ['getSubtitles'],
-    polyfillRequires: [],
-    validate: () => valid(undefined),
   }),
 
   shuffle: Object.freeze({

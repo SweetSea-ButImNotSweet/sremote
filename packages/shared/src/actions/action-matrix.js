@@ -640,20 +640,6 @@ export const ACTION_MATRIX = {
     eventsToEmit: null,
   },
 
-  getQualities: {
-    executeAdapter: async targetAdapter => {
-      if (typeof targetAdapter.getQualities === 'function') {
-        const res = await targetAdapter.getQualities();
-        return { handled: true, result: res || [] };
-      }
-      return { handled: false };
-    },
-    polyfill: null,
-    executeNative: async () => ({ handled: true, result: [] }),
-    mediaSessionAction: null,
-    eventsToEmit: null,
-  },
-
   // ----------------------------------------------------
   // 8. Subtitles / Captions
   // ----------------------------------------------------
@@ -682,30 +668,6 @@ export const ACTION_MATRIX = {
         return { handled: true, result: true };
       }
       return { handled: false };
-    },
-    mediaSessionAction: null,
-    eventsToEmit: null,
-  },
-
-  getSubtitles: {
-    executeAdapter: async targetAdapter => {
-      if (typeof targetAdapter.getSubtitles === 'function') {
-        const res = await targetAdapter.getSubtitles();
-        return { handled: true, result: res || [] };
-      }
-      return { handled: false };
-    },
-    polyfill: null,
-    executeNative: async mediaElement => {
-      if (mediaElement.textTracks) {
-        const tracks = [];
-        for (let i = 0; i < mediaElement.textTracks.length; i++) {
-          const t = mediaElement.textTracks[i];
-          tracks.push({ id: t.id || String(i), label: t.label || t.language || `Track ${i + 1}`, language: t.language });
-        }
-        return { handled: true, result: tracks };
-      }
-      return { handled: true, result: [] };
     },
     mediaSessionAction: null,
     eventsToEmit: null,

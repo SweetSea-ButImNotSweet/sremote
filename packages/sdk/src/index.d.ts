@@ -139,9 +139,9 @@ export interface SRemoteCustomAdapter {
   requestFullscreen?: () => void | Promise<void>;
   exitFullscreen?: () => void | Promise<void>;
   setQuality?: (quality: string | number) => void | Promise<void>;
-  getQualities?: () => string[] | Promise<string[]>;
+  qualities?: Array<string | { id: string; label?: string }>;
   setSubtitle?: (sub: string | null) => void | Promise<void>;
-  getSubtitles?: () => Array<{ id: string; label?: string; src?: string; lang?: string }> | Promise<any[]>;
+  subtitles?: Array<{ id: string; label?: string; src?: string; lang?: string }>;
   setShuffle?: (shuffle: boolean) => void | Promise<void>;
   setRepeat?: (mode: 'off' | 'all' | 'one' | boolean) => void | Promise<void>;
   next?: () => void | Promise<void>;
@@ -340,8 +340,6 @@ export interface SRemoteFluentActions {
   next(): this;
   previous(): this;
   swap(urlOrOptions: string | object): this;
-  getQualities(): this;
-  getSubtitles(): this;
   bindMetadata(meta: any): this;
 }
 

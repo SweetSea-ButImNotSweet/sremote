@@ -20,7 +20,7 @@ v6.0.0 replaces public string `instanceId` and `data-sremote-id` with **Element 
 - **Unified Private Driver Contract & Simplified Public-to-Driver Pipeline (`@sremote/sdk`, `@sremote/shared`)**:
   - Standardized the 3 private SDK drivers (`AdapterDriver`, `DomDriver`, `BridgeDriver`) on thin execution/inspection (`name`, `execute(command)`, `inspect(target)`, `destroy()`), removing `exec-helper.js` and `installApiCommands` (`packages/shared/src/api/builder.js`).
   - Added unified `resolveTarget()` & `normalizeTarget()` (`@sremote/shared/internal`) enforcing `adapter` → `tag` → `getElementById` → `element` / `querySelector` → `default` (only-one) priority once at the boundary, lifted `SRemoteCommand` normalization and local `inspect()` into `SRemoteClient`, and removed `FluentInstance.resolveTarget()`.
-  - Rewrote `FluentChainBase`, `FluentInstance`, and `FluentGroupInstance` with `#private` fields, constructor callback injection, and a single module-local `ENQUEUE_STEP` symbol (zero `_` internals); extracted shared `SRemoteFluentActions` TypeScript interface and removed redundant fluent methods (`status()`, `requestFullscreen()`, `exitFullscreen()`, `removeCss()`, `bufferedRanges()`, `seekableRanges()`, `isLive()`) as well as the `'all'` magic target string.
+  - Rewrote `FluentChainBase`, `FluentInstance`, and `FluentGroupInstance` with `#private` fields, constructor callback injection, and a single module-local `ENQUEUE_STEP` symbol (zero `_` internals); extracted shared `SRemoteFluentActions` TypeScript interface and removed redundant fluent methods (`status()`, `requestFullscreen()`, `exitFullscreen()`, `removeCss()`, `bufferedRanges()`, `seekableRanges()`, `isLive()`, `getQualities()`, `getSubtitles()`) in favor of `state` snapshots (with `qualities` / `subtitles` auto-populated on `SRemoteMediaState`), `fullscreen(enable?)`, and `css(null)`, as well as removing the `'all'` magic target string.
   - Moved `DomDriver` and shared `MediaSession` hook helpers (`createMediaSessionHook`, `getMediaSessionCapabilities`) into `@sremote/shared/internal`, kept `MediaSession` fallback exclusively in `@sremote/userscript` for cross-origin iframes (SDK `driverPriority` defaults to `['adapter', 'dom', 'bridge']`), and made `scanDOM: false` a strict adapter-only mode disabling both `DomDriver` and `BridgeDriver`.
 - **Cross-Platform Host-SDK Bridge & Two-Phase Parent Kernel (`@sremote/userscript`, `@sremote/sdk`, `@sremote/shared`)**:
   - Replaced `Symbol.for('__sremote_native_driver__')` + `createExportedApi()` (`api.js` and `handlers/{instances,lifecycle,rpc}.js`) and `sremote:driver:ready` / `sremote:client:ping` with `HOST_BRIDGE_KEY` (`'__SREMOTE_HOST__'`), `HOST_EVENTS` (`sremote:host:ready` / `sremote:host:ping`), and a unified 3-method async `SRemoteHostBridge` contract (`getCapabilities`, `invoke`, `subscribe`) compatible with Userscript, Electron `contextBridge`, and Tauri IPC.
@@ -87,26 +87,10 @@ v6.0.0 replaces public string `instanceId` and `data-sremote-id` with **Element 
 ## [5.0.0] - 2026-12-18
 
 ### ⚠️ Migration Notice (v4.x → v5.0.0)
-v5.0.0 **drops all v4.x backward-compatibility shims** and moves to a **100% Fluent Public API** with strict Public/Internal encapsulation:
+v5.0.0 **drops all v4.x backward-compatibility shims** and moves to a **100% Fluent Public API** with strict Public/Internal encapsulation. See [MIGRATION.md](./MIGRATION.md#v4x--v500) for full before/after mapping tables.
 
 1. **Root Playback, Inspection, CSS, RPC & Scoped Instance Methods Removed**:
    - All root playback/inspection methods on `SRemoteClient` / `sremote` (`play`, `pause`, `toggle`, `stop`, `seek`, `seekTo`, `seekToLive`, `volume`, `mute`, `speed`, `quality`, `getQualities`, `subtitle`, `getSubtitles`, `shuffle`, `repeat`, `next`, `previous`, `pip`, `fullscreen`, `requestFullscreen`, `exitFullscreen`, `isFullscreen`, `bufferedRanges`, `seekableRanges`, `isLive`, `load`, `swap`, `status`, `capabilities`, `bindMetadata`), `sremote.css.*`, `sremote.rpc.call()`, `sremote.instances.{get, capabilities, getIframe, tag, untag, remove}`, and `sremote.instance(...)` are **removed** (use `sremote()`, `sremote(target)`, `sremote.select()`, or `sremote.all()`).
-   - **Migration mapping (`@sremote/sdk`)**:
-     | v4.x (Removed) | v5.0.0 (100% Fluent) |
-     | :--- | :--- |
-     | `await sremote.play(id, key)` | `await sremote(id, { key }).play()` (or `await sremote().play()`) |
-     | `sremote.status(id, key)` | `sremote(id, { key }).status()` (or `.state`) |
-     | `sremote.capabilities(id, key)` | `sremote(id, { key }).capabilities()` |
-     | `await sremote.getQualities()` | `await sremote().getQualities()` |
-     | `await sremote.css.set(css, id, key)` | `await sremote(id, { key }).css(css)` |
-     | `await sremote.css.get(id, key)` | `await sremote(id, { key }).getCss()` |
-     | `await sremote.css.remove(id, key)` | `await sremote(id, { key }).removeCss()` |
-     | `await sremote.rpc.call(act, p, id, key)` | `await sremote(id, { key }).rpc(act, p)` |
-     | `sremote.instances.tag(t, tag, key)` | `sremote(t, { key }).tag(tag)` |
-     | `sremote.instances.untag(tag, t, key)` | `sremote(t, { key }).untag(tag)` |
-     | `sremote.instances.getIframe(t, key)` | `sremote(t, { key }).getIframe()` |
-     | `sremote.instances.remove(id, key)` | `await sremote(id, { key }).destroy()` |
-     | `sremote.bindMetadata(meta, id, key)` | `await sremote(id, { key }).bindMetadata(meta)` |
 
 2. **`key` (Passkey) Removed from Method Signatures**:
    - Trailing `key` parameters are removed from `hello(options)`, `lock()`, `on(event, handler, options)`, `instances.list()`, `instances.query()`, `instances.getByTag(tag)`, `instances.note(dict)`, and `rpc.postMessage(msg, origin, from)` / `rpc.onMessage(handler)`.
@@ -124,13 +108,6 @@ v5.0.0 **drops all v4.x backward-compatibility shims** and moves to a **100% Flu
 4. **`@sremote/ready2use` Plain Object Providers & `res.remote` Decoupling**:
    - Removed `BaseProvider` and `defineProvider`: providers are plain `{ name, setup(options, ctx) }` descriptors passed to `mount(container, provider, opts)` / `create(provider, opts)` (supporting `adapter: null` for SDK-less iframe embeds).
    - `res.remote` (`FluentRemoteProxy`) wraps `res.adapter` directly (with `.on()` / `.off()`) instead of delegating to `sremoteClient.select()`, while `res.adapter` still registers automatically with `@sremote/sdk`.
-   - **Migration mapping (`@sremote/ready2use`)**:
-     | v4.x (Removed) | v5.0.0 |
-     | :--- | :--- |
-     | `youtube.mount('#el', opts)` | `mount('#el', youtube, opts)` |
-     | `youtube.create(opts)` | `create(youtube, opts)` |
-     | `class Custom extends BaseProvider` / `defineProvider(...)` | `const custom = { name: 'custom', setup(opts, ctx) { ... } }` |
-     | `registerProvider('custom', CustomClass)` | `registerProvider(custom)` (or `registerProvider('custom', custom)`) |
 
 ### 💥 Breaking Changes & Core Architecture
 - **Canonical Action Registry & `ActionResult<T>` (`@sremote/shared`, `@sremote/sdk`)**:

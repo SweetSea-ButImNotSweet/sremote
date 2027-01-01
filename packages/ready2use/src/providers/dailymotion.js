@@ -56,6 +56,26 @@ export const dailymotion = {
     let currentTime = 0;
     let volume = 1;
     let isMuted = false;
+    let qualities = [];
+    let subtitles = [];
+
+    const refreshTracks = () => {
+      if (player && typeof player.getQualities === 'function') {
+        Promise.resolve(player.getQualities())
+          .then(quals => {
+            qualities = Array.isArray(quals) ? quals : [];
+          })
+          .catch(() => {});
+      }
+      if (player && typeof player.getSubtitles === 'function') {
+        Promise.resolve(player.getSubtitles())
+          .then(subs => {
+            subtitles = Array.isArray(subs) ? subs : [];
+          })
+          .catch(() => {});
+      }
+    };
+    refreshTracks();
 
     const boundHandlers = [];
     const adapter = {
@@ -105,30 +125,8 @@ export const dailymotion = {
       setQuality(level) {
         player?.setQuality?.(String(level));
       },
-      async getQualities() {
-        if (player && typeof player.getQualities === 'function') {
-          try {
-            const quals = await player.getQualities();
-            return Array.isArray(quals) ? quals : [];
-          } catch {
-            return [];
-          }
-        }
-        return [];
-      },
       setSubtitle(track) {
         player?.setSubtitle?.(track ? String(track) : 'off');
-      },
-      async getSubtitles() {
-        if (player && typeof player.getSubtitles === 'function') {
-          try {
-            const subs = await player.getSubtitles();
-            return Array.isArray(subs) ? subs : [];
-          } catch {
-            return [];
-          }
-        }
-        return [];
       },
       load(video) {
         if (!player) return;
@@ -138,9 +136,10 @@ export const dailymotion = {
         } else {
           player.load?.(video);
         }
+        refreshTracks();
       },
       getState() {
-        return { paused: isPaused, currentTime, duration, volume, muted: isMuted };
+        return { paused: isPaused, currentTime, duration, volume, muted: isMuted, qualities, subtitles };
       },
       destroy() {
         if (player && typeof player.off === 'function') {

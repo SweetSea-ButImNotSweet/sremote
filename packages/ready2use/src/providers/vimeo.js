@@ -61,8 +61,29 @@ export const vimeo = {
     let volume = 1;
     let isMuted = false;
     let playbackRate = 1;
+    let qualities = [];
+    let subtitles = [];
 
-    // Prefetch duration
+    const refreshTracks = () => {
+      if (player && typeof player.getQualities === 'function') {
+        player
+          .getQualities()
+          .then(quals => {
+            qualities = Array.isArray(quals) ? quals.map(q => q.id || q.label || String(q)) : [];
+          })
+          .catch(() => {});
+      }
+      if (player && typeof player.getTextTracks === 'function') {
+        player
+          .getTextTracks()
+          .then(tracks => {
+            subtitles = Array.isArray(tracks) ? tracks : [];
+          })
+          .catch(() => {});
+      }
+    };
+
+    // Prefetch duration & tracks
     if (player && typeof player.getDuration === 'function') {
       player
         .getDuration()
@@ -71,6 +92,7 @@ export const vimeo = {
         })
         .catch(() => {});
     }
+    refreshTracks();
 
     const boundHandlers = [];
     const adapter = {
@@ -133,17 +155,6 @@ export const vimeo = {
       setQuality(level) {
         player?.setQuality?.(String(level))?.catch?.(() => {});
       },
-      async getQualities() {
-        if (player && typeof player.getQualities === 'function') {
-          try {
-            const quals = await player.getQualities();
-            return Array.isArray(quals) ? quals.map(q => q.id || q.label || String(q)) : [];
-          } catch {
-            return [];
-          }
-        }
-        return [];
-      },
       setSubtitle(track) {
         if (!player) return;
         if (!track || track === 'off') {
@@ -152,22 +163,14 @@ export const vimeo = {
           player.enableTextTrack?.(String(track))?.catch?.(() => {});
         }
       },
-      async getSubtitles() {
-        if (player && typeof player.getTextTracks === 'function') {
-          try {
-            const tracks = await player.getTextTracks();
-            return Array.isArray(tracks) ? tracks : [];
-          } catch {
-            return [];
-          }
-        }
-        return [];
-      },
       load(videoId) {
-        player?.loadVideo?.(videoId)?.catch?.(() => {});
+        player
+          ?.loadVideo?.(videoId)
+          ?.then?.(() => refreshTracks())
+          ?.catch?.(() => {});
       },
       getState() {
-        return { paused: isPaused, currentTime, duration, volume, muted: isMuted, playbackRate };
+        return { paused: isPaused, currentTime, duration, volume, muted: isMuted, playbackRate, qualities, subtitles };
       },
       destroy() {
         if (player && typeof player.off === 'function') {

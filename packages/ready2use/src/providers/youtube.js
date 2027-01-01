@@ -104,6 +104,14 @@ function createYouTubeAdapter(player, context) {
         lastKnownState.volume = player.getVolume ? player.getVolume() / 100 : 1;
         lastKnownState.muted = player.isMuted ? player.isMuted() : false;
         lastKnownState.playbackRate = player.getPlaybackRate ? player.getPlaybackRate() : 1;
+        if (typeof player.getAvailableQualityLevels === 'function') {
+          const levels = player.getAvailableQualityLevels();
+          if (Array.isArray(levels)) lastKnownState.qualities = levels;
+        }
+        if (typeof player.getOption === 'function') {
+          const tracks = player.getOption('captions', 'tracklist');
+          if (Array.isArray(tracks)) lastKnownState.subtitles = tracks;
+        }
       }
     } catch {}
     return lastKnownState;
@@ -254,19 +262,6 @@ function createYouTubeAdapter(player, context) {
     },
     setSubtitle(track) {
       setCaptions(player, track);
-    },
-    getSubtitles() {
-      if (player && typeof player.getOption === 'function') {
-        try {
-          const list = player.getOption('captions', 'tracklist');
-          if (Array.isArray(list) && list.length > 0) return list;
-          const track = player.getOption('captions', 'track');
-          return track && Object.keys(track).length > 0 ? [track] : [];
-        } catch {
-          return [];
-        }
-      }
-      return [];
     },
     load(source) {
       if (player && typeof player.loadVideoById === 'function' && source) {

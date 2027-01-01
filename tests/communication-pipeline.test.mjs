@@ -583,3 +583,20 @@ test('FluentGroupInstance.off() unbinds listeners registered via FluentGroupInst
 
   client.destroy();
 });
+
+test('captureMediaSnapshot populates qualities and subtitles in state', async () => {
+  const { readSnapshot } = await import('../packages/shared/src/internal.js');
+  const adapterSnap = readSnapshot({
+    getState: () => ({ paused: true, currentTime: 0, duration: 10, qualities: ['1080p', '720p'], subtitles: [{ id: 'en', label: 'English' }] }),
+  });
+  assert.deepEqual(adapterSnap.qualities, ['1080p', '720p']);
+  assert.deepEqual(adapterSnap.subtitles, [{ id: 'en', label: 'English' }]);
+
+  const domSnap = readSnapshot({
+    paused: true,
+    currentTime: 0,
+    duration: 10,
+    textTracks: [{ id: 'vi', label: 'Vietnamese', language: 'vi', kind: 'subtitles', mode: 'showing' }],
+  });
+  assert.deepEqual(domSnap.subtitles, [{ id: 'vi', label: 'Vietnamese', language: 'vi', kind: 'subtitles', mode: 'showing' }]);
+});
