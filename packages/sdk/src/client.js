@@ -6,7 +6,7 @@ import {
   getGlobalLogLevel,
   instance,
   normalizeDialect,
-  normalizeTarget,
+  resolveTarget,
   setGlobalLogLevel,
   logger as sharedLogger,
   toEvent,
@@ -15,7 +15,6 @@ import { actions, ERROR_CODE, fail, ok } from '@sremote/shared/public';
 import { AdapterDriver } from './drivers/adapter.js';
 import { BridgeDriver } from './drivers/bridge.js';
 import { DomDriver } from './drivers/dom.js';
-import { MediaSessionDriver } from './drivers/mediasession.js';
 import { FluentGroupInstance } from './fluent/group.js';
 import { FluentInstance } from './fluent/instance.js';
 import { showInstallModal } from './ui/install-modal.js';
@@ -51,7 +50,7 @@ export class SRemoteClient {
       timeout: 2000,
       passkey: null,
       lenient: false,
-      driverPriority: ['adapter', 'dom', 'mediasession', 'bridge'],
+      driverPriority: ['adapter', 'dom', 'bridge'],
       ...options,
       eventDialect: normalizeDialect(options.eventDialect),
     };
@@ -63,11 +62,10 @@ export class SRemoteClient {
 
     const driverOptions = { ...this.options, logger: clientLogger };
     const instanceManager = instance.createManager({ ns: 'sremote:', logger: clientLogger });
-    const bridgeDriver = new BridgeDriver({ ...driverOptions, instanceManager });
+    const bridgeDriver = new BridgeDriver({ ...driverOptions, instanceManager, enabled: this.options.scanDOM });
     const domDriver = new DomDriver({ ...driverOptions, instanceManager, enabled: this.options.scanDOM, autoTrack: !bridgeDriver.isAvailable() });
     const adapterDriver = new AdapterDriver({ ...driverOptions, instanceManager });
-    const mediaSessionDriver = new MediaSessionDriver(driverOptions);
-    const drivers = { adapter: adapterDriver, dom: domDriver, mediasession: mediaSessionDriver, bridge: bridgeDriver };
+    const drivers = { adapter: adapterDriver, dom: domDriver, bridge: bridgeDriver };
     const fsm = options.fsm || new ConnectionStateMachine();
     const connectionManager = new ConnectionManager({ ...this.options, logger: clientLogger, fsm });
 
@@ -83,7 +81,6 @@ export class SRemoteClient {
       bridgeDriver,
       domDriver,
       adapterDriver,
-      mediaSessionDriver,
       drivers,
       fsm,
       connectionManager,
@@ -216,30 +213,26 @@ export class SRemoteClient {
   }
 
   #resolveDriverPipeline(targetOrId = null) {
-    const { drivers, bridgeDriver, domDriver } = this[SREMOTE_INTERNALS];
-    const priority = Array.isArray(this.options.driverPriority) ? this.options.driverPriority : ['adapter', 'dom', 'mediasession', 'bridge'];
-    const normalized = normalizeTarget(targetOrId);
-    const skipDom = isCrossOriginIframe(normalized.element);
+    const { drivers, bridgeDriver, domDriver, adapterDriver, instanceManager } = this[SREMOTE_INTERNALS];
+    adapterDriver._pruneDetachedAdapters?.(adapterDriver.adaptersMap);
+
+    const resolved = resolveTarget(targetOrId, { instanceManager, scanDOM: this.options.scanDOM, isCrossOriginIframe });
+    if (resolved?.ambiguous) {
+      return [{ driver: null, resolved }];
+    }
+
     const pipeline = [];
-
-    for (const key of priority) {
-      const norm = String(key || '').toLowerCase();
-      const driver = drivers[norm];
-      if (!driver) continue;
-      if (norm === 'dom' && skipDom) continue;
-
-      const resolved = driver.resolve(normalized);
-      if (resolved) {
+    if (resolved?.source && drivers[resolved.source]) {
+      const driver = drivers[resolved.source];
+      if (driver !== domDriver || domDriver?.enabled) {
         pipeline.push({ driver, resolved });
       }
     }
 
-    if (pipeline.length === 0) {
-      if (bridgeDriver?.isAvailable()) {
-        pipeline.push({ driver: bridgeDriver, resolved: bridgeDriver.resolve(normalized) });
-      } else if (this.options.fallbackToDom && domDriver?.enabled && !skipDom) {
-        pipeline.push({ driver: domDriver, resolved: null });
-      }
+    if (this.options.scanDOM && bridgeDriver?.isAvailable() && resolved?.source !== 'bridge') {
+      pipeline.push({ driver: bridgeDriver, resolved: bridgeDriver.resolve(targetOrId) });
+    } else if (pipeline.length === 0 && this.options.fallbackToDom && domDriver?.enabled && !isCrossOriginIframe(resolved?.instance)) {
+      pipeline.push({ driver: domDriver, resolved: null });
     }
 
     return pipeline;
@@ -513,7 +506,7 @@ export class SRemoteClient {
 
     for (const { driver, resolved } of pipeline) {
       if (resolved?.ambiguous) continue;
-      const inspection = driver.inspect(resolved?.targetKey ?? resolved?.instanceId ?? targetOrId, { passkey });
+      const inspection = driver?.inspect(resolved?.instance ? resolved : (resolved?.targetKey ?? resolved?.instanceId ?? targetOrId), { passkey });
       if (inspection?.[field] != null) {
         return inspection[field];
       }

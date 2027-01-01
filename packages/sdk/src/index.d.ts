@@ -47,9 +47,8 @@ export type {
 
 export interface SRemoteClientOptions {
   /**
-   * Whether to scan and track DOM media elements directly when the userscript is not available
-   * (works only for same-origin iframes or media elements on the parent page).
-   * When `false`, `DomDriver` is not instantiated.
+   * Whether to scan and track DOM media elements and Userscript bridge.
+   * When `false`, `DomDriver` and `BridgeDriver` are disabled (adapter-only mode).
    * @default true
    */
   scanDOM?: boolean;
@@ -90,10 +89,10 @@ export interface SRemoteClientOptions {
 
   /**
    * Pipeline priority order for command dispatching.
-   * Can be any combination of `'adapter'`, `'mediasession'`, `'dom'`, `'bridge'`.
-   * @default ['adapter', 'mediasession', 'dom', 'bridge']
+   * Can be any combination of `'adapter'`, `'dom'`, `'bridge'`.
+   * @default ['adapter', 'dom', 'bridge']
    */
-  driverPriority?: Array<'adapter' | 'mediasession' | 'dom' | 'bridge' | string>;
+  driverPriority?: Array<'adapter' | 'dom' | 'bridge' | string>;
 
   /**
    * Event dialect used for listening and wildcard dispatching.

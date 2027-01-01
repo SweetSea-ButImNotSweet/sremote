@@ -1,3 +1,4 @@
+import { createMediaSessionHook } from '@sremote/shared/internal';
 import { logger, pageWindow } from '../core/config.js';
 
 class MockMediaMetadata {
@@ -51,44 +52,17 @@ class MockMediaSession {
 export const mockMediaSessionInstance = new MockMediaSession();
 export const activeMediaSession = navigator?.mediaSession || mockMediaSessionInstance;
 
-function hookMediaSessionProperty(proto, prop, onMediaSessionChange) {
-  try {
-    const descriptor = proto ? Object.getOwnPropertyDescriptor(proto, prop) : null;
-    if (!descriptor || typeof descriptor.set !== 'function' || descriptor.configurable === false) return;
-    Object.defineProperty(proto, prop, {
-      configurable: true,
-      enumerable: descriptor.enumerable,
-      get: descriptor.get,
-      set(value) {
-        descriptor.set.call(this, value);
-        onMediaSessionChange?.(prop);
-      },
-    });
-  } catch {}
-}
-
 export function hookMediaSession(onMediaSessionChange = null) {
   try {
     const ms = pageWindow.navigator?.mediaSession || navigator?.mediaSession;
     if (!ms) return;
-    const proto = Object.getPrototypeOf(ms);
-    const originalSet = proto?.setActionHandler || ms.setActionHandler;
-    if (!originalSet) return;
-
-    const wrappedSet = function (action, handler) {
-      mockMediaSessionInstance.setActionHandler(action, handler);
-      const result = originalSet.call(this, action, handler);
-      onMediaSessionChange?.('handlers');
-      return result;
-    };
-
-    if (proto) proto.setActionHandler = wrappedSet;
-    try {
-      ms.setActionHandler = wrappedSet;
-    } catch {}
-
-    hookMediaSessionProperty(proto, 'playbackState', onMediaSessionChange);
-    hookMediaSessionProperty(proto, 'metadata', onMediaSessionChange);
+    createMediaSessionHook({
+      mediaSession: ms,
+      handlers: mockMediaSessionInstance._handlers,
+      hookPrototype: true,
+      onActionChange: () => onMediaSessionChange?.('handlers'),
+      onPropertyChange: prop => onMediaSessionChange?.(prop),
+    });
   } catch (e) {
     logger.warn('[sremote] MediaSession hook warning:', e);
   }

@@ -30,4 +30,6 @@ export { getGlobalLogLevel, logger, setGlobalLogLevel } from './logger.js';
 export { ensureActionResult, ensureActionResult as toResult } from './protocol/result.js';
 export { ConnectionStateMachine, createConnectionStateMachine, MediaState, TransportState } from './fsm.js';
 export { createTagManager } from './tag-manager.js';
-export { classifyTarget, normalizeTarget } from './target-resolver.js';
+export { classifyTarget, normalizeTarget, resolveTarget } from './target-resolver.js';
+export { DomDriver } from './drivers/dom-driver.js';
+export { createMediaSessionHook, getMediaSessionCapabilities } from './drivers/mediasession-core.js';

@@ -3,7 +3,6 @@ import { registerHooks } from 'node:module';
 import test from 'node:test';
 import { AdapterDriver } from '../packages/sdk/src/drivers/adapter.js';
 import { BridgeDriver } from '../packages/sdk/src/drivers/bridge.js';
-import { MediaSessionDriver } from '../packages/sdk/src/drivers/mediasession.js';
 import { ERROR_CODE, ok } from '../packages/shared/src/index.js';
 import { ConnectionManager, classifyTarget, createConnectionStateMachine, instance, TransportState } from '../packages/shared/src/internal.js';
 import { createHostBridge } from '../packages/userscript/src/parent/host-bridge.js';
@@ -307,59 +306,58 @@ test('ConnectionManager.terminate aborts in-flight connect timer and resolves fa
   assert.equal(cm.fsm.transportState, TransportState.TERMINATED);
 });
 
-test('AdapterDriver and MediaSessionDriver resolve() and inspect() follow unified driver contract', async () => {
+test('resolveTarget + AdapterDriver inspect() follow unified target resolution contract', async () => {
+  const { resolveTarget } = await import('../packages/shared/src/internal.js');
   const adapterDriver = new AdapterDriver();
   const ad1 = { play() {}, pause() {}, getState: () => ({ paused: true, currentTime: 5, duration: 20 }) };
   const ad2 = { play() {}, pause() {} };
   adapterDriver.register(ad1, 'hero');
-  assert.equal(adapterDriver.resolve(null)?.targetKey, ad1);
-  assert.equal(adapterDriver.resolve('hero')?.targetKey, ad1);
-  assert.equal(adapterDriver.resolve(ad1)?.targetKey, ad1);
+  const ctx = { instanceManager: adapterDriver.instanceManager, scanDOM: false };
+  assert.equal(resolveTarget(null, ctx)?.targetKey, ad1);
+  assert.equal(resolveTarget('hero', ctx)?.targetKey, ad1);
+  assert.equal(resolveTarget(ad1, ctx)?.targetKey, ad1);
   assert.equal(adapterDriver.inspect('hero')?.state?.currentTime, 5);
   assert.equal(adapterDriver.inspect('hero')?.capabilities?.play, true);
 
   adapterDriver.register(ad2);
-  assert.deepEqual(adapterDriver.resolve(null), { ambiguous: true, count: 2 });
-
-  const msDriver = new MediaSessionDriver();
-  assert.equal(msDriver.resolve('non_existent'), null);
-  msDriver.destroy();
+  assert.deepEqual(resolveTarget(null, ctx), { ambiguous: true, count: 2 });
   adapterDriver.destroy();
 });
 
-test('MediaSessionDriver hooks navigator.mediaSession.setActionHandler and passes unsupported actions', async () => {
-  const prevDescriptor = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+test('createMediaSessionHook captures setActionHandler and runs via actions.runMediaSession', async () => {
+  const { createMediaSessionHook } = await import('../packages/shared/src/internal.js');
+  const { actions } = await import('../packages/shared/src/public.js');
   let playCalled = 0;
-  const mockMediaSession = { playbackState: 'paused', metadata: { title: 'Test Track', artist: 'Test Artist', album: '' }, setActionHandler() {} };
+  const handlers = new Map();
+  const fakeMediaSession = {
+    playbackState: 'paused',
+    metadata: { title: 'Test Track', artist: 'Test Artist', album: '' },
+    setActionHandler() {},
+  };
 
-  Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { mediaSession: mockMediaSession } });
+  const unhook = createMediaSessionHook({ mediaSession: fakeMediaSession, handlers });
+  fakeMediaSession.setActionHandler('play', () => {
+    playCalled += 1;
+  });
+  assert.equal(handlers.has('play'), true);
 
-  try {
-    const msDriver = new MediaSessionDriver();
-    mockMediaSession.setActionHandler('play', () => {
-      playCalled += 1;
-    });
+  const mockSession = {
+    invoke: async action => {
+      const fn = handlers.get(action);
+      if (!fn) return false;
+      await fn({ action });
+      return true;
+    },
+  };
+  const playRes = await actions.runMediaSession(mockSession, 'play', undefined, { validated: true });
+  assert.equal(playRes.ok, true);
+  assert.equal(playCalled, 1);
 
-    const resolved = msDriver.resolve(null);
-    assert.equal(resolved?.targetKey, 'mediasession-direct');
-    assert.equal(msDriver.inspect(null)?.capabilities?.play, true);
+  const volumeRes = await actions.runMediaSession(mockSession, 'volume', 0.5, { validated: true });
+  assert.equal(volumeRes.ok, false);
+  assert.equal(volumeRes.error.code, ERROR_CODE.UNSUPPORTED_ACTION);
 
-    const playRes = await msDriver.execute({ action: 'play', target: null, validated: true });
-    assert.equal(playRes.ok, true);
-    assert.equal(playCalled, 1);
-
-    const volumeRes = await msDriver.execute({ action: 'volume', value: 0.5, target: null, validated: true });
-    assert.equal(volumeRes.ok, false);
-    assert.equal(volumeRes.error.code, ERROR_CODE.UNSUPPORTED_ACTION);
-
-    msDriver.destroy();
-  } finally {
-    if (prevDescriptor) {
-      Object.defineProperty(globalThis, 'navigator', prevDescriptor);
-    } else {
-      delete globalThis.navigator;
-    }
-  }
+  unhook();
 });
 
 test('SRemoteClient skips DomDriver when scanDOM is false and delivers adapter events in 1 hop', async () => {
@@ -426,5 +424,91 @@ test('ParentKernel transitions standby -> active -> destroyed and HostBridge enf
     assert.equal(kernel.activate(), false);
   } finally {
     kernel.destroy();
+  }
+});
+
+test('resolveTarget resolves string targets via tag first, then falls back to querySelector', async () => {
+  const { DomDriver, normalizeTarget, resolveTarget } = await import('../packages/shared/src/internal.js');
+  const prevDocument = globalThis.document;
+  const videoEl = { nodeType: 1, tagName: 'VIDEO', src: 'https://example.com/a.mp4', play() {}, pause() {} };
+  const taggedEl = { nodeType: 1, tagName: 'VIDEO', src: 'https://example.com/tagged.mp4', play() {}, pause() {} };
+
+  globalThis.document = {
+    querySelector: sel => (sel === 'video' ? videoEl : null),
+    querySelectorAll: sel => (sel === 'video' ? [videoEl] : []),
+    getElementById: () => null,
+  };
+
+  try {
+    const normalized = normalizeTarget('video');
+    assert.equal(normalized.tag, 'video');
+    assert.equal(normalized.selector, 'video');
+    assert.equal(normalized.element, videoEl);
+
+    const mgr = instance.createManager();
+    const driver = new DomDriver({ instanceManager: mgr, autoTrack: false });
+
+    // No tag registered -> falls back to querySelector('video')
+    const fallbackResolved = resolveTarget('video', { instanceManager: mgr, scanDOM: true });
+    assert.equal(fallbackResolved?.instance, videoEl);
+    assert.equal(driver.inspect(fallbackResolved)?.capabilities?.play, true);
+    assert.equal(driver.inspect(fallbackResolved)?.state?.src, 'https://example.com/a.mp4');
+
+    // Tag 'video' registered -> tag wins over querySelector('video')
+    mgr.register(taggedEl, { source: 'dom', element: taggedEl });
+    mgr.tagManager.tag(taggedEl, 'video');
+    const tagResolved = resolveTarget('video', { instanceManager: mgr, scanDOM: true });
+    assert.equal(tagResolved?.instance, taggedEl);
+
+    driver.destroy();
+  } finally {
+    if (prevDocument === undefined) {
+      delete globalThis.document;
+    } else {
+      globalThis.document = prevDocument;
+    }
+  }
+});
+
+test('createSRemote({ scanDOM: false }) disables DomDriver and BridgeDriver, and SDK never hooks navigator.mediaSession', async () => {
+  const { createSRemote } = await import('../packages/sdk/src/client.js');
+  const { HOST_BRIDGE_KEY } = await import('../packages/shared/src/public.js');
+  const prevDescriptor = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+  const prevBridge = globalThis[HOST_BRIDGE_KEY];
+  const originalSetActionHandler = () => {};
+
+  Object.defineProperty(globalThis, 'navigator', {
+    configurable: true,
+    value: {
+      mediaSession: {
+        playbackState: 'playing',
+        metadata: { title: 'Test' },
+        setActionHandler: originalSetActionHandler,
+      },
+    },
+  });
+  globalThis[HOST_BRIDGE_KEY] = {
+    getCapabilities: () => ({ host: 'userscript', version: '6.0.0' }),
+    invoke: async () => ({ ok: true, data: null, error: null }),
+    subscribe: () => () => {},
+  };
+
+  try {
+    const client = createSRemote({ scanDOM: false, timeout: 50 });
+    assert.deepEqual(client.options.driverPriority, ['adapter', 'dom', 'bridge']);
+    assert.equal(globalThis.navigator.mediaSession.setActionHandler, originalSetActionHandler);
+    assert.equal(client.isUserscriptAvailable(), false);
+    client.destroy();
+  } finally {
+    if (prevBridge === undefined) {
+      delete globalThis[HOST_BRIDGE_KEY];
+    } else {
+      globalThis[HOST_BRIDGE_KEY] = prevBridge;
+    }
+    if (prevDescriptor) {
+      Object.defineProperty(globalThis, 'navigator', prevDescriptor);
+    } else {
+      delete globalThis.navigator;
+    }
   }
 });

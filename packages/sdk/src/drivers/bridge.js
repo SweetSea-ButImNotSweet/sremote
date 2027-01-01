@@ -37,6 +37,7 @@ function createTauriHostAdapter() {
 export class BridgeDriver {
   constructor(options = {}) {
     this.name = 'bridge';
+    this.enabled = options.enabled !== false;
     this.options = { passkey: null, ...options };
     this.logger = options.logger || null;
     this.instanceManager = options.instanceManager || null;
@@ -49,6 +50,12 @@ export class BridgeDriver {
   }
 
   getHostBridge(required = false) {
+    if (!this.enabled) {
+      if (required) {
+        throw new Error('[SRemote:BridgeDriver] BridgeDriver is disabled when scanDOM is false');
+      }
+      return null;
+    }
     if (this.hostBridge && isSRemoteHostBridge(this.hostBridge)) {
       return this.hostBridge;
     }
@@ -86,7 +93,10 @@ export class BridgeDriver {
   resolve(target) {
     if (!this.isAvailable()) return null;
     const descriptor = normalizeTarget(target);
-    const targetKey = descriptor.element || descriptor.adapter || descriptor.tag || descriptor.selector || this.instanceManager?.getLatestActiveKey?.() || null;
+    const targetKey =
+      descriptor.kind === 'element'
+        ? descriptor.element
+        : descriptor.adapter || descriptor.tag || descriptor.element || descriptor.selector || this.instanceManager?.getLatestActiveKey?.() || null;
     return { targetKey, instance: null };
   }
 

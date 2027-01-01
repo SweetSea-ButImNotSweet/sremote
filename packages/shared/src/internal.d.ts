@@ -182,3 +182,22 @@ export declare function normalizeTarget(target: any): {
   adapter: Record<string, any> | null;
   raw: any;
 };
+
+export declare function resolveTarget(
+  target: any,
+  options?: { instanceManager?: InstanceManager | null; scanDOM?: boolean; isCrossOriginIframe?: (el: Element | null) => boolean },
+): { source: 'adapter' | 'dom' | 'bridge' | string; instance: any; targetKey: any } | { ambiguous: true; count: number } | null;
+
+export declare class DomDriver {
+  name: string;
+  enabled: boolean;
+  constructor(options?: Record<string, any>);
+  list(): any[];
+  resolve(target: any): any;
+  inspect(target: any): any;
+  execute(command: any): Promise<any>;
+  destroy(): void;
+}
+
+export declare function createMediaSessionHook(options?: Record<string, any>): () => void;
+export declare function getMediaSessionCapabilities(handlers: Map<string, Function>, baseCaps?: Record<string, any> | null): Record<string, any>;

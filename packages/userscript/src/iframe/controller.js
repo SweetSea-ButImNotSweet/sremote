@@ -1,4 +1,4 @@
-import { dom, evaluateCapabilities, readSnapshot } from '@sremote/shared/internal';
+import { dom, evaluateCapabilities, getMediaSessionCapabilities, readSnapshot } from '@sremote/shared/internal';
 import { actions, ERROR_CODE, fail, ok } from '@sremote/shared/public';
 import { logger, pageWindow } from '../core/config.js';
 import { mockMediaSessionInstance } from './media-session.js';
@@ -18,18 +18,10 @@ export function getIframeCapabilities(resolver, overrideMedia = null) {
   const media = overrideMedia || resolver?.getActiveMedia?.() || null;
   const caps = evaluateCapabilities(media);
   const msHandlers = mockMediaSessionInstance._handlers;
-  const hasMs = action => msHandlers.has(action);
+  const msCaps = getMediaSessionCapabilities(msHandlers, caps);
 
   return {
-    ...caps,
-    play: caps.play || hasMs('play'),
-    pause: caps.pause || hasMs('pause'),
-    toggle: caps.toggle || hasMs('play') || hasMs('pause'),
-    stop: caps.stop || hasMs('stop'),
-    seek: caps.seek || hasMs('seekto') || hasMs('seekforward') || hasMs('seekbackward'),
-    shuffle: caps.shuffle || hasMs('shuffle'),
-    next: caps.next || hasMs('nexttrack'),
-    previous: caps.previous || hasMs('previoustrack'),
+    ...msCaps,
     hasMediaSession: Boolean((typeof navigator !== 'undefined' && navigator.mediaSession) || msHandlers.size > 0),
   };
 }

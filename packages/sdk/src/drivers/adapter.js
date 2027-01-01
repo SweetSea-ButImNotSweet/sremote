@@ -1,5 +1,5 @@
 import { actions, ERROR_CODE, fail } from '@sremote/shared/public';
-import { dom, evaluateCapabilities, instance, normalizeTarget, readSnapshot } from '@sremote/shared/internal';
+import { evaluateCapabilities, instance, readSnapshot, resolveTarget } from '@sremote/shared/internal';
 
 export class AdapterDriver {
   constructor(options = {}) {
@@ -23,15 +23,21 @@ export class AdapterDriver {
     return this.adaptersMap.size > 0;
   }
 
+  _resolveAdapter(target) {
+    this._pruneDetachedAdapters(this.adaptersMap);
+    const resolved = resolveTarget(target, { instanceManager: this.instanceManager, scanDOM: false });
+    return resolved?.source === 'adapter' || resolved?.ambiguous ? resolved : null;
+  }
+
   has(target) {
     if (!target) return false;
-    const resolved = this.resolve(target);
+    const resolved = this._resolveAdapter(target);
     return Boolean(resolved && !resolved.ambiguous);
   }
 
   get(target) {
     if (target) {
-      const resolved = this.resolve(target);
+      const resolved = this._resolveAdapter(target);
       return resolved && !resolved.ambiguous ? resolved.instance : null;
     }
     if (this.adaptersMap.size === 1) return Array.from(this.adaptersMap.values())[0] || null;
@@ -79,7 +85,7 @@ export class AdapterDriver {
 
   unregister(target) {
     if (target) {
-      const resolved = this.resolve(target);
+      const resolved = this._resolveAdapter(target);
       const key = resolved && !resolved.ambiguous ? resolved.targetKey : target;
       return this.instanceManager.unregisterInstance(key);
     }
@@ -99,59 +105,8 @@ export class AdapterDriver {
     }
   }
 
-  resolve(target) {
-    const descriptor = normalizeTarget(target);
-    const map = this.adaptersMap;
-
-    if (descriptor.adapter) {
-      if (map.has(descriptor.adapter)) {
-        return { instance: map.get(descriptor.adapter), targetKey: descriptor.adapter };
-      }
-      for (const [key, adapter] of map.entries()) {
-        if (adapter === descriptor.adapter) {
-          return { instance: adapter, targetKey: key };
-        }
-      }
-    }
-
-    if (descriptor.element) {
-      const claim = dom.getAdapterClaim(descriptor.element);
-      if (claim?.adapter) {
-        for (const [key, adapter] of map.entries()) {
-          if (key === claim.adapter || adapter === claim.adapter || Object.getPrototypeOf(adapter) === claim.adapter) {
-            return { instance: adapter, targetKey: key };
-          }
-        }
-      }
-    }
-
-    if (descriptor.tag) {
-      const taggedKeys = this.instanceManager?.tagManager?.getByTag(descriptor.tag) || [];
-      const matched = taggedKeys.filter(key => map.has(key));
-      if (matched.length === 1) {
-        return { instance: map.get(matched[0]), targetKey: matched[0] };
-      }
-      if (matched.length > 1) {
-        return { ambiguous: true, count: matched.length };
-      }
-      return null;
-    }
-
-    if (descriptor.kind === 'default' && map.size > 0) {
-      this._pruneDetachedAdapters(map);
-      if (map.size === 0) return null;
-      if (map.size > 1) {
-        return { ambiguous: true, count: map.size };
-      }
-      const [onlyKey, onlyAdapter] = Array.from(map.entries())[0];
-      return { instance: onlyAdapter, targetKey: onlyKey };
-    }
-
-    return null;
-  }
-
-  inspect(target) {
-    const resolved = this.resolve(target);
+  inspect(targetOrResolved) {
+    const resolved = targetOrResolved?.instance ? targetOrResolved : this._resolveAdapter(targetOrResolved);
     if (!resolved || resolved.ambiguous || !resolved.instance) {
       return null;
     }
@@ -160,7 +115,7 @@ export class AdapterDriver {
 
   async execute(command) {
     const action = command?.action;
-    const resolved = command?.resolved || this.resolve(command?.target);
+    const resolved = command?.resolved || this._resolveAdapter(command?.target);
     if (!resolved) {
       return fail(ERROR_CODE.INSTANCE_NOT_FOUND, `Adapter target '${command?.target || 'default'}' not found`, { action });
     }
