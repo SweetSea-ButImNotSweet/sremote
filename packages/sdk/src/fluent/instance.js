@@ -65,10 +65,6 @@ export class FluentInstance extends FluentChainBase {
     return result;
   }
 
-  isFullscreen() {
-    return Boolean(this.#controller.query('isFullscreen', this.#target, this.#getPasskey()));
-  }
-
   capabilities() {
     return this.#controller.query('capabilities', this.#target, this.#getPasskey());
   }

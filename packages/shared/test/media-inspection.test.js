@@ -1,5 +1,16 @@
-import { SRemoteClient } from '../../sdk/dist/index.mjs';
+import { registerHooks } from 'node:module';
 import { actions, captureMediaSnapshot, evaluateCapabilities, events, serializeTimeRanges, wrapAdapter } from '../src/index.js';
+
+registerHooks({
+  load(url, context, nextLoad) {
+    if (url.includes('.css')) {
+      return { shortCircuit: true, format: 'module', source: 'export default "";' };
+    }
+    return nextLoad(url, context);
+  },
+});
+
+const { SRemoteClient } = await import('../../sdk/src/client.js');
 
 let passed = 0;
 let failed = 0;
@@ -217,10 +228,10 @@ async function runTestSuite() {
     await inst.fullscreen(true);
     assert(fsRequestedOnIframe === true, 'Hybrid orchestration calls requestFullscreen() directly on host <iframe>');
     assert(attrs.has('allowfullscreen') && (attrs.get('allow') || '').includes('fullscreen'), 'Automatically injects allowfullscreen & allow="fullscreen" on <iframe>');
-    assert(inst.isFullscreen() === true, 'inst.isFullscreen() returns true while iframe is fullscreen');
+    assert(inst.state.fullscreen === true, 'inst.state.fullscreen returns true while iframe is fullscreen');
 
     await inst.fullscreen(false);
-    assert(fsExitedOnDoc === true && inst.isFullscreen() === false, 'fullscreen(false) exits document fullscreen and updates isFullscreen()');
+    assert(fsExitedOnDoc === true && inst.state.fullscreen === false, 'fullscreen(false) exits document fullscreen and updates state.fullscreen');
 
     // Verify FluentInstance state.bufferedRanges / state.seekableRanges with adapter
     client.adapters.register(

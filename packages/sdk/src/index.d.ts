@@ -353,7 +353,6 @@ export interface SRemoteFluentInstance extends SRemoteFluentActions, PromiseLike
   tap(fn: (state: SRemoteMediaState, lastResult?: any) => void | Promise<void>): this;
 
   // Scoped Inspection, RPC, CSS, Lifecycle & Events
-  isFullscreen(): boolean;
   capabilities(): SRemoteCapabilities | null;
   rpc<T = any>(action: string, params?: any): this;
   css(css: string | null): this;

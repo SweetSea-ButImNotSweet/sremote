@@ -439,21 +439,24 @@ export class SRemoteClient {
     return null;
   }
 
-  #isFullscreen(targetOrId = null, key = null) {
+  #isFullscreen(targetOrId = null, key = null, baseState = undefined) {
     if (dom.getFullscreenElement()) {
       const hostElement = this.#resolveHostFullscreenElement(targetOrId);
       if (dom.isElementFullscreen(hostElement) || !targetOrId) {
         return true;
       }
     }
-    return Boolean(this.#resolveDriverQuery('state', targetOrId, key)?.fullscreen);
+    const resolvedState = baseState !== undefined ? baseState : this.#resolveDriverQuery('state', targetOrId, key);
+    return Boolean(resolvedState?.fullscreen);
   }
 
   #query(field, targetOrId = null, passkey = null) {
-    if (field === 'isFullscreen') {
-      return this.#isFullscreen(targetOrId, passkey);
+    const result = this.#resolveDriverQuery(field, targetOrId, passkey);
+    if (field === 'state') {
+      const fullscreen = this.#isFullscreen(targetOrId, passkey, result);
+      return result ? { ...result, fullscreen } : { fullscreen };
     }
-    return this.#resolveDriverQuery(field, targetOrId, passkey);
+    return result;
   }
 
   #manage(operation, targetOrId = null, payload = null, passkey = null) {

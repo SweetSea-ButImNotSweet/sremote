@@ -40,12 +40,6 @@ export interface BaseProviderOptions {
   register?: boolean;
 
   /**
-   * Alias for register option.
-   * @default true
-   */
-  autoRegister?: boolean;
-
-  /**
    * Start `res.remote` in lenient mode (failed commands log warnings instead of throwing).
    * Inherits `sremote.options.lenient` if omitted.
    * @default false
@@ -66,7 +60,6 @@ export interface PlayerRemoteControl extends SRemoteFluentActions, PromiseLike<S
   readonly state: Record<string, any>;
   tap(fn: (state: Record<string, any>, lastResult?: any) => void | Promise<void>): this;
 
-  isFullscreen(): boolean;
   on(event: string, handler: (data: any) => void): () => void;
   off(event?: string, handler?: (data: any) => void): this;
 

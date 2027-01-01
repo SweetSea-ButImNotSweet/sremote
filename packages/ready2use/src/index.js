@@ -163,7 +163,7 @@ async function instantiate(descriptor, options = {}, container = null) {
   const opts = typeof options === 'string' ? { videoId: options } : { ...options };
   const domKey = `${providerName}-${++providerCounter}`;
 
-  const shouldRegister = opts.register !== false && opts.autoRegister !== false;
+  const shouldRegister = opts.register !== false;
   const sremoteClient = shouldRegister ? resolveSRemote(opts) : null;
 
   const emitLifecycle = (eventName, payload = {}) => {
