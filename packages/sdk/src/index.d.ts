@@ -90,10 +90,10 @@ export interface SRemoteClientOptions {
 
   /**
    * Pipeline priority order for command dispatching.
-   * Can be any combination of `'adapter'`, `'mediasession'`, `'dom'`, `'bridge'`, `'userscript'`.
+   * Can be any combination of `'adapter'`, `'mediasession'`, `'dom'`, `'bridge'`.
    * @default ['adapter', 'mediasession', 'dom', 'bridge']
    */
-  driverPriority?: Array<'adapter' | 'mediasession' | 'dom' | 'bridge' | 'userscript' | string>;
+  driverPriority?: Array<'adapter' | 'mediasession' | 'dom' | 'bridge' | string>;
 
   /**
    * Event dialect used for listening and wildcard dispatching.
@@ -112,18 +112,6 @@ export interface SRemoteClientOptions {
 
   [key: string]: any;
 }
-
-/**
- * @deprecated Rely on per-action `ActionResult<T>` (`res.ok` / `res.error`) instead of a single global mode.
- * SRemote routes each target independently (Adapter -> Userscript Bridge -> Direct DOM).
- *
- * The current connection and control mode of the SRemote client.
- * - `'detecting'`: Probing whether the userscript or media elements exist.
- * - `'userscript'`: Connected to the full cross-domain SRemote userscript engine.
- * - `'dom-direct'`: Operating via direct DOM manipulation (same-origin fallback).
- * - `'unsupported'`: Userscript is missing and DOM fallback is unavailable.
- */
-export type SRemoteClientMode = 'detecting' | 'userscript' | 'dom-direct' | 'unsupported';
 
 /**
  * Custom Adapter interface for wrapping proprietary or 3rd-party player SDKs

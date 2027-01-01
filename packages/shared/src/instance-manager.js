@@ -6,6 +6,7 @@ import { evaluateCapabilities } from './events/validator.js';
 import { createLogger, LOG_LEVELS } from './logger.js';
 import { createTagManager } from './tag-manager.js';
 
+
 /**
  * Generates an internal ephemeral channel token for non-DOM transport routing.
  * @param {string} [prefix='ch']
@@ -371,4 +372,4 @@ export function createInstanceManager(options = {}) {
   };
 }
 
-export const instance = { createManager: createInstanceManager, generateId: generateInstanceId };
+export const instance = { createManager: createInstanceManager };

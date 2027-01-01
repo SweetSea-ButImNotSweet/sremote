@@ -33,7 +33,7 @@ export declare const events: {
   ): () => void;
 };
 
-export declare const instance: { createManager(options?: InstanceManagerOptions): InstanceManager; generateId(prefix?: string): string };
+export declare const instance: { createManager(options?: InstanceManagerOptions): InstanceManager };
 export declare function createInstanceManager(options?: InstanceManagerOptions): InstanceManager;
 export declare function generateInstanceId(prefix?: string): string;
 
