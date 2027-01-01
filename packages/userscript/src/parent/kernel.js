@@ -1,10 +1,11 @@
-import { instance } from '@sremote/shared/internal';
+import { InstanceManager } from '@sremote/shared/internal';
 import { Storage } from '../core/storage.js';
 import { createCommandDispatcher } from './dispatch.js';
+import { SessionManager } from './session.js';
 import { setupTopMediaTracker } from './top-media.js';
 import { createParentTransport } from './transport.js';
 
-function createAccessValidator(instanceManager) {
+function createAccessValidator(sessionManager) {
   return function validateDomainAccess(providedKey = null) {
     const hostDomain = location.hostname || 'this_domain';
     const authConfig = Storage.auth.get(hostDomain);
@@ -14,8 +15,8 @@ function createAccessValidator(instanceManager) {
       return Boolean(cleanKey && cleanKey === authConfig.passkey);
     }
 
-    if (instanceManager.isSessionLocked) {
-      return instanceManager.verifySessionPasskey(providedKey);
+    if (sessionManager.isLocked) {
+      return sessionManager.verifyPasskey(providedKey);
     }
 
     return true;
@@ -26,8 +27,9 @@ function createAccessValidator(instanceManager) {
  * Creates the parent host kernel managing lifecycle, auth, transport, and command dispatch.
  */
 export function createParentKernel(options = {}) {
-  const instanceManager = options.instanceManager || instance.createManager();
-  const validateDomainAccess = options.validateDomainAccess || createAccessValidator(instanceManager);
+  const instanceManager = options.instanceManager || new InstanceManager();
+  const sessionManager = options.sessionManager || new SessionManager();
+  const validateDomainAccess = options.validateDomainAccess || createAccessValidator(sessionManager);
   const teardownCallbacks = new Set();
 
   let state = 'standby';
@@ -88,6 +90,7 @@ export function createParentKernel(options = {}) {
       return state;
     },
     instanceManager,
+    sessionManager,
     transportManager,
     validateDomainAccess,
     activate,

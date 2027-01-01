@@ -128,7 +128,7 @@ export function normalizeMediaSnapshot(raw = {}, media = null) {
  * @param {HTMLMediaElement|Object} media
  * @returns {import('../index.d.ts').SRemoteMediaState|null}
  */
-export function captureMediaSnapshot(media) {
+export function readSnapshot(media) {
   if (!media) return null;
 
   if (typeof media.getState === 'function') {

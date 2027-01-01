@@ -1,4 +1,4 @@
-import { createMediaSessionHook } from '@sremote/shared/internal';
+import { createMediaSessionHook } from './mediasession-core.js';
 import { logger, pageWindow } from '../core/config.js';
 
 class MockMediaMetadata {

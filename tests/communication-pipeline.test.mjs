@@ -4,7 +4,8 @@ import test from 'node:test';
 import { AdapterDriver } from '../packages/sdk/src/drivers/adapter.js';
 import { BridgeDriver } from '../packages/sdk/src/drivers/bridge.js';
 import { ERROR_CODE, ok } from '../packages/shared/src/index.js';
-import { ConnectionManager, classifyTarget, createConnectionStateMachine, instance, TransportState } from '../packages/shared/src/internal.js';
+import { classifyTarget, ConnectionStateMachine, InstanceManager, TransportState } from '../packages/shared/src/internal.js';
+import { ConnectionManager } from '../packages/sdk/src/connection-manager.js';
 import { createHostBridge } from '../packages/userscript/src/parent/host-bridge.js';
 
 globalThis.HTMLMediaElement ??= class {
@@ -252,7 +253,7 @@ test('classifyTarget classifies default, element, selector, tag, and adapter con
 
 test('terminateInstance transitions getter-only transportState FSM without throwing TypeError', async () => {
   pendingCmds.clear();
-  const fsm = createConnectionStateMachine({ transportState: TransportState.CONNECTED });
+  const fsm = new ConnectionStateMachine({ transportState: TransportState.CONNECTED });
   let closed = false;
   let removedReason = null;
   const mockPort = {
@@ -325,7 +326,7 @@ test('resolveTarget + AdapterDriver inspect() follow unified target resolution c
 });
 
 test('createMediaSessionHook captures setActionHandler and runs via actions.runMediaSession', async () => {
-  const { createMediaSessionHook } = await import('../packages/shared/src/internal.js');
+  const { createMediaSessionHook } = await import('../packages/userscript/src/iframe/mediasession-core.js');
   const { actions } = await import('../packages/shared/src/public.js');
   let playCalled = 0;
   const handlers = new Map();
@@ -390,7 +391,7 @@ test('SRemoteClient skips DomDriver when scanDOM is false and delivers adapter e
 test('ParentKernel transitions standby -> active -> destroyed and HostBridge enforces auth', async () => {
   globalThis.location ??= { hostname: 'example.com', origin: 'https://example.com', href: 'https://example.com/' };
   const { createParentKernel } = await import('../packages/userscript/src/parent/kernel.js');
-  const instanceManager = instance.createManager();
+  const instanceManager = new InstanceManager();
   const kernel = createParentKernel({ instanceManager, validateDomainAccess: key => key === 'valid-key' });
 
   try {
@@ -416,7 +417,7 @@ test('ParentKernel transitions standby -> active -> destroyed and HostBridge enf
 
     const lockRes = await bridge.invoke('lifecycle.lock', null, { passkey: 'session-key' });
     assert.equal(lockRes.ok, true);
-    assert.equal(instanceManager.isSessionLocked, true);
+    assert.equal(kernel.sessionManager.isLocked, true);
 
     kernel.destroy();
     assert.equal(kernel.state, 'destroyed');
@@ -445,7 +446,7 @@ test('resolveTarget resolves string targets via tag first, then falls back to qu
     assert.equal(normalized.selector, 'video');
     assert.equal(normalized.element, videoEl);
 
-    const mgr = instance.createManager();
+    const mgr = new InstanceManager();
     const driver = new DomDriver({ instanceManager: mgr, autoTrack: false });
 
     // No tag registered -> falls back to querySelector('video')

@@ -200,11 +200,6 @@ export interface SRemoteInstancesNamespace {
   list(): SRemoteInstanceInfo[];
 
   /**
-   * Actively poll GM Storage for hidden or background iframe media instances.
-   */
-  query(): SRemoteInstanceInfo[];
-
-  /**
    * Annotate instances with friendly descriptive labels.
    */
   note(dict: Record<string, string> | Map<any, string>): void;

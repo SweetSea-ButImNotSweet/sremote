@@ -3,7 +3,7 @@ import path from 'node:path';
 
 const ROOT = process.cwd();
 const SCAN_DIRS = ['packages', 'tests', 'scripts'];
-const PUBLIC_ALLOWLIST = new Set(['isActionResult']);
+const PUBLIC_ALLOWLIST = new Set(['isActionResult', 'EVENT_CATALOG']);
 
 function walk(dir, files = []) {
   if (!fs.existsSync(dir)) return files;
@@ -73,8 +73,7 @@ const namespaces = {
   dom: ['resolve', 'findAll', 'watch', 'isValid', 'hasSource', 'getFullscreenElement', 'isElementFullscreen', 'requestFullscreen', 'exitFullscreen'],
   events: ['bind'],
   actions: ['run', 'can', 'resolve', 'validate', 'wrapAdapter'],
-  instance: ['createManager', 'generateId'],
-  packet: ['parse', 'cmd', 'ack', 'control', 'event'],
+  packet: ['parse', 'command', 'ack', 'control', 'event'],
 };
 
 const unusedNsProps = [];

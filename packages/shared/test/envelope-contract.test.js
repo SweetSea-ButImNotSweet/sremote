@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createHandshakePacket, ERROR_CODE, fail, isHandshakePacket, ok, PACKET_TYPE, packet, toCmd, toEvent } from '../src/index.js';
+import { createHandshakePacket, ERROR_CODE, fail, isHandshakePacket, ok, PACKET_TYPE, packet, toCommand, toEvent } from '../src/index.js';
 
 test('flat WirePacket builders round-trip cleanly', () => {
-  const cmd = packet.cmd('currentTime', 42, { id: 'cmd_1', target: 'v1', source: 'parent' });
+  const cmd = packet.command('currentTime', 42, { id: 'cmd_1', target: 'v1', source: 'parent' });
   assert.equal(cmd.type, PACKET_TYPE.COMMAND);
-  assert.equal(cmd.data.action, 'seekTo', 'packet.cmd normalizes alias to canonical action');
+  assert.equal(cmd.data.action, 'seekTo', 'packet.command normalizes alias to canonical action');
   assert.equal(cmd.data.value, 42);
   assert.equal(cmd.data.target, 'v1');
   assert.equal(cmd.data.source, 'parent');
@@ -13,7 +13,7 @@ test('flat WirePacket builders round-trip cleanly', () => {
   const parsedCmd = packet.parse(cmd);
   assert.deepEqual(parsedCmd, cmd);
 
-  const directCmd = toCmd({ id: 'cmd_2', action: 'volume', value: 0.5, target: 'v1', source: 'sdk' });
+  const directCmd = toCommand({ id: 'cmd_2', action: 'volume', value: 0.5, target: 'v1', source: 'sdk' });
   assert.deepEqual(directCmd, { id: 'cmd_2', action: 'volume', value: 0.5, target: 'v1', source: 'sdk' });
 
   const ackOk = packet.ack('cmd_1', ok(true, { state: { paused: false } }), { instanceId: 'v1' });

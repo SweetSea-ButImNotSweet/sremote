@@ -1,7 +1,51 @@
 import { ADAPTER_CLAIM_SYM } from '../constants.js';
-import { hasMediaSource, isValidMedia } from '../events/index.js';
 
 export { ADAPTER_CLAIM_SYM };
+
+/**
+ * Checks whether a media element has a valid media source attached.
+ *
+ * @param {HTMLMediaElement|Object} media
+ * @returns {boolean}
+ */
+export function hasMediaSource(media) {
+  return Boolean(media?.currentSrc ?? media?.src ?? media?.srcObject);
+}
+
+/**
+ * Validates whether an element is a real, connected, interactable HTML media element.
+ * Excludes detached DOM elements and tiny tracking/beacon videos (<32x32).
+ * Uses offset dimensions to avoid forcing layout reflow.
+ *
+ * @param {HTMLMediaElement|HTMLElement|Object} media
+ * @param {Object} [options]
+ * @param {number} [options.minSize=32] - Minimum width/height required for video elements
+ * @param {boolean} [options.requireConnected=true] - Require media to be connected to DOM
+ * @returns {boolean}
+ */
+export function isValidMedia(media, options = {}) {
+  if (!media) return false;
+
+  const { minSize = 32, requireConnected = true } = options;
+  if (requireConnected && !media.isConnected) return false;
+
+  const tag = media.tagName?.toUpperCase() ?? '';
+
+  if (tag === 'VIDEO') {
+    try {
+      const w = media.offsetWidth || (typeof media.videoWidth === 'number' ? media.videoWidth : 0);
+      const h = media.offsetHeight || (typeof media.videoHeight === 'number' ? media.videoHeight : 0);
+      const isTooSmall = (w > 0 && w < minSize) || (h > 0 && h < minSize);
+      const isHidden = w === 0 && h === 0 && !media.hasAttribute?.('controls');
+
+      if (isTooSmall || (isHidden && media.paused && !hasMediaSource(media))) {
+        return false;
+      }
+    } catch {}
+  }
+
+  return true;
+}
 
 /**
  * Marks a DOM element as claimed by an SRemote adapter.

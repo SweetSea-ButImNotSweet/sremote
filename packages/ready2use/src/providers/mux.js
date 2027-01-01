@@ -58,13 +58,14 @@ export const mux = {
       } catch {}
     };
 
+    adapter.load = source => {
+      const nextOpts = typeof source === 'string' ? { playbackId: source } : { ...options, ...source };
+      iframe.src = buildMuxEmbedUrl(nextOpts);
+    };
+
     return {
       element: iframe,
       adapter,
-      load(source) {
-        const nextOpts = typeof source === 'string' ? { playbackId: source } : { ...options, ...source };
-        iframe.src = buildMuxEmbedUrl(nextOpts);
-      },
       destroy,
     };
   },

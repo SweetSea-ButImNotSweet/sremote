@@ -15,7 +15,7 @@ const DEFAULT_PROVENANCE_CACHE_SIZE = 64;
  * @param {Function | null} [options.onSubscribe=null] - Hook `(meta) => void` for sticky replay / bridge sync
  * @param {number} [options.provenanceCacheSize=64]
  */
-export function createCanonicalEventBus(options = {}) {
+export function createEventBus(options = {}) {
   let defaultDialect = normalizeDialect(options.defaultDialect || DEFAULT_EVENT_DIALECT);
   const logger = options.logger || null;
   const onSubscribe = typeof options.onSubscribe === 'function' ? options.onSubscribe : null;

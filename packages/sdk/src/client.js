@@ -1,11 +1,10 @@
 import {
-  ConnectionManager,
   ConnectionStateMachine,
   createEventBus,
   dom,
   evaluateCapabilities,
   getGlobalLogLevel,
-  instance,
+  InstanceManager,
   normalizeDialect,
   readSnapshot,
   resolveTarget,
@@ -14,6 +13,7 @@ import {
   toEvent,
 } from '@sremote/shared/internal';
 import { actions, ERROR_CODE, fail, ok } from '@sremote/shared/public';
+import { ConnectionManager } from './connection-manager.js';
 import { AdapterDriver } from './drivers/adapter.js';
 import { BridgeDriver } from './drivers/bridge.js';
 import { DomDriver } from './drivers/dom.js';
@@ -63,7 +63,7 @@ export class SRemoteClient {
     const clientLogger = sharedLogger.create({ prefix: 'wrapper', level: initialLogLevel, defaultLevel: sharedLogger.LEVELS.ERROR });
 
     const driverOptions = { ...this.options, logger: clientLogger };
-    const instanceManager = instance.createManager({ ns: 'sremote:', logger: clientLogger });
+    const instanceManager = new InstanceManager({ ns: 'sremote:', logger: clientLogger });
     const bridgeDriver = new BridgeDriver({ ...driverOptions, instanceManager, enabled: this.options.scanDOM });
     const domDriver = new DomDriver({ ...driverOptions, instanceManager, enabled: this.options.scanDOM, autoTrack: !bridgeDriver.isAvailable() });
     const adapterDriver = new AdapterDriver({ ...driverOptions, instanceManager });

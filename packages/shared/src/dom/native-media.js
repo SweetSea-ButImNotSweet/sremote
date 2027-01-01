@@ -31,18 +31,18 @@ const nativeMediaDescriptors = {
  * @param {T} [defaultValue]
  * @returns {any}
  */
-export function getNativeMediaProp(el, prop, defaultValue) {
-  if (!el) return defaultValue;
+export function getNativeProperty(element, property, defaultValue) {
+  if (!element) return defaultValue;
   try {
-    const desc = nativeMediaDescriptors[prop];
+    const desc = nativeMediaDescriptors[property];
     if (desc?.get) {
-      const val = desc.get.call(el);
+      const val = desc.get.call(element);
       return val !== undefined ? val : defaultValue;
     }
-    const val = el[prop];
+    const val = element[property];
     return val !== undefined ? val : defaultValue;
   } catch {
-    return el[prop] !== undefined ? el[prop] : defaultValue;
+    return element[property] !== undefined ? element[property] : defaultValue;
   }
 }
 
@@ -50,24 +50,24 @@ export function getNativeMediaProp(el, prop, defaultValue) {
  * Sets a property value using native HTMLMediaElement descriptor setter when available,
  * falling back to direct assignment.
  *
- * @param {HTMLMediaElement|any} el
- * @param {keyof typeof nativeMediaDescriptors} prop
- * @param {any} val
+ * @param {HTMLMediaElement|any} element
+ * @param {keyof typeof nativeMediaDescriptors} property
+ * @param {any} value
  * @returns {boolean} Whether setting succeeded
  */
-export function setNativeMediaProp(el, prop, val) {
-  if (!el) return false;
+export function setNativeProperty(element, property, value) {
+  if (!element) return false;
   try {
-    const desc = nativeMediaDescriptors[prop];
+    const desc = nativeMediaDescriptors[property];
     if (desc?.set) {
-      desc.set.call(el, val);
+      desc.set.call(element, value);
       return true;
     }
-    el[prop] = val;
+    element[property] = value;
     return true;
   } catch {
     try {
-      el[prop] = val;
+      element[property] = value;
       return true;
     } catch {
       return false;

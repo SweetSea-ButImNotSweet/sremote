@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createInstanceManager, createTagManager } from '../packages/shared/src/index.js';
+import { createTagManager, InstanceManager } from '../packages/shared/src/index.js';
 
 test('TagManager supports 1-to-N tagging, resolution, untagging, and cleanup', () => {
-  const manager = createInstanceManager();
+  const manager = new InstanceManager();
   const { instances, tagManager } = manager;
 
   instances.set('inst_1', { location: 'https://a.test', mediaType: 'video' });

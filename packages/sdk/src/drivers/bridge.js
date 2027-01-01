@@ -1,4 +1,4 @@
-import { normalizeTarget, toResult } from '@sremote/shared/internal';
+import { normalizeTarget, toActionResult } from '@sremote/shared/internal';
 import { ERROR_CODE, fail, HOST_BRIDGE_KEY, isActionResult } from '@sremote/shared/public';
 import { isSRemoteHostBridge } from '../guard.js';
 
@@ -132,7 +132,7 @@ export class BridgeDriver {
       const rawResult = await bridge.invoke(methodName, payload, { targetId: instanceId, passkey, commandId });
       if (isActionResult(rawResult)) return rawResult;
 
-      return toResult(
+      return toActionResult(
         rawResult,
         { action: methodName, ...(instanceId ? { instanceId } : {}) },
         { undefinedValue: true, falseCode: ERROR_CODE.UNSUPPORTED_ACTION, falseMessage: `Host bridge did not handle '${methodName}'` },

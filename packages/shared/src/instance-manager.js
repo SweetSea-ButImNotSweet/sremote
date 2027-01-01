@@ -1,7 +1,7 @@
 import { TIMEUPDATE_LOG_THROTTLE_MS } from './events/constants.js';
-import { createCanonicalEventBus } from './events/event-bus.js';
+import { createEventBus } from './events/event-bus.js';
 import { toEvent } from './events/event-factory.js';
-import { captureMediaSnapshot } from './events/snapshot.js';
+import { readSnapshot } from './events/snapshot.js';
 import { evaluateCapabilities } from './events/validator.js';
 import { createLogger, LOG_LEVELS } from './logger.js';
 import { createTagManager } from './tag-manager.js';
@@ -24,8 +24,9 @@ export function generateInstanceId(prefix = 'ch') {
  * @param {Object} [options.logger] - Custom logger methods: { log, debug, warn, error }
  * @returns {Object} InstanceManager
  */
-export function createInstanceManager(options = {}) {
-  const { ns = 'sremote:', logger = {} } = options;
+export class InstanceManager {
+  constructor(options = {}) {
+    const { ns = 'sremote:', logger = {} } = options;
 
   const log = typeof logger?.log === 'function' ? logger.log : () => {};
   const warn = typeof logger?.warn === 'function' ? logger.warn : typeof console !== 'undefined' ? console.warn.bind(console) : () => {};
@@ -42,14 +43,12 @@ export function createInstanceManager(options = {}) {
   const tagManager = options.tagManager || createTagManager({ instances, elementToKeyMap });
 
   let currentActiveKey = null;
-  let isSessionLocked = false;
-  let sessionPasskey = null;
   let lastAcceptedData = null;
   let lastStateData = null;
 
   const eventBus =
     options.eventBus ||
-    createCanonicalEventBus({
+    createEventBus({
       logger: { warn },
       onSubscribe: ({ event, handler }) => {
         if ((event === 'accept' || event === '*') && lastAcceptedData && instances.has(lastAcceptedData.target)) {
@@ -208,7 +207,7 @@ export function createInstanceManager(options = {}) {
     return true;
   }
 
-  function updateState(target, state, _opts = {}) {
+  function updateState(target, state, _options = {}) {
     const key = resolveKey(target) || resolve(target);
     const item = key ? instances.get(key) : null;
     if (!item) return false;
@@ -225,10 +224,10 @@ export function createInstanceManager(options = {}) {
     let capabilities = info.capabilities || null;
 
     if (source === 'adapter' && info.adapter) {
-      mediaState = captureMediaSnapshot(info.adapter);
+      mediaState = readSnapshot(info.adapter);
       capabilities = evaluateCapabilities(info.adapter);
     } else if (source === 'dom' && element) {
-      mediaState = captureMediaSnapshot(element);
+      mediaState = readSnapshot(element);
       capabilities = evaluateCapabilities(element);
     } else if (!capabilities) {
       capabilities = { ...evaluateCapabilities(null), hasNative: Boolean(info.mediaType === 'video' || info.mediaType === 'audio') };
@@ -294,14 +293,17 @@ export function createInstanceManager(options = {}) {
     } catch {}
   }
 
-  function unregisterInstance(target) {
-    const key = resolveKey(target) || resolve(target);
-    if (!key) return false;
-    const item = instances.get(key);
-    if (!item) return false;
+  function evictEntry(key, item) {
     instances.delete(key);
     cleanupMaps(key, item);
     runEntryDispose(item);
+  }
+
+  function unregisterInstance(target) {
+    const key = resolveKey(target) || resolve(target);
+    const item = key ? instances.get(key) : null;
+    if (!item) return false;
+    evictEntry(key, item);
     return true;
   }
 
@@ -313,63 +315,48 @@ export function createInstanceManager(options = {}) {
     try {
       item.port?.close();
     } catch {}
-    instances.delete(key);
-    cleanupMaps(key, item);
-    runEntryDispose(item);
+    evictEntry(key, item);
     emitGlobalEvent('disconnect', { target: item.target, element: item.element, reason, event: 'disconnect' });
   }
 
   function destroy() {
     for (const [key, item] of Array.from(instances.entries())) {
-      instances.delete(key);
-      cleanupMaps(key, item);
-      runEntryDispose(item);
+      evictEntry(key, item);
     }
     channelMap.clear();
     eventBus?.destroy?.();
   }
 
-  return {
-    instances,
-    channelMap,
-    elementToKeyMap,
-    eventBus,
-    get currentActiveInstanceId() {
-      return currentActiveKey;
-    },
-    setCurrentActiveInstanceId: key => {
-      currentActiveKey = key;
-    },
-    get isSessionLocked() {
-      return isSessionLocked;
-    },
-    verifySessionPasskey: candidateKey => {
-      if (!isSessionLocked) return true;
-      const cleanKey = candidateKey ? String(candidateKey).trim() : null;
-      if (!sessionPasskey) return Boolean(cleanKey && cleanKey.length > 0);
-      return Boolean(cleanKey && cleanKey === sessionPasskey);
-    },
-    setSessionLocked: (locked, passkey = null) => {
-      isSessionLocked = Boolean(locked);
-      sessionPasskey = passkey ? String(passkey).trim() : null;
-    },
-    tagManager,
-    getLatestActiveInstanceId: getLatestActiveKey,
-    getLatestActiveKey,
-    emitGlobalEvent,
-    on,
-    off,
-    register,
-    has,
-    setNote,
-    updateState,
-    toInfo,
-    list,
-    resolve,
-    unregisterInstance,
-    removeInstance,
-    destroy,
-  };
+    Object.defineProperties(
+      this,
+      Object.getOwnPropertyDescriptors({
+        instances,
+        channelMap,
+        elementToKeyMap,
+        eventBus,
+        get currentActiveInstanceId() {
+          return currentActiveKey;
+        },
+        setCurrentActiveInstanceId: key => {
+          currentActiveKey = key;
+        },
+        tagManager,
+        getLatestActiveInstanceId: getLatestActiveKey,
+        getLatestActiveKey,
+        emitGlobalEvent,
+        on,
+        off,
+        register,
+        has,
+        setNote,
+        updateState,
+        toInfo,
+        list,
+        resolve,
+        unregisterInstance,
+        removeInstance,
+        destroy,
+      }),
+    );
+  }
 }
-
-export const instance = { createManager: createInstanceManager };

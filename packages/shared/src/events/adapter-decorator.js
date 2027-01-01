@@ -4,7 +4,7 @@ import { MEDIA_EVENTS, SAFE_FALLBACK_EVENTS, STATE_CHANGING_EVENTS, TIMEUPDATE_L
 import { toCanonical } from './dialect.js';
 import { bindDomMedia } from '../dom/dom-binder.js';
 import { toEvent } from './event-factory.js';
-import { captureMediaSnapshot } from './snapshot.js';
+import { readSnapshot } from './snapshot.js';
 import { evaluateCapabilities } from './validator.js';
 
 /**
@@ -74,7 +74,7 @@ export function wrapAdapter(rawAdapter, options = {}) {
         originalEmit?.(event, payload);
       } catch {}
 
-      const state = captureMediaSnapshot(adapter);
+      const state = readSnapshot(adapter);
       const canonical = toCanonical(event, rawAdapter.eventDialect || options.sourceDialect || 'html5');
       const fullPayload = toEvent(canonical, {
         source,
@@ -150,7 +150,7 @@ export function wrapAdapter(rawAdapter, options = {}) {
             return;
           }
 
-          const state = captureMediaSnapshot(adapter) || payload.state;
+          const state = readSnapshot(adapter) || payload.state;
           const forwarded = { ...payload, source: 'adapter-dom-fallback', target: eventTarget, element: targetMediaEl, state };
           defaultLogger.scope('event').debug(`Adapter fallback emit -> ${evtName}`, forwarded);
           try {

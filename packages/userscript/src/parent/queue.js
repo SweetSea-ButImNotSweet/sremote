@@ -26,7 +26,7 @@ export function enqueuePendingCommand(entry, timeoutMs = DEFAULT_TIMEOUTS.pendin
 export function trackCmd(action, value, targetId, port, cmdId = null, timeoutMs = DEFAULT_TIMEOUTS.commandAckMs) {
   const resolvedCmdId = cmdId || generateInstanceId('cmd');
   const wireTarget = typeof targetId === 'string' ? targetId : null;
-  const env = packet.cmd(action, value, { id: resolvedCmdId, target: wireTarget, source: 'parent' });
+  const env = packet.command(action, value, { id: resolvedCmdId, target: wireTarget, source: 'parent' });
 
   return new Promise(resolve => {
     const timer = setTimeout(() => {

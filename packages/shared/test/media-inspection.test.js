@@ -1,5 +1,5 @@
 import { registerHooks } from 'node:module';
-import { actions, captureMediaSnapshot, evaluateCapabilities, events, serializeTimeRanges, wrapAdapter } from '../src/index.js';
+import { actions, evaluateCapabilities, events, readSnapshot, serializeTimeRanges, wrapAdapter } from '../src/index.js';
 
 registerHooks({
   load(url, context, nextLoad) {
@@ -94,7 +94,7 @@ async function runTestSuite() {
   assert(parsed[1].start === 25 && parsed[1].end === 40.25, 'Second segment matches {start: 25, end: 40.25}');
 
   const videoEl = createMockMediaElement();
-  const snap1 = captureMediaSnapshot(videoEl);
+  const snap1 = readSnapshot(videoEl);
   assert(Array.isArray(snap1.bufferedRanges) && snap1.bufferedRanges.length === 2, 'Snapshot includes multi-segment bufferedRanges');
   assert(Array.isArray(snap1.seekableRanges) && snap1.seekableRanges.length === 1 && snap1.seekableRanges[0].end === 120, 'Snapshot includes seekableRanges');
   assert(snap1.buffered === 75, 'Legacy buffered scalar equals last segment end (75)');
@@ -105,7 +105,7 @@ async function runTestSuite() {
   assert(snap1.aspectRatio === 1.7778, `Snapshot computes aspectRatio=${snap1.aspectRatio}`);
 
   const audioEl = createMockMediaElement({ tagName: 'AUDIO', videoWidth: 0, videoHeight: 0 });
-  const audioSnap = captureMediaSnapshot(audioEl);
+  const audioSnap = readSnapshot(audioEl);
   assert(audioSnap.videoWidth === 0 && audioSnap.videoHeight === 0 && audioSnap.aspectRatio === null, 'Audio / 0x0 element yields aspectRatio=null');
 
   // 3. Deep Playback Diagnostics & Stall Sensing
@@ -117,17 +117,17 @@ async function runTestSuite() {
   });
 
   diagEl.dispatchEvent({ type: 'waiting' });
-  const snapWaiting = captureMediaSnapshot(diagEl);
+  const snapWaiting = readSnapshot(diagEl);
   assert(snapWaiting.isBuffering === true && snapWaiting.networkState === 2 && snapWaiting.readyState === 2, 'waiting event sets isBuffering=true with readyState/networkState');
 
   diagEl.dispatchEvent({ type: 'stalled' });
-  const snapStalled = captureMediaSnapshot(diagEl);
+  const snapStalled = readSnapshot(diagEl);
   assert(snapStalled.isStalled === true && snapStalled.isBuffering === true, 'stalled event sets isStalled=true');
 
   diagEl.readyState = 4;
   diagEl.networkState = 1;
   diagEl.dispatchEvent({ type: 'playing' });
-  const snapPlaying = captureMediaSnapshot(diagEl);
+  const snapPlaying = readSnapshot(diagEl);
   assert(snapPlaying.isBuffering === false && snapPlaying.isStalled === false, 'playing event clears isBuffering and isStalled');
   detach();
 
@@ -146,7 +146,7 @@ async function runTestSuite() {
   });
 
   const playOutcome = await actions.run(blockedEl, { action: 'play' });
-  const blockedSnap = captureMediaSnapshot(blockedEl);
+  const blockedSnap = readSnapshot(blockedEl);
   assert(playOutcome?.ok === false && playOutcome.error?.code === 'NOT_ALLOWED_ERROR', 'play() returns structured NOT_ALLOWED_ERROR on NotAllowedError');
   assert(playOutcome.autoplayBlocked === true && blockedSnap.autoplayBlocked === true, 'state.autoplayBlocked is set to true');
   assert(blockedEventFired === true, 'autoplay:blocked event is dispatched on the media element');

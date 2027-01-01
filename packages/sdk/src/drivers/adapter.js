@@ -1,12 +1,12 @@
 import { actions, ERROR_CODE, fail } from '@sremote/shared/public';
-import { evaluateCapabilities, instance, readSnapshot, resolveTarget } from '@sremote/shared/internal';
+import { evaluateCapabilities, InstanceManager, readSnapshot, resolveTarget } from '@sremote/shared/internal';
 
 export class AdapterDriver {
   constructor(options = {}) {
     this.name = 'adapter';
     this.options = { passkey: null, ...options };
     this.logger = options.logger || null;
-    this.instanceManager = options.instanceManager || instance.createManager({ ns: 'sremote:', logger: this.logger || undefined });
+    this.instanceManager = options.instanceManager || new InstanceManager({ ns: 'sremote:', logger: this.logger || undefined });
   }
 
   get adaptersMap() {

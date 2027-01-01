@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { ACTION_MATRIX, actions, createConnectionStateMachine, dom, ERROR_CODE, TransportState } from '../packages/shared/src/index.js';
+import { ACTION_MATRIX, actions, ConnectionStateMachine, dom, ERROR_CODE, TransportState } from '../packages/shared/src/index.js';
 import { resolveProviderFromUrl } from '../packages/ready2use/src/core/url-resolver.js';
 
 test('v6: ACTION_MATRIX.fullscreen.eventsToEmit emits fullscreen:false on exit', async () => {
@@ -23,7 +23,7 @@ test('v6: ACTION_MATRIX.fullscreen.eventsToEmit emits fullscreen:false on exit',
 });
 
 test('v6: ConnectionStateMachine enforces valid transport and media transitions', () => {
-  const stateMachine = createConnectionStateMachine({ transportState: TransportState.CONNECTED });
+  const stateMachine = new ConnectionStateMachine({ transportState: TransportState.CONNECTED });
   assert.equal(stateMachine.state.isConnected, true);
   assert.equal(stateMachine.state.isReady, false);
 
@@ -74,4 +74,29 @@ test('v6: url-resolver parseTimeParam returns undefined for invalid strings inst
 
   const valid = resolveProviderFromUrl('https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=1m30s');
   assert.equal(valid?.options?.startTime, 90);
+});
+
+test('v6: actions.run("load") accepts { src } on native media and provider objects on adapters', async () => {
+  let loadedUrl = null;
+  const mockVideo = {
+    src: '',
+    load() {
+      loadedUrl = this.src;
+    },
+  };
+  const nativeLoad = await actions.run(mockVideo, { action: 'load', value: { src: 'https://example.com/video.mp4' } });
+  assert.equal(nativeLoad.ok, true);
+  assert.equal(loadedUrl, 'https://example.com/video.mp4');
+
+  let adapterLoaded = null;
+  const mockAdapter = {
+    play() {},
+    pause() {},
+    load(source) {
+      adapterLoaded = source;
+    },
+  };
+  const adapterLoad = await actions.run(mockAdapter, { action: 'load', value: { playbackId: 'mux_123' } });
+  assert.equal(adapterLoad.ok, true);
+  assert.deepEqual(adapterLoaded, { playbackId: 'mux_123' });
 });

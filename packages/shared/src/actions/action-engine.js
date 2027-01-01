@@ -5,6 +5,7 @@
  */
 
 import { ADAPTER_CLAIM_SYM } from '../constants.js';
+import { hasMediaSource } from '../dom/dom-hunter.js';
 import { setMediaDiagnostics, withCause, wrapAdapter } from '../events/index.js';
 import { ERROR_CODE, fail, ok } from '../protocol/result.js';
 import { ACTION_MATRIX } from './action-matrix.js';
@@ -233,6 +234,9 @@ async function runAction(target, command, logger = null) {
 
     // Branch B: Native HTMLMediaElement execution
     if (entry.executeNative) {
+      if (target?.nodeType === 1 && ACTION_REGISTRY[id]?.requiresSource && !hasMediaSource(target)) {
+        return fail(ERROR_CODE.NO_MEDIA_SOURCE, `Media element has no source for action '${id}'`, meta);
+      }
       try {
         const execResult = await entry.executeNative(target, value, execOpts);
         if (execResult && typeof execResult === 'object' && (execResult.autoplayBlocked || (!execResult.handled && execResult.error))) {

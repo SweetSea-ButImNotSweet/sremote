@@ -1,4 +1,4 @@
-import type { LoadSourceDTO, RepeatModeDTO, SRemoteActionResult, SRemoteCapabilities, SRemoteClient, SRemoteCustomAdapter, SRemoteFluentActions } from '@sremote/sdk';
+import type { LoadSourceDTO, RepeatModeDTO, SRemoteActionResult, SRemoteCapabilities, SRemoteClient, SRemoteCustomAdapter, SRemoteFluentActions, SRemoteFluentInstance } from '@sremote/sdk';
 
 export type { LoadSourceDTO, RepeatModeDTO, SRemoteActionResult, SRemoteCapabilities, SRemoteClient, SRemoteCustomAdapter, SRemoteFluentActions };
 
@@ -52,19 +52,13 @@ export interface BaseProviderOptions {
 /**
  * Unified fluent remote control interface for player instance.
  */
-export interface PlayerRemoteControl extends SRemoteFluentActions, PromiseLike<SRemoteActionResult<any>> {
-  readonly adapter: SRemoteCustomAdapter;
-  readonly capabilities: SRemoteCapabilities;
+export interface PlayerRemoteControl extends Omit<SRemoteFluentInstance, 'swap'> {
+  readonly adapter?: SRemoteCustomAdapter | null;
 
-  // Reactive State & Tap
-  readonly state: Record<string, any>;
-  tap(fn: (state: Record<string, any>, lastResult?: any) => void | Promise<void>): this;
-
-  on(event: string, handler: (data: any) => void): () => void;
-  off(event?: string, handler?: (data: any) => void): this;
-
-  // Error boundary
-  catch<TResult = never>(onrejected?: ((reason: any) => TResult | PromiseLike<TResult>) | undefined | null): this & Promise<any | TResult>;
+  /**
+   * Seamlessly swaps media in-place or cross-platform while preserving instanceId.
+   */
+  swap(urlOrOptions: string | object): Promise<ProviderMountResult<any>>;
 }
 
 /**
@@ -106,7 +100,7 @@ export interface ProviderCreateResult<TPlayer = any> {
   /**
    * Destroys the player, cleans up DOM, and releases memory listeners.
    */
-  destroy: () => void;
+  destroy: (options?: { keepLocalClient?: boolean }) => void;
 
   /**
    * Seamlessly swaps media in-place or cross-platform while preserving instanceId.

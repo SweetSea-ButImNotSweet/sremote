@@ -1,5 +1,5 @@
-import { HOST_EVENTS } from './constants.js';
-import { ConnectionStateMachine, TransportState } from './fsm.js';
+import { HOST_EVENTS } from '@sremote/shared/public';
+import { ConnectionStateMachine, TransportState } from '@sremote/shared/internal';
 
 /**
  * ConnectionManager

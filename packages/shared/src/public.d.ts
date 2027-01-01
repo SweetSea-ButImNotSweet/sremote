@@ -294,16 +294,20 @@ export type WirePacket =
   | { type: 'CONTROL'; data: { action: string; payload?: any; instanceId?: string | null } }
   | { type: 'HANDSHAKE'; data: HandshakeData };
 
-export declare function toCmd(actionOrCmd: string | Partial<SRemoteCommand>, value?: any, opts?: { id?: string | null; target?: string | null; source?: string }): SRemoteCommand;
+export declare function toCommand(
+  actionOrCommand: string | Partial<SRemoteCommand>,
+  value?: any,
+  options?: { id?: string | null; target?: string | null; source?: string },
+): SRemoteCommand;
 
 export declare const packet: {
   parse(raw: any): WirePacket | null;
-  cmd(
-    actionOrCmd: string | Partial<SRemoteCommand>,
+  command(
+    actionOrCommand: string | Partial<SRemoteCommand>,
     value?: any,
-    opts?: { id?: string | null; target?: string | null; source?: string },
+    options?: { id?: string | null; target?: string | null; source?: string },
   ): { type: 'COMMAND'; data: SRemoteCommand };
-  ack(cmdId: string | null, result: SRemoteActionResult | any, extra?: Record<string, any>): { type: 'ACK'; data: SRemoteActionResult };
+  ack(commandId: string | null, result: SRemoteActionResult | any, extra?: Record<string, any>): { type: 'ACK'; data: SRemoteActionResult };
   control(action: string, payload?: any, instanceId?: string | null): { type: 'CONTROL'; data: { action: string; payload?: any; instanceId?: string | null } };
-  event(ev: SRemoteEvent): { type: 'EVENT'; data: SRemoteEvent };
+  event(event: SRemoteEvent): { type: 'EVENT'; data: SRemoteEvent };
 };

@@ -1,4 +1,4 @@
-import { evaluateCapabilities } from '../events/index.js';
+import { evaluateCapabilities } from '@sremote/shared/internal';
 
 function hookPropertySetter(proto, prop, onChange) {
   try {

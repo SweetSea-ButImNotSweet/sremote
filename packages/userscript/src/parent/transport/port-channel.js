@@ -1,5 +1,5 @@
 import { PACKET_TYPE as PUB_PACKET_TYPE, packet as pubPacket } from '@sremote/shared/public';
-import { createConnectionStateMachine, MediaState, TransportState } from '@sremote/shared/internal';
+import { ConnectionStateMachine, MediaState, TransportState } from '@sremote/shared/internal';
 import { logger } from '../../core/config.js';
 import { flushPendingCommands, pendingCmds } from '../queue.js';
 
@@ -143,7 +143,7 @@ export function setupPort(
 
   setCurrentActiveInstanceId(key);
 
-  const fsm = createConnectionStateMachine({ transportState: initialTransportState === TransportState.CONNECTED ? TransportState.CONNECTED : TransportState.CONNECTING });
+  const fsm = new ConnectionStateMachine({ transportState: initialTransportState === TransportState.CONNECTED ? TransportState.CONNECTED : TransportState.CONNECTING });
   const resolvedIframe = iframeEl || (key?.nodeType === 1 ? key : null);
   const item = register(key, {
     source: 'iframe',

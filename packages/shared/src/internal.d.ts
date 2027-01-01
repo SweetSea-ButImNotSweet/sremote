@@ -33,8 +33,6 @@ export declare const events: {
   ): () => void;
 };
 
-export declare const instance: { createManager(options?: InstanceManagerOptions): InstanceManager };
-export declare function createInstanceManager(options?: InstanceManagerOptions): InstanceManager;
 export declare function generateInstanceId(prefix?: string): string;
 
 export declare const logger: {
@@ -56,16 +54,14 @@ export interface InstanceManagerOptions {
   logger?: { log?: (...args: any[]) => void; debug?: (...args: any[]) => void; warn?: (...args: any[]) => void; error?: (...args: any[]) => void };
 }
 
-export interface InstanceManager {
+export declare class InstanceManager {
+  constructor(options?: InstanceManagerOptions);
   instances: Map<any, any>;
   channelMap: Map<string, any>;
   elementToKeyMap: WeakMap<Element, any>;
-  eventBus: ReturnType<typeof createCanonicalEventBus>;
+  eventBus: ReturnType<typeof createEventBus>;
   currentActiveInstanceId: any;
   setCurrentActiveInstanceId: (target: any) => void;
-  isSessionLocked: boolean;
-  verifySessionPasskey: (candidateKey?: string | null) => boolean;
-  setSessionLocked: (locked: boolean, passkey?: string | null) => void;
   getLatestActiveInstanceId: () => any;
   getLatestActiveKey: () => any;
   tagManager: TagManager;
@@ -86,8 +82,6 @@ export interface TagManager {
 }
 
 export declare function createTagManager(options?: { instances?: Map<any, any>; elementToKeyMap?: WeakMap<Element, any> }): TagManager;
-
-export declare const LOG_LEVELS: { readonly INHERIT: -1; readonly SILENT: 0; readonly ERROR: 1; readonly INFO: 2; readonly DEBUG: 3 };
 
 export interface Logger {
   readonly level: number;
@@ -116,33 +110,22 @@ export declare const MediaState: {
 };
 
 export declare class ConnectionStateMachine {
-  constructor(initialOptions?: any);
+  constructor(initialOptions?: { transportState?: string; mediaState?: string });
   readonly state: { transport: string; media: string; isReady: boolean; isConnected: boolean };
   readonly transportState: string;
   readonly mediaState: string;
   canTransitionTransport(nextState: string): boolean;
   canTransitionMedia(nextState: string): boolean;
-  transitionTransport(nextState: string, meta?: any): boolean;
-  transitionMedia(nextState: string, meta?: any): boolean;
-  canExecute(action: string): boolean;
-  onChange(listener: (state: any, event: any) => void): () => void;
-  destroy(): void;
+  transitionTransport(nextState: string): boolean;
+  transitionMedia(nextState: string): boolean;
 }
 
-export declare function createConnectionStateMachine(initialOptions?: any): ConnectionStateMachine;
-
-export declare class ConnectionManager {
-  constructor(options?: any);
-  readonly state: any;
-  readonly isConnected: boolean;
-  connect(context?: any): Promise<boolean>;
-  terminate(): void;
-}
-
-export declare const DEFAULT_EVENT_DIALECT: SRemoteEventDialect;
+export declare const PROGRESS_THROTTLE_MS: number;
+export declare const TIMEUPDATE_LOG_THROTTLE_MS: number;
+export declare const TIMEUPDATE_THROTTLE_MS: number;
 export declare function normalizeDialect(dialect?: string): SRemoteEventDialect;
-export declare function toEvent(rawEvent: string, opts?: Record<string, any>): SRemoteEvent;
-export declare function createCanonicalEventBus(options?: {
+export declare function toEvent(rawEvent: string, options?: Record<string, any>): SRemoteEvent;
+export declare function createEventBus(options?: {
   defaultDialect?: SRemoteEventDialect;
   logger?: any;
   onSubscribe?: (meta: any) => void;
@@ -156,13 +139,14 @@ export declare function createCanonicalEventBus(options?: {
   destroy(): void;
   readonly buckets: Map<string, Set<any>>;
 };
-export declare const createEventBus: typeof createCanonicalEventBus;
 
 export declare function readSnapshot(target: any): SRemoteMediaState | null;
+export declare function serializeTimeRanges(ranges: TimeRanges | Array<{ start: number; end: number }> | null | undefined): Array<{ start: number; end: number }>;
+export declare function setMediaDiagnostics(media: any, patch: Partial<{ isBuffering: boolean; isStalled: boolean; autoplayBlocked: boolean }>): void;
 export declare function evaluateCapabilities(target: any): SRemoteCapabilities;
-export declare function toResult<T = any>(raw: any, extra?: Record<string, any>, options?: Record<string, any>): SRemoteActionResult<T>;
-export declare function getNative(element: any, prop: string): any;
-export declare function setNative(element: any, prop: string, value: any): boolean;
+export declare function toActionResult<T = any>(raw: any, extra?: Record<string, any>, options?: Record<string, any>): SRemoteActionResult<T>;
+export declare function getNativeProperty(element: any, property: string, defaultValue?: any): any;
+export declare function setNativeProperty(element: any, property: string, value: any): boolean;
 export declare function withCause<T>(instanceId: string, source: string, fn: () => T): T;
 export declare function getCause(instanceId?: string): string | null;
 export declare function wrapAdapter(rawAdapter: any, options?: { instanceId?: string; onEmit?: (event: string, payload: any) => void; source?: string }): any;
@@ -198,6 +182,3 @@ export declare class DomDriver {
   execute(command: any): Promise<any>;
   destroy(): void;
 }
-
-export declare function createMediaSessionHook(options?: Record<string, any>): () => void;
-export declare function getMediaSessionCapabilities(handlers: Map<string, Function>, baseCaps?: Record<string, any> | null): Record<string, any>;

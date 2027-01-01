@@ -44,7 +44,7 @@ function sendWindowMessage({ instanceManager, logger, payload, targetId }) {
 }
 
 function createMethodRegistry({ kernel, logger }) {
-  const { instanceManager, transportManager } = kernel;
+  const { instanceManager, sessionManager, transportManager } = kernel;
 
   return new Map([
     ['instances.list', { requiresAuth: true, handler: () => ok(instanceManager.list()) }],
@@ -86,7 +86,7 @@ function createMethodRegistry({ kernel, logger }) {
       {
         requiresAuth: false,
         handler: ({ passkey }) => {
-          instanceManager.setSessionLocked(true, passkey);
+          sessionManager?.lock(passkey);
           logger.scope('lock').log('SRemote is now session-locked for this page', { hasKey: Boolean(passkey) });
           return ok(true);
         },

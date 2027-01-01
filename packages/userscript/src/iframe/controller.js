@@ -1,7 +1,8 @@
-import { dom, evaluateCapabilities, getMediaSessionCapabilities, readSnapshot } from '@sremote/shared/internal';
+import { evaluateCapabilities, readSnapshot } from '@sremote/shared/internal';
 import { actions, ERROR_CODE, fail, ok } from '@sremote/shared/public';
 import { logger, pageWindow } from '../core/config.js';
 import { mockMediaSessionInstance } from './media-session.js';
+import { getMediaSessionCapabilities } from './mediasession-core.js';
 
 /**
  * Gets media state snapshot from the resolver (or an explicit media element).
@@ -108,9 +109,6 @@ export function createMediaController(options = {}) {
     }
 
     if ((mediaType === 'video' || mediaType === 'audio') && media) {
-      if (['play', 'toggle', 'seek', 'seekTo', 'seekToLive', 'stop'].includes(canonical) && !dom.hasSource(media)) {
-        return fail(ERROR_CODE.NO_MEDIA_SOURCE, `Media element has no source for action '${canonical}'`, { action: canonical, id: command?.id ?? null });
-      }
       const tag = media.tagName ? media.tagName.toLowerCase() : 'media';
       logger.scope('action').log(`(Userscript) Executing '${canonical}' via DOM <${tag}> [${instanceId}]`, { action: canonical, value: command.value, instanceId, id: command.id });
       const result = await actions.run(media, { ...command, action: canonical, target: instanceId, source: 'userscript' }, logger);

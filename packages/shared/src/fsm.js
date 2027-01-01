@@ -74,7 +74,3 @@ export class ConnectionStateMachine {
     return true;
   }
 }
-
-export function createConnectionStateMachine(initialOptions) {
-  return new ConnectionStateMachine(initialOptions);
-}

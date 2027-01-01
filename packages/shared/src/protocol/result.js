@@ -64,7 +64,7 @@ export function isActionResult(value) {
  * @param {string} [options.falseMessage='Action did not succeed']
  * @returns {{ ok: boolean, data: any, error: { code: string, message: string } | null }}
  */
-export function ensureActionResult(raw, extra = {}, options = {}) {
+export function toActionResult(raw, extra = {}, options = {}) {
   const { undefinedValue = null, falseCode = ERROR_CODE.COMMAND_FAILED, falseMessage = 'Action did not succeed' } = options;
 
   if (isActionResult(raw)) {

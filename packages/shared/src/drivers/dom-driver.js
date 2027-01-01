@@ -1,7 +1,7 @@
 import { actions } from '../actions/action-engine.js';
 import { dom } from '../dom/dom-hunter.js';
-import { captureMediaSnapshot as readSnapshot, evaluateCapabilities, events } from '../events/index.js';
-import { instance } from '../instance-manager.js';
+import { evaluateCapabilities, events, readSnapshot } from '../events/index.js';
+import { InstanceManager } from '../instance-manager.js';
 import { ERROR_CODE, fail } from '../protocol/result.js';
 import { resolveTarget } from '../target-resolver.js';
 
@@ -14,7 +14,7 @@ export class DomDriver {
     this.enabled = options.enabled !== false;
     this.options = { passkey: null, ...options };
     this.logger = options.logger || null;
-    this.instanceManager = options.instanceManager || instance.createManager({ ns: 'sremote:', logger: this.logger });
+    this.instanceManager = options.instanceManager || new InstanceManager({ ns: 'sremote:', logger: this.logger });
 
     this.trackedMediaElements = new WeakSet();
     this._unbindFns = new Set();
@@ -87,10 +87,6 @@ export class DomDriver {
     const resolved = command?.resolved || resolveTarget(command?.target, { instanceManager: this.instanceManager, scanDOM: this.enabled });
     if (resolved?.source !== 'dom' || !resolved.instance) {
       return fail(ERROR_CODE.NO_MEDIA_FOUND, `No DOM media element found for target '${command?.target || 'default'}'`, { action });
-    }
-
-    if (['play', 'toggle', 'seek', 'seekTo', 'seekToLive', 'stop'].includes(action) && !dom.hasSource(resolved.instance)) {
-      return fail(ERROR_CODE.NO_MEDIA_SOURCE, `DOM media element has no source for '${action}'`, { action });
     }
 
     return actions.run(resolved.instance, { ...command, target: resolved.targetKey, source: command?.source || 'sdk' }, this.logger);

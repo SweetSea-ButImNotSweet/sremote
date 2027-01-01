@@ -36,6 +36,14 @@ v6.0.0 replaces public string `instanceId` and `data-sremote-id` with **Element 
   - Removed `treatAlmostEndAsEnd` (across `@sremote/shared`, `@sremote/sdk`, and `@sremote/userscript`; listen to `'almostend'` directly instead) and removed handshake-time `css` injection from `hello()` (use `sremote(target).css(...)` / `sremote.all().css(...)` via RPC after connection).
 
 ### Changed
+- **Architecture Boundary & API Cleanup (`@sremote/shared`, `@sremote/sdk`, `@sremote/userscript`, `@sremote/ready2use`)**:
+  - Unified `@sremote/shared` exports to remove duplicate short aliases and abbreviations (`toCommand`, `packet.command`, `toActionResult`, `readSnapshot`, `createEventBus`, `getNativeProperty`, `setNativeProperty`) and synchronized `public.d.ts`, `internal.d.ts`, `dom.d.ts`, and `API_SPEC` (`protocol/schema.js`) 1:1 with the v6 runtime.
+  - Broke the `events ↔ dom` circular dependency by moving `hasMediaSource` and `isValidMedia` into `dom/dom-hunter.js`, centralized `requiresSource` validation in `ACTION_REGISTRY` + `action-engine.js` (eliminating duplicate `hasSource` checks in `DomDriver` and `userscript`), and updated `load` (`validate` + `executeNative`) to accept both `string` and source option objects.
+  - Converted `InstanceManager` into a class (`new InstanceManager(...)`), removed the redundant `createConnectionStateMachine` wrapper, and extracted `evictEntry()` in `instance-manager.js`.
+  - Moved `ConnectionManager` from `@sremote/shared` to `@sremote/sdk/src/connection-manager.js` and removed the unimplemented `instances.query()` declaration from `@sremote/sdk/src/index.d.ts`.
+  - Extracted session lock management out of `InstanceManager` into `SessionManager` (`packages/userscript/src/parent/session.js`), moved `mediasession-core.js` to `packages/userscript/src/iframe/mediasession-core.js`, and fixed `packages/userscript/src/parent/globals.d.ts`.
+  - Fixed `PlayerRemoteControl` in `@sremote/ready2use/src/index.d.ts` (`capabilities()` method, `Promise` return type for `swap()`, and `SRemoteFluentInstance` inheritance) and moved `load` onto `adapter.load` in `mux.js`.
+
 - **Core Contract Unification (`@sremote/shared`, `@sremote/sdk`, `@sremote/userscript`)**:
   - Split `@sremote/shared` TypeScript declarations into `public.d.ts` and `internal.d.ts` (re-exported via `index.d.ts`), renamed `HierarchicalFSM` to `ConnectionStateMachine`, and added `CONTROL_ACTIONS`, `DEFAULT_TIMEOUTS`, and `EVENT_CATALOG` to `@sremote/shared/public`.
   - Added `bindMetadata` to `ACTION_REGISTRY`, `ACTION_MATRIX`, and `SREMOTE_ACTIONS`; standardized `ACTION_REGISTRY.*.validate()` and `actions.validate()` to return `ActionResult<T>`, and unified `ACTION_MATRIX.mute` via `resolveAdapterMuted()`.

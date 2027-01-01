@@ -1,5 +1,5 @@
 import { packet } from '@sremote/shared/public';
-import { generateInstanceId, setNative, toEvent } from '@sremote/shared/internal';
+import { generateInstanceId, setNativeProperty, toEvent } from '@sremote/shared/internal';
 import { logger } from '../core/config.js';
 import { VERSION } from '../core/const.js';
 import { Storage } from '../core/storage.js';
@@ -201,8 +201,8 @@ export function initIframeAgent() {
   function trackMediaElement(el) {
     if (!el) return;
     createdMediaPool.add(el);
-    if (configuredVolume !== null) setNative(el, 'volume', configuredVolume);
-    if (configuredMuted !== null) setNative(el, 'muted', configuredMuted);
+    if (configuredVolume !== null) setNativeProperty(el, 'volume', configuredVolume);
+    if (configuredMuted !== null) setNativeProperty(el, 'muted', configuredMuted);
     bindVideoEvents(el);
     if (!resolver.getActiveMedia()) {
       resolver.resolveActiveMedia();
