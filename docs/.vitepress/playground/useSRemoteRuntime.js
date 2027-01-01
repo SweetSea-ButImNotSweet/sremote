@@ -19,7 +19,7 @@ export function useSRemoteRuntime(currentPlatformId, playerMountRef, dict) {
   let activeSession = null;
   let unbindRemoteTime = null;
   let mountToken = 0;
-  let listenersBound = false;
+  let listenerAbortController = null;
 
   const getSRemote = () => sdkMod?.sremote || (typeof window !== 'undefined' ? window.sremote : null) || null;
 
@@ -37,24 +37,37 @@ export function useSRemoteRuntime(currentPlatformId, playerMountRef, dict) {
     statusConnected.value = true;
   }
 
-  function handleTimeUpdate(data) {
-    if (isSeeking.value || !matchesActiveSession(data)) return;
+  function syncStateFromEvent(data) {
+    if (!matchesActiveSession(data)) return;
     const state = data?.state || data;
-    const cur = Number(state?.currentTime ?? 0);
-    const dur = Number(state?.duration ?? 0);
-    if (dur > 0) {
-      duration.value = dur;
-      currentTime.value = cur;
+    if (!state || typeof state !== 'object') return;
+    if (!isSeeking.value) {
+      const cur = Number(state.currentTime ?? 0);
+      const dur = Number(state.duration ?? 0);
+      if (dur > 0) {
+        duration.value = dur;
+        currentTime.value = cur;
+      }
     }
+    if (Number.isFinite(Number(state.volume))) volume.value = Number(state.volume);
+    if (Number.isFinite(Number(state.playbackRate))) playbackRate.value = Number(state.playbackRate);
+  }
+
+  function handleSdkEvent(data) {
+    const eventName = String(data?.event || data?.type || '').toLowerCase();
+    if (eventName === 'accept') {
+      handleAccept(data);
+      return;
+    }
+    syncStateFromEvent(data);
   }
 
   function bindListeners() {
-    if (listenersBound) return;
+    if (listenerAbortController) return;
     const client = getSRemote();
     if (client) {
-      client.on('accept', handleAccept);
-      client.on('timeupdate', handleTimeUpdate);
-      listenersBound = true;
+      listenerAbortController = new AbortController();
+      client.on('*', handleSdkEvent, { signal: listenerAbortController.signal });
     }
   }
 
@@ -126,7 +139,7 @@ export function useSRemoteRuntime(currentPlatformId, playerMountRef, dict) {
 
         if (session.adapter) {
           if (typeof session.remote?.on === 'function') {
-            unbindRemoteTime = session.remote.on('timeupdate', handleTimeUpdate);
+            unbindRemoteTime = session.remote.on('timeupdate', syncStateFromEvent);
           }
           statusText.value = `Connected: ${platformId}`;
           statusConnected.value = true;
@@ -156,7 +169,7 @@ export function useSRemoteRuntime(currentPlatformId, playerMountRef, dict) {
 
     iframe.addEventListener('load', () => {
       try {
-        sremoteClient?.hello?.({ target: iframe.contentWindow });
+        sremoteClient?.hello?.({ target: iframe });
       } catch {
         sremoteClient?.hello?.();
       }
@@ -240,12 +253,8 @@ export function useSRemoteRuntime(currentPlatformId, playerMountRef, dict) {
   });
 
   onBeforeUnmount(() => {
-    const client = getSRemote();
-    if (listenersBound && client) {
-      client.off('accept', handleAccept);
-      client.off('timeupdate', handleTimeUpdate);
-      listenersBound = false;
-    }
+    listenerAbortController?.abort();
+    listenerAbortController = null;
     cleanupRuntime();
   });
 

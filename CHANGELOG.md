@@ -56,6 +56,9 @@ v6.0.0 replaces public string `instanceId` and `data-sremote-id` with **Element 
   - Broke the `dom-hunter.js` ↔ `action-matrix.js` circular dependency, added `actions.runMediaSession()`, deduplicated `captureMediaSnapshot()`, and simplified `origin-detector.js` (`withCause` / `getCause`).
   - Extracted shared `resolveProviderTarget()` (`url-resolver.js`), fixed `bunnystream`/`sproutvideo` query parameter drops, wired `startTime` in `dailymotion`/`niconico`, fixed `peertube` listener leak, and removed unreachable `hiddenWrapper` checks across 12 providers.
   - Updated root `npm test` to run all workspace unit tests (`tests/*.test.mjs`, `packages/*/test/*.test.js`).
+- **Docs**:
+  - Synced root/package READMEs (`README.md`, `README/vi.md`, `packages/sdk/README.md`, `packages/ready2use/README.md`), EN/VI API references, guides, and `docs/packages/shared.md` with v6.0.0 Element-First identity, `Ready2UseOptions`, `state.*` snapshots, and 32-provider counts.
+  - Removed 10 deprecated API doc pages (20 EN/VI files) from `docs/api/` and `docs/.vitepress/config.mjs`, and updated Playground presets (`docs/.vitepress/playground/recipesData.js`) and `scripts/check-api-docs.js`.
 
 ### Fixed
 - **Transport, Lifecycle & Teardown**:

@@ -109,7 +109,7 @@ export function useSandboxRuntime({ isVi, totalSlots = 6, defaultUrl = '', hostR
   const filterMode = ref('all');
   const mountEls = new Map();
   let sremoteClient = null;
-  let unbindAll = null;
+  let listenerAbortController = null;
 
   const slots = reactive(Array.from({ length: totalSlots }, (_, index) => createSlotState(index, defaultUrl)));
 
@@ -165,7 +165,7 @@ export function useSandboxRuntime({ isVi, totalSlots = 6, defaultUrl = '', hostR
     iframe.addEventListener('load', () => {
       if (slot.iframeEl !== iframe) return;
       try {
-        sremoteClient?.hello?.({ target: iframe.contentWindow });
+        sremoteClient?.hello?.({ target: iframe });
       } catch {
         sremoteClient?.hello?.();
       }
@@ -177,6 +177,11 @@ export function useSandboxRuntime({ isVi, totalSlots = 6, defaultUrl = '', hostR
 
   function removeSlot(slot, clearUrl = false) {
     if (clearUrl) slot.url = '';
+    if (slot.iframeEl && typeof sremoteClient === 'function') {
+      try {
+        sremoteClient(slot.iframeEl).lenient().destroy()?.catch?.(() => {});
+      } catch {}
+    }
     try {
       slot.iframeEl?.remove();
     } catch {}
@@ -237,26 +242,26 @@ export function useSandboxRuntime({ isVi, totalSlots = 6, defaultUrl = '', hostR
 
   onMounted(async () => {
     if (typeof window === 'undefined') return;
+    listenerAbortController = new AbortController();
+    const { signal } = listenerAbortController;
     try {
       const mod = await import('@sremote/sdk');
       sremoteClient = mod.sremote || window.sremote;
       if (sremoteClient) {
-        unbindAll = sremoteClient.on('*', handleSdkEvent);
+        sremoteClient.on('*', handleSdkEvent, { signal });
         sremoteClient.hello?.();
       }
     } catch (err) {
       console.warn('[SdklessSandbox] Failed to load @sremote/sdk:', err);
     }
 
-    window.addEventListener(hostReadyEvent, onHostReady);
+    window.addEventListener(hostReadyEvent, onHostReady, { signal });
     if (slots[0]?.url) loadSlot(slots[0]);
   });
 
   onBeforeUnmount(() => {
-    if (typeof window !== 'undefined') window.removeEventListener(hostReadyEvent, onHostReady);
-    try {
-      unbindAll?.();
-    } catch {}
+    listenerAbortController?.abort();
+    listenerAbortController = null;
     slots.forEach(slot => removeSlot(slot, false));
   });
 
