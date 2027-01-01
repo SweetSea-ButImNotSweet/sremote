@@ -1,4 +1,4 @@
-import type { SRemoteActionResult, SRemoteCapabilities, SRemoteErrorCode, SRemoteEvent, SRemoteEventDialect, SRemoteMediaState } from './public.js';
+import type { SRemoteActionResult, SRemoteCapabilities, SRemoteEvent, SRemoteEventDialect, SRemoteMediaState } from './public.js';
 
 export declare const ACTION_MATRIX: Readonly<Record<string, any>>;
 
@@ -6,17 +6,17 @@ export declare const dom: {
   resolve(target: string | HTMLElement | null, doc?: Document | null): HTMLMediaElement | null;
   findAll(options?: { getKnownShadowRoots?: () => Array<any>; doc?: Document }): HTMLMediaElement[];
   watch(
-    onMediaAdded: (mediaEl: HTMLMediaElement) => void,
-    options?: { getKnownShadowRoots?: () => Array<any>; doc?: Document },
+    onMediaAdded: (mediaElement: HTMLMediaElement) => void,
+    options?: { getKnownShadowRoots?: () => Array<any>; doc?: Document; onMediaRemoved?: (node: Element) => void },
   ): { disconnect: () => void; scanNow: () => HTMLMediaElement[] };
   isValid(media: any, options?: { minSize?: number; requireConnected?: boolean }): boolean;
   hasSource(media: any): boolean;
   getFullscreenElement(): Element | null;
-  isElementFullscreen(el?: Element | null): boolean;
-  requestFullscreen(el: Element | null): Promise<boolean>;
+  isElementFullscreen(element?: Element | null): boolean;
+  requestFullscreen(element: Element | null): Promise<boolean>;
   exitFullscreen(mediaElement?: Element | null): Promise<boolean>;
-  claimAdapter(el: any, adapter?: any): void;
-  getAdapterClaim(el: any): { adapter: any } | null;
+  claimAdapter(element: any, adapter?: any): void;
+  getAdapterClaim(element: any): { adapter: any } | null;
 };
 
 export declare const events: {
@@ -61,12 +61,21 @@ export declare class InstanceManager {
   elementToKeyMap: WeakMap<Element, any>;
   eventBus: EventBus;
   currentActiveInstanceId: any;
-  getLatestActiveKey: () => any;
   tagManager: TagManager;
-  emitGlobalEvent: (event: string, payload?: any) => void;
-  on: (event: string, handler: (payload: any) => void, keyOrOptions?: string | { key?: string | null; dialect?: SRemoteEventDialect; signal?: AbortSignal } | null) => () => void;
-  off: (event: string, handler?: (payload: any) => void) => void;
-  removeInstance: (target: any, reason?: string) => void;
+  getLatestActiveKey(): any;
+  emitGlobalEvent(event: string, payload?: any): void;
+  on(event: string, handler: (payload: any) => void, keyOrOptions?: string | { key?: string | null; dialect?: SRemoteEventDialect; signal?: AbortSignal } | null): () => void;
+  off(event: string, handler?: (payload: any) => void): void;
+  register(targetKey: any, entry?: Record<string, any>): any;
+  has(target: any): boolean;
+  setNote(target: any, note: string): boolean;
+  updateState(target: any, state: any, options?: Record<string, any>): boolean;
+  toInfo(targetKey: any, info?: any): any;
+  list(filter?: { source?: string } | null): any[];
+  resolve(target: any): any;
+  unregisterInstance(target: any): boolean;
+  removeInstance(target: any, reason?: string): void;
+  destroy(): void;
 }
 
 export declare class TagManager {
@@ -76,7 +85,7 @@ export declare class TagManager {
   getByTag(tagName: string): any[];
   getTags(targetKey: any): string[];
   resolve(target: any): any[];
-  syncElement(targetKey: any, el: any): void;
+  syncElement(targetKey: any, element: any): void;
   cleanupInstance(targetKey: any): void;
 }
 
@@ -145,7 +154,7 @@ export declare function evaluateCapabilities(target: any): SRemoteCapabilities;
 export declare function toActionResult<T = any>(raw: any, extra?: Record<string, any>, options?: Record<string, any>): SRemoteActionResult<T>;
 export declare function getNativeProperty(element: any, property: string, defaultValue?: any): any;
 export declare function setNativeProperty(element: any, property: string, value: any): boolean;
-export declare function withCause<T>(instanceId: string, source: string, fn: () => T): T;
+export declare function withCause<T>(instanceId: string, source: string, callback: () => T): T;
 export declare function getCause(instanceId?: string): string | null;
 export declare function wrapAdapter(rawAdapter: any, options?: { instanceId?: string; onEmit?: (event: string, payload: any) => void; source?: string }): any;
 export declare function normalizeTarget(target: any): {
@@ -160,7 +169,7 @@ export declare function normalizeTarget(target: any): {
 
 export declare function resolveTarget(
   target: any,
-  options?: { instanceManager?: InstanceManager | null; scanDOM?: boolean; isCrossOriginIframe?: (el: Element | null) => boolean; multiple?: boolean },
+  options?: { instanceManager?: InstanceManager | null; scanDOM?: boolean; isCrossOriginIframe?: (element: Element | null) => boolean; multiple?: boolean },
 ): { source: 'adapter' | 'dom' | 'bridge' | string; instance: any; targetKey: any } | { ambiguous: true; count: number } | any[] | null;
 
 export declare class DomDriver {
