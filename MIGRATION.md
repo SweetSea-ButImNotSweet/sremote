@@ -1,0 +1,37 @@
+# SRemote Migration Guide (v5.x → v6.0.0)
+
+v6.0.0 replaces public string `instanceId` and `data-sremote-id` with **Element / Object reference** identity (`WeakMap` + `FluentInstance` handles), streamlines the Fluent API, and isolates `MediaSession` fallback inside `@sremote/userscript`.
+
+---
+
+## 1. Identity, Registration & Iframes
+| Area | v5.x (Removed) | v6.0.0 (Element-First) |
+| :--- | :--- | :--- |
+| **Adapter Registration** | `const id = sremote.adapters.register(adapter, 'hero_id'); await sremote(id).play();` | `const handle = sremote.adapters.register(adapter, 'hero'); await handle.play();` *(accepts `'hero'`, `{ tag: 'hero' }`, or `{ name: 'hero' }` as a `tag` alias)* |
+| **Adapter Lookup / Removal** | `sremote.adapters.get(id)` / `unregister(id)` | `sremote.adapters.get(adapterOrTag)` / `unregister(adapterOrTag)` |
+| **Cross-Origin Iframes** | `<iframe data-sremote-id="slot_1">` + `sremote('slot_1').play()` | `<iframe id="slot-1">` + `sremote('#slot-1').play()` *(or `sremote(iframeEl).play()`; userscript pairs via `event.source === iframe.contentWindow`)* |
+| **Instance Notes** | `sremote.instances.note({ [id]: 'Main Video' })` | `sremote('#slot-1').note('Main Video')` *(or `sremote.instances.note(target, 'Main Video')`)* |
+| **Events & `instances.list()`** | `payload.instanceId` / `info.instanceId` | `payload.target` / `payload.element` and `info.target` / `info.element` |
+
+---
+
+## 2. Targeting, Drivers & Ready2Use
+| Area | v5.x (Removed) | v6.0.0 |
+| :--- | :--- | :--- |
+| **Broadcast / All Targets** | `await sremote('all').play()` | `await sremote.all().play()` *(`'all'` is no longer a reserved magic target string)* |
+| **Ready2Use** | `const { instanceId, remote } = await ready2use.mount(el, url, { instanceId: 'slot_1' })` | `const { element, adapter, remote } = await ready2use.mount(el, url, { name: 'slot_1' })` *(or `{ tag: 'slot_1' }`; `name` auto-registers as a tag when `tag` is omitted, including SDK-less elements)* |
+| **`scanDOM: false` Mode** | Only disabled `DomDriver` | Strict adapter-only mode: disables both `DomDriver` and `BridgeDriver` |
+| **SDK `driverPriority`** | Included `'mediasession'` & `'userscript'` alias | Defaults to `['adapter', 'dom', 'bridge']` (`MediaSession` fallback lives exclusively in `@sremote/userscript`) |
+
+---
+
+## 3. Fluent API, State & Config
+| Area | v5.x (Removed) | v6.0.0 |
+| :--- | :--- | :--- |
+| **Reactive State** | `handle.status()` | `handle.state` *(getter)* |
+| **Fullscreen** | `handle.requestFullscreen()` / `handle.exitFullscreen()` | `handle.fullscreen(true)` / `handle.fullscreen(false)` |
+| **Remove Iframe CSS** | `handle.removeCss()` | `handle.css(null)` |
+| **Buffered Ranges** | `handle.bufferedRanges()` | `handle.state.bufferedRanges` |
+| **Seekable Ranges** | `handle.seekableRanges()` | `handle.state.seekableRanges` |
+| **Live Stream Flag** | `handle.isLive()` | `handle.state.isLive` |
+| **Almost-End & Handshake CSS** | `sremote({ treatAlmostEndAsEnd: true })` / `sremote.hello({ css })` | `sremote.on('almostend', ...)` and `sremote(target).css(cssString)` *(post-connect RPC)* |

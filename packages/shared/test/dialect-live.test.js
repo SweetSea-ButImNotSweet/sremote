@@ -174,7 +174,7 @@ async function runTests() {
     'live_stream_1',
   );
   const inst = fluentClient.select('live_stream_1');
-  assert(inst.isLive() === true, 'FluentInstance.isLive() returns true for live adapter');
+  assert(inst.state.isLive === true, 'FluentInstance.state.isLive returns true for live adapter');
   await inst.seekToLive();
   assert(fluentSeekedToLive === true, 'await FluentInstance.seekToLive() executes seekToLive on live adapter');
 

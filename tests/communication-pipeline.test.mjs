@@ -512,3 +512,74 @@ test('createSRemote({ scanDOM: false }) disables DomDriver and BridgeDriver, and
     }
   }
 });
+
+test('FluentGroupInstance resolves tagged adapters via item.target instead of stale instanceId', async () => {
+  const { createSRemote } = await import('../packages/sdk/src/client.js');
+  const client = createSRemote({ scanDOM: false, timeout: 50 });
+  const played = [];
+
+  client.adapters.register({ play: () => played.push('a1'), pause() {} }, 'hero');
+  client.adapters.register({ play: () => played.push('a2'), pause() {} }, 'hero');
+
+  await client.all('hero').play();
+  assert.deepEqual(played.sort(), ['a1', 'a2']);
+
+  client.destroy();
+});
+
+test('FluentInstance encapsulates internals, supports rpc() chaining, and cleans up listeners on destroy()', async () => {
+  const { createSRemote } = await import('../packages/sdk/src/client.js');
+  const client = createSRemote({ scanDOM: false, timeout: 50 });
+  const adapter = { play() {}, pause() {} };
+  const handle = client.adapters.register(adapter, 'encap');
+
+  assert.equal(Object.keys(handle).length, 0);
+  const protoUnderscore = [
+    ...Object.getOwnPropertyNames(Object.getPrototypeOf(handle)),
+    ...Object.getOwnPropertyNames(Object.getPrototypeOf(Object.getPrototypeOf(handle))),
+  ].filter(name => name.startsWith('_'));
+  assert.deepEqual(protoUnderscore, []);
+  assert.equal(handle.target, adapter);
+  assert.equal(handle.lenient().rpc('customPing'), handle);
+
+  let count = 0;
+  const handler = () => {
+    count += 1;
+  };
+  handle.on('play', handler);
+  client.emit('play', { target: adapter });
+  assert.equal(count, 1);
+
+  await handle.destroy();
+  client.emit('play', { target: adapter });
+  assert.equal(count, 1);
+
+  client.destroy();
+});
+
+test('FluentGroupInstance.off() unbinds listeners registered via FluentGroupInstance.on()', async () => {
+  const { createSRemote } = await import('../packages/sdk/src/client.js');
+  const client = createSRemote({ scanDOM: false, timeout: 50 });
+  const a1 = { play() {}, pause() {} };
+  const a2 = { play() {}, pause() {} };
+  client.adapters.register(a1, 'grp');
+  client.adapters.register(a2, 'grp');
+
+  const group = client.all('grp');
+  let calls = 0;
+  const handler = () => {
+    calls += 1;
+  };
+
+  group.on('play', handler);
+  client.emit('play', { target: a1 });
+  client.emit('play', { target: a2 });
+  assert.equal(calls, 2);
+
+  group.off('play', handler);
+  client.emit('play', { target: a1 });
+  client.emit('play', { target: a2 });
+  assert.equal(calls, 2);
+
+  client.destroy();
+});

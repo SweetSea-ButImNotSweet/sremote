@@ -1,6 +1,6 @@
-import type { LoadSourceDTO, RepeatModeDTO, SRemoteCapabilities, SRemoteClient, SRemoteCustomAdapter } from '@sremote/sdk';
+import type { LoadSourceDTO, RepeatModeDTO, SRemoteActionResult, SRemoteCapabilities, SRemoteClient, SRemoteCustomAdapter, SRemoteFluentActions } from '@sremote/sdk';
 
-export type { LoadSourceDTO, RepeatModeDTO, SRemoteCapabilities, SRemoteClient, SRemoteCustomAdapter };
+export type { LoadSourceDTO, RepeatModeDTO, SRemoteActionResult, SRemoteCapabilities, SRemoteClient, SRemoteCustomAdapter, SRemoteFluentActions };
 
 /**
  * Standard options accepted by all player providers
@@ -58,50 +58,17 @@ export interface BaseProviderOptions {
 /**
  * Unified fluent remote control interface for player instance.
  */
-export interface PlayerRemoteControl extends PromiseLike<PlayerRemoteControl> {
+export interface PlayerRemoteControl extends SRemoteFluentActions, PromiseLike<SRemoteActionResult<any>> {
   readonly adapter: SRemoteCustomAdapter;
   readonly capabilities: SRemoteCapabilities;
-
-  // Flow Modifiers & Key
-  lenient(): this;
-  strict(): this;
-  key(passkey: string | null): this;
 
   // Reactive State & Tap
   readonly state: Record<string, any>;
   tap(fn: (state: Record<string, any>, lastResult?: any) => void | Promise<void>): this;
 
-  // Playback Controls (Clean Verbs)
-  play(): this;
-  pause(): this;
-  toggle(): this;
-  stop(): this;
-  seek(seconds: number): this;
-  seekTo(seconds: number): this;
-  seekToLive(): this;
-  volume(volume: number): this;
-  mute(muted?: boolean): this;
-  speed(rate: number): this;
-  next(): this;
-  previous(): this;
-  load(source: string | LoadSourceDTO): this;
-  quality(level: string | number): this;
-  subtitle(track: string | null): this;
-  shuffle(enable?: boolean): this;
-  repeat(mode?: RepeatModeDTO): this;
-  swap(urlOrOptions: string | object): this;
-  fullscreen(enable?: boolean): this;
-  requestFullscreen(): this;
-  exitFullscreen(): this;
   isFullscreen(): boolean;
-  bufferedRanges(): Array<{ start: number; end: number }>;
-  seekableRanges(): Array<{ start: number; end: number }>;
-  isLive(): boolean;
-  status(): Record<string, any> | null;
-  getQualities(): this;
-  getSubtitles(): this;
   on(event: string, handler: (data: any) => void): () => void;
-  off(event: string, handler?: (data: any) => void): this;
+  off(event?: string, handler?: (data: any) => void): this;
 
   // Error boundary
   catch<TResult = never>(onrejected?: ((reason: any) => TResult | PromiseLike<TResult>) | undefined | null): this & Promise<any | TResult>;

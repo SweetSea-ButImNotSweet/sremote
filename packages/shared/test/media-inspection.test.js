@@ -214,15 +214,15 @@ async function runTestSuite() {
     await client.ready();
 
     const inst = client.select('#test-fs-iframe');
-    await inst.requestFullscreen();
+    await inst.fullscreen(true);
     assert(fsRequestedOnIframe === true, 'Hybrid orchestration calls requestFullscreen() directly on host <iframe>');
     assert(attrs.has('allowfullscreen') && (attrs.get('allow') || '').includes('fullscreen'), 'Automatically injects allowfullscreen & allow="fullscreen" on <iframe>');
     assert(inst.isFullscreen() === true, 'inst.isFullscreen() returns true while iframe is fullscreen');
 
-    await inst.exitFullscreen();
-    assert(fsExitedOnDoc === true && inst.isFullscreen() === false, 'exitFullscreen() exits document fullscreen and updates isFullscreen()');
+    await inst.fullscreen(false);
+    assert(fsExitedOnDoc === true && inst.isFullscreen() === false, 'fullscreen(false) exits document fullscreen and updates isFullscreen()');
 
-    // Verify FluentInstance bufferedRanges() / seekableRanges() with adapter
+    // Verify FluentInstance state.bufferedRanges / state.seekableRanges with adapter
     client.adapters.register(
       {
         getState: () => ({
@@ -245,8 +245,8 @@ async function runTestSuite() {
       'fs-adapter',
     );
     const adInst = client.select('fs-adapter');
-    assert(adInst.bufferedRanges().length === 1 && adInst.bufferedRanges()[0].end === 40, 'FluentInstance.bufferedRanges() returns adapter bufferedRanges');
-    assert(adInst.seekableRanges().length === 1 && adInst.seekableRanges()[0].end === 100, 'FluentInstance.seekableRanges() returns adapter seekableRanges');
+    assert(adInst.state.bufferedRanges.length === 1 && adInst.state.bufferedRanges[0].end === 40, 'FluentInstance.state.bufferedRanges returns adapter bufferedRanges');
+    assert(adInst.state.seekableRanges.length === 1 && adInst.state.seekableRanges[0].end === 100, 'FluentInstance.state.seekableRanges returns adapter seekableRanges');
     assert(adInst.state.aspectRatio === 1.7778, 'FluentInstance.state includes computed aspectRatio for adapter');
     assert(actions.can(client.adapters.get('fs-adapter'), 'requestFullscreen') === true, 'actions.can recognizes requestFullscreen on adapter');
     assert(evaluateCapabilities(client.adapters.get('fs-adapter')).fullscreen === true, 'evaluateCapabilities reports fullscreen=true');

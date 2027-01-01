@@ -7,40 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-## [Unreleased]
-
-### Changed
-- **Centralized Target Resolution & Thin Drivers (`@sremote/shared`, `@sremote/sdk`)**:
-  - Added unified `resolveTarget()` (`@sremote/shared/internal`) enforcing `adapter` → `tag` → `getElementById` → `element` / `querySelector` → `default` (only-one) priority before driver dispatch, and lifted `SRemoteCommand` normalization and local `inspect()` snapshot/capability reads into `SRemoteClient`.
-  - Moved `DomDriver` and shared `MediaSession` hook helpers (`createMediaSessionHook`, `getMediaSessionCapabilities`) into `@sremote/shared/internal` for reuse across `@sremote/sdk` and `@sremote/userscript`.
-  - Updated `SRemoteClient({ scanDOM: false })` to act as a strict adapter-only mode, disabling both `DomDriver` and `BridgeDriver`.
-  - Allowed `name` in `@sremote/ready2use` options and `sremote.adapters.register(adapter, { name })` to auto-register as a `TagManager` tag (`tag` takes precedence when both are provided).
-
-### Removed
-- **Magic `'all'` Target, SDK `MediaSessionDriver` & Dead v5 Types (`@sremote/sdk`, `@sremote/shared`, `@sremote/userscript`)**:
-  - Removed `'all'` as a reserved magic target string in `classifyTarget()`, `TagManager.resolve()`, and `userscript/parent/dispatch.js` (replaced with explicit `sremote.all()` and `{ all: true }` host-bridge context).
-  - Removed `MediaSessionDriver` from `@sremote/sdk` (default `driverPriority` is now `['adapter', 'dom', 'bridge']`), keeping `MediaSession` fallback exclusively inside `@sremote/userscript` for cross-origin iframes.
-  - Removed dead `SRemoteClientMode` type, `'userscript'` `driverPriority` alias, and unused `instance.generateId` namespace property.
-
----
-
-## [6.0.0] - 2026-12-31
-
-> Last release of 2026.
+## [6.0.0] - 2027-01-01
 
 ### ⚠️ Migration Guide (v5.x → v6.0.0 Element-First)
-v6.0.0 replaces public string `instanceId` and `data-sremote-id` with **Element / Object reference** identity (`WeakMap` + `FluentInstance` handles):
-
-| Area | v5.x (Removed) | v6.0.0 (Element-First) |
-| :--- | :--- | :--- |
-| **Adapter Registration** | `const id = sremote.adapters.register(adapter, 'hero_id'); await sremote(id).play();` | `const handle = sremote.adapters.register(adapter, 'hero'); await handle.play();` *(or `{ tag: 'hero' }` / `{ name: 'hero' }` → auto-tags via `TagManager`, then `sremote('hero').play()`)* |
-| **Adapter Lookup / Removal** | `sremote.adapters.get(id)` / `unregister(id)` | `sremote.adapters.get(adapterOrTag)` / `unregister(adapterOrTag)` |
-| **Cross-Origin Iframes** | `<iframe data-sremote-id="slot_1">` + `sremote('slot_1').play()` | `<iframe id="slot-1">` + `sremote('#slot-1').play()` *(or `sremote(iframeEl).play()`; userscript pairs via `event.source === iframe.contentWindow`)* |
-| **Instance Notes** | `sremote.instances.note({ [id]: 'Main Video' })` | `sremote('#slot-1').note('Main Video')` *(or `sremote.instances.note(target, 'Main Video')`)* |
-| **Events & `instances.list()`** | `payload.instanceId` / `info.instanceId` | `payload.target` / `payload.element` and `info.target` / `info.element` |
-| **Ready2Use** | `const { instanceId, remote } = await ready2use.mount(el, url, { instanceId: 'slot_1' })` | `const { element, adapter, remote } = await ready2use.mount(el, url, { name: 'slot_1' })` *(or `{ tag: 'slot_1' }`; `name` auto-registers as a tag when `tag` is omitted, including SDK-less elements)* |
-| **Broadcast / All Targets** | `await sremote('all').play()` | `await sremote.all().play()` *(`'all'` is no longer a reserved magic target string)* |
-| **Almost-End & Handshake CSS** | `sremote({ treatAlmostEndAsEnd: true })` / `sremote.hello({ css })` | `sremote.on('almostend', ...)` and `sremote(target).css(cssString)` *(post-connect RPC)* |
+v6.0.0 replaces public string `instanceId` and `data-sremote-id` with **Element / Object reference** identity (`WeakMap` + `FluentInstance` handles). See [MIGRATION.md](./MIGRATION.md) for full before/after upgrade tables.
 
 ### ⚠️ Breaking Changes
 - **Element-First Identity (Removed Public `instanceId` & `data-sremote-id`)**:
@@ -48,10 +18,10 @@ v6.0.0 replaces public string `instanceId` and `data-sremote-id` with **Element 
   - Updated `@sremote/userscript` Parent ↔ Cross-origin Iframe handshake (`handshake.js`) to pair via `event.source === iframe.contentWindow` directly against `HTMLIFrameElement` without `data-sremote-id` or `window.name` `sremote_id=` attributes, and dropped nested-iframe (iframe-inside-iframe) support.
   - Migrated `@sremote/ready2use` (`index.js`, `dom-utils.js`, `media-swapper.js`, and all providers) to drop `instanceId` from `create()`/`mount()` results, lifecycle events, and `setup(options, { domKey, container, ... })`, while allowing `name` (in `Ready2Use` options and `adapters.register(adapter, { name })`) to auto-register as a `TagManager` tag (`tag` takes precedence when both are provided).
 - **Unified Private Driver Contract & Simplified Public-to-Driver Pipeline (`@sremote/sdk`, `@sremote/shared`)**:
-  - Standardized all 4 private SDK drivers (`AdapterDriver`, `DomDriver`, `MediaSessionDriver`, `BridgeDriver`) on a 4-method contract (`name`, `resolve(target)`, `execute(command)`, `inspect(target)`, `destroy()`), removing `exec-helper.js` and `installApiCommands` (`packages/shared/src/api/builder.js`).
-  - Added `normalizeTarget(target)` (`@sremote/shared/internal`) to parse targets and query CSS selectors once at the input boundary, and removed `FluentInstance.resolveTarget()`.
-  - Replaced sprawling `SREMOTE_INTERNALS` coupling in `FluentInstance` with a 3-method internal controller (`{ dispatch, query, manage }`), folded `fullscreen`/`css`/`rpc` into the single `#execute()` pipeline, and replaced `installApiCommands` with explicit 1-line methods on `FluentInstance` and `FluentGroupInstance`.
-  - Made `MediaSessionDriver` an independent mocking driver that hooks `navigator.mediaSession.setActionHandler` and passes unsupported actions down `driverPriority` (`['adapter', 'dom', 'mediasession', 'bridge']`), and made `DomDriver` emit directly to `instanceManager.emitGlobalEvent()` (1-hop event hub) while skipping `dom.watch()`/`resolve()`/`inspect()` when `scanDOM: false` (`@sremote/ready2use` uses `scanDOM: false`).
+  - Standardized the 3 private SDK drivers (`AdapterDriver`, `DomDriver`, `BridgeDriver`) on thin execution/inspection (`name`, `execute(command)`, `inspect(target)`, `destroy()`), removing `exec-helper.js` and `installApiCommands` (`packages/shared/src/api/builder.js`).
+  - Added unified `resolveTarget()` & `normalizeTarget()` (`@sremote/shared/internal`) enforcing `adapter` → `tag` → `getElementById` → `element` / `querySelector` → `default` (only-one) priority once at the boundary, lifted `SRemoteCommand` normalization and local `inspect()` into `SRemoteClient`, and removed `FluentInstance.resolveTarget()`.
+  - Rewrote `FluentChainBase`, `FluentInstance`, and `FluentGroupInstance` with `#private` fields, constructor callback injection, and a single module-local `ENQUEUE_STEP` symbol (zero `_` internals); extracted shared `SRemoteFluentActions` TypeScript interface and removed redundant fluent methods (`status()`, `requestFullscreen()`, `exitFullscreen()`, `removeCss()`, `bufferedRanges()`, `seekableRanges()`, `isLive()`) as well as the `'all'` magic target string.
+  - Moved `DomDriver` and shared `MediaSession` hook helpers (`createMediaSessionHook`, `getMediaSessionCapabilities`) into `@sremote/shared/internal`, kept `MediaSession` fallback exclusively in `@sremote/userscript` for cross-origin iframes (SDK `driverPriority` defaults to `['adapter', 'dom', 'bridge']`), and made `scanDOM: false` a strict adapter-only mode disabling both `DomDriver` and `BridgeDriver`.
 - **Cross-Platform Host-SDK Bridge & Two-Phase Parent Kernel (`@sremote/userscript`, `@sremote/sdk`, `@sremote/shared`)**:
   - Replaced `Symbol.for('__sremote_native_driver__')` + `createExportedApi()` (`api.js` and `handlers/{instances,lifecycle,rpc}.js`) and `sremote:driver:ready` / `sremote:client:ping` with `HOST_BRIDGE_KEY` (`'__SREMOTE_HOST__'`), `HOST_EVENTS` (`sremote:host:ready` / `sremote:host:ping`), and a unified 3-method async `SRemoteHostBridge` contract (`getCapabilities`, `invoke`, `subscribe`) compatible with Userscript, Electron `contextBridge`, and Tauri IPC.
   - Rebuilt `initParentController()` around `createParentKernel()` (`standby` -> `active` -> `destroyed` lifecycle, lazy `topMediaTracker`, centralized teardown) and `exportUserscriptHostBridge()` (`exporter.js`), slimming `createHostBridge()` (`host-bridge.js`) down to essential SDK-only endpoints (`instances.list`, `instances.remove`, `lifecycle.hello`, `lifecycle.lock`, `window.postMessage`, plus `dispatchCommand`) with centralized `validateDomainAccess` enforcement.
