@@ -1,4 +1,5 @@
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
+import { applyMediaState, executeFluentAction, formatActionError, loadSRemoteModules, matchesTarget } from './sremoteSession.js';
 
 const IFRAME_ALLOW = 'autoplay; clipboard-write; encrypted-media; picture-in-picture; web-share';
 
@@ -6,6 +7,9 @@ const SANDBOX_I18N = {
   vi: {
     title: 'SDK-less Sandbox Demo (6 Slots)',
     subtitle: 'Kiểm thử điều khiển iframe không có JS SDK thông qua SRemote Userscript & MessagePort.',
+    userscriptReady: 'Userscript: Đã sẵn sàng',
+    userscriptMissing: 'Chưa cài Userscript',
+    installUserscript: 'Cài Userscript',
     playAll: 'Phát tất cả',
     pauseAll: 'Dừng tất cả',
     muteAll: 'Tắt tiếng tất cả',
@@ -45,6 +49,9 @@ const SANDBOX_I18N = {
   en: {
     title: 'SDK-less Sandbox Demo (6 Slots)',
     subtitle: 'Test controlling SDK-less cross-origin iframes via SRemote Userscript & MessagePort.',
+    userscriptReady: 'Userscript: Ready',
+    userscriptMissing: 'Userscript Missing',
+    installUserscript: 'Install Userscript',
     playAll: 'Play All',
     pauseAll: 'Pause All',
     muteAll: 'Mute All',
@@ -98,16 +105,17 @@ function createSlotState(index, defaultUrl) {
     duration: 0,
     volume: 1,
     muted: false,
-    speed: 1,
+    playbackRate: 1,
     isSeeking: false,
-    iframeEl: null,
+    iframeElement: null,
   };
 }
 
 export function useSandboxRuntime({ isVi, totalSlots = 6, defaultUrl = '', hostReadyEvent = 'sremote:host:ready' }) {
   const t = computed(() => (isVi.value ? SANDBOX_I18N.vi : SANDBOX_I18N.en));
   const filterMode = ref('all');
-  const mountEls = new Map();
+  const userscriptAvailable = ref(false);
+  const mountContainers = new Map();
   let sremoteClient = null;
   let listenerAbortController = null;
 
@@ -115,16 +123,16 @@ export function useSandboxRuntime({ isVi, totalSlots = 6, defaultUrl = '', hostR
 
   const visibleSlots = computed(() =>
     slots.filter(slot => {
-      if (filterMode.value === 'active') return slot.connectionStatus === 'connected' || Boolean(slot.iframeEl);
+      if (filterMode.value === 'active') return slot.connectionStatus === 'connected' || Boolean(slot.iframeElement);
       if (filterMode.value === '1-3') return slot.num <= 3;
       if (filterMode.value === '4-6') return slot.num >= 4;
       return true;
     }),
   );
 
-  function setMountEl(slotId, el) {
-    if (el) mountEls.set(slotId, el);
-    else mountEls.delete(slotId);
+  function setMountEl(slotId, element) {
+    if (element) mountContainers.set(slotId, element);
+    else mountContainers.delete(slotId);
   }
 
   function getSlotStatusLabel(slot) {
@@ -136,76 +144,90 @@ export function useSandboxRuntime({ isVi, totalSlots = 6, defaultUrl = '', hostR
     return slot.mediaText || (slot.paused ? t.value.paused : t.value.playing);
   }
 
-  function applyMediaState(slot, state) {
-    if (!state || typeof state !== 'object') return;
-    if (typeof state.paused === 'boolean') slot.paused = state.paused;
-    if (!slot.isSeeking && Number.isFinite(Number(state.currentTime))) slot.currentTime = Number(state.currentTime);
-    if (Number.isFinite(Number(state.duration)) && Number(state.duration) > 0) slot.duration = Number(state.duration);
-    if (Number.isFinite(Number(state.volume))) slot.volume = Number(state.volume);
-    if (typeof state.muted === 'boolean') slot.muted = state.muted;
-    if (Number.isFinite(Number(state.playbackRate))) slot.speed = Number(state.playbackRate);
+  function syncUserscriptAvailability() {
+    userscriptAvailable.value = Boolean(sremoteClient?.isUserscriptAvailable?.());
+  }
+
+  function openInstallModal() {
+    sremoteClient?.showInstallModal?.({
+      onSuccess: () => {
+        syncUserscriptAvailability();
+        sremoteClient?.hello?.();
+      },
+    });
   }
 
   function loadSlot(slot) {
-    const raw = slot.url.trim();
-    const container = mountEls.get(slot.slotId);
-    if (!raw || !container) return;
+    const rawUrl = slot.url.trim();
+    const container = mountContainers.get(slot.slotId);
+    if (!rawUrl || !container) return;
 
     removeSlot(slot, false);
-    slot.loadedUrl = raw;
+    slot.loadedUrl = rawUrl;
     slot.connectionStatus = 'loading';
+    slot.mediaText = '';
 
     const iframe = document.createElement('iframe');
     iframe.id = slot.slotId;
     iframe.allow = IFRAME_ALLOW;
     iframe.allowFullscreen = true;
-    iframe.src = raw;
+    iframe.src = rawUrl;
     Object.assign(iframe.style, { width: '100%', height: '100%', border: 'none' });
 
-    iframe.addEventListener('load', () => {
-      if (slot.iframeEl !== iframe) return;
+    if (typeof sremoteClient === 'function') {
       try {
-        sremoteClient?.hello?.({ target: iframe });
-      } catch {
-        sremoteClient?.hello?.();
-      }
+        sremoteClient(iframe).tag(slot.slotId);
+      } catch {}
+    }
+
+    iframe.addEventListener('load', () => {
+      if (slot.iframeElement !== iframe) return;
+      sremoteClient?.hello?.({ target: iframe })?.catch?.(() => {});
     });
 
-    slot.iframeEl = iframe;
+    slot.iframeElement = iframe;
     container.appendChild(iframe);
   }
 
   function removeSlot(slot, clearUrl = false) {
     if (clearUrl) slot.url = '';
-    if (slot.iframeEl && typeof sremoteClient === 'function') {
-      try {
-        sremoteClient(slot.iframeEl).lenient().destroy()?.catch?.(() => {});
-      } catch {}
+    if (slot.iframeElement && typeof sremoteClient === 'function') {
+      sremoteClient(slot.iframeElement).lenient().destroy()?.catch?.(() => {});
     }
     try {
-      slot.iframeEl?.remove();
+      slot.iframeElement?.remove();
     } catch {}
-    Object.assign(slot, { iframeEl: null, loadedUrl: '', connectionStatus: 'idle', controlsEnabled: false, paused: true, currentTime: 0, duration: 0, mediaText: '' });
+    Object.assign(slot, {
+      iframeElement: null,
+      loadedUrl: '',
+      connectionStatus: 'idle',
+      controlsEnabled: false,
+      paused: true,
+      currentTime: 0,
+      duration: 0,
+      playbackRate: 1,
+      mediaText: '',
+    });
   }
 
-  function sendSlotCommand(slot, action, arg) {
-    if (typeof sremoteClient !== 'function' || !slot.iframeEl) return;
-    const target = sremoteClient(slot.iframeEl).lenient();
-    const result = arg !== undefined ? target[action]?.(arg) : target[action]?.();
-    result?.catch?.(err => console.warn(`[Sandbox ${slot.slotId}] ${action} failed:`, err));
+  async function sendSlotCommand(slot, action, value) {
+    if (typeof sremoteClient !== 'function' || !slot.iframeElement) return;
+    const result = await executeFluentAction(sremoteClient(slot.iframeElement), action, value);
+    if (!result.ok) {
+      slot.mediaText = formatActionError(result.error);
+    }
   }
 
-  function sendGlobalCommand(action, arg) {
+  async function sendGlobalCommand(action, value) {
     if (typeof sremoteClient?.all !== 'function') return;
-    const group = sremoteClient.all().lenient();
-    const result = arg !== undefined ? group[action]?.(arg) : group[action]?.();
-    result?.catch?.(err => console.warn(`[Sandbox Global] ${action} failed:`, err));
+    const result = await executeFluentAction(sremoteClient.all(), action, value);
+    if (!result.ok) {
+      console.warn(`[Sandbox Global] ${action}:`, formatActionError(result.error));
+    }
   }
 
   function handleSdkEvent(payload = {}) {
-    const eventTarget = payload?.target || payload?.element;
-    if (!eventTarget) return;
-    const slot = slots.find(s => s.iframeEl && (s.iframeEl === eventTarget || s.iframeEl.contentWindow === eventTarget));
+    const slot = slots.find(item => matchesTarget(payload, item.iframeElement));
     if (!slot) return;
 
     const eventName = String(payload?.event || payload?.type || '').toLowerCase();
@@ -217,7 +239,8 @@ export function useSandboxRuntime({ isVi, totalSlots = 6, defaultUrl = '', hostR
 
     slot.connectionStatus = 'connected';
     slot.controlsEnabled = true;
-    if (payload.state) applyMediaState(slot, payload.state);
+    syncUserscriptAvailability();
+    if (payload.state) applyMediaState(slot, payload.state, { isSeeking: slot.isSeeking });
 
     const mediaLabels = {
       play: [false, t.value.playing],
@@ -234,28 +257,29 @@ export function useSandboxRuntime({ isVi, totalSlots = 6, defaultUrl = '', hostR
     }
   }
 
-  const onHostReady = () => {
-    try {
-      sremoteClient?.hello?.();
-    } catch {}
-  };
-
   onMounted(async () => {
     if (typeof window === 'undefined') return;
     listenerAbortController = new AbortController();
     const { signal } = listenerAbortController;
-    try {
-      const mod = await import('@sremote/sdk');
-      sremoteClient = mod.sremote || window.sremote;
-      if (sremoteClient) {
-        sremoteClient.on('*', handleSdkEvent, { signal });
-        sremoteClient.hello?.();
-      }
-    } catch (err) {
-      console.warn('[SdklessSandbox] Failed to load @sremote/sdk:', err);
+
+    const { sremote } = await loadSRemoteModules();
+    sremoteClient = sremote;
+    syncUserscriptAvailability();
+
+    if (sremoteClient) {
+      sremoteClient.on('*', handleSdkEvent, { signal });
+      sremoteClient.hello?.()?.catch?.(() => {});
     }
 
-    window.addEventListener(hostReadyEvent, onHostReady, { signal });
+    window.addEventListener(
+      hostReadyEvent,
+      () => {
+        syncUserscriptAvailability();
+        sremoteClient?.hello?.()?.catch?.(() => {});
+      },
+      { signal },
+    );
+
     if (slots[0]?.url) loadSlot(slots[0]);
   });
 
@@ -265,5 +289,18 @@ export function useSandboxRuntime({ isVi, totalSlots = 6, defaultUrl = '', hostR
     slots.forEach(slot => removeSlot(slot, false));
   });
 
-  return { t, filterMode, visibleSlots, setMountEl, getSlotStatusLabel, getSlotMediaLabel, loadSlot, removeSlot, sendSlotCommand, sendGlobalCommand };
+  return {
+    t,
+    filterMode,
+    userscriptAvailable,
+    visibleSlots,
+    setMountEl,
+    getSlotStatusLabel,
+    getSlotMediaLabel,
+    openInstallModal,
+    loadSlot,
+    removeSlot,
+    sendSlotCommand,
+    sendGlobalCommand,
+  };
 }

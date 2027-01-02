@@ -14,7 +14,20 @@ const isVi = computed(() =>
     .startsWith('vi'),
 );
 
-const { t, filterMode, visibleSlots, setMountEl, getSlotStatusLabel, getSlotMediaLabel, loadSlot, removeSlot, sendSlotCommand, sendGlobalCommand } = useSandboxRuntime({
+const {
+  t,
+  filterMode,
+  userscriptAvailable,
+  visibleSlots,
+  setMountEl,
+  getSlotStatusLabel,
+  getSlotMediaLabel,
+  openInstallModal,
+  loadSlot,
+  removeSlot,
+  sendSlotCommand,
+  sendGlobalCommand,
+} = useSandboxRuntime({
   isVi,
   totalSlots: TOTAL_SLOTS,
   defaultUrl: withBase('/demo-frames/sample-player.html'),
@@ -31,6 +44,10 @@ const { t, filterMode, visibleSlots, setMountEl, getSlotStatusLabel, getSlotMedi
       </div>
       <div class="sb-toolbar">
         <div class="sb-actions">
+          <span class="sb-badge" :data-status="userscriptAvailable ? 'connected' : 'idle'">
+            {{ userscriptAvailable ? t.userscriptReady : t.userscriptMissing }}
+          </span>
+          <button v-if="!userscriptAvailable" type="button" class="sb-btn" @click="openInstallModal">{{ t.installUserscript }}</button>
           <button type="button" class="sb-btn sb-btn-primary" @click="sendGlobalCommand('play')">{{ t.playAll }}</button>
           <button type="button" class="sb-btn" @click="sendGlobalCommand('pause')">{{ t.pauseAll }}</button>
           <button type="button" class="sb-btn" @click="sendGlobalCommand('mute', true)">{{ t.muteAll }}</button>
@@ -61,8 +78,8 @@ const { t, filterMode, visibleSlots, setMountEl, getSlotStatusLabel, getSlotMedi
           <button type="button" class="sb-btn" @click="removeSlot(slot, true)">{{ t.clear }}</button>
         </form>
 
-        <div :ref="el => setMountEl(slot.slotId, el)" class="sb-frame-box">
-          <div v-if="!slot.iframeEl" class="sb-placeholder">{{ t.placeholder }}</div>
+        <div :ref="element => setMountEl(slot.slotId, element)" class="sb-frame-box">
+          <div v-if="!slot.iframeElement" class="sb-placeholder">{{ t.placeholder }}</div>
         </div>
 
         <div class="sb-controls">
@@ -108,9 +125,9 @@ const { t, filterMode, visibleSlots, setMountEl, getSlotStatusLabel, getSlotMedi
             <span class="sb-label">{{ t.speed }}</span>
             <select
               class="sb-select"
-              :value="slot.speed"
+              :value="slot.playbackRate"
               :aria-label="t.speed"
-              @change="e => { slot.speed = Number(e.target.value); sendSlotCommand(slot, 'speed', slot.speed); }"
+              @change="event => { slot.playbackRate = Number(event.target.value); sendSlotCommand(slot, 'speed', slot.playbackRate); }"
             >
               <option :value="0.5">0.5x</option>
               <option :value="1">1x</option>
@@ -128,7 +145,7 @@ const { t, filterMode, visibleSlots, setMountEl, getSlotStatusLabel, getSlotMedi
             <div class="sb-status-row">
               <span class="sb-status-label">{{ t.mediaLabel }}</span>
               <span class="sb-status-text">{{ getSlotMediaLabel(slot) }}</span>
-              <button v-if="slot.iframeEl" type="button" class="sb-link-btn" @click="removeSlot(slot, false)">{{ t.remove }}</button>
+              <button v-if="slot.iframeElement" type="button" class="sb-link-btn" @click="removeSlot(slot, false)">{{ t.remove }}</button>
             </div>
           </div>
         </div>

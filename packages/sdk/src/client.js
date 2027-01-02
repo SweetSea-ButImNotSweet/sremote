@@ -11,7 +11,7 @@ import {
   logger as sharedLogger,
   toEvent,
 } from '@sremote/shared/internal';
-import { actions, ERROR_CODE, fail, ok } from '@sremote/shared/public';
+import { actions, ERROR_CODE, fail } from '@sremote/shared/public';
 import { ConnectionManager } from './connection-manager.js';
 import { AdapterDriver } from './drivers/adapter.js';
 import { BridgeDriver } from './drivers/bridge.js';

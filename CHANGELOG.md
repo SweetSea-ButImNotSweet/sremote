@@ -59,6 +59,7 @@ v6.0.0 replaces public string `instanceId` and `data-sremote-id` with **Element 
 - **Docs**:
   - Synced root/package READMEs (`README.md`, `README/vi.md`, `packages/sdk/README.md`, `packages/ready2use/README.md`), EN/VI API references, guides, and `docs/packages/shared.md` with v6.0.0 Element-First identity, `Ready2UseOptions`, `state.*` snapshots, and 32-provider counts.
   - Removed 10 deprecated API doc pages (20 EN/VI files) from `docs/api/` and `docs/.vitepress/config.mjs`, and updated Playground presets (`docs/.vitepress/playground/recipesData.js`) and `scripts/check-api-docs.js`.
+  - Rewrote the VitePress SDK-less Sandbox and Recipes Playground core (`sremoteSession.js`, `useSandboxRuntime.js`, `useSRemoteRuntime.js`, `SdklessSandbox.vue`, `RecipesPlayground.vue`) on v6-native Element-First targeting, `ActionResult` error surfacing, real `.tag()`/`destroy()` slot lifecycles, and unified `mediaState` synchronization.
 
 ### Fixed
 - **Transport, Lifecycle & Teardown**:
@@ -67,7 +68,7 @@ v6.0.0 replaces public string `instanceId` and `data-sremote-id` with **Element 
   - Completed teardown symmetry across `AdapterDriver`, `DomDriver`, `MediaSessionDriver`, `SRemoteClient`, `ConnectionManager`, `top-media.js` (`untrackElement`), `iframe/index.js`, and `FluentInstance.off()`.
   - Fixed `ACTION_MATRIX.fullscreen.eventsToEmit` emitting `fullscreen: false` on exit, `playerjs-adapter.js` `readyTimeout` deadlock and `supports()` false positives, `url-resolver.js` `parseTimeParam()` invalid-string handling, `FluentInstance._enqueue()` lenient retry `try/catch`, and UI/bootstrap edge cases (`modal.js`, `permission-dialog.js`, `indicator-badge.js`, `storage.js` `logLevel: 0`).
 - **Provider Hardening (`@sremote/ready2use`)**:
-  - Added `Number.isFinite` guards in `setVolume` / `setCurrentTime` across 13 providers, fixed `spotify` `isSeeking` guard, guarded `SC?.Widget?.Events` in `soundcloud`, fixed TDZ declarations in `facebook`/`mixcloud`/`dailymotion`/`vimeo`, and ensured top-level `destroy()` invokes `adapter.destroy()`.
+  - Added `Number.isFinite` guards in `setVolume` / `setCurrentTime` across 13 providers, fixed `spotify` `isSeeking` guard, guarded `SC?.Widget?.Events` in `soundcloud`, fixed TDZ declarations in `facebook`/`mixcloud`/`dailymotion`/`vimeo`, added `iframe.contentWindow` source verification in `waitForIframeHandshake()`, and ensured top-level `destroy()` invokes `adapter.destroy()`.
 
 ---
 

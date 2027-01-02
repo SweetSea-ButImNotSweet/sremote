@@ -161,6 +161,7 @@ export function waitForIframeHandshake({ iframe, origin, predicate, timeoutMs = 
 
     const onMsg = e => {
       if (origin && e.origin !== origin) return;
+      if (iframe?.contentWindow && e.source && e.source !== iframe.contentWindow) return;
       let data = e.data;
       if (typeof data === 'string') {
         try {

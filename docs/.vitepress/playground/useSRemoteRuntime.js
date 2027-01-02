@@ -1,241 +1,221 @@
-import { ref, watch, onMounted, onBeforeUnmount } from 'vue';
+import { onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
 import { withBase } from 'vitepress';
 import { getProviderPresets } from './recipesData.js';
+import { applyMediaState, executeFluentAction, formatActionError, loadSRemoteModules, matchesTarget } from './sremoteSession.js';
+
+function createInitialMediaState() {
+  return {
+    paused: true,
+    currentTime: 0,
+    duration: 100,
+    volume: 1,
+    muted: false,
+    playbackRate: 1,
+    isLive: false,
+    fullscreen: false,
+  };
+}
 
 /**
- * Client-only SRemote player runtime composable for the Playground.
+ * Client-only SRemote player runtime composable for the Playground (v6-native).
  */
 export function useSRemoteRuntime(currentPlatformId, playerMountRef, dict) {
   const statusText = ref('');
   const statusConnected = ref(false);
-  const currentTime = ref(0);
-  const duration = ref(100);
-  const isSeeking = ref(false);
-  const volume = ref(1);
-  const playbackRate = ref(1);
+  const mediaState = reactive(createInitialMediaState());
 
-  let sdkMod = null;
-  let ready2useMod = null;
+  let sremoteClient = null;
+  let ready2useModule = null;
   let activeSession = null;
-  let unbindRemoteTime = null;
+  let isSeeking = false;
   let mountToken = 0;
-  let listenerAbortController = null;
+  let sdkAbortController = null;
+  let sessionAbortController = null;
 
-  const getSRemote = () => sdkMod?.sremote || (typeof window !== 'undefined' ? window.sremote : null) || null;
-
-  function matchesActiveSession(data) {
-    if (!activeSession) return false;
-    const eventTarget = data?.target || data?.element;
-    if (!eventTarget) return false;
-    const sessionEl = activeSession.element || activeSession.iframe;
-    return eventTarget === sessionEl || (sessionEl?.contentWindow && eventTarget === sessionEl.contentWindow) || eventTarget === activeSession.adapter;
+  function resetMediaState() {
+    Object.assign(mediaState, createInitialMediaState());
+    isSeeking = false;
   }
 
-  function handleAccept(data) {
-    if (!matchesActiveSession(data)) return;
-    statusText.value = `Connected: ${activeSession.platformId || 'media'}`;
-    statusConnected.value = true;
+  function syncStateFromEvent(payload) {
+    if (!activeSession || !matchesTarget(payload, activeSession.element, activeSession.adapter)) return;
+    applyMediaState(mediaState, payload?.state || payload, { isSeeking });
   }
 
-  function syncStateFromEvent(data) {
-    if (!matchesActiveSession(data)) return;
-    const state = data?.state || data;
-    if (!state || typeof state !== 'object') return;
-    if (!isSeeking.value) {
-      const cur = Number(state.currentTime ?? 0);
-      const dur = Number(state.duration ?? 0);
-      if (dur > 0) {
-        duration.value = dur;
-        currentTime.value = cur;
-      }
-    }
-    if (Number.isFinite(Number(state.volume))) volume.value = Number(state.volume);
-    if (Number.isFinite(Number(state.playbackRate))) playbackRate.value = Number(state.playbackRate);
-  }
-
-  function handleSdkEvent(data) {
-    const eventName = String(data?.event || data?.type || '').toLowerCase();
+  function handleSdkEvent(payload) {
+    if (!activeSession || !matchesTarget(payload, activeSession.element, activeSession.adapter)) return;
+    const eventName = String(payload?.event || payload?.type || '').toLowerCase();
     if (eventName === 'accept') {
-      handleAccept(data);
+      statusText.value = `Connected: ${activeSession.platformId || 'media'}`;
+      statusConnected.value = true;
       return;
     }
-    syncStateFromEvent(data);
-  }
-
-  function bindListeners() {
-    if (listenerAbortController) return;
-    const client = getSRemote();
-    if (client) {
-      listenerAbortController = new AbortController();
-      client.on('*', handleSdkEvent, { signal: listenerAbortController.signal });
+    if (eventName === 'disconnect' || eventName === 'mediadisconnected') {
+      statusText.value = `Disconnected: ${activeSession.platformId || 'media'}`;
+      statusConnected.value = false;
+      return;
     }
-  }
-
-  async function ensureLibs() {
-    if (typeof window === 'undefined') return;
-    if (!sdkMod) {
-      try {
-        sdkMod = await import('@sremote/sdk');
-      } catch (err) {
-        console.warn('[RecipesPlayground] Could not load @sremote/sdk:', err);
-      }
-    }
-    if (!ready2useMod) {
-      try {
-        ready2useMod = await import('@sremote/ready2use');
-      } catch (err) {
-        console.warn('[RecipesPlayground] Could not load @sremote/ready2use:', err);
-      }
-    }
-    bindListeners();
+    syncStateFromEvent(payload);
   }
 
   function cleanupRuntime() {
-    if (typeof unbindRemoteTime === 'function') {
-      try {
-        unbindRemoteTime();
-      } catch {}
-      unbindRemoteTime = null;
+    sessionAbortController?.abort();
+    sessionAbortController = null;
+    if (!activeSession) return;
+    try {
+      activeSession.destroy?.();
+    } catch (error) {
+      console.warn('[RecipesPlayground] Error destroying session:', error);
     }
-    if (activeSession) {
-      try {
-        activeSession.destroy?.();
-      } catch (err) {
-        console.warn('[RecipesPlayground] Error destroying session:', err);
-      }
-      activeSession = null;
-    }
+    activeSession = null;
   }
 
-  async function mountPlatform(platformId) {
-    if (typeof window === 'undefined') return;
-    const token = ++mountToken;
-    await ensureLibs();
-    if (token !== mountToken) return;
-
-    const container = playerMountRef.value;
-    if (!container) return;
-
-    cleanupRuntime();
-    container.innerHTML = '';
-
-    const sremoteClient = getSRemote();
-    statusText.value = dict.value.statusReady || 'Ready';
-    statusConnected.value = false;
-    currentTime.value = 0;
-    duration.value = 100;
-
-    const provider = ready2useMod?.[platformId];
-    if (provider && typeof ready2useMod?.mount === 'function') {
-      try {
-        const presets = getProviderPresets(window.location.hostname || 'localhost');
-        const options = { ...(presets[platformId] || {}), sremote: sremoteClient };
-        const session = await ready2useMod.mount(container, provider, options);
-        if (token !== mountToken) {
-          session?.destroy?.();
-          return;
-        }
-        activeSession = { ...session, platformId };
-
-        if (session.adapter) {
-          if (typeof session.remote?.on === 'function') {
-            unbindRemoteTime = session.remote.on('timeupdate', syncStateFromEvent);
-          }
-          statusText.value = `Connected: ${platformId}`;
-          statusConnected.value = true;
-        } else {
-          // SDK-less provider (e.g. bilibili): handshake with Userscript via @sremote/sdk
-          activeSession.remote = null;
-          const targetWin = (session.iframe || session.element)?.contentWindow;
-          try {
-            sremoteClient?.hello?.(targetWin ? { target: targetWin } : undefined);
-          } catch {
-            sremoteClient?.hello?.();
-          }
-        }
-        return;
-      } catch (err) {
-        console.warn(`[RecipesPlayground] Ready2Use mount failed for '${platformId}', falling back:`, err);
-      }
-    }
-
+  function mountHtml5Sample(container, platformId) {
     const iframe = document.createElement('iframe');
     iframe.id = `raw-player-frame-${platformId}`;
-    iframe.src = platformId === 'html5' ? withBase('/demo-frames/sample-player.html') : 'about:blank';
+    iframe.src = withBase('/demo-frames/sample-player.html');
     iframe.allow = 'autoplay; fullscreen; picture-in-picture';
-    iframe.style.width = '100%';
-    iframe.style.height = '100%';
-    iframe.style.border = 'none';
+    Object.assign(iframe.style, { width: '100%', height: '100%', border: 'none' });
 
     iframe.addEventListener('load', () => {
-      try {
-        sremoteClient?.hello?.({ target: iframe });
-      } catch {
-        sremoteClient?.hello?.();
-      }
+      sremoteClient?.hello?.({ target: iframe })?.catch?.(() => {});
     });
 
     container.appendChild(iframe);
     activeSession = {
       platformId,
       element: iframe,
-      iframe,
+      adapter: null,
       remote: null,
       destroy: () => {
-        try {
-          container.innerHTML = '';
-        } catch {}
+        sremoteClient?.(iframe)?.lenient()?.destroy?.()?.catch?.(() => {});
+        iframe.remove();
       },
     };
   }
 
-  function dispatchCommand(action, arg) {
-    const sremoteClient = getSRemote();
-    const target = activeSession?.iframe || activeSession?.element || activeSession?.adapter;
-    const controller = activeSession?.remote || (typeof sremoteClient === 'function' && target ? sremoteClient(target) : null);
-    if (!controller || typeof controller[action] !== 'function') return;
+  async function mountReady2UseProvider(container, platformId, token) {
+    const provider = ready2useModule?.[platformId];
+    if (!provider || typeof ready2useModule?.mount !== 'function') {
+      statusText.value = `Unavailable provider: ${platformId}`;
+      return;
+    }
 
-    const chain = typeof controller.lenient === 'function' ? controller.lenient() : controller;
-    const promise = arg !== undefined ? chain[action](arg) : chain[action]();
-    promise?.catch?.(err => {
-      console.warn(`[RecipesPlayground] Command '${action}' failed:`, err);
-    });
+    const presets = getProviderPresets(window.location.hostname || 'localhost');
+    const options = { ...(presets[platformId] || {}), sremote: sremoteClient };
+
+    try {
+      const session = await ready2useModule.mount(container, provider, options);
+      if (token !== mountToken) {
+        session?.destroy?.();
+        return;
+      }
+
+      const element = session.iframe || session.element;
+      activeSession = { ...session, element, platformId };
+
+      if (session.adapter) {
+        sessionAbortController = new AbortController();
+        if (typeof session.remote?.on === 'function') {
+          session.remote.on('*', syncStateFromEvent, { signal: sessionAbortController.signal });
+        }
+        statusText.value = `Connected: ${platformId}`;
+        statusConnected.value = true;
+        return;
+      }
+
+      activeSession.remote = null;
+      sremoteClient?.hello?.(element ? { target: element } : undefined)?.catch?.(() => {});
+    } catch (error) {
+      statusText.value = formatActionError({ code: 'MOUNT_FAILED', message: error?.message || String(error) });
+      statusConnected.value = false;
+    }
   }
 
-  function triggerAction(action, arg) {
-    const label = activeSession?.remote ? `remote.${action}` : `sremote().${action}`;
-    statusText.value = `${dict.value.statusCommand || 'Command'}: ${label}(${arg !== undefined ? JSON.stringify(arg) : ''})`;
-    dispatchCommand(action, arg);
+  async function mountPlatform(platformId) {
+    if (typeof window === 'undefined') return;
+    const token = ++mountToken;
+
+    if (!sremoteClient && !ready2useModule) {
+      const modules = await loadSRemoteModules();
+      sremoteClient = modules.sremote;
+      ready2useModule = modules.ready2use;
+      if (sremoteClient && !sdkAbortController) {
+        sdkAbortController = new AbortController();
+        sremoteClient.on('*', handleSdkEvent, { signal: sdkAbortController.signal });
+      }
+    }
+    if (token !== mountToken) return;
+
+    const container = playerMountRef.value;
+    if (!container) return;
+
+    cleanupRuntime();
+    resetMediaState();
+    container.innerHTML = '';
+
+    statusText.value = dict.value.statusReady || 'Ready';
+    statusConnected.value = false;
+
+    if (platformId === 'html5') {
+      mountHtml5Sample(container, platformId);
+      return;
+    }
+    await mountReady2UseProvider(container, platformId, token);
   }
 
-  function onSeekInput(e) {
-    isSeeking.value = true;
-    currentTime.value = Number(e.target.value);
+  function resolveController() {
+    if (activeSession?.remote) return activeSession.remote;
+    const target = activeSession?.element || activeSession?.adapter;
+    if (typeof sremoteClient === 'function' && target) return sremoteClient(target);
+    return null;
   }
 
-  function onSeekChange(e) {
-    isSeeking.value = false;
-    const sec = Number(e.target.value);
-    statusText.value = `${dict.value.statusCommand || 'Command'}: seekTo(${sec.toFixed(1)})`;
-    dispatchCommand('seekTo', sec);
+  async function runCommand(action, value, label) {
+    const controller = resolveController();
+    const result = await executeFluentAction(controller, action, value);
+    if (!result.ok) {
+      statusText.value = formatActionError(result.error);
+      return;
+    }
+    if (label) statusText.value = label;
   }
 
-  function onVolumeInput(e) {
-    volume.value = Number(e.target.value);
+  function triggerAction(action, value) {
+    const prefix = activeSession?.remote ? 'remote' : 'sremote()';
+    const argText = value !== undefined ? JSON.stringify(value) : '';
+    const label = `${dict.value.statusCommand || 'Command'}: ${prefix}.${action}(${argText})`;
+    runCommand(action, value, label);
   }
 
-  function onVolumeChange(e) {
-    const vol = Number(e.target.value);
-    volume.value = vol;
-    statusText.value = `${dict.value.statusCommand || 'Command'}: volume(${vol.toFixed(2)})`;
-    dispatchCommand('volume', vol);
+  function onSeekInput(event) {
+    isSeeking = true;
+    mediaState.currentTime = Number(event.target.value);
   }
 
-  function onRateChange(e) {
-    const rate = Number(e.target.value);
-    playbackRate.value = rate;
-    statusText.value = `${dict.value.statusCommand || 'Command'}: speed(${rate})`;
-    dispatchCommand('speed', rate);
+  function onSeekChange(event) {
+    isSeeking = false;
+    const seconds = Number(event.target.value);
+    const label = `${dict.value.statusCommand || 'Command'}: seekTo(${seconds.toFixed(1)})`;
+    runCommand('seekTo', seconds, label);
+  }
+
+  function onVolumeInput(event) {
+    mediaState.volume = Number(event.target.value);
+  }
+
+  function onVolumeChange(event) {
+    const nextVolume = Number(event.target.value);
+    mediaState.volume = nextVolume;
+    const label = `${dict.value.statusCommand || 'Command'}: volume(${nextVolume.toFixed(2)})`;
+    runCommand('volume', nextVolume, label);
+  }
+
+  function onRateChange(event) {
+    const rate = Number(event.target.value);
+    mediaState.playbackRate = rate;
+    const label = `${dict.value.statusCommand || 'Command'}: speed(${rate})`;
+    runCommand('speed', rate, label);
   }
 
   function reloadCurrentPlayer() {
@@ -253,18 +233,15 @@ export function useSRemoteRuntime(currentPlatformId, playerMountRef, dict) {
   });
 
   onBeforeUnmount(() => {
-    listenerAbortController?.abort();
-    listenerAbortController = null;
+    sdkAbortController?.abort();
+    sdkAbortController = null;
     cleanupRuntime();
   });
 
   return {
     statusText,
     statusConnected,
-    currentTime,
-    duration,
-    volume,
-    playbackRate,
+    mediaState,
     triggerAction,
     reloadCurrentPlayer,
     onSeekInput,

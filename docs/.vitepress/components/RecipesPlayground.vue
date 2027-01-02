@@ -44,10 +44,7 @@ const { highlightedHtml, highlightedJs } = useShikiHighlight(htmlSnippet, jsSnip
 const {
   statusText,
   statusConnected,
-  currentTime,
-  duration,
-  volume,
-  playbackRate,
+  mediaState,
   triggerAction,
   reloadCurrentPlayer,
   onSeekInput,
@@ -178,7 +175,7 @@ async function copySnippet(type) {
               <div class="pg-preview-header">
                 <h4 class="pg-preview-heading">{{ dict.livePreview || 'Live Preview' }}</h4>
                 <span class="pg-status-badge" :class="{ connected: statusConnected }">
-                  {{ statusText || dict.statusReady || 'Ready' }}
+                  {{ mediaState.isLive ? '🔴 LIVE · ' : '' }}{{ statusText || dict.statusReady || 'Ready' }}
                 </span>
               </div>
 
@@ -218,13 +215,13 @@ async function copySnippet(type) {
                   type="range"
                   class="pg-seek-slider"
                   min="0"
-                  :max="duration"
-                  :value="currentTime"
+                  :max="mediaState.duration"
+                  :value="mediaState.currentTime"
                   step="0.1"
                   @input="onSeekInput"
                   @change="onSeekChange"
                 />
-                <span class="pg-seek-time">{{ formatTime(currentTime) }} / {{ formatTime(duration) }}</span>
+                <span class="pg-seek-time">{{ formatTime(mediaState.currentTime) }} / {{ formatTime(mediaState.duration) }}</span>
               </div>
 
               <!-- Extra Controls: Volume, Rate, Modes -->
@@ -232,7 +229,7 @@ async function copySnippet(type) {
                 <div class="pg-extra-group">
                   <div class="pg-extra-item">
                     <button type="button" class="pg-btn" @click="triggerAction('mute')">
-                      {{ dict.btnMute || '🔇 Mute' }}
+                      {{ mediaState.muted ? '🔊 Unmute' : (dict.btnMute || '🔇 Mute') }}
                     </button>
                     <input
                       type="range"
@@ -240,15 +237,15 @@ async function copySnippet(type) {
                       min="0"
                       max="1"
                       step="0.01"
-                      :value="volume"
+                      :value="mediaState.volume"
                       @input="onVolumeInput"
                       @change="onVolumeChange"
                     />
-                    <span class="pg-vol-label">{{ Math.round(volume * 100) }}%</span>
+                    <span class="pg-vol-label">{{ Math.round(mediaState.volume * 100) }}%</span>
                   </div>
                   <div class="pg-extra-item">
                     <label for="pg-rate-select" class="pg-rate-label">{{ dict.rateLabel || 'Speed:' }}</label>
-                    <select id="pg-rate-select" class="pg-select-rate" :value="playbackRate" @change="onRateChange">
+                    <select id="pg-rate-select" class="pg-select-rate" :value="mediaState.playbackRate" @change="onRateChange">
                       <option value="0.5">0.5x</option>
                       <option value="0.75">0.75x</option>
                       <option value="1">1.0x</option>
