@@ -90,6 +90,7 @@ export class ParentKernel {
 
     this.transportManager?.destroy?.();
     this.#topMediaTracker?.destroy?.();
+    this.instanceManager?.destroy?.();
     this.instanceManager?.eventBus?.destroy?.();
   }
 }

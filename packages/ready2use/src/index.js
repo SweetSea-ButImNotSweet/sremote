@@ -83,9 +83,9 @@ export {
 
 let providerCounter = 0;
 
-function resolveSRemote(opts = {}) {
-  if (opts.sremote && typeof opts.sremote === 'object' && opts.sremote.adapters) {
-    return opts.sremote;
+function resolveSRemote(options = {}) {
+  if (options.sremote && typeof options.sremote === 'object' && options.sremote.adapters) {
+    return options.sremote;
   }
   if (typeof globalThis !== 'undefined') {
     const symbolClient = globalThis[Symbol.for('__sremote_client__')];
@@ -103,20 +103,20 @@ function attachEventBus(adapter) {
   const listeners = new Map();
 
   const emit = (event, payload = {}) => {
-    const ev = String(event || '').toLowerCase();
-    const handlers = listeners.get(ev);
+    const eventName = String(event || '').toLowerCase();
+    const handlers = listeners.get(eventName);
     if (handlers) {
-      for (const fn of handlers) {
+      for (const listener of handlers) {
         try {
-          fn(payload);
+          listener(payload);
         } catch {}
       }
     }
     const wildcard = listeners.get('*');
     if (wildcard) {
-      for (const fn of wildcard) {
+      for (const listener of wildcard) {
         try {
-          fn({ ...payload, event: ev });
+          listener({ ...payload, event: eventName });
         } catch {}
       }
     }
@@ -126,22 +126,22 @@ function attachEventBus(adapter) {
     adapter.emit = emit;
   }
   if (typeof adapter.on !== 'function') {
-    adapter.on = (ev, fn) => {
-      const key = String(ev || '').toLowerCase();
+    adapter.on = (event, listener) => {
+      const key = String(event || '').toLowerCase();
       let set = listeners.get(key);
       if (!set) {
         set = new Set();
         listeners.set(key, set);
       }
-      set.add(fn);
-      return () => listeners.get(key)?.delete(fn);
+      set.add(listener);
+      return () => listeners.get(key)?.delete(listener);
     };
   }
   if (typeof adapter.off !== 'function') {
-    adapter.off = (ev, fn) => {
-      const key = String(ev || '').toLowerCase();
-      if (fn) {
-        listeners.get(key)?.delete(fn);
+    adapter.off = (event, listener) => {
+      const key = String(event || '').toLowerCase();
+      if (listener) {
+        listeners.get(key)?.delete(listener);
       } else {
         listeners.delete(key);
       }
@@ -161,13 +161,31 @@ function hasAdapterMethods(adapter) {
   return keys.length > 0 && !(keys.length === 1 && keys[0] === 'load');
 }
 
+function normalizeInstantiateOptions(options = {}) {
+  if (typeof options === 'string') {
+    const trimmed = options.trim();
+    return /^(?:https?:\/\/|spotify:)/i.test(trimmed) ? { url: trimmed } : { id: options };
+  }
+  return { ...options };
+}
+
+function registerProviderTarget({ client, adapter, element, resolvedTag }) {
+  if (!client) return;
+  const registerOptions = resolvedTag ? { tag: resolvedTag } : undefined;
+  if (adapter && typeof client.adapters?.register === 'function') {
+    client.adapters.register(adapter, registerOptions);
+  } else if (!adapter && element && resolvedTag) {
+    client.select?.(element)?.tag?.(resolvedTag);
+  }
+}
+
 async function instantiate(descriptor, options = {}, container = null) {
   const providerName = descriptor?.name || 'custom-provider';
-  const opts = typeof options === 'string' ? (/^(?:https?:\/\/|spotify:)/i.test(options.trim()) ? { url: options.trim() } : { id: options }) : { ...options };
+  const parsedOptions = normalizeInstantiateOptions(options);
   const domKey = `${providerName}-${++providerCounter}`;
 
-  const shouldRegister = opts.register !== false;
-  const sremoteClient = shouldRegister ? resolveSRemote(opts) : null;
+  const shouldRegister = parsedOptions.register !== false;
+  const sremoteClient = shouldRegister ? resolveSRemote(parsedOptions) : null;
 
   const emitLifecycle = (eventName, payload = {}) => {
     try {
@@ -175,31 +193,28 @@ async function instantiate(descriptor, options = {}, container = null) {
     } catch {}
   };
 
-  emitLifecycle('provider:loading', { provider: providerName, options: opts });
+  emitLifecycle('provider:loading', { provider: providerName, options: parsedOptions });
 
-  let setupRes;
+  let setupResult;
   const earlyEvents = [];
   try {
-    let boundEmit = (ev, p) => earlyEvents.push([ev, p]);
-    const initOptions = container ? { ...opts, container } : opts;
-    setupRes = await descriptor.setup(initOptions, { domKey, container, options: opts, emit: (ev, p) => boundEmit(ev, p) });
-    if (setupRes?.adapter) {
-      boundEmit = attachEventBus(setupRes.adapter).emit;
-      for (const [ev, p] of earlyEvents) {
-        boundEmit(ev, p);
-      }
+    let boundEmit = (eventName, payload) => earlyEvents.push([eventName, payload]);
+    const initOptions = container ? { ...parsedOptions, container } : parsedOptions;
+    setupResult = await descriptor.setup(initOptions, { domKey, container, options: parsedOptions, emit: (eventName, payload) => boundEmit(eventName, payload) });
+    if (setupResult?.adapter) {
+      boundEmit = attachEventBus(setupResult.adapter).emit;
     }
-  } catch (err) {
-    emitLifecycle('provider:error', { provider: providerName, error: err, diagnostics: { message: err?.message, name: err?.name } });
-    throw err;
+  } catch (error) {
+    emitLifecycle('provider:error', { provider: providerName, error, diagnostics: { message: error?.message, name: error?.name } });
+    throw error;
   }
 
-  const player = setupRes?.player ?? null;
-  const element = setupRes?.element ?? setupRes?.iframe ?? null;
-  const iframe = setupRes?.iframe ?? (element?.tagName === 'IFRAME' ? element : null);
-  const customDestroy = setupRes?.destroy;
-  const customLoad = typeof setupRes?.load === 'function' ? setupRes.load : typeof setupRes?.adapter?.load === 'function' ? setupRes.adapter.load : null;
-  const adapter = hasAdapterMethods(setupRes?.adapter) ? setupRes.adapter : null;
+  const player = setupResult?.player ?? null;
+  const element = setupResult?.element ?? setupResult?.iframe ?? null;
+  const iframe = setupResult?.iframe ?? (element?.tagName === 'IFRAME' ? element : null);
+  const customDestroy = setupResult?.destroy;
+  const customLoad = typeof setupResult?.load === 'function' ? setupResult.load : typeof setupResult?.adapter?.load === 'function' ? setupResult.adapter.load : null;
+  const adapter = hasAdapterMethods(setupResult?.adapter) ? setupResult.adapter : null;
   if (adapter && !adapter.load && customLoad) {
     adapter.load = customLoad;
   }
@@ -213,23 +228,22 @@ async function instantiate(descriptor, options = {}, container = null) {
     adapter.capabilities = capabilities;
   }
 
-  annotateElement(element, providerName, adapter, opts.bare);
+  annotateElement(element, providerName, adapter, parsedOptions.bare);
 
-  const resolvedTag = opts.tag ?? opts.name;
-  const registerOpts = resolvedTag ? { tag: resolvedTag } : undefined;
-  if (sremoteClient && adapter && typeof sremoteClient?.adapters?.register === 'function') {
-    sremoteClient.adapters.register(adapter, registerOpts);
-  } else if (sremoteClient && !adapter && element && resolvedTag) {
-    sremoteClient.select?.(element)?.tag?.(resolvedTag);
+  const resolvedTag = parsedOptions.tag ?? parsedOptions.name;
+  registerProviderTarget({ client: sremoteClient, adapter, element, resolvedTag });
+
+  const isLenient = typeof parsedOptions?.lenient === 'boolean' ? parsedOptions.lenient : Boolean(sremoteClient?.options?.lenient);
+  const ownsLocalClient = !parsedOptions._localClient && typeof sremoteClient?.select !== 'function';
+  const remoteClient = parsedOptions._localClient || (typeof sremoteClient?.select === 'function' ? sremoteClient : createSRemote({ scanDOM: false, lenient: isLenient }));
+  if (remoteClient !== sremoteClient) {
+    registerProviderTarget({ client: remoteClient, adapter, element, resolvedTag });
   }
 
-  const isLenient = typeof opts?.lenient === 'boolean' ? opts.lenient : Boolean(sremoteClient?.options?.lenient);
-  const ownsLocalClient = !opts._localClient && typeof sremoteClient?.select !== 'function';
-  const remoteClient = opts._localClient || (typeof sremoteClient?.select === 'function' ? sremoteClient : createSRemote({ scanDOM: false, lenient: isLenient }));
-  if (remoteClient !== sremoteClient && adapter) {
-    remoteClient.adapters.register(adapter, registerOpts);
-  } else if (remoteClient !== sremoteClient && !adapter && element && resolvedTag) {
-    remoteClient.select?.(element)?.tag?.(resolvedTag);
+  if (setupResult?.adapter && earlyEvents.length > 0) {
+    for (const [eventName, payload] of earlyEvents) {
+      setupResult.adapter.emit?.(eventName, payload);
+    }
   }
 
   const mountContext = {
@@ -239,8 +253,8 @@ async function instantiate(descriptor, options = {}, container = null) {
     sremoteClient,
     localClient: remoteClient !== sremoteClient ? remoteClient : null,
     load: customLoad,
-    commonOptions: opts,
-    mountProvider: (nextContainer, nextDescriptor, nextOpts) => instantiate(nextDescriptor, nextOpts, nextContainer),
+    commonOptions: parsedOptions,
+    mountProvider: (nextContainer, nextDescriptor, nextOptions) => instantiate(nextDescriptor, nextOptions, nextContainer),
   };
   const swapper = new MediaSwapper(mountContext);
   const remote = remoteClient.select(adapter || element, { lenient: isLenient });
@@ -264,13 +278,10 @@ async function instantiate(descriptor, options = {}, container = null) {
     } catch {}
 
     try {
-      adapter?.destroy?.();
-    } catch {}
-
-    try {
       if (typeof customDestroy === 'function') {
         customDestroy();
       } else {
+        adapter?.destroy?.();
         player?.destroy?.();
       }
     } catch {}
@@ -295,7 +306,9 @@ async function instantiate(descriptor, options = {}, container = null) {
 
   const result = { name: providerName, element, iframe, adapter, remote, player, capabilities, destroy, swap: targetUrlOrOptions => swapper.swap(targetUrlOrOptions) };
   mountContext.currentResult = result;
-  emitLifecycle('provider:ready', { provider: providerName, target: adapter || element, capabilities, element });
+  if (!parsedOptions._skipReadyEvent) {
+    emitLifecycle('provider:ready', { provider: providerName, target: adapter || element, capabilities, element });
+  }
 
   return result;
 }

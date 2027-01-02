@@ -23,9 +23,9 @@ import { showInstallModal } from './ui/install-modal.js';
 
 const SREMOTE_INTERNALS = Symbol.for('__sremote_internals__');
 
-function isCrossOriginIframe(el) {
-  if (el?.tagName !== 'IFRAME') return false;
-  const rawSrc = typeof el.getAttribute === 'function' ? el.getAttribute('src') : el.src;
+function isCrossOriginIframe(element) {
+  if (element?.tagName !== 'IFRAME') return false;
+  const rawSrc = typeof element.getAttribute === 'function' ? element.getAttribute('src') : element.src;
   if (rawSrc && typeof window !== 'undefined') {
     try {
       const targetOrigin = new URL(rawSrc, window.location.href).origin;
@@ -37,7 +37,7 @@ function isCrossOriginIframe(el) {
     }
   }
   try {
-    return !el.contentDocument;
+    return !element.contentDocument;
   } catch {
     return true;
   }
@@ -52,7 +52,6 @@ export class SRemoteClient {
       timeout: 2000,
       passkey: null,
       lenient: false,
-      driverPriority: ['adapter', 'dom', 'bridge'],
       ...options,
       eventDialect: normalizeDialect(options.eventDialect),
     };
@@ -74,7 +73,7 @@ export class SRemoteClient {
     const controller = {
       dispatch: (actionName, payload, context) => this.#execute(actionName, payload, context),
       query: (field, targetOrId, passkey) => this.#query(field, targetOrId, passkey),
-      manage: (operation, targetOrId, payload, passkey) => this.#manage(operation, targetOrId, payload, passkey),
+      manage: options => this.#manage(options),
     };
 
     const internals = {
@@ -89,6 +88,7 @@ export class SRemoteClient {
       controller,
       commandQueue: [],
       readyPromise: null,
+      helloDispatched: false,
       eventBus: null,
       dispatchClientEvent: null,
       unbindInstanceEvents: null,
@@ -184,6 +184,7 @@ export class SRemoteClient {
         this.#syncLogLevel();
         this.#bindBridgeEvents();
         try {
+          internals.helloDispatched = true;
           await bridgeDriver.invoke('lifecycle.hello', { trackParent: true }, { passkey: this.options.passkey });
           await bridgeDriver.hydrateInstances({ passkey: this.options.passkey });
         } catch {}
@@ -197,18 +198,27 @@ export class SRemoteClient {
   }
 
   #flushQueue() {
-    const { commandQueue } = this[SREMOTE_INTERNALS];
+    const { commandQueue, connectionManager } = this[SREMOTE_INTERNALS];
     if (commandQueue.length === 0) return;
     const pending = [...commandQueue];
     commandQueue.length = 0;
+
+    if (connectionManager.isTerminated) {
+      const terminatedError = new Error('SRemote connection timed out and DOM fallback is disabled.');
+      for (const item of pending) {
+        item.failResolve?.(ERROR_CODE.NOT_CONNECTED, terminatedError);
+      }
+      return;
+    }
+
     for (const item of pending) {
       try {
         item.run();
-      } catch (err) {
+      } catch (error) {
         if (typeof item.failResolve === 'function') {
-          item.failResolve(err);
+          item.failResolve(ERROR_CODE.DISCONNECTED, error);
         } else {
-          item.reject(err);
+          item.reject(error);
         }
       }
     }
@@ -232,7 +242,8 @@ export class SRemoteClient {
     }
 
     if (this.options.scanDOM && bridgeDriver?.isAvailable() && resolved?.source !== 'bridge') {
-      pipeline.push({ driver: bridgeDriver, resolved: bridgeDriver.resolve(targetOrId) });
+      const bridgeResolved = resolved?.targetKey ? { source: 'bridge', targetKey: resolved.targetKey, instance: null } : bridgeDriver.resolve(targetOrId);
+      pipeline.push({ driver: bridgeDriver, resolved: bridgeResolved });
     } else if (pipeline.length === 0 && this.options.fallbackToDom && domDriver?.enabled && !isCrossOriginIframe(resolved?.instance)) {
       pipeline.push({ driver: domDriver, resolved: null });
     }
@@ -261,19 +272,25 @@ export class SRemoteClient {
     const targetOrId = context?.targetId ?? null;
 
     if (!connectionManager.isConnected) {
+      if (connectionManager.isTerminated) {
+        return fail(ERROR_CODE.NOT_CONNECTED, 'SRemote connection timed out and DOM fallback is disabled.', { action: actionKey });
+      }
+
       logger.debug(`[Auto-Queue] Enqueuing '${actionKey}' while connecting...`);
       return new Promise((resolve, reject) => {
         const queueTimeout = this.options.queueTimeout || Math.max(10000, (this.options.timeout || 2000) * 2);
-        const failResolve = (code, err) => {
+        const failResolve = (codeOrError, maybeError) => {
+          const code = typeof codeOrError === 'string' ? codeOrError : ERROR_CODE.DISCONNECTED;
+          const error = typeof codeOrError === 'string' ? maybeError : codeOrError;
           clearTimeout(timeoutTimer);
-          const idx = commandQueue.findIndex(q => q.timer === timeoutTimer);
-          if (idx !== -1) commandQueue.splice(idx, 1);
-          resolve(fail(code, String(err?.message || err), { action: actionKey }));
+          const index = commandQueue.findIndex(queued => queued.timer === timeoutTimer);
+          if (index !== -1) commandQueue.splice(index, 1);
+          resolve(fail(code, String(error?.message || error || 'Connection failed'), { action: actionKey }));
         };
         const timeoutTimer = setTimeout(() => {
-          const idx = commandQueue.findIndex(q => q.timer === timeoutTimer);
-          if (idx !== -1) {
-            commandQueue.splice(idx, 1);
+          const index = commandQueue.findIndex(queued => queued.timer === timeoutTimer);
+          if (index !== -1) {
+            commandQueue.splice(index, 1);
             resolve(fail(ERROR_CODE.TIMEOUT, `Command '${actionKey}' timed out waiting for connection.`, { action: actionKey }));
           }
         }, queueTimeout);
@@ -282,13 +299,13 @@ export class SRemoteClient {
           timer: timeoutTimer,
           run: () => {
             clearTimeout(timeoutTimer);
-            this.#execute(actionKey, payload, context).then(resolve, err => failResolve(ERROR_CODE.COMMAND_FAILED, err));
+            this.#execute(actionKey, payload, context).then(resolve, error => failResolve(ERROR_CODE.COMMAND_FAILED, error));
           },
-          failResolve: err => failResolve(ERROR_CODE.DISCONNECTED, err),
+          failResolve,
           reject,
         });
 
-        this.ready().catch(err => failResolve(ERROR_CODE.DISCONNECTED, err));
+        this.ready().catch(error => failResolve(ERROR_CODE.DISCONNECTED, error));
       });
     }
 
@@ -350,11 +367,11 @@ export class SRemoteClient {
         validated: Boolean(canonical),
       };
 
-      const res = await driver.execute(command);
-      lastResult = res;
-      const canFallback = res?.ok === false && (res.error?.code === ERROR_CODE.UNSUPPORTED_ACTION || res.error?.code === ERROR_CODE.NO_MEDIA_FOUND);
+      const result = await driver.execute(command);
+      lastResult = result;
+      const canFallback = result?.ok === false && (result.error?.code === ERROR_CODE.UNSUPPORTED_ACTION || result.error?.code === ERROR_CODE.NO_MEDIA_FOUND);
       if (!canFallback) {
-        return res;
+        return result;
       }
     }
 
@@ -370,7 +387,7 @@ export class SRemoteClient {
    */
   select(target = null, options = {}) {
     const resolvedTarget = target instanceof FluentInstance ? target.target : target;
-    return new FluentInstance(this, resolvedTarget, options, this[SREMOTE_INTERNALS].controller);
+    return new FluentInstance(this, resolvedTarget, { ...options, controller: this[SREMOTE_INTERNALS].controller });
   }
 
   /**
@@ -393,22 +410,22 @@ export class SRemoteClient {
     return result;
   }
 
-  #manage(operation, targetOrId = null, payload = null, passkey = null) {
+  #manage({ operation, targetId = null, payload = null, passkey = null } = {}) {
     const { instanceManager } = this[SREMOTE_INTERNALS];
     if (operation === 'note') {
-      return Boolean(instanceManager.setNote(targetOrId, payload));
+      return Boolean(instanceManager.setNote(targetId, payload));
     }
     if (operation === 'tag') {
-      return Boolean(instanceManager.tagManager?.tag(targetOrId, payload));
+      return Boolean(instanceManager.tagManager?.tag(targetId, payload));
     }
     if (operation === 'untag') {
-      return Boolean(instanceManager.tagManager?.untag(payload, targetOrId));
+      return Boolean(instanceManager.tagManager?.untag(payload, targetId));
     }
     if (operation === 'getIframe') {
-      return getIframeElement({ instanceManager, target: targetOrId });
+      return getIframeElement({ instanceManager, target: targetId });
     }
     if (operation === 'destroy') {
-      return this.#destroyInstance(targetOrId, passkey);
+      return this.#destroyInstance(targetId, passkey);
     }
     return null;
   }
@@ -490,7 +507,10 @@ export class SRemoteClient {
           if (!internals.unbindBridgeDriver) {
             this.#bindBridgeEvents();
           }
-          bridgeDriver.invoke('lifecycle.hello', { trackParent: true }, { passkey: key || this.options.passkey }).catch(() => {});
+          if (!internals.helloDispatched) {
+            internals.helloDispatched = true;
+            bridgeDriver.invoke('lifecycle.hello', { trackParent: true }, { passkey: key || this.options.passkey }).catch(() => {});
+          }
         }
 
         try {
@@ -518,8 +538,8 @@ export class SRemoteClient {
 
     internals.dispatchClientEvent = (event, payload) => {
       const isReadyEvent = payload && typeof payload === 'object' && typeof payload.eventId === 'number' && 'causedBy' in payload && payload.event === event;
-      const ev = isReadyEvent ? payload : toEvent(event, payload);
-      internals.eventBus.emit(ev.event, ev);
+      const normalizedEvent = isReadyEvent ? payload : toEvent(event, payload);
+      internals.eventBus.emit(normalizedEvent.event, normalizedEvent);
     };
 
     if (internals.instanceManager && typeof internals.instanceManager.on === 'function') {
@@ -539,19 +559,19 @@ export class SRemoteClient {
         internals.unbindBridgeDriver = bridgeDriver.subscribe(
           '*',
           payload => {
-            const ev = payload?.event;
+            const eventName = payload?.event;
             const targetKey = payload?.target || payload?.element || payload?.instanceId;
             if (targetKey) {
-              if (ev === 'accept' && !instanceManager.has(targetKey)) {
+              if (eventName === 'accept' && !instanceManager.has(targetKey)) {
                 instanceManager.register(targetKey, { ...payload, source: payload.source || 'bridge' });
-              } else if (ev === 'state' && payload?.state) {
+              } else if (eventName === 'state' && payload?.state) {
                 instanceManager.updateState(targetKey, payload.state, { silent: true });
-              } else if (ev === 'disconnect') {
+              } else if (eventName === 'disconnect') {
                 instanceManager.removeInstance(targetKey, payload?.reason || 'disconnected');
               }
             }
-            if (ev) {
-              internals.dispatchClientEvent(ev, payload);
+            if (eventName) {
+              internals.dispatchClientEvent(eventName, payload);
             }
           },
           this.options.passkey,
@@ -572,8 +592,8 @@ export class SRemoteClient {
     if (typeof handler !== 'function') return () => {};
     const { logger, eventBus } = this[SREMOTE_INTERNALS];
     logger.debug(`Listening to event: ${event}`);
-    const opts = typeof options === 'object' && options !== null ? { ...options, key: options.key ?? this.options.passkey } : { key: this.options.passkey };
-    return eventBus.on(event, handler, opts);
+    const subscribeOptions = typeof options === 'object' && options !== null ? { ...options, key: options.key ?? this.options.passkey } : { key: this.options.passkey };
+    return eventBus.on(event, handler, subscribeOptions);
   }
 
   off(event, handler) {
@@ -641,11 +661,11 @@ function sremoteCallable(target = null, options = {}) {
 export const sremote = new Proxy(sremoteCallable, {
   get(targetFn, prop, _receiver) {
     if (prop in targetFn) return targetFn[prop];
-    const val = clientSingleton[prop];
-    if (typeof val === 'function') {
-      return val.bind(clientSingleton);
+    const value = clientSingleton[prop];
+    if (typeof value === 'function') {
+      return value.bind(clientSingleton);
     }
-    return val;
+    return value;
   },
   set(targetFn, prop, value) {
     clientSingleton[prop] = value;

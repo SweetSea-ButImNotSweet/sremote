@@ -88,11 +88,15 @@ export interface SRemoteClientOptions {
   logLevel?: number;
 
   /**
-   * Pipeline priority order for command dispatching.
-   * Can be any combination of `'adapter'`, `'dom'`, `'bridge'`.
-   * @default ['adapter', 'dom', 'bridge']
+   * Maximum wait time (in milliseconds) for queued commands before timing out.
+   * @default 10000
    */
-  driverPriority?: Array<'adapter' | 'dom' | 'bridge' | string>;
+  queueTimeout?: number;
+
+  /**
+   * Optional external ConnectionStateMachine instance.
+   */
+  fsm?: any;
 
   /**
    * Event dialect used for listening and wildcard dispatching.
@@ -108,8 +112,6 @@ export interface SRemoteClientOptions {
    * @default false
    */
   debug?: boolean;
-
-  [key: string]: any;
 }
 
 /**
@@ -129,7 +131,7 @@ export interface SRemoteCustomAdapter {
   setCurrentTime?: (time: number) => void | Promise<void>;
   getDuration?: () => number | Promise<number>;
   getVolume?: () => number | Promise<number>;
-  setVolume?: (vol: number) => void | Promise<void>;
+  setVolume?: (volume: number) => void | Promise<void>;
   getMuted?: () => boolean | Promise<boolean>;
   setMuted?: (muted: boolean) => void | Promise<void>;
   getPlaybackRate?: () => number | Promise<number>;
@@ -140,7 +142,7 @@ export interface SRemoteCustomAdapter {
   exitFullscreen?: () => void | Promise<void>;
   setQuality?: (quality: string | number) => void | Promise<void>;
   qualities?: Array<string | { id: string; label?: string }>;
-  setSubtitle?: (sub: string | null) => void | Promise<void>;
+  setSubtitle?: (subtitle: string | null) => void | Promise<void>;
   subtitles?: Array<{ id: string; label?: string; src?: string; lang?: string }>;
   setShuffle?: (shuffle: boolean) => void | Promise<void>;
   setRepeat?: (mode: 'off' | 'all' | 'one' | boolean) => void | Promise<void>;
@@ -162,7 +164,6 @@ export interface SRemoteHelloOptions {
   trackParent?: boolean;
   target?: Window;
   key?: string;
-  [key: string]: any;
 }
 
 /**
@@ -170,6 +171,8 @@ export interface SRemoteHelloOptions {
  */
 export interface SRemoteInstallModalOptions {
   userscriptUrl?: string;
+  learnMoreUrl?: string;
+  learnMoreText?: string;
   title?: string;
   description?: string;
   autoDetect?: boolean;

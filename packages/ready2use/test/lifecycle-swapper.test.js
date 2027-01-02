@@ -164,6 +164,10 @@ async function runTests() {
   assert(swappedEvt?.payload?.inPlace === true, 'inPlace flag is true for same platform');
   assert(Boolean(swappedEvt?.payload?.element), 'provider:swapped includes element on same platform');
   assert(Boolean(swappedEvt?.payload?.capabilities), 'provider:swapped includes capabilities on same platform');
+  assert(
+    capturedEvents.filter(e => e.event === 'provider:ready').length === 0,
+    'provider:ready is NOT emitted on in-place native load() swap',
+  );
 
   console.log('\n4. Testing Hot DOM Swap (Cross-Platform):');
   capturedEvents.length = 0;
@@ -179,6 +183,9 @@ async function runTests() {
   assert(crossSwapEvt?.payload?.provider === 'mock-video', 'swapped payload reports new provider name');
   assert(Boolean(crossSwapEvt?.payload?.element), 'provider:swapped includes element on cross swap');
   assert(Boolean(crossSwapEvt?.payload?.capabilities), 'provider:swapped includes capabilities on cross swap');
+  const hotSwapReadyEvents = capturedEvents.filter(e => e.event === 'provider:ready');
+  assert(hotSwapReadyEvents.length === 1, 'provider:ready fires exactly once on Hot DOM Swap');
+  assert(hotSwapReadyEvents[0]?.payload?.swap === true, 'Hot DOM Swap provider:ready includes swap: true');
 
   console.log('\n5. Testing Top-Level ready2use.create() and ready2use.mount():');
   const autoCreated = await ready2use.create({ provider: 'mock-audio', id: 'track_123' });
@@ -188,6 +195,30 @@ async function runTests() {
   const autoMounted = await ready2use.mount(mockContainer, { provider: 'mock-video', id: 'video_456' });
   assert(Boolean(autoMounted.element), 'ready2use.mount() mounted player into container');
   assert(autoMounted.element.getAttribute('data-sremote-provider') === 'mock-video', 'Mounted provider is mock-video');
+
+  console.log('\n6. Testing Early Events Replay During setup():');
+  const { createSRemote } = await import('@sremote/sdk');
+  const earlyClient = createSRemote({ scanDOM: false });
+  let receivedEarlyPlay = false;
+  const unbindEarly = earlyClient.on('play', () => {
+    receivedEarlyPlay = true;
+  });
+  await ready2use.create(
+    {
+      name: 'early-event-provider',
+      setup(_options, context) {
+        context.emit('play', { early: true });
+        return {
+          element: { tagName: 'DIV', style: {}, attrs: {}, setAttribute(k, v) { this.attrs[k] = v; }, getAttribute(k) { return this.attrs[k]; } },
+          adapter: { play() {}, pause() {} },
+        };
+      },
+    },
+    { sremote: earlyClient },
+  );
+  unbindEarly();
+  earlyClient.destroy();
+  assert(receivedEarlyPlay === true, 'Early events emitted during setup() are replayed after adapter registration');
 
   console.log('\n=== Summary ===');
   console.log(`Passed: ${passed}`);

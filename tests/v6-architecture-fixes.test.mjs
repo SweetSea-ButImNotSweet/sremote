@@ -101,3 +101,26 @@ test('v6: actions.run("load") accepts { src } on native media and provider objec
   assert.equal(adapterLoad.ok, true);
   assert.deepEqual(adapterLoaded, { playbackId: 'mux_123' });
 });
+
+test('v6: sdk fails queued and subsequent commands immediately with NOT_CONNECTED when scanDOM=false times out', async () => {
+  const { createSRemote } = await import('../packages/sdk/dist/index.mjs');
+  const prevWindow = globalThis.window;
+  delete globalThis.window;
+  try {
+    const client = createSRemote({ scanDOM: false, timeout: 30, queueTimeout: 5000, lenient: true });
+    const start = Date.now();
+    const queuedResult = await client.select().play();
+    const elapsed = Date.now() - start;
+
+    assert.equal(queuedResult.ok, false);
+    assert.equal(queuedResult.error?.code, ERROR_CODE.NOT_CONNECTED);
+    assert.ok(elapsed < 1000, `Expected immediate NOT_CONNECTED fail, took ${elapsed}ms`);
+
+    const postTimeoutResult = await client.select().pause();
+    assert.equal(postTimeoutResult.ok, false);
+    assert.equal(postTimeoutResult.error?.code, ERROR_CODE.NOT_CONNECTED);
+    client.destroy();
+  } finally {
+    if (prevWindow !== undefined) globalThis.window = prevWindow;
+  }
+});

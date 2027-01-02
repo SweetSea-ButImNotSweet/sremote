@@ -1,4 +1,4 @@
-import { ERROR_CODE, packet } from '@sremote/shared/public';
+import { CONTROL_ACTIONS, ERROR_CODE, packet } from '@sremote/shared/public';
 import { TransportState } from '@sremote/shared/internal';
 import { failPendingCommandsForInstance } from '../queue.js';
 import { createDomLifecycle } from './dom-lifecycle.js';
@@ -18,7 +18,7 @@ export function createParentTransport({ instanceManager, isHelloInitiated = () =
     item.fsm?.transitionTransport?.(TransportState.TERMINATED);
     const wireId = item.channelToken || (typeof instanceId === 'string' ? instanceId : null);
     try {
-      item.port?.postMessage(packet.control('disconnect', { reason, instanceId: wireId }, wireId));
+      item.port?.postMessage(packet.control(CONTROL_ACTIONS.DISCONNECT, { reason, instanceId: wireId }, wireId));
     } catch {}
     try {
       item.port?.close();

@@ -6,6 +6,31 @@ This document outlines the evolutionary ideas, architectural vision, and roadmap
 
 ---
 
+## 🔧 Version 6.1 — Internal Structural Refactors (11 Class Encapsulation Candidates)
+
+Non-breaking internal cleanups deferred from v6.0 to avoid pre-release regression risk.
+
+> [!NOTE]
+> When converting the stateful factories below to ES6 `class`es, methods detached and passed as callbacks (marked with **`this`-scope note**) must use arrow class fields (`method = () => {}`) or `.bind(this)` to avoid losing `this`:
+> - `packages/userscript/src/parent/transport/handshake.js` (`onDiscover: handshake.discover` in `parent/transport/index.js`)
+> - `packages/userscript/src/iframe/transport.js` & `iframe/dispatcher.js` (`sendSyn`, `handleSynAck`, `dispatchPortMessage`, `dispatchWindowMessage` passed via `ctx` / `window.addEventListener` in `iframe/index.js`)
+> - `packages/userscript/src/parent/kernel.js` (`dispatchCommand` / `triggerPendingWakeup` passed to `HostBridge` & `createCommandDispatcher`)
+> - `packages/ready2use/src/index.js` (`mountContext.load` / `loadFn.call(loadOwner, ...)` in `core/media-swapper.js`)
+
+- [ ] **`CommandQueue` (`packages/userscript/src/parent/queue.js`)**: Replace module-level `pendingCommandQueue` and `pendingCmds` globals with an instance-scoped class owned by `ParentKernel` so `ParentKernel.destroy()` cleanly fails and clears all pending commands.
+- [ ] **`IframeAgent` (`packages/userscript/src/iframe/index.js`)**: Consolidate `initIframeAgent` closure state (`mediaPort`, `observer`, `instanceId`, `livenessScheduled`) and the `ctx` getter/setter bag into an `IframeAgent` class mirroring `ParentKernel`.
+- [ ] **`MountedProvider` (`packages/ready2use/src/index.js`)**: Unify `mountContext`, `destroyInstance`, and `MediaSwapper` ownership into a single lifecycle class instead of syncing `mountContext.currentResult` manually.
+- [ ] **`IframeTransport` (`packages/userscript/src/iframe/transport.js`)**: Convert `createIframeTransport` (`fsm`, `currentSessionId`, `synTimer`, `synRetryCount`) to a class.
+- [ ] **`MediaResolver` (`packages/userscript/src/iframe/media-hunter.js`)**: Convert `createMediaResolver` (active media element/type & pool) to a class.
+- [ ] **`RpcRegistry` (`packages/userscript/src/iframe/rpc.js`)**: Convert `createRpcRegistry` (`customRpcActions` map) to a class.
+- [ ] **`MediaEventEmitter` (`packages/userscript/src/iframe/event-emitter.js`)**: Convert `createMediaEventEmitter` (`WeakSet` & teardown listeners) to a class.
+- [ ] **`ParentTransport` (`packages/userscript/src/parent/transport/index.js`)**: Convert `createParentTransport` (orchestrating handshake, DOM lifecycle, and heartbeat) to a class.
+- [ ] **`HandshakeHandler` (`packages/userscript/src/parent/transport/handshake.js`)**: Convert `createHandshakeHandler` (`pendingSynQueue`) to a class.
+- [ ] **`DomLifecycle` (`packages/userscript/src/parent/transport/dom-lifecycle.js`)**: Convert `createDomLifecycle` (`MutationObserver` & reap timers) to a class.
+- [ ] **`PlayerJsAdapter` (`packages/ready2use/src/core/playerjs-adapter.js`)**: Convert `createPlayerJsAdapter` (ready state, volume normalization, listeners, and `destroy()`) to a class.
+
+---
+
 ## 🌐 Version 7.0 — B2B / B2C Video Services & Full Social Media Sweep
 
 Expand `@sremote/ready2use` across B2B/B2C video hosting platforms and remaining media/social embeds before locking everything down with E2E testing.

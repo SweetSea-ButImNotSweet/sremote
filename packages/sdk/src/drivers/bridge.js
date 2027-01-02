@@ -104,7 +104,7 @@ export class BridgeDriver {
         : descriptor.kind === 'selector'
           ? descriptor.element || descriptor.selector
           : descriptor.adapter || descriptor.tag || descriptor.element || descriptor.selector || this.instanceManager?.getLatestActiveKey?.() || null;
-    return { targetKey, instance: null };
+    return { source: 'bridge', targetKey, instance: null };
   }
 
   inspect(target) {

@@ -1,7 +1,9 @@
-import { ERROR_CODE, fail, HOST_BRIDGE_KEY, HOST_EVENTS, isActionResult, ok, packet } from '@sremote/shared/public';
+import { CONTROL_ACTIONS, ERROR_CODE, fail, HOST_BRIDGE_KEY, HOST_EVENTS, isActionResult, ok, packet } from '@sremote/shared/public';
+import { resolveTarget } from '@sremote/shared/internal';
 
 function resolveIframeElement(instanceManager, target) {
-  const key = instanceManager.resolve(target);
+  const resolved = resolveTarget(target, { instanceManager, scanDOM: false });
+  const key = resolved?.targetKey ? instanceManager.resolve(resolved.targetKey) : null;
   if (!key) return null;
   const entry = instanceManager.instances.get(key);
   const element = entry?.element || entry?.iframeEl;
@@ -10,7 +12,8 @@ function resolveIframeElement(instanceManager, target) {
 }
 
 function sendWindowMessage({ instanceManager, logger, payload, targetId }) {
-  const resolvedKey = targetId ? instanceManager.resolve(targetId) : instanceManager.getLatestActiveKey();
+  const resolved = targetId ? resolveTarget(targetId, { instanceManager, scanDOM: false }) : null;
+  const resolvedKey = resolved?.targetKey ? instanceManager.resolve(resolved.targetKey) : instanceManager.getLatestActiveKey();
   const message = payload?.message;
   const targetOrigin = typeof payload?.targetOrigin === 'string' ? payload.targetOrigin : '*';
   const fromSource = String(payload?.from || 'parent').toLowerCase();
@@ -35,7 +38,7 @@ function sendWindowMessage({ instanceManager, logger, payload, targetId }) {
   }
 
   try {
-    target.port.postMessage(packet.control('bridge_post', { payload: message, targetOrigin }, target.channelToken || null));
+    target.port.postMessage(packet.control(CONTROL_ACTIONS.BRIDGE_POST, { payload: message, targetOrigin }, target.channelToken || null));
     return ok(true, { target: target.target, channel: 'messagePort' });
   } catch (error) {
     logger.scope('rpc').warn('Error in postWindowMessage via MessagePort bridge:', error);

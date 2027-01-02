@@ -278,16 +278,20 @@ export function initIframeAgent() {
     IframeStyleEngine.maintainStyles();
 
     let teardownDone = false;
-    const handleTeardown = ev => {
+    const handleTeardown = event => {
       if (teardownDone) return;
       teardownDone = true;
       if (livenessScheduled) {
         if (typeof cancelAnimationFrame === 'function') cancelAnimationFrame(livenessScheduled);
         livenessScheduled = null;
       }
+      const reason = event?.type || 'page_unload';
+      try {
+        emitToParent('disconnect', { instanceId, reason });
+      } catch {}
       try {
         window.removeEventListener('message', handleWindowMessage);
-        handshake.resetConnection?.(ev?.type || 'page_unload');
+        handshake.resetConnection?.(reason);
         observer?.disconnect();
         teardownMediaHooks?.();
         disconnectShadowObservers();
@@ -295,7 +299,6 @@ export function initIframeAgent() {
       } catch {}
       try {
         hideConnectedIndicator();
-        emitToParent('disconnect', { instanceId, reason: ev?.type || 'page_unload' });
         closeMediaPort();
       } catch {}
     };

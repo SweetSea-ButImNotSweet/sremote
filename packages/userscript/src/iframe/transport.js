@@ -1,5 +1,5 @@
 import { createHandshakePacket, DEFAULT_TIMEOUTS, HANDSHAKE_STEPS } from '@sremote/shared/public';
-import { generateInstanceId, TransportState } from '@sremote/shared/internal';
+import { ConnectionStateMachine, generateInstanceId, TransportState } from '@sremote/shared/internal';
 import { logger } from '../core/config.js';
 import { VERSION } from '../core/constants.js';
 import { showConnectedIndicator } from '../ui/indicator-badge.js';
@@ -20,7 +20,7 @@ export function createIframeTransport(options) {
   } = options;
 
   let primaryAuthorizedOrigin = null;
-  let transportState = TransportState.DISCONNECTED;
+  const fsm = new ConnectionStateMachine();
   let currentSessionId = generateInstanceId('sess');
   let synTimer = null;
   let synRetryCount = 0;
@@ -30,11 +30,11 @@ export function createIframeTransport(options) {
       return;
     }
 
-    if (transportState === TransportState.CONNECTED && !force) {
+    if (fsm.transportState === TransportState.CONNECTED && !force) {
       return;
     }
 
-    transportState = TransportState.CONNECTING;
+    fsm.transitionTransport(TransportState.CONNECTING);
     if (force || !currentSessionId) {
       currentSessionId = generateInstanceId('sess');
     }
@@ -69,14 +69,14 @@ export function createIframeTransport(options) {
     // Retransmit SYN if no SYN_ACK after 3.0s and still CONNECTING (max 3 retries)
     if (synTimer) clearTimeout(synTimer);
     synTimer = setTimeout(() => {
-      if (transportState === TransportState.CONNECTING && synRetryCount < DEFAULT_TIMEOUTS.synMaxRetries) {
+      if (fsm.transportState === TransportState.CONNECTING && synRetryCount < DEFAULT_TIMEOUTS.synMaxRetries) {
         synRetryCount++;
         log.log(`Retrying SYN (attempt ${synRetryCount}/${DEFAULT_TIMEOUTS.synMaxRetries})...`);
         sendSyn(false);
-      } else if (transportState === TransportState.CONNECTING) {
+      } else if (fsm.transportState === TransportState.CONNECTING) {
         log.warn('Handshake SYN timed out after max retries.');
         synRetryCount = 0;
-        transportState = TransportState.DISCONNECTED;
+        fsm.transitionTransport(TransportState.DISCONNECTED);
       }
     }, DEFAULT_TIMEOUTS.synRetryMs);
   }
@@ -106,7 +106,7 @@ export function createIframeTransport(options) {
     // 3. Check permission decision if provided
     const payload = data.payload || data;
     if (payload.allowed === false) {
-      transportState = TransportState.DISCONNECTED;
+      fsm.transitionTransport(TransportState.DISCONNECTED);
       log.warn('Connection rejected by top parent.');
       return;
     }
@@ -142,8 +142,7 @@ export function createIframeTransport(options) {
     }
 
     synRetryCount = 0;
-    transportState = TransportState.CONNECTED;
-    notifyState();
+    fsm.transitionTransport(TransportState.CONNECTED);
     showConnectedIndicator(callerOrigin, primaryAuthorizedOrigin);
 
     log.log(`Handshake v5 ESTABLISHED (MessagePort) with parent [${callerOrigin}]`);
@@ -156,7 +155,7 @@ export function createIframeTransport(options) {
       synTimer = null;
     }
     closeMediaPort();
-    transportState = TransportState.DISCONNECTED;
+    fsm.transitionTransport(TransportState.DISCONNECTED);
     synRetryCount = 0;
     currentSessionId = null;
     log.log(`Transport connection reset (${reason}).`);
@@ -167,7 +166,7 @@ export function createIframeTransport(options) {
       return primaryAuthorizedOrigin;
     },
     get transportState() {
-      return transportState;
+      return fsm.transportState;
     },
     get currentSessionId() {
       return currentSessionId;

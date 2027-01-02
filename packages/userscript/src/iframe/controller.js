@@ -27,21 +27,25 @@ export function getIframeCapabilities(resolver, overrideMedia = null) {
 /**
  * Binds metadata to MediaSession and internal mocks.
  */
-function handleBindMetadata({ metadata, sendMediaSessionState } = {}) {
-  if (!metadata || typeof metadata !== 'object') return;
-  const artwork = Array.isArray(metadata.artwork) ? metadata.artwork.filter(a => a?.src) : [];
-  const metaObj = { title: metadata.title || '', artist: metadata.artist || '', album: metadata.album || '', artwork };
+function handleBindMetadata({ metadata, sendMediaSessionState, commandId = null } = {}) {
+  if (!metadata || typeof metadata !== 'object') {
+    return fail(ERROR_CODE.INVALID_ARGUMENT, 'bindMetadata requires a metadata object', { action: 'bindMetadata', id: commandId });
+  }
+  const artwork = Array.isArray(metadata.artwork) ? metadata.artwork.filter(item => item?.src) : [];
+  const metaObject = { title: metadata.title || '', artist: metadata.artist || '', album: metadata.album || '', artwork };
 
   try {
     if (typeof MediaMetadata !== 'undefined') {
-      navigator.mediaSession.metadata = new MediaMetadata(metaObj);
+      navigator.mediaSession.metadata = new MediaMetadata(metaObject);
     }
-    mockMediaSessionInstance.metadata = metaObj;
-    logger.scope('mediaSession').log('(MediaSession) Bind metadata:', metaObj);
-  } catch (e) {
-    logger.warn('[sremote] Error setting MediaMetadata:', e);
+    mockMediaSessionInstance.metadata = metaObject;
+    logger.scope('mediaSession').log('(MediaSession) Bind metadata:', metaObject);
+  } catch (error) {
+    logger.warn('[sremote] Error setting MediaMetadata:', error);
+    return fail(ERROR_CODE.COMMAND_FAILED, String(error?.message || error), { action: 'bindMetadata', id: commandId });
   }
   sendMediaSessionState?.();
+  return ok(true, { action: 'bindMetadata', id: commandId });
 }
 
 function canMediaSessionHandle(canonical) {
@@ -83,8 +87,7 @@ export function createMediaController(options = {}) {
     const canonical = preResolvedCanonical || actions.resolve(action) || String(action || '').toLowerCase();
 
     if (canonical === 'bindMetadata') {
-      handleBindMetadata({ metadata: command?.value, sendMediaSessionState });
-      return ok(true, { action: 'bindMetadata', id: command?.id ?? null });
+      return handleBindMetadata({ metadata: command?.value, sendMediaSessionState, commandId: command?.id ?? null });
     }
 
     const { media, mediaType } = resolveActiveMedia(resolver);

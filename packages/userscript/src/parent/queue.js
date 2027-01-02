@@ -23,27 +23,27 @@ export function enqueuePendingCommand(entry, timeoutMs = DEFAULT_TIMEOUTS.pendin
 /**
  * Tracks and dispatches a command with a deterministic Command-ACK promise.
  */
-export function trackCmd(action, value, targetId, port, cmdId = null, timeoutMs = DEFAULT_TIMEOUTS.commandAckMs) {
-  const resolvedCmdId = cmdId || generateInstanceId('cmd');
+export function trackCommand({ action, value, targetId, port, commandId = null, timeoutMs = DEFAULT_TIMEOUTS.commandAckMs }) {
+  const resolvedCommandId = commandId || generateInstanceId('cmd');
   const wireTarget = typeof targetId === 'string' ? targetId : null;
-  const env = packet.command(action, value, { id: resolvedCmdId, target: wireTarget, source: 'parent' });
+  const envelope = packet.command(action, value, { id: resolvedCommandId, target: wireTarget, source: 'parent' });
 
   return new Promise(resolve => {
     const timer = setTimeout(() => {
-      pendingCmds.delete(resolvedCmdId);
+      pendingCmds.delete(resolvedCommandId);
       logger.warn(`[sremote:cmd] Command '${action}' timed out waiting for ACK from '${targetId}' (${timeoutMs}ms)`);
       resolve(fail(ERROR_CODE.TIMEOUT, `Command '${action}' timed out after ${timeoutMs}ms`, { instanceId: targetId, action }));
     }, timeoutMs);
 
-    pendingCmds.set(resolvedCmdId, { resolve, timer, action, instanceId: targetId });
+    pendingCmds.set(resolvedCommandId, { resolve, timer, action, instanceId: targetId });
 
     try {
-      port.postMessage(env);
-    } catch (err) {
+      port.postMessage(envelope);
+    } catch (error) {
       clearTimeout(timer);
-      pendingCmds.delete(resolvedCmdId);
-      logger.warn(`[sremote] Error posting command '${action}' to port for '${targetId}':`, err);
-      resolve(fail(ERROR_CODE.DISCONNECTED, String(err), { instanceId: targetId, action }));
+      pendingCmds.delete(resolvedCommandId);
+      logger.warn(`[sremote] Error posting command '${action}' to port for '${targetId}':`, error);
+      resolve(fail(ERROR_CODE.DISCONNECTED, String(error), { instanceId: targetId, action }));
     }
   });
 }
@@ -88,15 +88,11 @@ export function flushPendingCommands(forInstanceId, port, resolveTargets = null)
     return isPlayA - isPlayB;
   });
 
-  for (const cmd of sortedActions) {
-    trackCmd(cmd.action, cmd.value, forInstanceId, port, cmd.cmdId || null)
-      .then(res => {
-        cmd.resolve?.(res);
-        logger.log(`%c[SRemote:queue] Flushed command ACK received -> ${cmd.action}`, 'color: #10b981; font-weight: bold;', res);
-      })
-      .catch(err => {
-        cmd.resolve?.(fail(ERROR_CODE.COMMAND_FAILED, String(err), { instanceId: forInstanceId, action: cmd.action }));
-      });
+  for (const command of sortedActions) {
+    trackCommand({ action: command.action, value: command.value, targetId: forInstanceId, port, commandId: command.cmdId || null }).then(result => {
+      command.resolve?.(result);
+      logger.log(`%c[SRemote:queue] Flushed command ACK received -> ${command.action}`, 'color: #10b981; font-weight: bold;', result);
+    });
   }
 
   pendingCommandQueue.length = 0;

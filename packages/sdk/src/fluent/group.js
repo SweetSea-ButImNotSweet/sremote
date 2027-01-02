@@ -23,7 +23,7 @@ export class FluentGroupInstance extends FluentChainBase {
     const isLenient = typeof options?.lenient === 'boolean' ? options.lenient : typeof client?.options?.lenient === 'boolean' ? client.options.lenient : true;
     super({
       lenient: isLenient,
-      runAction: (action, payload, lenient) => this.#executeGroupStep(lenient, inst => inst[action]?.(payload)),
+      runAction: (action, payload, lenient) => this.#executeGroupStep(lenient, instance => instance[action]?.(payload)),
       setKey: passkey => {
         this.#options.key = passkey;
       },
@@ -49,12 +49,12 @@ export class FluentGroupInstance extends FluentChainBase {
    * @returns {Array<import('@sremote/shared/public').SRemoteMediaState>}
    */
   get state() {
-    return this.resolveInstances().map(inst => inst.state);
+    return this.resolveInstances().map(instance => instance.state);
   }
 
   async #executeGroupStep(lenient, invokeInstance) {
     const instances = this.resolveInstances();
-    const promises = instances.map(inst => invokeInstance(inst));
+    const promises = instances.map(instance => invokeInstance(instance));
     if (lenient) {
       await Promise.allSettled(promises);
     } else {
@@ -63,7 +63,7 @@ export class FluentGroupInstance extends FluentChainBase {
   }
 
   css(cssString) {
-    return this[ENQUEUE_STEP]('css', lenient => this.#executeGroupStep(lenient, inst => inst.css(cssString)));
+    return this[ENQUEUE_STEP]('css', lenient => this.#executeGroupStep(lenient, instance => instance.css(cssString)));
   }
 
   on(event, handler, options = {}) {
@@ -73,7 +73,7 @@ export class FluentGroupInstance extends FluentChainBase {
       .trim();
 
     const instances = this.resolveInstances();
-    const unbinders = instances.map(inst => inst.on(eventKey, handler, options));
+    const unbinders = instances.map(instance => instance.on(eventKey, handler, options));
 
     let handlerMap = this.#groupListeners.get(eventKey);
     if (!handlerMap) {
@@ -128,7 +128,7 @@ export class FluentGroupInstance extends FluentChainBase {
   destroy() {
     return this[ENQUEUE_STEP]('destroy', lenient => {
       this.off();
-      return this.#executeGroupStep(lenient, inst => inst.destroy());
+      return this.#executeGroupStep(lenient, instance => instance.destroy());
     });
   }
 }

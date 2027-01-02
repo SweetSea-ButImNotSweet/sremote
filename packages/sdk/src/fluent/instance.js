@@ -17,13 +17,12 @@ export class FluentInstance extends FluentChainBase {
    * @param {import('../client.js').SRemoteClient} client
    * @param {string|HTMLElement|null} [target=null]
    * @param {Object} [options={}]
-   * @param {Object|null} [controller=null]
    */
-  constructor(client, target = null, options = {}, controller = null) {
+  constructor(client, target = null, options = {}) {
     const isLenient = typeof options?.lenient === 'boolean' ? options.lenient : Boolean(client?.options?.lenient);
     super({
       lenient: isLenient,
-      runAction: (action, payload, lenient) => this.#execute(action, payload, lenient),
+      runAction: (action, payload, lenient) => this.#execute({ action, payload, lenient }),
       setKey: passkey => {
         this.#options.key = passkey;
       },
@@ -32,7 +31,7 @@ export class FluentInstance extends FluentChainBase {
     this.#client = client;
     this.#target = target;
     this.#options = { ...options };
-    this.#controller = controller || client?.[INTERNALS]?.controller;
+    this.#controller = options?.controller || client?.[INTERNALS]?.controller;
   }
 
   get target() {
@@ -47,7 +46,7 @@ export class FluentInstance extends FluentChainBase {
     return this.#options.key !== undefined ? this.#options.key : (this.#client?.options?.passkey ?? null);
   }
 
-  async #execute(action, payload, lenient, extraContext = {}) {
+  async #execute({ action, payload, lenient, extraContext = {} }) {
     const result = await this.#controller.dispatch(action, payload, { targetId: this.#target, passkey: this.#getPasskey(), ...extraContext });
     if (!lenient && result && typeof result === 'object' && result.ok === false) {
       const code = result.error?.code || 'COMMAND_FAILED';
@@ -65,28 +64,30 @@ export class FluentInstance extends FluentChainBase {
   }
 
   rpc(action, params = {}) {
-    return this[ENQUEUE_STEP](action, lenient => this.#execute(action, params, lenient, { bridgeOnly: true }));
+    return this[ENQUEUE_STEP](action, lenient => this.#execute({ action, payload: params, lenient, extraContext: { bridgeOnly: true } }));
   }
 
   css(cssString) {
     if (cssString === null || cssString === undefined) {
-      return this[ENQUEUE_STEP]('removeIframeCSS', lenient => this.#execute('removeIframeCSS', {}, lenient, { bridgeOnly: true }));
+      return this[ENQUEUE_STEP]('removeIframeCSS', lenient => this.#execute({ action: 'removeIframeCSS', payload: {}, lenient, extraContext: { bridgeOnly: true } }));
     }
-    return this[ENQUEUE_STEP]('setIframeCSS', lenient => this.#execute('setIframeCSS', { css: String(cssString) }, lenient, { bridgeOnly: true }));
+    return this[ENQUEUE_STEP]('setIframeCSS', lenient =>
+      this.#execute({ action: 'setIframeCSS', payload: { css: String(cssString) }, lenient, extraContext: { bridgeOnly: true } }),
+    );
   }
 
   getCss() {
-    return this[ENQUEUE_STEP]('getIframeCSS', lenient => this.#execute('getIframeCSS', {}, lenient, { bridgeOnly: true }));
+    return this[ENQUEUE_STEP]('getIframeCSS', lenient => this.#execute({ action: 'getIframeCSS', payload: {}, lenient, extraContext: { bridgeOnly: true } }));
   }
 
   getIframe() {
-    return this.#controller.manage('getIframe', this.#target, null, this.#getPasskey());
+    return this.#controller.manage({ operation: 'getIframe', targetId: this.#target, payload: null, passkey: this.#getPasskey() });
   }
 
   destroy() {
     return this[ENQUEUE_STEP]('destroy', () => {
       this.#clearAllScopedListeners();
-      return this.#controller.manage('destroy', this.#target, null, this.#getPasskey());
+      return this.#controller.manage({ operation: 'destroy', targetId: this.#target, payload: null, passkey: this.#getPasskey() });
     });
   }
 

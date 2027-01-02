@@ -1,7 +1,7 @@
 import { actions, ERROR_CODE, fail, ok } from '@sremote/shared/public';
-import { dom } from '@sremote/shared/internal';
+import { dom, resolveTarget } from '@sremote/shared/internal';
 import { logger } from '../core/config.js';
-import { enqueuePendingCommand, trackCmd } from './queue.js';
+import { enqueuePendingCommand, trackCommand } from './queue.js';
 
 function summarizeBatchResults({ results, action, instanceId, count, targets }) {
   const firstError = results.find(result => result?.ok === false);
@@ -67,11 +67,11 @@ export async function executeSingleTarget({ canonical, value, targetId, target, 
   }
 
   if (target?.port && target.authenticated !== false) {
-    return trackCmd(canonical, value, targetId, target.port, commandId);
+    return trackCommand({ action: canonical, value, targetId, port: target.port, commandId });
   }
 
   logger.log(`%c[SRemote:queue] Target is connecting or awaiting ACK. Queueing '${canonical}'...`, 'color: #f59e0b;');
-  triggerPendingWakeup();
+  triggerPendingWakeup(targetId);
   return enqueuePendingCommand({ action: canonical, value, targetInstanceId: targetId, cmdId: commandId });
 }
 
@@ -79,7 +79,7 @@ export async function executeSingleTarget({ canonical, value, targetId, target, 
  * Creates the parent command dispatcher with single-pass canonical resolution and validation.
  */
 export function createCommandDispatcher({ instanceManager, validateDomainAccess, triggerPendingWakeup }) {
-  const { instances, tagManager } = instanceManager;
+  const { instances } = instanceManager;
 
   const dispatchSingle = (canonical, value, targetKey, commandId) =>
     executeSingleTarget({ canonical, value, targetId: targetKey, target: instances.get(targetKey), commandId, triggerPendingWakeup });
@@ -123,7 +123,11 @@ export function createCommandDispatcher({ instanceManager, validateDomainAccess,
       return fail(ERROR_CODE.INVALID_ARGUMENT, `Multiple medias detected; target (tag, selector, or element) is required for command '${canonical}'`, { action: canonical });
     }
 
-    const resolvedIds = tagManager ? tagManager.resolve(targetInput) : [];
+    const matchedTargets = resolveTarget(targetInput, { instanceManager, scanDOM: false, multiple: true });
+    const resolvedIds = Array.isArray(matchedTargets)
+      ? matchedTargets.map(item => instanceManager.resolve(item)).filter(Boolean)
+      : [];
+
     if (resolvedIds.length === 1) {
       return dispatchSingle(canonical, value, resolvedIds[0], commandId);
     }
@@ -135,7 +139,7 @@ export function createCommandDispatcher({ instanceManager, validateDomainAccess,
     }
 
     if (instances.size === 0) {
-      triggerPendingWakeup();
+      triggerPendingWakeup(targetInput);
       return enqueuePendingCommand({ action: canonical, value, targetInstanceId: targetInput, cmdId: commandId });
     }
 

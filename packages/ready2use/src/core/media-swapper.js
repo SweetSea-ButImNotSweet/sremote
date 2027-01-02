@@ -88,6 +88,7 @@ export class MediaSwapper {
         ...commonOptions,
         ...targetOptions,
         container,
+        _skipReadyEvent: true,
         ...(sremoteClient ? { sremote: sremoteClient } : {}),
         ...(localClient ? { _localClient: localClient } : {}),
       };

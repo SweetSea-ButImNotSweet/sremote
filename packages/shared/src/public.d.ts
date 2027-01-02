@@ -208,6 +208,7 @@ export declare const ERROR_CODE: {
   readonly RPC_ERROR: 'RPC_ERROR';
   readonly TIMEOUT: 'TIMEOUT';
   readonly DISCONNECTED: 'DISCONNECTED';
+  readonly NOT_CONNECTED: 'NOT_CONNECTED';
   readonly AUTH_FAILED: 'AUTH_FAILED';
   readonly INSTANCE_NOT_FOUND: 'INSTANCE_NOT_FOUND';
   readonly COMMAND_FAILED: 'COMMAND_FAILED';

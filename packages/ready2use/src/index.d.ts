@@ -109,8 +109,6 @@ export interface Ready2UseOptions {
   bandcamp_artwork?: 'small' | 'large' | 'none';
   bandcamp_bgcol?: string;
   vidyard_type?: 'inline' | 'lightbox';
-
-  [key: string]: any;
 }
 
 export type BaseProviderOptions = Ready2UseOptions;

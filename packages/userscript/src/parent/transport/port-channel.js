@@ -56,13 +56,6 @@ function handleControlPacket({ instanceManager, targetKey, item, port, lowerActi
     return true;
   }
 
-  if (lowerAction === 'bridge_message') {
-    const bridgePayload = { source: 'iframe', target: item.target, element: item.element, data: data.data, origin: data.origin, location: item.location };
-    instanceManager.emitGlobalEvent('iframe:message', bridgePayload);
-    instanceManager.emitGlobalEvent('message', bridgePayload);
-    return true;
-  }
-
   return false;
 }
 
