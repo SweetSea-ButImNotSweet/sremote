@@ -26,6 +26,9 @@ SRemote Userscript là cầu nối kỹ thuật phối hợp cùng `@sremote/sdk
 ---
 
 ## 🚀 Hướng dẫn Cài đặt
+
+> **Yêu cầu Trình duyệt:** Chrome / Edge **107+** (tối thiểu `84+`), Firefox **104+** (`90+`), Safari **16.0+** (`15.0+`), kèm trình quản lý hỗ trợ `@run-at document-start` và `GM_*` APIs (Tampermonkey, Violentmonkey, hoặc Userscripts trên Safari).
+
 1. Cài đặt tiện ích mở rộng quản lý userscript trên trình duyệt ([Tampermonkey](https://www.tampermonkey.net/) hoặc [Violentmonkey](https://violentmonkey.github.io/)).
 2. Thêm script bằng một trong hai đường dẫn dưới đây:
    - **Cài đặt trực tiếp:** [sremote.user.js](https://raw.githubusercontent.com/SweetSea-ButImNotSweet/sremote/main/dist/sremote.user.js)

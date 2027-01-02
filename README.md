@@ -15,6 +15,9 @@
 
 **SRemote** provides a unified control interface for embedded web media (HTML5 video/audio, YouTube, Spotify, Vimeo, SoundCloud, Bilibili, and 20+ other platforms). It solves cross-domain limitations (Same-Origin Policy) through an optional companion userscript bridge and provides rich client-side SDKs for web developers.
 
+> [!NOTE]
+> **Minimum Browser Requirements:** **Chrome / Edge 107+**, **Firefox 104+**, **Safari 16.0+** *(Vite 8 build baseline; JS runtime floor: Chrome/Edge 84+, Firefox 90+, Safari 15.0+)*. Userscript bridge requires Tampermonkey, Violentmonkey, or Userscripts (Safari) with `@run-at document-start`.
+
 ---
 
 ## 💡 Why SRemote? (Situations & Comparison)

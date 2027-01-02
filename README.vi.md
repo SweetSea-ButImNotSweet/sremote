@@ -15,6 +15,9 @@
 
 **SRemote** cung cấp một giao diện điều khiển thống nhất cho media nhúng trên web (HTML5 video/audio, YouTube, Spotify, Vimeo, SoundCloud, Bilibili và nhiều nền tảng khác). Dự án làm việc quanh giới hạn Same-Origin Policy (SOP) thông qua cầu nối Userscript tùy chọn, kèm theo SDK phía client cho lập trình viên.
 
+> [!NOTE]
+> **Yêu cầu Trình duyệt Tối thiểu:** **Chrome / Edge 107+**, **Firefox 104+**, **Safari 16.0+** *(mặc định Vite 8; ngưỡng chạy JS tối thiểu: Chrome/Edge 84+, Firefox 90+, Safari 15.0+)*. Userscript bridge yêu cầu Tampermonkey, Violentmonkey hoặc Userscripts (Safari) hỗ trợ `@run-at document-start`.
+
 ---
 
 ## 💡 Tại sao bạn cần SRemote? (Vấn đề & Giải pháp)

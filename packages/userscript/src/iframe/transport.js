@@ -16,7 +16,6 @@ export function createIframeTransport(options) {
     resolver = ctx?.resolver || options.resolver,
     bindPort = ctx?.bindPort || options.bindPort,
     closeMediaPort = ctx?.closeMediaPort || options.closeMediaPort,
-    notifyState = ctx?.notifyState || options.notifyState,
   } = options;
 
   let primaryAuthorizedOrigin = null;

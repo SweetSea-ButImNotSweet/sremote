@@ -26,6 +26,9 @@ SRemote is a technical bridge designed to pair with `@sremote/sdk`. It automatic
 ---
 
 ## 🚀 How to Install
+
+> **Browser Requirements:** Chrome / Edge **107+** (runtime floor `84+`), Firefox **104+** (`90+`), Safari **16.0+** (`15.0+`), with a userscript manager supporting `@run-at document-start` and `GM_*` APIs (Tampermonkey, Violentmonkey, or Userscripts on Safari).
+
 1. Install a userscript manager extension in your browser ([Tampermonkey](https://www.tampermonkey.net/) or [Violentmonkey](https://violentmonkey.github.io/) recommended).
 2. Install the userscript via one of the links below:
    - **Direct Install:** [sremote.user.js](https://raw.githubusercontent.com/SweetSea-ButImNotSweet/sremote/main/dist/sremote.user.js)

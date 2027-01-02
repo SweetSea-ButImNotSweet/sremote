@@ -6,6 +6,12 @@ Chào mừng bạn đến với **SRemote**! Hướng dẫn này sẽ giúp bạ
 
 ## 1. Bản chất & Cơ chế Tích hợp
 
+> [!NOTE]
+> **Yêu cầu Trình duyệt Tối thiểu**
+> - **Khuyến nghị (theo build Vite 8)**: **Chrome / Edge 107+**, **Firefox 104+**, **Safari 16.0+** *(ngưỡng chạy tối thiểu theo cú pháp JS: Chrome/Edge 84+, Firefox 90+, Safari 15.0+)*.
+> - **Userscript Bridge** *(tùy chọn)*: Cần trình quản lý hỗ trợ `@run-at document-start` và `GM_*` APIs (Tampermonkey, Violentmonkey, hoặc Userscripts trên Safari).
+> - **Node.js** *(nếu chạy dev/test local)*: **18+** (khuyên dùng **20+ LTS**).
+
 SRemote được thiết kế nhằm thống nhất việc điều khiển mọi loại media player trên web:
 
 ```mermaid

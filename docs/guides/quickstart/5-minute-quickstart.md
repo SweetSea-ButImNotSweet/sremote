@@ -6,6 +6,12 @@ Welcome to **SRemote**! This guide will get you embedding and controlling third-
 
 ## 1. Install Required Packages
 
+> [!NOTE]
+> **Minimum Browser Requirements**
+> - **Recommended (Vite 8 build baseline)**: **Chrome / Edge 107+**, **Firefox 104+**, **Safari 16.0+** *(minimum runtime JS floor: Chrome/Edge 84+, Firefox 90+, Safari 15.0+)*.
+> - **Userscript Bridge** *(optional)*: Requires a userscript manager supporting `@run-at document-start` and `GM_*` APIs (e.g. Tampermonkey, Violentmonkey, or Userscripts on Safari).
+> - **Node.js** *(for local dev/tests)*: **18+** (`20+ LTS` recommended).
+
 SRemote provides two complementary packages designed for modern frontend stacks:
 - **`@sremote/sdk`**: Universal Client SDK to control media, manage events, and handle cross-frame communication.
 - **`@sremote/ready2use`**: Ready-made presets for 32 platforms (22 standard + 10 experimental B2B: YouTube, Vimeo, Spotify, SoundCloud, Twitch, TikTok, etc.).
