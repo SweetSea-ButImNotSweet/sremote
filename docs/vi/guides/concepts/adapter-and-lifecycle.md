@@ -89,7 +89,7 @@ stateDiagram-v2
   // Trong React useEffect cleanup:
   useEffect(() => {
     let cleanupFn;
-    mount('#box', youtube, { videoId: '...' }).then(res => {
+    mount('#box', youtube, { id: '...' }).then(res => {
       cleanupFn = res.destroy;
     });
 

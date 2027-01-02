@@ -57,8 +57,8 @@ export const EVENT_CATALOG = Object.freeze({
     'buffer:progress',
   ]),
   provider: Object.freeze(['provider:loading', 'provider:ready', 'provider:error', 'provider:swapped']),
-  lifecycle: Object.freeze(['accept', 'disconnect', 'noMedia', 'state', 'autoplay:blocked']),
-  system: Object.freeze(['sremote:state-change', 'sremote:disconnect', 'sremote:permission_decision', 'sremote:host:ready', 'sremote:host:ping']),
+  lifecycle: Object.freeze(['accept', 'disconnect', 'noMedia', 'state', 'mediaSessionState', 'autoplay:blocked']),
+  system: Object.freeze(['sremote:state-change', 'sremote:disconnect', 'sremote:permission_decision', 'sremote:host:ready', 'sremote:host:ping', 'iframe:message']),
 });
 
 export const HOST_BRIDGE_KEY = '__SREMOTE_HOST__';

@@ -42,12 +42,12 @@ if (!helloRes.ok) {
 Sau khi kết nối, cách đăng ký sự kiện giống hệt player trong trang:
 
 ```javascript
-sremote.on('play', ({ instanceId, state }) => {
-  console.log(`Player ${instanceId} bắt đầu phát tại ${state?.currentTime}s`);
+sremote.on('play', ({ target, element, state }) => {
+  console.log('Player bắt đầu phát tại', state?.currentTime, target || element);
 });
 
-sremote.on('timeupdate', ({ instanceId, state }) => {
-  console.log(instanceId, state?.currentTime, state?.duration);
+sremote.on('timeupdate', ({ target, state }) => {
+  console.log(target, state?.currentTime, state?.duration);
 });
 ```
 

@@ -1,7 +1,51 @@
 import { ADAPTER_CLAIM_SYM } from '../constants.js';
-import { hasMediaSource, isValidMedia } from '../events/index.js';
 
 export { ADAPTER_CLAIM_SYM };
+
+/**
+ * Checks whether a media element has a valid media source attached.
+ *
+ * @param {HTMLMediaElement|Object} media
+ * @returns {boolean}
+ */
+export function hasMediaSource(media) {
+  return Boolean(media?.currentSrc ?? media?.src ?? media?.srcObject);
+}
+
+/**
+ * Validates whether an element is a real, connected, interactable HTML media element.
+ * Excludes detached DOM elements and tiny tracking/beacon videos (<32x32).
+ * Uses offset dimensions to avoid forcing layout reflow.
+ *
+ * @param {HTMLMediaElement|HTMLElement|Object} media
+ * @param {Object} [options]
+ * @param {number} [options.minSize=32] - Minimum width/height required for video elements
+ * @param {boolean} [options.requireConnected=true] - Require media to be connected to DOM
+ * @returns {boolean}
+ */
+function isValidMedia(media, options = {}) {
+  if (!media) return false;
+
+  const { minSize = 32, requireConnected = true } = options;
+  if (requireConnected && !media.isConnected) return false;
+
+  const tag = media.tagName?.toUpperCase() ?? '';
+
+  if (tag === 'VIDEO') {
+    try {
+      const w = media.offsetWidth || (typeof media.videoWidth === 'number' ? media.videoWidth : 0);
+      const h = media.offsetHeight || (typeof media.videoHeight === 'number' ? media.videoHeight : 0);
+      const isTooSmall = (w > 0 && w < minSize) || (h > 0 && h < minSize);
+      const isHidden = w === 0 && h === 0 && !media.hasAttribute?.('controls');
+
+      if (isTooSmall || (isHidden && media.paused && !hasMediaSource(media))) {
+        return false;
+      }
+    } catch {}
+  }
+
+  return true;
+}
 
 /**
  * Marks a DOM element as claimed by an SRemote adapter.
@@ -135,6 +179,7 @@ export function findAllMedia(options = {}) {
  * @param {Object} [options]
  * @param {() => Array<ShadowRoot|Node>} [options.getKnownShadowRoots] - Hook for closed shadow roots
  * @param {Document} [options.doc] - Document root
+ * @param {(node: Element) => void} [options.onMediaRemoved] - Callback when a DOM node is removed
  * @returns {{ disconnect: () => void, scanNow: () => HTMLMediaElement[] }}
  */
 function createMediaWatcher(onMediaAdded, options = {}) {
@@ -144,6 +189,7 @@ function createMediaWatcher(onMediaAdded, options = {}) {
 
   const doc = options.doc || document;
   const seenMedia = new WeakSet();
+  const onMediaRemoved = typeof options.onMediaRemoved === 'function' ? options.onMediaRemoved : null;
 
   const handleMedia = el => {
     if (!el || seenMedia.has(el)) return;
@@ -194,6 +240,13 @@ function createMediaWatcher(onMediaAdded, options = {}) {
                     }
                   } catch {}
                 }
+              }
+            }
+          }
+          if (onMediaRemoved) {
+            for (const node of m.removedNodes) {
+              if (node.nodeType === 1) {
+                onMediaRemoved(node);
               }
             }
           }
@@ -301,7 +354,6 @@ export const dom = {
   resolve: resolveMediaElement,
   findAll: findAllMedia,
   watch: createMediaWatcher,
-  isValid: isValidMedia,
   hasSource: hasMediaSource,
   getFullscreenElement,
   isElementFullscreen,

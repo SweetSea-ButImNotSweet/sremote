@@ -1,5 +1,6 @@
 import tsParser from '@typescript-eslint/parser';
 import tsPlugin from '@typescript-eslint/eslint-plugin';
+import compat from 'eslint-plugin-compat';
 
 export default [
   // Global ignore patterns
@@ -78,8 +79,12 @@ export default [
         unsafeWindow: 'readonly',
       },
     },
-    plugins: { '@typescript-eslint': tsPlugin },
+    plugins: { '@typescript-eslint': tsPlugin, compat },
+    settings: {
+      browsers: ['chrome >= 84', 'edge >= 84', 'firefox >= 90', 'safari >= 15'],
+    },
     rules: {
+      'compat/compat': 'warn',
       'no-unused-vars': 'off',
       '@typescript-eslint/no-unused-vars': ['warn', { argsIgnorePattern: '^_', caughtErrorsIgnorePattern: '^_' }],
       'no-console': 'off',

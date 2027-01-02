@@ -7,13 +7,13 @@ import { applyElementAttributes, waitForIframeLoad } from '../core/dom-utils.js'
  * @returns {string}
  */
 function buildAppleMusicEmbedUrl(input, options = {}) {
-  const storefront = options.storefront || options.country || 'us';
+  const storefront = options.applemusic_storefront || 'us';
   if (!input) {
-    if (options.playlistId) return `https://embed.music.apple.com/${storefront}/playlist/${options.playlistId}`;
-    if (options.albumId && options.songId) return `https://embed.music.apple.com/${storefront}/album/${options.albumId}?i=${options.songId}`;
-    if (options.albumId) return `https://embed.music.apple.com/${storefront}/album/${options.albumId}`;
-    if (options.songId) return `https://embed.music.apple.com/${storefront}/song/${options.songId}`;
-    throw new Error('[sremote:applemusic] Missing required source option (url, src, albumId, playlistId, or songId).');
+    if (options.playlist) return `https://embed.music.apple.com/${storefront}/playlist/${options.playlist}`;
+    if (options.album && options.track) return `https://embed.music.apple.com/${storefront}/album/${options.album}?i=${options.track}`;
+    if (options.album) return `https://embed.music.apple.com/${storefront}/album/${options.album}`;
+    if (options.track) return `https://embed.music.apple.com/${storefront}/song/${options.track}`;
+    throw new Error('[sremote:applemusic] Missing required source option (url, id, album, playlist, or track).');
   }
   const str = String(input).trim();
   if (str.startsWith('https://embed.music.apple.com/')) {
@@ -25,7 +25,7 @@ function buildAppleMusicEmbedUrl(input, options = {}) {
   if (str.includes('/')) {
     return `https://embed.music.apple.com/${str.replace(/^\//, '')}`;
   }
-  const type = options.playlistId === str ? 'playlist' : options.songId === str ? 'song' : 'album';
+  const type = options.playlist === str ? 'playlist' : options.track === str ? 'song' : 'album';
   return `https://embed.music.apple.com/${storefront}/${type}/${str}`;
 }
 
@@ -34,7 +34,7 @@ export const applemusic = {
   async setup(options, { domKey }) {
     const width = options.width || '100%';
     const height = options.height || '450px';
-    const embedSrc = buildAppleMusicEmbedUrl(options.url || options.src || options.albumId || options.playlistId || options.songId, options);
+    const embedSrc = buildAppleMusicEmbedUrl(options.url || options.album || options.playlist || options.track || options.id, options);
 
     const iframe = document.createElement('iframe');
     iframe.id = `sremote-applemusic-${domKey}`;

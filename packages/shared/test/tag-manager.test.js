@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createInstanceManager, createTagManager } from '../packages/shared/src/index.js';
+import { InstanceManager, TagManager } from '../src/internal.js';
 
 test('TagManager supports 1-to-N tagging, resolution, untagging, and cleanup', () => {
-  const manager = createInstanceManager();
+  const manager = new InstanceManager();
   const { instances, tagManager } = manager;
 
   instances.set('inst_1', { location: 'https://a.test', mediaType: 'video' });
@@ -19,10 +19,10 @@ test('TagManager supports 1-to-N tagging, resolution, untagging, and cleanup', (
   assert.deepEqual(tagManager.getByTag('bgm'), ['inst_2']);
   assert.deepEqual(tagManager.getTags('inst_2'), ['feed', 'bgm']);
 
-  // Target resolution (tag, internal id, 'all', unknown)
+  // Target resolution (tag, internal id, unknown)
   assert.deepEqual(tagManager.resolve('feed'), ['inst_1', 'inst_2']);
   assert.deepEqual(tagManager.resolve('inst_3'), ['inst_3']);
-  assert.deepEqual(tagManager.resolve('all'), ['inst_1', 'inst_2', 'inst_3']);
+  assert.deepEqual(tagManager.resolve('all'), []);
   assert.deepEqual(tagManager.resolve('nonexistent'), []);
 
   // Selective untagging
@@ -37,7 +37,7 @@ test('TagManager supports 1-to-N tagging, resolution, untagging, and cleanup', (
 
 test('TagManager syncs data-sremote-tag and pending element tags', () => {
   const instances = new Map();
-  const tm = createTagManager({ instances });
+  const tm = new TagManager({ instances });
 
   const mockEl = { nodeType: 1, getAttribute: name => (name === 'data-sremote-tag' ? 'hero, bgm' : null) };
 

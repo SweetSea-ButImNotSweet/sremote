@@ -1,4 +1,5 @@
 import { applyElementAttributes, createHiddenMountTarget } from '../core/dom-utils.js';
+import { extractPrefixedOptions } from '../core/options-utils.js';
 import { loadDailymotionSdk } from '../core/sdk-loader.js';
 
 export const dailymotion = {
@@ -7,9 +8,9 @@ export const dailymotion = {
     const dailymotionSdk = await loadDailymotionSdk();
     const width = options.width || '100%';
     const height = options.height || '100%';
-    const video = options.video || options.videoId;
+    const video = options.id;
     if (!video) {
-      throw new Error('[sremote:dailymotion] Missing required source option (video or videoId).');
+      throw new Error('[sremote:dailymotion] Missing required source option (id).');
     }
 
     const { targetNode, cleanup: cleanupTemp } = createHiddenMountTarget(options, domKey, 'dailymotion', width, height);
@@ -19,8 +20,8 @@ export const dailymotion = {
     const playerOptions = {
       video,
       ...(hasStartTime ? { startTime: parsedStartTime } : {}),
-      params: { autoplay: options.autoplay ?? false, mute: options.mute ?? options.muted ?? false, ...options.params },
-      ...options.playerOptions,
+      params: { autoplay: options.autoplay ?? false, mute: options.muted ?? false },
+      ...extractPrefixedOptions(options, 'dailymotion_'),
     };
 
     const targetId = targetNode.id || `sremote-dailymotion-${domKey}`;
@@ -56,6 +57,26 @@ export const dailymotion = {
     let currentTime = 0;
     let volume = 1;
     let isMuted = false;
+    let qualities = [];
+    let subtitles = [];
+
+    const refreshTracks = () => {
+      if (player && typeof player.getQualities === 'function') {
+        Promise.resolve(player.getQualities())
+          .then(quals => {
+            qualities = Array.isArray(quals) ? quals : [];
+          })
+          .catch(() => {});
+      }
+      if (player && typeof player.getSubtitles === 'function') {
+        Promise.resolve(player.getSubtitles())
+          .then(subs => {
+            subtitles = Array.isArray(subs) ? subs : [];
+          })
+          .catch(() => {});
+      }
+    };
+    refreshTracks();
 
     const boundHandlers = [];
     const adapter = {
@@ -105,30 +126,8 @@ export const dailymotion = {
       setQuality(level) {
         player?.setQuality?.(String(level));
       },
-      async getQualities() {
-        if (player && typeof player.getQualities === 'function') {
-          try {
-            const quals = await player.getQualities();
-            return Array.isArray(quals) ? quals : [];
-          } catch {
-            return [];
-          }
-        }
-        return [];
-      },
       setSubtitle(track) {
         player?.setSubtitle?.(track ? String(track) : 'off');
-      },
-      async getSubtitles() {
-        if (player && typeof player.getSubtitles === 'function') {
-          try {
-            const subs = await player.getSubtitles();
-            return Array.isArray(subs) ? subs : [];
-          } catch {
-            return [];
-          }
-        }
-        return [];
       },
       load(video) {
         if (!player) return;
@@ -138,9 +137,10 @@ export const dailymotion = {
         } else {
           player.load?.(video);
         }
+        refreshTracks();
       },
       getState() {
-        return { paused: isPaused, currentTime, duration, volume, muted: isMuted };
+        return { paused: isPaused, currentTime, duration, volume, muted: isMuted, qualities, subtitles };
       },
       destroy() {
         if (player && typeof player.off === 'function') {

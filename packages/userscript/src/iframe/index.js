@@ -1,7 +1,7 @@
 import { packet } from '@sremote/shared/public';
-import { generateInstanceId, setNative, toEvent } from '@sremote/shared/internal';
+import { generateInstanceId, setNativeProperty, toEvent } from '@sremote/shared/internal';
 import { logger } from '../core/config.js';
-import { VERSION } from '../core/const.js';
+import { VERSION } from '../core/constants.js';
 import { Storage } from '../core/storage.js';
 import { checkPermission, normalizeOrigin } from '../core/utils.js';
 import { hideConnectedIndicator, showConnectedIndicator } from '../ui/indicator-badge.js';
@@ -201,8 +201,8 @@ export function initIframeAgent() {
   function trackMediaElement(el) {
     if (!el) return;
     createdMediaPool.add(el);
-    if (configuredVolume !== null) setNative(el, 'volume', configuredVolume);
-    if (configuredMuted !== null) setNative(el, 'muted', configuredMuted);
+    if (configuredVolume !== null) setNativeProperty(el, 'volume', configuredVolume);
+    if (configuredMuted !== null) setNativeProperty(el, 'muted', configuredMuted);
     bindVideoEvents(el);
     if (!resolver.getActiveMedia()) {
       resolver.resolveActiveMedia();
@@ -278,16 +278,20 @@ export function initIframeAgent() {
     IframeStyleEngine.maintainStyles();
 
     let teardownDone = false;
-    const handleTeardown = ev => {
+    const handleTeardown = event => {
       if (teardownDone) return;
       teardownDone = true;
       if (livenessScheduled) {
         if (typeof cancelAnimationFrame === 'function') cancelAnimationFrame(livenessScheduled);
         livenessScheduled = null;
       }
+      const reason = event?.type || 'page_unload';
+      try {
+        emitToParent('disconnect', { instanceId, reason });
+      } catch {}
       try {
         window.removeEventListener('message', handleWindowMessage);
-        handshake.resetConnection?.(ev?.type || 'page_unload');
+        handshake.resetConnection?.(reason);
         observer?.disconnect();
         teardownMediaHooks?.();
         disconnectShadowObservers();
@@ -295,7 +299,6 @@ export function initIframeAgent() {
       } catch {}
       try {
         hideConnectedIndicator();
-        emitToParent('disconnect', { instanceId, reason: ev?.type || 'page_unload' });
         closeMediaPort();
       } catch {}
     };

@@ -18,6 +18,7 @@ export const ACTION_REGISTRY = Object.freeze({
     html5Aliases: [],
     kind: 'command',
     category: 'playback',
+    requiresSource: true,
     adapterMethods: ['play'],
     polyfillRequires: [],
     validate: () => valid(undefined),
@@ -40,6 +41,7 @@ export const ACTION_REGISTRY = Object.freeze({
     html5Aliases: [],
     kind: 'toggle',
     category: 'playback',
+    requiresSource: true,
     adapterMethods: ['toggle'],
     polyfillRequires: [['play'], ['pause']],
     validate: () => valid(undefined),
@@ -51,6 +53,7 @@ export const ACTION_REGISTRY = Object.freeze({
     html5Aliases: [],
     kind: 'command',
     category: 'playback',
+    requiresSource: true,
     adapterMethods: ['stop'],
     polyfillRequires: [['pause']],
     validate: () => valid(undefined),
@@ -62,6 +65,7 @@ export const ACTION_REGISTRY = Object.freeze({
     html5Aliases: ['seekforward', 'seekbackward'],
     kind: 'command',
     category: 'timeline',
+    requiresSource: true,
     adapterMethods: ['seek'],
     polyfillRequires: [['seekTo', 'setCurrentTime']],
     validate: v => (isFiniteNum(v) ? valid(v) : invalid('seek requires a finite number offset in seconds')),
@@ -73,6 +77,7 @@ export const ACTION_REGISTRY = Object.freeze({
     html5Aliases: ['currentTime', 'currenttime'],
     kind: 'command',
     category: 'timeline',
+    requiresSource: true,
     adapterMethods: ['seekTo', 'setCurrentTime'],
     polyfillRequires: [['seek']],
     validate: v => (isFiniteNum(v) && v >= 0 ? valid(v) : invalid('seekTo requires a non-negative finite number in seconds')),
@@ -84,6 +89,7 @@ export const ACTION_REGISTRY = Object.freeze({
     html5Aliases: [],
     kind: 'command',
     category: 'timeline',
+    requiresSource: true,
     adapterMethods: ['seekToLive', 'seekTo', 'setCurrentTime'],
     polyfillRequires: [],
     validate: () => valid(undefined),
@@ -165,8 +171,8 @@ export const ACTION_REGISTRY = Object.freeze({
     polyfillRequires: [],
     validate: v => {
       if (typeof v === 'string' && v.trim().length > 0) return valid(v);
-      if (v && typeof v === 'object' && typeof v.src === 'string' && v.src.trim().length > 0) return valid(v);
-      return invalid('load requires a non-empty source string or { src } object');
+      if (v && typeof v === 'object' && !Array.isArray(v) && Object.keys(v).length > 0) return valid(v);
+      return invalid('load requires a non-empty source string or source options object');
     },
   }),
 
@@ -181,17 +187,6 @@ export const ACTION_REGISTRY = Object.freeze({
     validate: v => ((typeof v === 'string' && v.length > 0) || isFiniteNum(v) ? valid(v) : invalid('quality requires a non-empty string or finite number')),
   }),
 
-  getQualities: Object.freeze({
-    id: 'getQualities',
-    aliases: ['getqualities'],
-    html5Aliases: [],
-    kind: 'query',
-    category: 'tracks',
-    adapterMethods: ['getQualities'],
-    polyfillRequires: [],
-    validate: () => valid(undefined),
-  }),
-
   subtitle: Object.freeze({
     id: 'subtitle',
     aliases: ['setSubtitle'],
@@ -201,17 +196,6 @@ export const ACTION_REGISTRY = Object.freeze({
     adapterMethods: ['setSubtitle'],
     polyfillRequires: [],
     validate: v => (v === null || typeof v === 'boolean' || typeof v === 'string' || isFiniteNum(v) ? valid(v) : invalid('subtitle requires string, number, boolean, or null')),
-  }),
-
-  getSubtitles: Object.freeze({
-    id: 'getSubtitles',
-    aliases: ['getsubtitles'],
-    html5Aliases: [],
-    kind: 'query',
-    category: 'tracks',
-    adapterMethods: ['getSubtitles'],
-    polyfillRequires: [],
-    validate: () => valid(undefined),
   }),
 
   shuffle: Object.freeze({

@@ -3,17 +3,17 @@ import { createPlayerJsAdapter } from '../core/playerjs-adapter.js';
 
 function buildBunnyStreamEmbedUrl(options) {
   let url;
-  const rawUrl = options.url || options.embedUrl;
+  const rawUrl = options.url;
   if (rawUrl && /^https?:\/\//i.test(String(rawUrl).trim())) {
     url = new URL(String(rawUrl).trim());
     if (url.hostname.includes('mediadelivery.net')) {
       url.pathname = url.pathname.replace(/^\/play\//, '/embed/');
     }
   } else {
-    const libraryId = options.libraryId;
-    const videoId = options.videoId || options.guid;
+    const libraryId = options.bunnystream_libraryId;
+    const videoId = options.id;
     if (!libraryId || !videoId) {
-      throw new Error('[sremote:bunnystream] Missing required source option (url, or libraryId + videoId).');
+      throw new Error('[sremote:bunnystream] Missing required source option (url, or bunnystream_libraryId + id).');
     }
     url = new URL(`https://player.mediadelivery.net/embed/${encodeURIComponent(libraryId)}/${encodeURIComponent(videoId)}`);
   }

@@ -40,7 +40,7 @@ const URL_RESOLVER_RULES = [
       const t = u.searchParams.get('t') || u.searchParams.get('start');
       if (t) startTime = parseTimeParam(t);
       const list = u.searchParams.get('list') || undefined;
-      return { videoId, startTime, playerVars: { ...(startTime ? { start: startTime } : {}), ...(list ? { list } : {}) } };
+      return { id: videoId, startTime, ...(list ? { playlist: list } : {}), url };
     },
   },
 
@@ -57,7 +57,7 @@ const URL_RESOLVER_RULES = [
       else if (avMatch) aid = avMatch[1];
       const p = u.searchParams.get('p');
       const t = u.searchParams.get('t') || u.searchParams.get('start');
-      return { bvid, aid, url, page: p ? Number(p) : undefined, startTime: t ? parseTimeParam(t) : undefined };
+      return { id: bvid || aid, bilibili_bvid: bvid, bilibili_aid: aid, url, bilibili_page: p ? Number(p) : undefined, startTime: t ? parseTimeParam(t) : undefined };
     },
   },
 
@@ -70,12 +70,12 @@ const URL_RESOLVER_RULES = [
       const m = url.match(/(?:watch\/|nico\.ms\/)([a-z0-9]+)/i);
       if (m) watchId = m[1];
       const from = u.searchParams.get('from');
-      return { watchId, videoId: watchId, url, startTime: from ? parseTimeParam(from) : undefined };
+      return { id: watchId, url, startTime: from ? parseTimeParam(from) : undefined };
     },
   },
 
   // 4. SoundCloud (full URLs + VocaDB "<id> <path>" shorthand)
-  { provider: 'soundcloud', regex: /(?:soundcloud\.com\/|^\d+\s+\S+)/i, parse: url => ({ trackUrl: url, url }) },
+  { provider: 'soundcloud', regex: /(?:soundcloud\.com\/|^\d+\s+\S+)/i, parse: url => ({ url }) },
 
   // 5. Spotify
   {
@@ -89,7 +89,7 @@ const URL_RESOLVER_RULES = [
         const m = u.pathname.match(/\/(track|album|playlist|show|episode)\/([a-zA-Z0-9]+)/);
         if (m) uri = `spotify:${m[1]}:${m[2]}`;
       }
-      return { uri, url };
+      return { id: uri, url };
     },
   },
 
@@ -101,7 +101,7 @@ const URL_RESOLVER_RULES = [
       const m = url.match(/vimeo\.com\/(?:video\/)?(\d+)/i);
       const videoId = m ? m[1] : null;
       const t = u.searchParams.get('t');
-      return { videoId, startTime: t ? parseTimeParam(t) : undefined };
+      return { id: videoId, startTime: t ? parseTimeParam(t) : undefined, url };
     },
   },
 
@@ -114,7 +114,7 @@ const URL_RESOLVER_RULES = [
       const m = url.match(/(?:video\/|embed\/video\/|dai\.ly\/)([a-zA-Z0-9]+)/);
       if (m) videoId = m[1];
       const start = u.searchParams.get('start');
-      return { videoId, startTime: start ? parseTimeParam(start) : undefined };
+      return { id: videoId, startTime: start ? parseTimeParam(start) : undefined, url };
     },
   },
 
@@ -134,7 +134,7 @@ const URL_RESOLVER_RULES = [
           channel = parts[0];
         }
       }
-      return { channel, video, url };
+      return { id: video, channel, isLive: Boolean(channel && !video), url };
     },
   },
 
@@ -148,7 +148,7 @@ const URL_RESOLVER_RULES = [
     parse: url => {
       const m = url.match(/video\/(\d+)/);
       const videoId = m ? m[1] : null;
-      return { videoId, url };
+      return { id: videoId, url };
     },
   },
 
@@ -161,7 +161,7 @@ const URL_RESOLVER_RULES = [
     regex: /(?:twitter\.com|x\.com)\/(?:#!\/)?(\w+)\/status\/(\d+)/i,
     parse: url => {
       const m = url.match(/status\/(\d+)/);
-      return { tweetId: m ? m[1] : null, url };
+      return { id: m ? m[1] : null, url };
     },
   },
 
@@ -172,7 +172,7 @@ const URL_RESOLVER_RULES = [
     parse: (url, u) => {
       const parts = u.pathname.split('/').filter(Boolean);
       const channel = parts[0] || null;
-      return { channel, url };
+      return { id: channel, channel, isLive: true, url };
     },
   },
 
@@ -182,7 +182,7 @@ const URL_RESOLVER_RULES = [
     regex: /streamable\.com\/([a-zA-Z0-9]+)/i,
     parse: url => {
       const m = url.match(/streamable\.com\/([a-zA-Z0-9]+)/i);
-      return { videoId: m ? m[1] : null, url };
+      return { id: m ? m[1] : null, url };
     },
   },
 
@@ -199,7 +199,7 @@ const URL_RESOLVER_RULES = [
     parse: url => {
       const albumMatch = url.match(/EmbeddedPlayer\/(?:.*\/)?album=(\d+)/i);
       const trackMatch = url.match(/EmbeddedPlayer\/(?:.*\/)?track=(\d+)/i);
-      return { ...(albumMatch ? { albumId: albumMatch[1] } : {}), ...(trackMatch ? { trackId: trackMatch[1] } : {}), url };
+      return { ...(albumMatch ? { album: albumMatch[1] } : {}), ...(trackMatch ? { track: trackMatch[1] } : {}), url };
     },
   },
 
@@ -232,7 +232,7 @@ const URL_RESOLVER_RULES = [
     regex: /\/(?:w|videos\/watch)\/([a-zA-Z0-9-]+)/i,
     parse: url => {
       const m = url.match(/\/(?:w|videos\/watch)\/([a-zA-Z0-9-]+)/);
-      return { videoId: m ? m[1] : null, url };
+      return { id: m ? m[1] : null, url };
     },
   },
 
@@ -243,7 +243,7 @@ const URL_RESOLVER_RULES = [
     parse: (url, u) => {
       const m = u.pathname.match(/\/([a-zA-Z0-9_-]+)/);
       const t = u.searchParams.get('start-time') || u.searchParams.get('t');
-      return { playbackId: m ? m[1] : null, url, startTime: t ? parseTimeParam(t) : undefined };
+      return { id: m ? m[1] : null, url, startTime: t ? parseTimeParam(t) : undefined };
     },
   },
 
@@ -254,7 +254,7 @@ const URL_RESOLVER_RULES = [
     parse: (url, u) => {
       const m = u.pathname.match(/\/(?:embed|watch)\/([a-zA-Z0-9_-]+)/);
       const t = u.searchParams.get('t');
-      return { assetId: m ? m[1] : null, url, startTime: t ? parseTimeParam(t) : undefined };
+      return { id: m ? m[1] : null, url, startTime: t ? parseTimeParam(t) : undefined };
     },
   },
 
@@ -265,7 +265,7 @@ const URL_RESOLVER_RULES = [
     parse: (url, u) => {
       const m = u.pathname.match(/\/(?:embed|play)\/([a-zA-Z0-9_-]+)\/([a-zA-Z0-9-]+)/);
       const t = u.searchParams.get('t');
-      return { libraryId: m ? m[1] : null, videoId: m ? m[2] : null, url, startTime: t ? parseTimeParam(t) : undefined };
+      return { bunnystream_libraryId: m ? m[1] : null, id: m ? m[2] : null, url, startTime: t ? parseTimeParam(t) : undefined };
     },
   },
 
@@ -276,7 +276,7 @@ const URL_RESOLVER_RULES = [
     parse: (url, u) => {
       const m = u.pathname.match(/\/(?:share|embed)\/([a-zA-Z0-9_-]+)/);
       const t = u.searchParams.get('t');
-      return { videoId: m ? m[1] : null, url, startTime: t ? parseTimeParam(t) : undefined };
+      return { id: m ? m[1] : null, url, startTime: t ? parseTimeParam(t) : undefined };
     },
   },
 
@@ -286,7 +286,7 @@ const URL_RESOLVER_RULES = [
     regex: /wistia\.(?:com|net)\/(?:medias|embed\/iframe)\/([a-zA-Z0-9]+)/i,
     parse: url => {
       const m = url.match(/wistia\.(?:com|net)\/(?:medias|embed\/iframe)\/([a-zA-Z0-9]+)/i);
-      return { hashedId: m ? m[1] : null, videoId: m ? m[1] : null, url };
+      return { id: m ? m[1] : null, url };
     },
   },
 
@@ -296,7 +296,7 @@ const URL_RESOLVER_RULES = [
     regex: /vidyard\.com\/(?:watch|embed)\/([a-zA-Z0-9_-]+)/i,
     parse: url => {
       const m = url.match(/vidyard\.com\/(?:watch|embed)\/([a-zA-Z0-9_-]+)/i);
-      return { uuid: m ? m[1] : null, videoId: m ? m[1] : null, url };
+      return { id: m ? m[1] : null, url };
     },
   },
 
@@ -306,7 +306,7 @@ const URL_RESOLVER_RULES = [
     regex: /embed\.api\.video\/(vod|live)\/([a-zA-Z0-9_-]+)/i,
     parse: url => {
       const m = url.match(/embed\.api\.video\/(vod|live)\/([a-zA-Z0-9_-]+)/i);
-      return { videoId: m ? m[2] : null, live: m ? m[1] === 'live' : false, url };
+      return { id: m ? m[2] : null, isLive: m ? m[1] === 'live' : false, url };
     },
   },
 
@@ -316,7 +316,7 @@ const URL_RESOLVER_RULES = [
     regex: /videos\.sproutvideo\.com\/embed\/([a-zA-Z0-9_-]+)\/([a-zA-Z0-9_-]+)/i,
     parse: url => {
       const m = url.match(/videos\.sproutvideo\.com\/embed\/([a-zA-Z0-9_-]+)\/([a-zA-Z0-9_-]+)/i);
-      return { videoId: m ? m[1] : null, securityToken: m ? m[2] : null, url };
+      return { id: m ? m[1] : null, sproutvideo_securityToken: m ? m[2] : null, url };
     },
   },
 
@@ -324,7 +324,7 @@ const URL_RESOLVER_RULES = [
   {
     provider: 'vdocipher',
     regex: /player\.vdocipher\.com\/v2\//i,
-    parse: (url, u) => ({ otp: u.searchParams.get('otp') || null, playbackInfo: u.searchParams.get('playbackInfo') || null, url }),
+    parse: (url, u) => ({ vdocipher_otp: u.searchParams.get('otp') || null, vdocipher_playbackInfo: u.searchParams.get('playbackInfo') || null, url }),
   },
 
   // 31. Kinescope (experimental)
@@ -333,7 +333,7 @@ const URL_RESOLVER_RULES = [
     regex: /kinescope\.io\/(?:embed\/)?([a-zA-Z0-9_-]+)/i,
     parse: url => {
       const m = url.match(/kinescope\.io\/(?:embed\/)?([a-zA-Z0-9_-]+)/i);
-      return { videoId: m ? m[1] : null, url };
+      return { id: m ? m[1] : null, url };
     },
   },
 ];

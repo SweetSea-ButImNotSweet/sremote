@@ -47,9 +47,8 @@ export type {
 
 export interface SRemoteClientOptions {
   /**
-   * Whether to scan and track DOM media elements directly when the userscript is not available
-   * (works only for same-origin iframes or media elements on the parent page).
-   * When `false`, `DomDriver` is not instantiated.
+   * Whether to scan and track DOM media elements and Userscript bridge.
+   * When `false`, `DomDriver` and `BridgeDriver` are disabled (adapter-only mode).
    * @default true
    */
   scanDOM?: boolean;
@@ -89,11 +88,15 @@ export interface SRemoteClientOptions {
   logLevel?: number;
 
   /**
-   * Pipeline priority order for command dispatching.
-   * Can be any combination of `'adapter'`, `'mediasession'`, `'dom'`, `'bridge'`, `'userscript'`.
-   * @default ['adapter', 'mediasession', 'dom', 'bridge']
+   * Maximum wait time (in milliseconds) for queued commands before timing out.
+   * @default 10000
    */
-  driverPriority?: Array<'adapter' | 'mediasession' | 'dom' | 'bridge' | 'userscript' | string>;
+  queueTimeout?: number;
+
+  /**
+   * Optional external ConnectionStateMachine instance.
+   */
+  fsm?: any;
 
   /**
    * Event dialect used for listening and wildcard dispatching.
@@ -109,21 +112,7 @@ export interface SRemoteClientOptions {
    * @default false
    */
   debug?: boolean;
-
-  [key: string]: any;
 }
-
-/**
- * @deprecated Rely on per-action `ActionResult<T>` (`res.ok` / `res.error`) instead of a single global mode.
- * SRemote routes each target independently (Adapter -> Userscript Bridge -> Direct DOM).
- *
- * The current connection and control mode of the SRemote client.
- * - `'detecting'`: Probing whether the userscript or media elements exist.
- * - `'userscript'`: Connected to the full cross-domain SRemote userscript engine.
- * - `'dom-direct'`: Operating via direct DOM manipulation (same-origin fallback).
- * - `'unsupported'`: Userscript is missing and DOM fallback is unavailable.
- */
-export type SRemoteClientMode = 'detecting' | 'userscript' | 'dom-direct' | 'unsupported';
 
 /**
  * Custom Adapter interface for wrapping proprietary or 3rd-party player SDKs
@@ -142,7 +131,7 @@ export interface SRemoteCustomAdapter {
   setCurrentTime?: (time: number) => void | Promise<void>;
   getDuration?: () => number | Promise<number>;
   getVolume?: () => number | Promise<number>;
-  setVolume?: (vol: number) => void | Promise<void>;
+  setVolume?: (volume: number) => void | Promise<void>;
   getMuted?: () => boolean | Promise<boolean>;
   setMuted?: (muted: boolean) => void | Promise<void>;
   getPlaybackRate?: () => number | Promise<number>;
@@ -152,9 +141,9 @@ export interface SRemoteCustomAdapter {
   requestFullscreen?: () => void | Promise<void>;
   exitFullscreen?: () => void | Promise<void>;
   setQuality?: (quality: string | number) => void | Promise<void>;
-  getQualities?: () => string[] | Promise<string[]>;
-  setSubtitle?: (sub: string | null) => void | Promise<void>;
-  getSubtitles?: () => Array<{ id: string; label?: string; src?: string; lang?: string }> | Promise<any[]>;
+  qualities?: Array<string | { id: string; label?: string }>;
+  setSubtitle?: (subtitle: string | null) => void | Promise<void>;
+  subtitles?: Array<{ id: string; label?: string; src?: string; lang?: string }>;
   setShuffle?: (shuffle: boolean) => void | Promise<void>;
   setRepeat?: (mode: 'off' | 'all' | 'one' | boolean) => void | Promise<void>;
   next?: () => void | Promise<void>;
@@ -175,7 +164,6 @@ export interface SRemoteHelloOptions {
   trackParent?: boolean;
   target?: Window;
   key?: string;
-  [key: string]: any;
 }
 
 /**
@@ -183,6 +171,8 @@ export interface SRemoteHelloOptions {
  */
 export interface SRemoteInstallModalOptions {
   userscriptUrl?: string;
+  learnMoreUrl?: string;
+  learnMoreText?: string;
   title?: string;
   description?: string;
   autoDetect?: boolean;
@@ -213,14 +203,10 @@ export interface SRemoteInstancesNamespace {
   list(): SRemoteInstanceInfo[];
 
   /**
-   * Actively poll GM Storage for hidden or background iframe media instances.
-   */
-  query(): SRemoteInstanceInfo[];
-
-  /**
    * Annotate instances with friendly descriptive labels.
    */
-  note(dict: Record<string, string>): void;
+  note(dict: Record<string, string> | Map<any, string>): void;
+  note(target: string | HTMLElement | SRemoteCustomAdapter, text: string): boolean;
 }
 
 /**
@@ -229,8 +215,9 @@ export interface SRemoteInstancesNamespace {
 export interface SRemoteAdaptersNamespace {
   /**
    * Register a custom adapter object for third-party player SDKs.
+   * Accepts a tag string or options object (`{ tag?, name? }`, where `name` aliases `tag`).
    */
-  register(adapter: SRemoteCustomAdapter, optionsOrTag?: string | Record<string, any>): SRemoteFluentInstance | null;
+  register(adapter: SRemoteCustomAdapter, optionsOrTag?: string | { tag?: string; name?: string; [key: string]: any }): SRemoteFluentInstance | null;
 
   /**
    * Unregister and remove a custom adapter.
@@ -323,17 +310,13 @@ export class SRemoteClient {
 }
 
 /**
- * Scoped, Promise-like (Thenable) fluent chain instance for an individual media/iframe target.
+ * Shared chainable playback and flow control verbs across fluent instances and Ready2Use.
  */
-export interface SRemoteFluentInstance extends PromiseLike<SRemoteFluentInstance> {
+export interface SRemoteFluentActions {
   // Flow Modifiers & Key
   lenient(): this;
   strict(): this;
   key(passkey: string | null): this;
-
-  // Reactive State & Tap
-  readonly state: SRemoteMediaState;
-  tap(fn: (state: SRemoteMediaState, lastResult?: any) => void | Promise<void>): this;
 
   // Pure Playback Chaining (Clean Verbs)
   play(): this;
@@ -347,8 +330,6 @@ export interface SRemoteFluentInstance extends PromiseLike<SRemoteFluentInstance
   mute(val?: boolean): this;
   speed(rate: number): this;
   fullscreen(enable?: boolean): this;
-  requestFullscreen(): this;
-  exitFullscreen(): this;
   load(source: string | LoadSourceDTO): this;
   quality(level: string | number): this;
   subtitle(track: string | null): this;
@@ -357,32 +338,34 @@ export interface SRemoteFluentInstance extends PromiseLike<SRemoteFluentInstance
   next(): this;
   previous(): this;
   swap(urlOrOptions: string | object): this;
+  bindMetadata(meta: any): this;
+}
+
+/**
+ * Scoped, Promise-like (Thenable) fluent chain instance for an individual media/iframe target.
+ */
+export interface SRemoteFluentInstance extends SRemoteFluentActions, PromiseLike<SRemoteActionResult<any>> {
+  // Reactive State & Tap
+  readonly target: string | HTMLElement | SRemoteCustomAdapter | null;
+  readonly state: SRemoteMediaState;
+  tap(fn: (state: SRemoteMediaState, lastResult?: any) => void | Promise<void>): this;
 
   // Scoped Inspection, RPC, CSS, Lifecycle & Events
-  status(): SRemoteMediaState | null;
-  isFullscreen(): boolean;
-  bufferedRanges(): TimeRangeSegmentDTO[];
-  seekableRanges(): TimeRangeSegmentDTO[];
-  isLive(): boolean;
   capabilities(): SRemoteCapabilities | null;
-  getQualities(): this;
-  getSubtitles(): this;
-  rpc<T = any>(action: string, params?: any): Promise<SRemoteActionResult<T>>;
+  rpc<T = any>(action: string, params?: any): this;
   css(css: string | null): this;
   getCss(): this;
-  removeCss(): this;
   getIframe(): HTMLIFrameElement | null;
   destroy(): this;
-  bindMetadata(meta: any): this;
   note(text: string): this;
   tag(tagName: string): this;
   untag(tagName: string): this;
   on(event: string, handler: (data: any) => void, options?: SRemoteSubscribeOptions): () => void;
-  off(event: string, handler?: (data: any) => void): this;
+  off(event?: string, handler?: (data: any) => void): this;
 
   // Thenable Interface & Error Boundary
-  then<TResult1 = SRemoteFluentInstance, TResult2 = never>(
-    onfulfilled?: ((value: SRemoteFluentInstance) => TResult1 | PromiseLike<TResult1>) | undefined | null,
+  then<TResult1 = SRemoteActionResult<any>, TResult2 = never>(
+    onfulfilled?: ((value: SRemoteActionResult<any>) => TResult1 | PromiseLike<TResult1>) | undefined | null,
     onrejected?: ((reason: any) => TResult2 | PromiseLike<TResult2>) | undefined | null,
   ): Promise<TResult1 | TResult2>;
   catch<TResult = never>(onrejected?: ((reason: any) => TResult | PromiseLike<TResult>) | undefined | null): this & Promise<any | TResult>;
@@ -392,50 +375,20 @@ export interface SRemoteFluentInstance extends PromiseLike<SRemoteFluentInstance
 /**
  * Scoped, Promise-like (Thenable) fluent chain instance for multi-instance broadcasting.
  */
-export interface SRemoteFluentGroupInstance extends PromiseLike<SRemoteFluentGroupInstance> {
-  // Flow Modifiers & Key
-  lenient(): this;
-  strict(): this;
-  key(passkey: string | null): this;
-
+export interface SRemoteFluentGroupInstance extends SRemoteFluentActions, PromiseLike<void> {
   // Reactive State & Tap (Group Snapshot Array)
   readonly state: SRemoteMediaState[];
   tap(fn: (states: SRemoteMediaState[], lastResult?: any) => void | Promise<void>): this;
 
-  // Pure Playback Chaining (Clean Verbs)
-  play(): this;
-  pause(): this;
-  toggle(): this;
-  stop(): this;
-  seek(offset: number): this;
-  seekTo(time: number): this;
-  seekToLive(): this;
-  volume(val: number): this;
-  mute(val?: boolean): this;
-  speed(rate: number): this;
-  fullscreen(enable?: boolean): this;
-  requestFullscreen(): this;
-  exitFullscreen(): this;
-  load(source: string | LoadSourceDTO): this;
-  quality(level: string | number): this;
-  subtitle(track: string | null): this;
-  shuffle(enable?: boolean): this;
-  repeat(mode?: RepeatModeDTO): this;
-  next(): this;
-  previous(): this;
-  swap(urlOrOptions: string | object): this;
-
-  // Broadcast CSS, Metadata, Events & Lifecycle
+  // Broadcast CSS, Events & Lifecycle
   css(css: string | null): this;
-  removeCss(): this;
-  bindMetadata(meta: any): this;
   on(event: string, handler: (data: any) => void, options?: SRemoteSubscribeOptions): () => void;
-  off(event: string, handler?: (data: any) => void): this;
+  off(event?: string, handler?: (data: any) => void): this;
   destroy(): this;
 
   // Thenable Interface & Error Boundary
-  then<TResult1 = SRemoteFluentGroupInstance, TResult2 = never>(
-    onfulfilled?: ((value: SRemoteFluentGroupInstance) => TResult1 | PromiseLike<TResult1>) | undefined | null,
+  then<TResult1 = void, TResult2 = never>(
+    onfulfilled?: ((value: void) => TResult1 | PromiseLike<TResult1>) | undefined | null,
     onrejected?: ((reason: any) => TResult2 | PromiseLike<TResult2>) | undefined | null,
   ): Promise<TResult1 | TResult2>;
   catch<TResult = never>(onrejected?: ((reason: any) => TResult | PromiseLike<TResult>) | undefined | null): this & Promise<any | TResult>;
@@ -444,7 +397,7 @@ export interface SRemoteFluentGroupInstance extends PromiseLike<SRemoteFluentGro
 
 export interface SRemoteCallable {
   /**
-   * Selects a target player (selector, DOM element, or instance ID) for fluent, chainable execution.
+   * Selects a target player (tag, CSS selector, or DOM element) for fluent, chainable execution.
    * @example
    * await sremote('#hero-video').play().seek(10).volume(0.8);
    */

@@ -46,7 +46,7 @@ const testAdapter = {
     return [{ id: 'vi', label: 'Vietnamese' }];
   },
   getState() {
-    return { paused, currentTime: currentOffset, volume: currentVolume };
+    return { paused, currentTime: currentOffset, volume: currentVolume, qualities: this.getQualities(), subtitles: this.getSubtitles() };
   },
   capabilities: { play: true, pause: true, volume: true, seek: true },
 };
@@ -62,25 +62,21 @@ assert(currentOffset === 15, 'Fluent chained seek(15) executed');
 assert(currentVolume === 0.6, 'Fluent chained volume(0.6) executed');
 assert(paused === true, 'Fluent chained pause() executed');
 
-// Test getQualities/getSubtitles fluent chaining + tap(state, lastResult)
-const directQualitiesRes = await remote.getQualities();
-assert(directQualitiesRes?.ok === true && Array.isArray(directQualitiesRes.data) && directQualitiesRes.data[0] === '1080p', 'Direct awaited getQualities() returns qualities');
-let chainedQualities = null;
-let chainedSubs = null;
+// Test state.qualities/state.subtitles + tap(state) (v6.0.0 removed getQualities/getSubtitles fluent verbs)
+let tappedQualities = null;
+let tappedSubs = null;
 paused = false;
 await remote
-  .getQualities()
-  .tap((_s, q) => {
-    chainedQualities = q?.data;
-  })
-  .getSubtitles()
-  .tap((_s, s) => {
-    chainedSubs = s?.data;
+  .tap(s => {
+    tappedQualities = s?.qualities;
+    tappedSubs = s?.subtitles;
   })
   .pause();
-assert(Array.isArray(chainedQualities) && chainedQualities.length === 2, 'tap() receives getQualities() result mid-chain');
-assert(Array.isArray(chainedSubs) && chainedSubs[0]?.id === 'vi', 'tap() receives getSubtitles() result mid-chain');
-assert(paused === true, 'Chain continues after getQualities().tap().getSubtitles().tap()');
+assert(Array.isArray(tappedQualities) && tappedQualities[0] === '1080p', 'tap() receives state.qualities mid-chain');
+assert(Array.isArray(tappedSubs) && tappedSubs[0]?.id === 'vi', 'tap() receives state.subtitles mid-chain');
+assert(Array.isArray(remote.state.qualities) && remote.state.qualities[0] === '1080p', 'Synchronous remote.state.qualities accessible');
+assert(Array.isArray(remote.state.subtitles) && remote.state.subtitles[0]?.id === 'vi', 'Synchronous remote.state.subtitles accessible');
+assert(paused === true, 'Chain continues after tap()');
 
 // Test Clean Fluent Chaining with .tap() and synchronous .state
 let tappedState = null;
@@ -107,7 +103,7 @@ const failingAdapter = {
   },
   capabilities: { play: true, seek: true },
 };
-const { remote: errorRemote } = await ready2use.create({ name: 'err-mock', setup: () => ({ adapter: failingAdapter }) }, { instanceId: 'err-id', register: false });
+const { remote: errorRemote } = await ready2use.create({ name: 'err-mock', setup: () => ({ adapter: failingAdapter }) }, { tag: 'err-id', register: false });
 await errorRemote.seek(10).catch().play();
 assert(recoveredPlay === true, '.catch() swallowed error and recovered pipeline to play()');
 
@@ -122,7 +118,7 @@ const lenientAdapter = {
   },
   capabilities: { volume: true, seek: true },
 };
-const { remote: lenientRemote } = await ready2use.create({ name: 'lenient-mock', setup: () => ({ adapter: lenientAdapter }) }, { instanceId: 'lenient-id', register: false });
+const { remote: lenientRemote } = await ready2use.create({ name: 'lenient-mock', setup: () => ({ adapter: lenientAdapter }) }, { tag: 'lenient-id', register: false });
 await lenientRemote.lenient().seek(10).volume(0.5);
 assert(lenientVolumeExecuted === true, '.lenient() skipped failing seek and executed volume(0.5)');
 
@@ -139,7 +135,7 @@ const { remote: lenientOptRemote } = await ready2use.create(
       },
     }),
   },
-  { instanceId: 'lenient-id-opt', register: false, lenient: true },
+  { tag: 'lenient-id-opt', register: false, lenient: true },
 );
 await lenientOptRemote.seek(10).volume(0.5);
 assert(lenientOptVolumeExecuted === true, 'ready2use.create(..., { lenient: true }) starts in lenient mode');
@@ -172,6 +168,16 @@ const providerKeys = [
   'threads',
   'applemusic',
   'applemusickit',
+  'mux',
+  'gumlet',
+  'bunnystream',
+  'loom',
+  'wistia',
+  'vidyard',
+  'apivideo',
+  'sproutvideo',
+  'vdocipher',
+  'kinescope',
 ];
 
 for (const key of providerKeys) {
@@ -224,12 +230,59 @@ console.log('\n3. Auditing SDK-less & Custom Plain Object Providers:');
   ready2use.registerProvider(sdklessProvider);
   assert(ready2use.hasProvider('custom-sdkless'), 'registerProvider(descriptor) registers by descriptor.name');
 
-  const res = await ready2use.create(sdklessProvider, { sremote: mockSdk, instanceId: 'sdkless-1' });
+  const res = await ready2use.create(sdklessProvider, { sremote: mockSdk, tag: 'sdkless-1' });
   assert(res.name === 'custom-sdkless', 'create() returns descriptor name');
   assert(res.adapter === null, 'SDK-less provider returns adapter: null');
   assert(res.capabilities.hasAdapter === false, 'SDK-less provider sets capabilities.hasAdapter = false');
   assert(registered === false, 'SDK-less provider skips sremoteClient.adapters.register()');
   assert(typeof res.remote?.play === 'function', 'SDK-less provider still returns remote proxy');
+
+  // SDK-less provider with `name` tags the element via select(element).tag(name)
+  let taggedTarget = null;
+  let taggedName = null;
+  const mockSdkTag = {
+    adapters: { register() {}, unregister() {} },
+    select(target) {
+      return {
+        tag(tagName) {
+          taggedTarget = target;
+          taggedName = tagName;
+          return this;
+        },
+      };
+    },
+    emit() {},
+  };
+  const sdklessNamedRes = await ready2use.create(sdklessProvider, { sremote: mockSdkTag, name: 'sdkless-hero' });
+  assert(taggedTarget === sdklessNamedRes.element && taggedName === 'sdkless-hero', 'SDK-less provider tags element with options.name');
+}
+
+// Adapter provider `name` auto-registers as `tag` (with `tag` taking precedence)
+{
+  const registerCalls = [];
+  const mockSdk = {
+    adapters: {
+      register(adapter, opts) {
+        registerCalls.push({ adapter, opts });
+      },
+      unregister() {},
+    },
+    emit() {},
+  };
+  const adapterProvider = {
+    name: 'custom-adapter-provider',
+    async setup(_opts, { domKey }) {
+      const el = { tagName: 'DIV', id: domKey, setAttribute() {}, getAttribute() {}, hasAttribute() {} };
+      return { element: el, adapter: { name: 'custom-adapter-provider', play() {}, pause() {} } };
+    },
+  };
+
+  const namedRes = await ready2use.create(adapterProvider, { sremote: mockSdk, name: 'hero' });
+  assert(namedRes.name === 'custom-adapter-provider', 'create() preserves provider descriptor name in result.name');
+  assert(registerCalls[0]?.opts?.tag === 'hero', 'options.name auto-registers adapter with tag');
+
+  await ready2use.create(adapterProvider, { sremote: mockSdk, name: 'Hero Display', tag: 'explicit-tag' });
+  assert(registerCalls[1]?.opts?.tag === 'explicit-tag', 'explicit options.tag takes precedence over options.name');
 }
 
 console.log(`\n=== Summary ===`);

@@ -1,30 +1,31 @@
 import {
-  ConnectionManager,
   ConnectionStateMachine,
-  createEventBus,
-  dom,
+  DomDriver,
+  EventBus,
+  evaluateCapabilities,
   getGlobalLogLevel,
-  instance,
+  InstanceManager,
   normalizeDialect,
-  normalizeTarget,
+  readSnapshot,
+  resolveTarget,
   setGlobalLogLevel,
   logger as sharedLogger,
   toEvent,
 } from '@sremote/shared/internal';
-import { actions, ERROR_CODE, fail, ok } from '@sremote/shared/public';
+import { actions, ERROR_CODE, fail } from '@sremote/shared/public';
+import { ConnectionManager } from './connection-manager.js';
 import { AdapterDriver } from './drivers/adapter.js';
 import { BridgeDriver } from './drivers/bridge.js';
-import { DomDriver } from './drivers/dom.js';
-import { MediaSessionDriver } from './drivers/mediasession.js';
 import { FluentGroupInstance } from './fluent/group.js';
 import { FluentInstance } from './fluent/instance.js';
+import { getIframeElement, isHostFullscreen, tryHostFullscreen } from './host-fullscreen.js';
 import { showInstallModal } from './ui/install-modal.js';
 
 const SREMOTE_INTERNALS = Symbol.for('__sremote_internals__');
 
-function isCrossOriginIframe(el) {
-  if (el?.tagName !== 'IFRAME') return false;
-  const rawSrc = typeof el.getAttribute === 'function' ? el.getAttribute('src') : el.src;
+function isCrossOriginIframe(element) {
+  if (element?.tagName !== 'IFRAME') return false;
+  const rawSrc = typeof element.getAttribute === 'function' ? element.getAttribute('src') : element.src;
   if (rawSrc && typeof window !== 'undefined') {
     try {
       const targetOrigin = new URL(rawSrc, window.location.href).origin;
@@ -36,7 +37,7 @@ function isCrossOriginIframe(el) {
     }
   }
   try {
-    return !el.contentDocument;
+    return !element.contentDocument;
   } catch {
     return true;
   }
@@ -51,7 +52,6 @@ export class SRemoteClient {
       timeout: 2000,
       passkey: null,
       lenient: false,
-      driverPriority: ['adapter', 'dom', 'mediasession', 'bridge'],
       ...options,
       eventDialect: normalizeDialect(options.eventDialect),
     };
@@ -62,19 +62,18 @@ export class SRemoteClient {
     const clientLogger = sharedLogger.create({ prefix: 'wrapper', level: initialLogLevel, defaultLevel: sharedLogger.LEVELS.ERROR });
 
     const driverOptions = { ...this.options, logger: clientLogger };
-    const instanceManager = instance.createManager({ ns: 'sremote:', logger: clientLogger });
-    const bridgeDriver = new BridgeDriver({ ...driverOptions, instanceManager });
+    const instanceManager = new InstanceManager({ ns: 'sremote:', logger: clientLogger });
+    const bridgeDriver = new BridgeDriver({ ...driverOptions, instanceManager, enabled: this.options.scanDOM });
     const domDriver = new DomDriver({ ...driverOptions, instanceManager, enabled: this.options.scanDOM, autoTrack: !bridgeDriver.isAvailable() });
     const adapterDriver = new AdapterDriver({ ...driverOptions, instanceManager });
-    const mediaSessionDriver = new MediaSessionDriver(driverOptions);
-    const drivers = { adapter: adapterDriver, dom: domDriver, mediasession: mediaSessionDriver, bridge: bridgeDriver };
+    const drivers = { adapter: adapterDriver, dom: domDriver, bridge: bridgeDriver };
     const fsm = options.fsm || new ConnectionStateMachine();
     const connectionManager = new ConnectionManager({ ...this.options, logger: clientLogger, fsm });
 
     const controller = {
       dispatch: (actionName, payload, context) => this.#execute(actionName, payload, context),
       query: (field, targetOrId, passkey) => this.#query(field, targetOrId, passkey),
-      manage: (operation, targetOrId, payload, passkey) => this.#manage(operation, targetOrId, payload, passkey),
+      manage: options => this.#manage(options),
     };
 
     const internals = {
@@ -83,13 +82,13 @@ export class SRemoteClient {
       bridgeDriver,
       domDriver,
       adapterDriver,
-      mediaSessionDriver,
       drivers,
       fsm,
       connectionManager,
       controller,
       commandQueue: [],
       readyPromise: null,
+      helloDispatched: false,
       eventBus: null,
       dispatchClientEvent: null,
       unbindInstanceEvents: null,
@@ -185,6 +184,7 @@ export class SRemoteClient {
         this.#syncLogLevel();
         this.#bindBridgeEvents();
         try {
+          internals.helloDispatched = true;
           await bridgeDriver.invoke('lifecycle.hello', { trackParent: true }, { passkey: this.options.passkey });
           await bridgeDriver.hydrateInstances({ passkey: this.options.passkey });
         } catch {}
@@ -198,48 +198,54 @@ export class SRemoteClient {
   }
 
   #flushQueue() {
-    const { commandQueue } = this[SREMOTE_INTERNALS];
+    const { commandQueue, connectionManager } = this[SREMOTE_INTERNALS];
     if (commandQueue.length === 0) return;
     const pending = [...commandQueue];
     commandQueue.length = 0;
+
+    if (connectionManager.isTerminated) {
+      const terminatedError = new Error('SRemote connection timed out and DOM fallback is disabled.');
+      for (const item of pending) {
+        item.failResolve?.(ERROR_CODE.NOT_CONNECTED, terminatedError);
+      }
+      return;
+    }
+
     for (const item of pending) {
       try {
         item.run();
-      } catch (err) {
+      } catch (error) {
         if (typeof item.failResolve === 'function') {
-          item.failResolve(err);
+          item.failResolve(ERROR_CODE.DISCONNECTED, error);
         } else {
-          item.reject(err);
+          item.reject(error);
         }
       }
     }
   }
 
   #resolveDriverPipeline(targetOrId = null) {
-    const { drivers, bridgeDriver, domDriver } = this[SREMOTE_INTERNALS];
-    const priority = Array.isArray(this.options.driverPriority) ? this.options.driverPriority : ['adapter', 'dom', 'mediasession', 'bridge'];
-    const normalized = normalizeTarget(targetOrId);
-    const skipDom = isCrossOriginIframe(normalized.element);
+    const { drivers, bridgeDriver, domDriver, adapterDriver, instanceManager } = this[SREMOTE_INTERNALS];
+    adapterDriver._pruneDetachedAdapters?.(adapterDriver.adaptersMap);
+
+    const resolved = resolveTarget(targetOrId, { instanceManager, scanDOM: this.options.scanDOM, isCrossOriginIframe });
+    if (resolved?.ambiguous) {
+      return [{ driver: null, resolved }];
+    }
+
     const pipeline = [];
-
-    for (const key of priority) {
-      const norm = String(key || '').toLowerCase();
-      const driver = drivers[norm];
-      if (!driver) continue;
-      if (norm === 'dom' && skipDom) continue;
-
-      const resolved = driver.resolve(normalized);
-      if (resolved) {
+    if (resolved?.source && drivers[resolved.source]) {
+      const driver = drivers[resolved.source];
+      if (driver !== domDriver || domDriver?.enabled) {
         pipeline.push({ driver, resolved });
       }
     }
 
-    if (pipeline.length === 0) {
-      if (bridgeDriver?.isAvailable()) {
-        pipeline.push({ driver: bridgeDriver, resolved: bridgeDriver.resolve(normalized) });
-      } else if (this.options.fallbackToDom && domDriver?.enabled && !skipDom) {
-        pipeline.push({ driver: domDriver, resolved: null });
-      }
+    if (this.options.scanDOM && bridgeDriver?.isAvailable() && resolved?.source !== 'bridge') {
+      const bridgeResolved = resolved?.targetKey ? { source: 'bridge', targetKey: resolved.targetKey, instance: null } : bridgeDriver.resolve(targetOrId);
+      pipeline.push({ driver: bridgeDriver, resolved: bridgeResolved });
+    } else if (pipeline.length === 0 && this.options.fallbackToDom && domDriver?.enabled && !isCrossOriginIframe(resolved?.instance)) {
+      pipeline.push({ driver: domDriver, resolved: null });
     }
 
     return pipeline;
@@ -266,19 +272,25 @@ export class SRemoteClient {
     const targetOrId = context?.targetId ?? null;
 
     if (!connectionManager.isConnected) {
+      if (connectionManager.isTerminated) {
+        return fail(ERROR_CODE.NOT_CONNECTED, 'SRemote connection timed out and DOM fallback is disabled.', { action: actionKey });
+      }
+
       logger.debug(`[Auto-Queue] Enqueuing '${actionKey}' while connecting...`);
       return new Promise((resolve, reject) => {
         const queueTimeout = this.options.queueTimeout || Math.max(10000, (this.options.timeout || 2000) * 2);
-        const failResolve = (code, err) => {
+        const failResolve = (codeOrError, maybeError) => {
+          const code = typeof codeOrError === 'string' ? codeOrError : ERROR_CODE.DISCONNECTED;
+          const error = typeof codeOrError === 'string' ? maybeError : codeOrError;
           clearTimeout(timeoutTimer);
-          const idx = commandQueue.findIndex(q => q.timer === timeoutTimer);
-          if (idx !== -1) commandQueue.splice(idx, 1);
-          resolve(fail(code, String(err?.message || err), { action: actionKey }));
+          const index = commandQueue.findIndex(queued => queued.timer === timeoutTimer);
+          if (index !== -1) commandQueue.splice(index, 1);
+          resolve(fail(code, String(error?.message || error || 'Connection failed'), { action: actionKey }));
         };
         const timeoutTimer = setTimeout(() => {
-          const idx = commandQueue.findIndex(q => q.timer === timeoutTimer);
-          if (idx !== -1) {
-            commandQueue.splice(idx, 1);
+          const index = commandQueue.findIndex(queued => queued.timer === timeoutTimer);
+          if (index !== -1) {
+            commandQueue.splice(index, 1);
             resolve(fail(ERROR_CODE.TIMEOUT, `Command '${actionKey}' timed out waiting for connection.`, { action: actionKey }));
           }
         }, queueTimeout);
@@ -287,13 +299,13 @@ export class SRemoteClient {
           timer: timeoutTimer,
           run: () => {
             clearTimeout(timeoutTimer);
-            this.#execute(actionKey, payload, context).then(resolve, err => failResolve(ERROR_CODE.COMMAND_FAILED, err));
+            this.#execute(actionKey, payload, context).then(resolve, error => failResolve(ERROR_CODE.COMMAND_FAILED, error));
           },
-          failResolve: err => failResolve(ERROR_CODE.DISCONNECTED, err),
+          failResolve,
           reject,
         });
 
-        this.ready().catch(err => failResolve(ERROR_CODE.DISCONNECTED, err));
+        this.ready().catch(error => failResolve(ERROR_CODE.DISCONNECTED, error));
       });
     }
 
@@ -302,11 +314,18 @@ export class SRemoteClient {
     let effectivePayload = payload;
 
     if (!isBridgeRpc && (actionKey === 'fullscreen' || actionKey === 'enterFullscreen' || actionKey === 'exitFullscreen')) {
+      const { instanceManager, adapterDriver } = this[SREMOTE_INTERNALS];
       const shouldEnter =
-        actionKey === 'enterFullscreen' ? true : actionKey === 'exitFullscreen' ? false : typeof payload === 'boolean' ? payload : !this.#isFullscreen(targetOrId, passkey);
+        actionKey === 'enterFullscreen'
+          ? true
+          : actionKey === 'exitFullscreen'
+            ? false
+            : typeof payload === 'boolean'
+              ? payload
+              : !isHostFullscreen({ targetOrId, instanceManager, adapterDriver, resolveDriverState: () => this.#resolveDriverQuery('state', targetOrId, passkey) });
       effectiveAction = shouldEnter ? 'enterFullscreen' : 'exitFullscreen';
       effectivePayload = shouldEnter;
-      const hostResult = await this.#tryHostFullscreen(shouldEnter, targetOrId, passkey);
+      const hostResult = await tryHostFullscreen({ shouldEnter, targetOrId, instanceManager, adapterDriver, logger });
       if (hostResult) return hostResult;
     }
 
@@ -331,27 +350,28 @@ export class SRemoteClient {
       if (resolved?.ambiguous) {
         return fail(
           ERROR_CODE.INVALID_ARGUMENT,
-          `Multiple medias detected (${resolved.count}); target (instanceId, tag, selector, element, or 'all') is required for command '${effectiveAction}'`,
+          `Multiple medias detected (${resolved.count}); target (tag, selector, or element) is required for command '${effectiveAction}' (or use sremote.all())`,
           { action: effectiveAction },
         );
       }
 
       const command = {
+        id: commandId,
+        commandId,
         action: effectiveAction,
-        value: effectivePayload,
+        ...(effectivePayload !== undefined ? { value: effectivePayload } : {}),
         target: resolved?.targetKey ?? resolved?.instanceId ?? targetOrId,
         resolved,
         passkey,
-        commandId,
         source: i === 0 ? context?.source || 'sdk-client' : 'sdk-fallback',
         validated: Boolean(canonical),
       };
 
-      const res = await driver.execute(command);
-      lastResult = res;
-      const canFallback = res?.ok === false && (res.error?.code === ERROR_CODE.UNSUPPORTED_ACTION || res.error?.code === ERROR_CODE.NO_MEDIA_FOUND);
+      const result = await driver.execute(command);
+      lastResult = result;
+      const canFallback = result?.ok === false && (result.error?.code === ERROR_CODE.UNSUPPORTED_ACTION || result.error?.code === ERROR_CODE.NO_MEDIA_FOUND);
       if (!canFallback) {
-        return res;
+        return result;
       }
     }
 
@@ -367,7 +387,7 @@ export class SRemoteClient {
    */
   select(target = null, options = {}) {
     const resolvedTarget = target instanceof FluentInstance ? target.target : target;
-    return new FluentInstance(this, resolvedTarget, options, this[SREMOTE_INTERNALS].controller);
+    return new FluentInstance(this, resolvedTarget, { ...options, controller: this[SREMOTE_INTERNALS].controller });
   }
 
   /**
@@ -380,102 +400,32 @@ export class SRemoteClient {
     return new FluentGroupInstance(this, selector, options);
   }
 
-  #getIframe(target = null) {
-    if (typeof document === 'undefined') return null;
-    if (target && typeof target === 'object' && target.nodeType === 1 && target.tagName === 'IFRAME') {
-      return target.isConnected ? target : null;
-    }
-    const { instanceManager } = this[SREMOTE_INTERNALS];
-    const resolvedKey = target ? instanceManager.resolve(target) : instanceManager.getLatestActiveKey?.();
-    if (!resolvedKey) return null;
-
-    const entry = instanceManager.instances.get(resolvedKey);
-    const element = entry?.element || entry?.iframeEl;
-    if (element?.isConnected && element.tagName === 'IFRAME') return element;
-    return null;
-  }
-
-  #resolveHostFullscreenElement(targetOrId = null) {
-    if (typeof document === 'undefined') return null;
-    const { adapterDriver } = this[SREMOTE_INTERNALS];
-    if (targetOrId && typeof targetOrId === 'object' && targetOrId.nodeType === 1) {
-      return targetOrId;
-    }
-    if (typeof targetOrId === 'string') {
-      const iframe = this.#getIframe(targetOrId);
-      if (iframe) return iframe;
-      const adapter = adapterDriver?.get?.(targetOrId);
-      if (adapter?.iframe || adapter?.element) return adapter.iframe || adapter.element;
-      try {
-        const byId = typeof document.getElementById === 'function' ? document.getElementById(targetOrId) : null;
-        if (byId) return byId;
-        const el = document.querySelector(targetOrId);
-        if (el) return el;
-      } catch {}
-    }
-    const defaultIframe = this.#getIframe(null);
-    if (defaultIframe) return defaultIframe;
-    const defaultAdapter = adapterDriver?.get?.();
-    return defaultAdapter?.iframe || defaultAdapter?.element || null;
-  }
-
-  async #tryHostFullscreen(shouldEnter, targetOrId = null, _passkey = null) {
-    const { logger } = this[SREMOTE_INTERNALS];
-    if (shouldEnter) {
-      const hostElement = this.#resolveHostFullscreenElement(targetOrId);
-      if (!hostElement) return null;
-      try {
-        if (await dom.requestFullscreen(hostElement)) {
-          return ok(true, { action: 'enterFullscreen', source: 'parent-dom' });
-        }
-      } catch (err) {
-        logger?.debug?.('Parent requestFullscreen failed, falling back to driver:', err);
-      }
-      return null;
-    }
-
-    try {
-      const exitedParent = await dom.exitFullscreen();
-      if (exitedParent) {
-        return ok(true, { action: 'exitFullscreen', source: 'parent-dom' });
-      }
-    } catch {}
-    return null;
-  }
-
-  #isFullscreen(targetOrId = null, key = null) {
-    if (dom.getFullscreenElement()) {
-      const hostElement = this.#resolveHostFullscreenElement(targetOrId);
-      if (dom.isElementFullscreen(hostElement) || !targetOrId) {
-        return true;
-      }
-    }
-    return Boolean(this.#resolveDriverQuery('state', targetOrId, key)?.fullscreen);
-  }
-
   #query(field, targetOrId = null, passkey = null) {
-    if (field === 'isFullscreen') {
-      return this.#isFullscreen(targetOrId, passkey);
+    const result = this.#resolveDriverQuery(field, targetOrId, passkey);
+    if (field === 'state') {
+      const { instanceManager, adapterDriver } = this[SREMOTE_INTERNALS];
+      const fullscreen = isHostFullscreen({ targetOrId, baseState: result, instanceManager, adapterDriver, resolveDriverState: () => result });
+      return result ? { ...result, fullscreen } : { fullscreen };
     }
-    return this.#resolveDriverQuery(field, targetOrId, passkey);
+    return result;
   }
 
-  #manage(operation, targetOrId = null, payload = null, passkey = null) {
+  #manage({ operation, targetId = null, payload = null, passkey = null } = {}) {
     const { instanceManager } = this[SREMOTE_INTERNALS];
     if (operation === 'note') {
-      return Boolean(instanceManager.setNote(targetOrId, payload));
+      return Boolean(instanceManager.setNote(targetId, payload));
     }
     if (operation === 'tag') {
-      return Boolean(instanceManager.tagManager?.tag(targetOrId, payload));
+      return Boolean(instanceManager.tagManager?.tag(targetId, payload));
     }
     if (operation === 'untag') {
-      return Boolean(instanceManager.tagManager?.untag(payload, targetOrId));
+      return Boolean(instanceManager.tagManager?.untag(payload, targetId));
     }
     if (operation === 'getIframe') {
-      return this.#getIframe(targetOrId);
+      return getIframeElement({ instanceManager, target: targetId });
     }
     if (operation === 'destroy') {
-      return this.#destroyInstance(targetOrId, passkey);
+      return this.#destroyInstance(targetId, passkey);
     }
     return null;
   }
@@ -513,7 +463,9 @@ export class SRemoteClient {
 
     for (const { driver, resolved } of pipeline) {
       if (resolved?.ambiguous) continue;
-      const inspection = driver.inspect(resolved?.targetKey ?? resolved?.instanceId ?? targetOrId, { passkey });
+      const inspection = resolved?.instance
+        ? { state: readSnapshot(resolved.instance), capabilities: evaluateCapabilities(resolved.instance) }
+        : driver?.inspect(resolved?.targetKey ?? resolved?.instanceId ?? targetOrId, { passkey });
       if (inspection?.[field] != null) {
         return inspection[field];
       }
@@ -547,46 +499,47 @@ export class SRemoteClient {
     const internals = this[SREMOTE_INTERNALS];
     const { logger, bridgeDriver, domDriver, adapterDriver } = internals;
 
-    internals.eventBus =
-      this.options.eventBus ||
-      createEventBus({
-        defaultDialect: this.options.eventDialect,
-        logger,
-        onSubscribe: ({ event, handler, key }) => {
-          if (bridgeDriver.isAvailable()) {
-            if (!internals.unbindBridgeDriver) {
-              this.#bindBridgeEvents();
-            }
+    internals.eventBus = new EventBus({
+      defaultDialect: this.options.eventDialect,
+      logger,
+      onSubscribe: ({ event, handler, key }) => {
+        if (bridgeDriver.isAvailable()) {
+          if (!internals.unbindBridgeDriver) {
+            this.#bindBridgeEvents();
+          }
+          if (!internals.helloDispatched) {
+            internals.helloDispatched = true;
             bridgeDriver.invoke('lifecycle.hello', { trackParent: true }, { passkey: key || this.options.passkey }).catch(() => {});
           }
+        }
 
-          try {
-            if ((event === 'state' || event === 'accept' || event === '*') && !bridgeDriver.isAvailable()) {
-              const curStatus = this.#resolveDriverQuery('state');
-              if (curStatus) {
-                const firstInfo = adapterDriver.list()[0];
-                const replayPayload = {
-                  event: event === '*' ? 'state' : event,
-                  state: curStatus,
-                  source: 'cache-replay',
-                  target: firstInfo?.target || domDriver?.lastActiveTarget || null,
-                  element: firstInfo?.element || null,
-                };
-                setTimeout(() => {
-                  try {
-                    handler(replayPayload);
-                  } catch {}
-                }, 0);
-              }
+        try {
+          if ((event === 'state' || event === 'accept' || event === '*') && !bridgeDriver.isAvailable()) {
+            const curStatus = this.#resolveDriverQuery('state');
+            if (curStatus) {
+              const firstInfo = adapterDriver.list()[0];
+              const replayPayload = {
+                event: event === '*' ? 'state' : event,
+                state: curStatus,
+                source: 'cache-replay',
+                target: firstInfo?.target || domDriver?.lastActiveTarget || null,
+                element: firstInfo?.element || null,
+              };
+              setTimeout(() => {
+                try {
+                  handler(replayPayload);
+                } catch {}
+              }, 0);
             }
-          } catch {}
-        },
-      });
+          }
+        } catch {}
+      },
+    });
 
     internals.dispatchClientEvent = (event, payload) => {
       const isReadyEvent = payload && typeof payload === 'object' && typeof payload.eventId === 'number' && 'causedBy' in payload && payload.event === event;
-      const ev = isReadyEvent ? payload : toEvent(event, payload);
-      internals.eventBus.emit(ev.event, ev);
+      const normalizedEvent = isReadyEvent ? payload : toEvent(event, payload);
+      internals.eventBus.emit(normalizedEvent.event, normalizedEvent);
     };
 
     if (internals.instanceManager && typeof internals.instanceManager.on === 'function') {
@@ -606,19 +559,19 @@ export class SRemoteClient {
         internals.unbindBridgeDriver = bridgeDriver.subscribe(
           '*',
           payload => {
-            const ev = payload?.event;
+            const eventName = payload?.event;
             const targetKey = payload?.target || payload?.element || payload?.instanceId;
             if (targetKey) {
-              if (ev === 'accept' && !instanceManager.has(targetKey)) {
+              if (eventName === 'accept' && !instanceManager.has(targetKey)) {
                 instanceManager.register(targetKey, { ...payload, source: payload.source || 'bridge' });
-              } else if (ev === 'state' && payload?.state) {
+              } else if (eventName === 'state' && payload?.state) {
                 instanceManager.updateState(targetKey, payload.state, { silent: true });
-              } else if (ev === 'disconnect') {
+              } else if (eventName === 'disconnect') {
                 instanceManager.removeInstance(targetKey, payload?.reason || 'disconnected');
               }
             }
-            if (ev) {
-              internals.dispatchClientEvent(ev, payload);
+            if (eventName) {
+              internals.dispatchClientEvent(eventName, payload);
             }
           },
           this.options.passkey,
@@ -639,8 +592,8 @@ export class SRemoteClient {
     if (typeof handler !== 'function') return () => {};
     const { logger, eventBus } = this[SREMOTE_INTERNALS];
     logger.debug(`Listening to event: ${event}`);
-    const opts = typeof options === 'object' && options !== null ? { ...options, key: options.key ?? this.options.passkey } : { key: this.options.passkey };
-    return eventBus.on(event, handler, opts);
+    const subscribeOptions = typeof options === 'object' && options !== null ? { ...options, key: options.key ?? this.options.passkey } : { key: this.options.passkey };
+    return eventBus.on(event, handler, subscribeOptions);
   }
 
   off(event, handler) {
@@ -708,11 +661,11 @@ function sremoteCallable(target = null, options = {}) {
 export const sremote = new Proxy(sremoteCallable, {
   get(targetFn, prop, _receiver) {
     if (prop in targetFn) return targetFn[prop];
-    const val = clientSingleton[prop];
-    if (typeof val === 'function') {
-      return val.bind(clientSingleton);
+    const value = clientSingleton[prop];
+    if (typeof value === 'function') {
+      return value.bind(clientSingleton);
     }
-    return val;
+    return value;
   },
   set(targetFn, prop, value) {
     clientSingleton[prop] = value;

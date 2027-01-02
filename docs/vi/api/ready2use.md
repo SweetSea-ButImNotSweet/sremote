@@ -23,7 +23,7 @@ pnpm add @sremote/ready2use @sremote/sdk
 
 ---
 
-## 2. Danh sách 22 Provider có sẵn
+## 2. Danh sách 32 Provider có sẵn (22 phổ thông + 10 B2B thử nghiệm)
 
 Tất cả các provider xuất ra đều là plain object descriptor `{ name, setup }` dùng với `mount(container, provider, options)` và `create(provider, options)`:
 
@@ -66,36 +66,34 @@ Tạo phần tử iframe/container, gắn trực tiếp vào DOM container, tr�
 import { mount, youtube, vimeo } from '@sremote/ready2use';
 import { sremote } from '@sremote/sdk';
 
-// Gắn YouTube Player vào thẻ có id="player-box"
+// Gắn YouTube Player vào thẻ có id="player-box" bằng Ready2UseOptions
 const yt = await mount('#player-box', youtube, {
-  videoId: 'dQw4w9WgXcQ',
-  playerVars: {
-    autoplay: 0,
-    controls: 1
-  }
+  id: 'dQw4w9WgXcQ',
+  autoplay: false,
+  controls: true
 });
 
 // 1. Cách 1: Điều khiển trực tiếp bằng `remote` (Không cần qua sremote):
 await yt.remote.play();
 await yt.remote.seekTo(30);   // Nhảy tuyệt đối đến giây 30
 await yt.remote.seek(10);     // Nhảy tương đối: tới 10 giây
-await yt.remote.setVolume(0.8);
+await yt.remote.volume(0.8);
 await yt.remote.toggle();     // Đảo trạng thái Play / Pause
 
-// 2. Cách 2: Điều khiển qua SRemote wrapper instance (Fluent selector):
-await sremote(yt.target).play();
-await sremote(yt.target).seek(45);
-// Hoặc chaining: await sremote(yt.target).play().seek(45);
+// 2. Cách 2: Điều khiển qua SRemote fluent instance (Element/Selector):
+await sremote(yt.element).play();
+await sremote('#player-box').seek(45);
+// Hoặc chaining: await sremote(yt.element).play().seek(45);
 
 // Lắng nghe sự kiện phát theo thời gian thực (timeupdate, play, pause, ended...):
 sremote.on('timeupdate', (data) => {
-  if (data.target === yt.target) {
+  if (data.element === yt.element) {
     console.log(`⏱️ Thời gian: ${Math.round(data.state.currentTime)}s / ${Math.round(data.state.duration)}s`);
   }
 });
 
 sremote.on('ended', (data) => {
-  if (data.target === yt.target) {
+  if (data.element === yt.element) {
     console.log('🎉 Video đã phát xong!');
   }
 });
@@ -110,8 +108,8 @@ Tạo DOM iframe, adapter và controller mà **không** tự động gắn vào 
 ```javascript
 import { create, soundcloud } from '@sremote/ready2use';
 
-const { iframe, remote, target, destroy } = await create(soundcloud, {
-  trackUrl: 'https://api.soundcloud.com/tracks/293',
+const { iframe, remote, destroy } = await create(soundcloud, {
+  url: 'https://api.soundcloud.com/tracks/293',
   color: '#ff5500'
 });
 
@@ -129,15 +127,15 @@ await remote.play();
 Cả `mount()` và `create()` trả về một Promise chứa object đầy đủ context:
 
 ```typescript
-interface ProviderMountResult {
-  element: HTMLElement;         // DOM element được tạo ra (thường là iframe hoặc div wrapper)
-  iframe?: HTMLIFrameElement;   // Thẻ iframe (nếu provider tạo iframe)
-  remote: RemoteController;     // Trình điều khiển trực tiếp độc lập (standalone Promise-based)
+interface ProviderMountResult<TPlayer = any> {
+  element: HTMLElement;              // DOM element được tạo ra (thường là iframe hoặc div wrapper)
+  iframe?: HTMLIFrameElement;        // Thẻ iframe (nếu provider tạo iframe)
+  remote: PlayerRemoteControl;       // Trình điều khiển trực tiếp độc lập (standalone Promise-based)
   adapter: SRemoteCustomAdapter | null; // SRemote Custom Adapter (null với provider không có SDK hoặc chỉ có load)
-  player: any;                  // Native Player instance từ SDK bên thứ 3 (YT.Player, Vimeo.Player...)
-  target: string;           // Mã định danh instance duy nhất
+  player: TPlayer;                   // Native Player instance từ SDK bên thứ 3 (YT.Player, Vimeo.Player...)
   capabilities: SRemoteCapabilities; // Ma trận tính năng hỗ trợ
-  destroy: () => void;          // Hàm hủy player, gỡ listener và xóa DOM an toàn
+  swap: (source: string | Ready2UseOptions) => Promise<ProviderMountResult<TPlayer>>; // Hoán đổi nguồn media
+  destroy: () => void;               // Hàm hủy player, gỡ listener và xóa DOM an toàn
 }
 ```
 
@@ -163,8 +161,7 @@ interface ProviderMountResult {
 | `speed()` | `remote.speed(rate)` | Thay đổi tốc độ phát. |
 | `swap()` | `remote.swap(urlOrOptions)` | Đổi nguồn/URL media in-place mà không làm mất target hay event listener. |
 | `tap()` | `remote.tap((state, lastResult) => ...)` | Đọc snapshot trạng thái và kết quả bước trước giữa chừng trong chuỗi lệnh fluent. |
-| `getQualities()` / `getSubtitles()` | `remote.getQualities()` / `remote.getSubtitles()` | Truy vấn danh sách chất lượng/phụ đề (chainable; đọc qua `await` hoặc `.tap((_s, res) => ...)`). |
-| `state` | `remote.state` | Getter đồng bộ đọc tức thì snapshot trạng thái (`currentTime`, `paused`, `volume`...). |
+| `state` | `remote.state` | Getter đồng bộ đọc tức thì snapshot trạng thái (`currentTime`, `paused`, `volume`, `qualities`, `subtitles`, `fullscreen`, `isLive`...). |
 | `next()` | `remote.next()` | Chuyển sang bài tiếp theo trong danh sách. |
 | `previous()` | `remote.previous()` | Quay lại bài trước đó trong danh sách. |
 | `load()` | `remote.load(source)` | Tải bài hát, video ID hoặc nguồn mới. |
@@ -195,7 +192,7 @@ Toàn bộ adapter của `@sremote/ready2use` được chuẩn hóa theo mô hì
 ```javascript
 import * as ready2use from '@sremote/ready2use';
 
-// Nhúng trực tiếp từ bất kỳ URL nào của 22 nền tảng:
+// Nhúng trực tiếp từ bất kỳ URL nào của 32 nền tảng:
 const player = await ready2use.mount('#player-box', 'https://www.youtube.com/watch?v=dQw4w9WgXcQ');
 await player.remote.play().seek(15).volume(0.9);
 
@@ -227,11 +224,11 @@ import { mount, registerProvider } from '@sremote/ready2use';
 
 export const myCustomVideo = {
   name: 'my-custom-video',
-  async setup(options, { target, emit }) {
+  async setup(options, { domKey, container, emit }) {
     const SDK = window.MySDK;
 
     const iframe = document.createElement('iframe');
-    iframe.src = `https://example.com/embed/${options.videoId}`;
+    iframe.src = `https://example.com/embed/${options.id}`;
     iframe.style.width = options.width || '100%';
     iframe.style.height = options.height || '400px';
 
@@ -287,5 +284,5 @@ export const myCustomVideo = {
 };
 
 registerProvider(myCustomVideo);
-const { remote } = await mount('#player-box', myCustomVideo, { videoId: '123' });
+const { remote } = await mount('#player-box', myCustomVideo, { id: '123' });
 ```

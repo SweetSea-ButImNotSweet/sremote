@@ -1,9 +1,10 @@
 import { applyElementAttributes, createTempNode } from '../core/dom-utils.js';
+import { extractPrefixedOptions } from '../core/options-utils.js';
 import { loadTwitterSdk } from '../core/sdk-loader.js';
 
 function extractTweetId(input) {
   if (!input) {
-    throw new Error('[sremote:twitter] Missing required source option (tweetId, id, url, or videoId).');
+    throw new Error('[sremote:twitter] Missing required source option (id or url).');
   }
   const str = String(input).trim();
   const match = str.match(/status(?:es)?\/(\d+)/i) || str.match(/^(\d+)$/);
@@ -16,7 +17,7 @@ export const twitter = {
     const twttr = await loadTwitterSdk();
     const width = options.width || '100%';
     const height = options.height || 'auto';
-    const tweetId = extractTweetId(options.tweetId || options.id || options.url || options.videoId);
+    const tweetId = extractTweetId(options.id || options.url);
 
     const { hiddenWrapper, tempNode, cleanup } = createTempNode(domKey, width, height);
 
@@ -26,10 +27,10 @@ export const twitter = {
 
     const tweetOptions = {
       theme: options.theme || 'dark',
-      align: options.align || 'center',
-      conversation: options.conversation || 'none',
-      cards: options.cards || 'visible',
-      ...options.tweetOptions,
+      align: options.twitter_align || 'center',
+      conversation: options.twitter_conversation || 'none',
+      cards: options.twitter_cards || 'visible',
+      ...extractPrefixedOptions(options, 'twitter_', ['align', 'conversation', 'cards']),
     };
 
     return new Promise(resolve => {

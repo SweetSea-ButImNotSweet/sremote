@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { ACTION_MATRIX, ACTION_REGISTRY, actions, ERROR_CODE, SREMOTE_ACTIONS } from '../src/index.js';
+import { ACTION_MATRIX } from '../src/internal.js';
+import { ACTION_REGISTRY, actions, ERROR_CODE, SREMOTE_ACTIONS } from '../src/public.js';
 
 test('ACTION_REGISTRY stays 1:1 with ACTION_MATRIX and SREMOTE_ACTIONS', () => {
   const regKeys = Object.keys(ACTION_REGISTRY).sort();

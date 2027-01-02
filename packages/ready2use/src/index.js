@@ -1,41 +1,44 @@
 import { createSRemote } from '@sremote/sdk';
 import { evaluateCapabilities } from '@sremote/shared/internal';
 import { annotateElement, resolveElement } from './core/dom-utils.js';
-import { createSwapper } from './core/media-swapper.js';
+import { MediaSwapper } from './core/media-swapper.js';
 import { getProvider, hasProvider, listProviders, registerProvider } from './core/provider-registry.js';
 import { isSupportedMediaUrl, resolveProviderFromUrl, resolveProviderTarget } from './core/url-resolver.js';
-import { apivideo } from './providers/apivideo.js';
-import { applemusic } from './providers/applemusic.js';
-import { bandcamp } from './providers/bandcamp.js';
-import { bilibili } from './providers/bilibili.js';
-import { bunnystream } from './providers/bunnystream.js';
-import { dailymotion } from './providers/dailymotion.js';
-import { facebook } from './providers/facebook.js';
-import { gumlet } from './providers/gumlet.js';
-import { instagram } from './providers/instagram.js';
-import { kick } from './providers/kick.js';
-import { kinescope } from './providers/kinescope.js';
-import { loom } from './providers/loom.js';
-import { mixcloud } from './providers/mixcloud.js';
-import { applemusickit } from './providers/musickit.js';
-import { mux } from './providers/mux.js';
-import { niconico } from './providers/niconico.js';
-import { odysee } from './providers/odysee.js';
-import { peertube } from './providers/peertube.js';
-import { rumble } from './providers/rumble.js';
-import { soundcloud } from './providers/soundcloud.js';
-import { spotify } from './providers/spotify.js';
-import { sproutvideo } from './providers/sproutvideo.js';
-import { streamable } from './providers/streamable.js';
-import { threads } from './providers/threads.js';
-import { tiktok } from './providers/tiktok.js';
-import { twitch } from './providers/twitch.js';
-import { twitter } from './providers/twitter.js';
-import { vdocipher } from './providers/vdocipher.js';
-import { vidyard } from './providers/vidyard.js';
-import { vimeo } from './providers/vimeo.js';
-import { wistia } from './providers/wistia.js';
-import { youtube } from './providers/youtube.js';
+import {
+  apivideo,
+  applemusic,
+  applemusickit,
+  bandcamp,
+  bilibili,
+  bunnystream,
+  dailymotion,
+  facebook,
+  gumlet,
+  instagram,
+  kick,
+  kinescope,
+  loom,
+  mixcloud,
+  mux,
+  niconico,
+  odysee,
+  peertube,
+  providers,
+  rumble,
+  soundcloud,
+  spotify,
+  sproutvideo,
+  streamable,
+  threads,
+  tiktok,
+  twitch,
+  twitter,
+  vdocipher,
+  vidyard,
+  vimeo,
+  wistia,
+  youtube,
+} from './providers/index.js';
 
 export {
   apivideo,
@@ -80,9 +83,9 @@ export {
 
 let providerCounter = 0;
 
-function resolveSRemote(opts = {}) {
-  if (opts.sremote && typeof opts.sremote === 'object' && opts.sremote.adapters) {
-    return opts.sremote;
+function resolveSRemote(options = {}) {
+  if (options.sremote && typeof options.sremote === 'object' && options.sremote.adapters) {
+    return options.sremote;
   }
   if (typeof globalThis !== 'undefined') {
     const symbolClient = globalThis[Symbol.for('__sremote_client__')];
@@ -100,20 +103,20 @@ function attachEventBus(adapter) {
   const listeners = new Map();
 
   const emit = (event, payload = {}) => {
-    const ev = String(event || '').toLowerCase();
-    const handlers = listeners.get(ev);
+    const eventName = String(event || '').toLowerCase();
+    const handlers = listeners.get(eventName);
     if (handlers) {
-      for (const fn of handlers) {
+      for (const listener of handlers) {
         try {
-          fn(payload);
+          listener(payload);
         } catch {}
       }
     }
     const wildcard = listeners.get('*');
     if (wildcard) {
-      for (const fn of wildcard) {
+      for (const listener of wildcard) {
         try {
-          fn({ ...payload, event: ev });
+          listener({ ...payload, event: eventName });
         } catch {}
       }
     }
@@ -123,22 +126,22 @@ function attachEventBus(adapter) {
     adapter.emit = emit;
   }
   if (typeof adapter.on !== 'function') {
-    adapter.on = (ev, fn) => {
-      const key = String(ev || '').toLowerCase();
+    adapter.on = (event, listener) => {
+      const key = String(event || '').toLowerCase();
       let set = listeners.get(key);
       if (!set) {
         set = new Set();
         listeners.set(key, set);
       }
-      set.add(fn);
-      return () => listeners.get(key)?.delete(fn);
+      set.add(listener);
+      return () => listeners.get(key)?.delete(listener);
     };
   }
   if (typeof adapter.off !== 'function') {
-    adapter.off = (ev, fn) => {
-      const key = String(ev || '').toLowerCase();
-      if (fn) {
-        listeners.get(key)?.delete(fn);
+    adapter.off = (event, listener) => {
+      const key = String(event || '').toLowerCase();
+      if (listener) {
+        listeners.get(key)?.delete(listener);
       } else {
         listeners.delete(key);
       }
@@ -158,13 +161,31 @@ function hasAdapterMethods(adapter) {
   return keys.length > 0 && !(keys.length === 1 && keys[0] === 'load');
 }
 
-async function instantiate(descriptor, options = {}, container = null) {
-  const name = descriptor?.name || 'custom-provider';
-  const opts = typeof options === 'string' ? { videoId: options } : { ...options };
-  const domKey = `${name}-${++providerCounter}`;
+function normalizeInstantiateOptions(options = {}) {
+  if (typeof options === 'string') {
+    const trimmed = options.trim();
+    return /^(?:https?:\/\/|spotify:)/i.test(trimmed) ? { url: trimmed } : { id: options };
+  }
+  return { ...options };
+}
 
-  const shouldRegister = opts.register !== false && opts.autoRegister !== false;
-  const sremoteClient = shouldRegister ? resolveSRemote(opts) : null;
+function registerProviderTarget({ client, adapter, element, resolvedTag }) {
+  if (!client) return;
+  const registerOptions = resolvedTag ? { tag: resolvedTag } : undefined;
+  if (adapter && typeof client.adapters?.register === 'function') {
+    client.adapters.register(adapter, registerOptions);
+  } else if (!adapter && element && resolvedTag) {
+    client.select?.(element)?.tag?.(resolvedTag);
+  }
+}
+
+async function instantiate(descriptor, options = {}, container = null) {
+  const providerName = descriptor?.name || 'custom-provider';
+  const parsedOptions = normalizeInstantiateOptions(options);
+  const domKey = `${providerName}-${++providerCounter}`;
+
+  const shouldRegister = parsedOptions.register !== false;
+  const sremoteClient = shouldRegister ? resolveSRemote(parsedOptions) : null;
 
   const emitLifecycle = (eventName, payload = {}) => {
     try {
@@ -172,31 +193,28 @@ async function instantiate(descriptor, options = {}, container = null) {
     } catch {}
   };
 
-  emitLifecycle('provider:loading', { provider: name, options: opts });
+  emitLifecycle('provider:loading', { provider: providerName, options: parsedOptions });
 
-  let setupRes;
+  let setupResult;
   const earlyEvents = [];
   try {
-    let boundEmit = (ev, p) => earlyEvents.push([ev, p]);
-    const initOptions = container ? { ...opts, container } : opts;
-    setupRes = await descriptor.setup(initOptions, { domKey, container, options: opts, emit: (ev, p) => boundEmit(ev, p) });
-    if (setupRes?.adapter) {
-      boundEmit = attachEventBus(setupRes.adapter).emit;
-      for (const [ev, p] of earlyEvents) {
-        boundEmit(ev, p);
-      }
+    let boundEmit = (eventName, payload) => earlyEvents.push([eventName, payload]);
+    const initOptions = container ? { ...parsedOptions, container } : parsedOptions;
+    setupResult = await descriptor.setup(initOptions, { domKey, container, options: parsedOptions, emit: (eventName, payload) => boundEmit(eventName, payload) });
+    if (setupResult?.adapter) {
+      boundEmit = attachEventBus(setupResult.adapter).emit;
     }
-  } catch (err) {
-    emitLifecycle('provider:error', { provider: name, error: err, diagnostics: { message: err?.message, name: err?.name } });
-    throw err;
+  } catch (error) {
+    emitLifecycle('provider:error', { provider: providerName, error, diagnostics: { message: error?.message, name: error?.name } });
+    throw error;
   }
 
-  const player = setupRes?.player ?? null;
-  const element = setupRes?.element ?? setupRes?.iframe ?? null;
-  const iframe = setupRes?.iframe ?? (element?.tagName === 'IFRAME' ? element : null);
-  const customDestroy = setupRes?.destroy;
-  const customLoad = typeof setupRes?.load === 'function' ? setupRes.load : typeof setupRes?.adapter?.load === 'function' ? setupRes.adapter.load : null;
-  const adapter = hasAdapterMethods(setupRes?.adapter) ? setupRes.adapter : null;
+  const player = setupResult?.player ?? null;
+  const element = setupResult?.element ?? setupResult?.iframe ?? null;
+  const iframe = setupResult?.iframe ?? (element?.tagName === 'IFRAME' ? element : null);
+  const customDestroy = setupResult?.destroy;
+  const customLoad = typeof setupResult?.load === 'function' ? setupResult.load : typeof setupResult?.adapter?.load === 'function' ? setupResult.adapter.load : null;
+  const adapter = hasAdapterMethods(setupResult?.adapter) ? setupResult.adapter : null;
   if (adapter && !adapter.load && customLoad) {
     adapter.load = customLoad;
   }
@@ -210,18 +228,22 @@ async function instantiate(descriptor, options = {}, container = null) {
     adapter.capabilities = capabilities;
   }
 
-  annotateElement(element, name, adapter, opts.bare);
+  annotateElement(element, providerName, adapter, parsedOptions.bare);
 
-  const registerOpts = opts.tag ? { tag: opts.tag } : undefined;
-  if (sremoteClient && adapter && typeof sremoteClient?.adapters?.register === 'function') {
-    sremoteClient.adapters.register(adapter, registerOpts);
+  const resolvedTag = parsedOptions.tag ?? parsedOptions.name;
+  registerProviderTarget({ client: sremoteClient, adapter, element, resolvedTag });
+
+  const isLenient = typeof parsedOptions?.lenient === 'boolean' ? parsedOptions.lenient : Boolean(sremoteClient?.options?.lenient);
+  const ownsLocalClient = !parsedOptions._localClient && typeof sremoteClient?.select !== 'function';
+  const remoteClient = parsedOptions._localClient || (typeof sremoteClient?.select === 'function' ? sremoteClient : createSRemote({ scanDOM: false, lenient: isLenient }));
+  if (remoteClient !== sremoteClient) {
+    registerProviderTarget({ client: remoteClient, adapter, element, resolvedTag });
   }
 
-  const isLenient = typeof opts?.lenient === 'boolean' ? opts.lenient : Boolean(sremoteClient?.options?.lenient);
-  const ownsLocalClient = !opts._localClient && typeof sremoteClient?.select !== 'function';
-  const remoteClient = opts._localClient || (typeof sremoteClient?.select === 'function' ? sremoteClient : createSRemote({ scanDOM: false, lenient: isLenient }));
-  if (remoteClient !== sremoteClient && adapter) {
-    remoteClient.adapters.register(adapter, registerOpts);
+  if (setupResult?.adapter && earlyEvents.length > 0) {
+    for (const [eventName, payload] of earlyEvents) {
+      setupResult.adapter.emit?.(eventName, payload);
+    }
   }
 
   const mountContext = {
@@ -231,12 +253,12 @@ async function instantiate(descriptor, options = {}, container = null) {
     sremoteClient,
     localClient: remoteClient !== sremoteClient ? remoteClient : null,
     load: customLoad,
-    commonOptions: opts,
-    mountProvider: (nextContainer, nextDescriptor, nextOpts) => instantiate(nextDescriptor, nextOpts, nextContainer),
+    commonOptions: parsedOptions,
+    mountProvider: (nextContainer, nextDescriptor, nextOptions) => instantiate(nextDescriptor, nextOptions, nextContainer),
   };
-  const swapper = createSwapper(mountContext);
+  const swapper = new MediaSwapper(mountContext);
   const remote = remoteClient.select(adapter || element, { lenient: isLenient });
-  remote.swap = swapper;
+  remote.swap = targetUrlOrOptions => swapper.swap(targetUrlOrOptions);
 
   let isDestroyed = false;
   const destroyInstance = ({ keepLocalClient = false } = {}) => {
@@ -256,13 +278,10 @@ async function instantiate(descriptor, options = {}, container = null) {
     } catch {}
 
     try {
-      adapter?.destroy?.();
-    } catch {}
-
-    try {
       if (typeof customDestroy === 'function') {
         customDestroy();
       } else {
+        adapter?.destroy?.();
         player?.destroy?.();
       }
     } catch {}
@@ -285,9 +304,11 @@ async function instantiate(descriptor, options = {}, container = null) {
     return destroyInstance(options);
   };
 
-  const result = { name, element, iframe, adapter, remote, player, capabilities, destroy, swap: swapper };
+  const result = { name: providerName, element, iframe, adapter, remote, player, capabilities, destroy, swap: targetUrlOrOptions => swapper.swap(targetUrlOrOptions) };
   mountContext.currentResult = result;
-  emitLifecycle('provider:ready', { provider: name, target: adapter || element, capabilities, element });
+  if (!parsedOptions._skipReadyEvent) {
+    emitLifecycle('provider:ready', { provider: providerName, target: adapter || element, capabilities, element });
+  }
 
   return result;
 }
@@ -343,38 +364,7 @@ const ready2use = {
   registerProvider,
   hasProvider,
   listProviders,
-  youtube,
-  vimeo,
-  soundcloud,
-  dailymotion,
-  twitch,
-  mixcloud,
-  spotify,
-  tiktok,
-  niconico,
-  bilibili,
-  facebook,
-  twitter,
-  peertube,
-  rumble,
-  kick,
-  streamable,
-  odysee,
-  bandcamp,
-  instagram,
-  threads,
-  applemusic,
-  applemusickit,
-  mux,
-  gumlet,
-  bunnystream,
-  loom,
-  wistia,
-  vidyard,
-  apivideo,
-  sproutvideo,
-  vdocipher,
-  kinescope,
+  ...providers,
 };
 
 export default ready2use;

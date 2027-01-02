@@ -1,15 +1,15 @@
 import { applyElementAttributes, waitForIframeLoad } from '../core/dom-utils.js';
 
 function buildBilibiliUrl(options = {}) {
-  const opts = typeof options === 'string' ? { videoId: options } : options || {};
+  const opts = typeof options === 'string' ? { id: options } : options || {};
   const params = new URLSearchParams();
 
-  let rawId = opts.bvid || opts.aid || opts.avid || opts.videoId || opts.id;
+  let rawId = opts.bilibili_bvid || opts.bilibili_aid || opts.id;
   if (rawId && typeof rawId === 'object') {
-    rawId = rawId.bvid || rawId.aid || rawId.avid || rawId.videoId || rawId.id || null;
+    rawId = rawId.bilibili_bvid || rawId.bilibili_aid || rawId.id || null;
   }
 
-  const rawUrl = opts.url || opts.videoUrl || (typeof rawId === 'string' && rawId.includes('bilibili.com') ? rawId : null);
+  const rawUrl = opts.url || (typeof rawId === 'string' && rawId.includes('bilibili.com') ? rawId : null);
 
   let bvid = null;
   let aid = null;
@@ -40,21 +40,21 @@ function buildBilibiliUrl(options = {}) {
   } else if (aid) {
     params.set('aid', String(aid).replace(/^av/i, ''));
   } else {
-    throw new Error('[sremote:bilibili] Missing required source option (bvid, aid, videoId, id, or url).');
+    throw new Error('[sremote:bilibili] Missing required source option (bilibili_bvid, bilibili_aid, id, or url).');
   }
 
-  if (opts.cid) params.set('cid', opts.cid);
-  if (opts.page) params.set('page', opts.page);
-  if (opts.t || opts.startTime) params.set('t', opts.t || opts.startTime);
+  if (opts.bilibili_cid) params.set('cid', opts.bilibili_cid);
+  if (opts.bilibili_page) params.set('page', opts.bilibili_page);
+  if (opts.startTime) params.set('t', opts.startTime);
 
   const autoPlay = opts.autoplay ?? false;
   params.set('autoplay', autoPlay ? '1' : '0');
 
-  if (opts.danmaku !== undefined) {
-    params.set('danmaku', opts.danmaku ? '1' : '0');
+  if (opts.bilibili_danmaku !== undefined) {
+    params.set('danmaku', opts.bilibili_danmaku ? '1' : '0');
   }
-  if (opts.highQuality !== undefined || opts.high_quality !== undefined) {
-    params.set('high_quality', (opts.highQuality ?? opts.high_quality) ? '1' : '0');
+  if (opts.bilibili_highQuality !== undefined) {
+    params.set('high_quality', opts.bilibili_highQuality ? '1' : '0');
   }
 
   return `https://player.bilibili.com/player.html?${params.toString()}`;
@@ -71,8 +71,8 @@ export const bilibili = {
     iframe.allow = 'autoplay; encrypted-media; fullscreen';
     iframe.allowFullscreen = true;
     iframe.style.border = 'none';
-    if (options.sandbox) {
-      iframe.setAttribute('sandbox', options.sandbox);
+    if (options.bilibili_sandbox) {
+      iframe.setAttribute('sandbox', options.bilibili_sandbox);
     }
     iframe.src = buildBilibiliUrl(options);
 

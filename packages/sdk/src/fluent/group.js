@@ -1,16 +1,19 @@
-import { FluentChainBase } from './base.js';
+import { resolveTarget } from '@sremote/shared/internal';
+import { ENQUEUE_STEP, FluentChainBase } from './base.js';
 import { FluentInstance } from './instance.js';
 
+const INTERNALS = Symbol.for('__sremote_internals__');
+
 /**
- * FluentGroupInstance
- *
- * Implements a multi-instance broadcasting pipeline queue for SRemote instances.
- * Executes actions across all matched instances in parallel via Promise.allSettled.
- *
- * Example:
- *   await sremote.all('.video-player').play().volume(0.5);
+ * Multi-instance broadcasting pipeline queue for SRemote.
+ * Executes actions across all matched instances in parallel.
  */
 export class FluentGroupInstance extends FluentChainBase {
+  #client;
+  #selector;
+  #options;
+  #groupListeners = new Map();
+
   /**
    * @param {import('../client.js').SRemoteClient} client
    * @param {string|Array<string|HTMLElement>|null} [selector=null]
@@ -18,10 +21,17 @@ export class FluentGroupInstance extends FluentChainBase {
    */
   constructor(client, selector = null, options = {}) {
     const isLenient = typeof options?.lenient === 'boolean' ? options.lenient : typeof client?.options?.lenient === 'boolean' ? client.options.lenient : true;
-    super(isLenient); // Multi-instance broadcast defaults to resilient unless overridden
-    this.client = client;
-    this.selector = selector;
-    this.options = options;
+    super({
+      lenient: isLenient,
+      runAction: (action, payload, lenient) => this.#executeGroupStep(lenient, instance => instance[action]?.(payload)),
+      setKey: passkey => {
+        this.#options.key = passkey;
+      },
+      getLogger: () => this.#client?.[INTERNALS]?.logger,
+    });
+    this.#client = client;
+    this.#selector = selector;
+    this.#options = { ...options };
   }
 
   /**
@@ -29,145 +39,96 @@ export class FluentGroupInstance extends FluentChainBase {
    * @returns {Array<FluentInstance>}
    */
   resolveInstances() {
-    const instances = [];
-    const s = this.selector;
-
-    // 1. If no selector is provided: target all active registered instances (adapters, bridge, DOM)
-    if (!s) {
-      const listed = this.client.instances?.list?.() || [];
-      for (const item of listed) {
-        const key = item?.target || item?.element;
-        if (key && !instances.some(i => i.target === key)) {
-          instances.push(new FluentInstance(this.client, key, this.options));
-        }
-      }
-      if (typeof document !== 'undefined') {
-        const domElements = document.querySelectorAll('video, audio, iframe[data-sremote-provider]');
-        for (const el of domElements) {
-          if (!instances.some(i => i.target === el)) {
-            instances.push(new FluentInstance(this.client, el, this.options));
-          }
-        }
-      }
-      return instances;
-    }
-
-    // 2. If selector is an array of targets
-    if (Array.isArray(s)) {
-      return s.map(target => new FluentInstance(this.client, target, this.options));
-    }
-
-    // 3. If selector is a tag name or CSS selector string
-    if (typeof s === 'string') {
-      const tagged = this.client.instances?.getByTag?.(s) || [];
-      if (tagged.length > 0) {
-        return tagged.map(item => new FluentInstance(this.client, item.instanceId || item, this.options));
-      }
-      if (typeof document !== 'undefined') {
-        try {
-          const elements = document.querySelectorAll(s);
-          if (elements.length > 0) {
-            return Array.from(elements).map(el => new FluentInstance(this.client, el, this.options));
-          }
-        } catch {}
-      }
-      return [new FluentInstance(this.client, s, this.options)];
-    }
-
-    return instances;
+    const internals = this.#client?.[INTERNALS];
+    const targets = resolveTarget(this.#selector, { instanceManager: internals?.instanceManager || null, scanDOM: this.#client?.options?.scanDOM !== false, multiple: true });
+    return Array.isArray(targets) ? targets.map(target => new FluentInstance(this.#client, target, this.#options)) : [];
   }
 
   /**
    * Synchronous reactive state snapshots for all instances in group.
-   * @returns {Array<import('@sremote/shared').SRemoteMediaState>}
+   * @returns {Array<import('@sremote/shared/public').SRemoteMediaState>}
    */
   get state() {
-    return this.resolveInstances().map(i => i.state);
+    return this.resolveInstances().map(instance => instance.state);
   }
 
-  /**
-   * Internal queue executor broadcasting to all resolved instances in parallel
-   * @param {string|Function} actionOrFn
-   * @param {*} [payload=undefined]
-   * @returns {this}
-   * @private
-   */
-  _enqueue(actionOrFn, payload) {
-    this._chain = this._chain.then(
-      async () => {
-        const instances = this.resolveInstances();
-        const promises = instances.map(inst => {
-          if (typeof actionOrFn === 'function') {
-            return actionOrFn(inst);
-          }
-          return inst[actionOrFn]?.(payload);
-        });
-
-        if (this._lenient) {
-          await Promise.allSettled(promises);
-        } else {
-          await Promise.all(promises);
-        }
-      },
-      err => {
-        if (this._lenient) {
-          return;
-        }
-        throw err;
-      },
-    );
-    return this;
-  }
-
-  // Group _enqueue invokes instance methods by name; FluentInstance dispatches 'enterFullscreen' inside requestFullscreen()
-  requestFullscreen() {
-    return this._enqueue('requestFullscreen');
+  async #executeGroupStep(lenient, invokeInstance) {
+    const instances = this.resolveInstances();
+    const promises = instances.map(instance => invokeInstance(instance));
+    if (lenient) {
+      await Promise.allSettled(promises);
+    } else {
+      await Promise.all(promises);
+    }
   }
 
   css(cssString) {
-    return this._enqueue('css', cssString);
+    return this[ENQUEUE_STEP]('css', lenient => this.#executeGroupStep(lenient, instance => instance.css(cssString)));
   }
 
-  removeCss() {
-    return this._enqueue('removeCss');
-  }
-
-  /**
-   * Subscribes to events across all instances currently in the group.
-   * @param {string} event
-   * @param {Function} handler
-   * @param {Object} [options={}]
-   * @returns {Function} Unbind callback
-   */
   on(event, handler, options = {}) {
     if (typeof handler !== 'function') return () => {};
+    const eventKey = String(event || '')
+      .toLowerCase()
+      .trim();
+
     const instances = this.resolveInstances();
-    const unbinders = instances.map(inst => inst.on(event, handler, options));
-    return () => {
-      unbinders.forEach(u => {
+    const unbinders = instances.map(instance => instance.on(eventKey, handler, options));
+
+    let handlerMap = this.#groupListeners.get(eventKey);
+    if (!handlerMap) {
+      handlerMap = new Map();
+      this.#groupListeners.set(eventKey, handlerMap);
+    }
+    const cleanup = () => {
+      for (const unbind of unbinders) {
         try {
-          u();
+          unbind();
         } catch {}
-      });
+      }
+    };
+    handlerMap.set(handler, cleanup);
+
+    return () => {
+      cleanup();
+      handlerMap.delete(handler);
     };
   }
 
-  /**
-   * Unsubscribes from events across all instances in the group.
-   * @param {string} event
-   * @param {Function} [handler]
-   * @returns {this}
-   */
   off(event, handler) {
-    const instances = this.resolveInstances();
-    instances.forEach(inst => inst.off(event, handler));
+    if (event === undefined) {
+      for (const handlerMap of this.#groupListeners.values()) {
+        for (const cleanup of handlerMap.values()) cleanup();
+        handlerMap.clear();
+      }
+      this.#groupListeners.clear();
+      return this;
+    }
+
+    const eventKey = String(event || '')
+      .toLowerCase()
+      .trim();
+    const handlerMap = this.#groupListeners.get(eventKey);
+    if (!handlerMap) return this;
+
+    if (handler) {
+      const cleanup = handlerMap.get(handler);
+      if (cleanup) {
+        cleanup();
+        handlerMap.delete(handler);
+      }
+      return this;
+    }
+
+    for (const cleanup of handlerMap.values()) cleanup();
+    handlerMap.clear();
     return this;
   }
 
-  /**
-   * Destroys all targets in the group: unregisters adapters and cleans up listeners.
-   */
   destroy() {
-    return this._enqueue(inst => inst.destroy());
+    return this[ENQUEUE_STEP]('destroy', lenient => {
+      this.off();
+      return this.#executeGroupStep(lenient, instance => instance.destroy());
+    });
   }
 }

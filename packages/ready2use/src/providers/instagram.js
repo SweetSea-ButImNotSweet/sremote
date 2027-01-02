@@ -3,7 +3,7 @@ import { loadInstagramSdk } from '../core/sdk-loader.js';
 
 function normalizeInstagramUrl(input) {
   if (!input) {
-    throw new Error('[sremote:instagram] Missing required source option (postUrl, url, id, or videoId).');
+    throw new Error('[sremote:instagram] Missing required source option (url or id).');
   }
   const str = String(input).trim();
   if (str.startsWith('http://') || str.startsWith('https://')) {
@@ -18,7 +18,7 @@ export const instagram = {
     const instgrm = await loadInstagramSdk();
     const width = options.width || '540px';
     const height = options.height || 'auto';
-    const postUrl = normalizeInstagramUrl(options.postUrl || options.url || options.id || options.videoId);
+    const postUrl = normalizeInstagramUrl(options.url || options.id);
 
     const { hiddenWrapper, tempNode, cleanup } = createTempNode(domKey, width, height);
 
@@ -36,7 +36,7 @@ export const instagram = {
     blockquote.style.padding = '0';
     blockquote.style.width = 'calc(100% - 2px)';
 
-    if (options.captioned) {
+    if (options.instagram_captioned) {
       blockquote.setAttribute('data-instgrm-captioned', '');
     }
 

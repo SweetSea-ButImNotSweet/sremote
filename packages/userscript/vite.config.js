@@ -7,17 +7,18 @@ export default defineConfig(({ command }) => {
   const isMinify = process.env.MINIFY === 'true';
   const isBuild = command === 'build';
 
+  const rootDir = path.resolve(import.meta.dirname, '../..');
+
   return {
-    root: import.meta.dirname,
+    root: rootDir,
     resolve: {
       alias: {
-        '@sremote/sdk': path.resolve(import.meta.dirname, 'packages/sdk/src/index.js'),
-        '@sremote/shared/public': path.resolve(import.meta.dirname, 'packages/shared/src/public.js'),
-        '@sremote/shared/internal': path.resolve(import.meta.dirname, 'packages/shared/src/internal.js'),
-        '@sremote/shared/dom': path.resolve(import.meta.dirname, 'packages/shared/src/dom.js'),
-        '@sremote/shared/css': path.resolve(import.meta.dirname, 'packages/shared/src/css'),
-        '@sremote/shared/src': path.resolve(import.meta.dirname, 'packages/shared/src'),
-        '@sremote/shared': path.resolve(import.meta.dirname, 'packages/shared/src/index.js'),
+        '@sremote/sdk': path.resolve(rootDir, 'packages/sdk/src/index.js'),
+        '@sremote/shared/public': path.resolve(rootDir, 'packages/shared/src/public.js'),
+        '@sremote/shared/internal': path.resolve(rootDir, 'packages/shared/src/internal.js'),
+        '@sremote/shared/dom': path.resolve(rootDir, 'packages/shared/src/dom.js'),
+        '@sremote/shared/css': path.resolve(rootDir, 'packages/shared/src/css'),
+        '@sremote/shared/src': path.resolve(rootDir, 'packages/shared/src'),
       },
     },
     server: {
@@ -48,7 +49,7 @@ export default defineConfig(({ command }) => {
       ...(isBuild
         ? [
             monkey({
-              entry: path.resolve(import.meta.dirname, 'packages/userscript/src/main.js'),
+              entry: path.resolve(rootDir, 'packages/userscript/src/main.js'),
               scriptFile: isMinify ? 'sremote.min.user.js' : 'sremote.user.js',
               userscript: {
                 name: 'SRemote Frame Controller',
@@ -65,6 +66,6 @@ export default defineConfig(({ command }) => {
           ]
         : []),
     ],
-    build: { outDir: path.resolve(import.meta.dirname, 'dist'), emptyOutDir: !isMinify, minify: isMinify },
+    build: { outDir: path.resolve(rootDir, 'dist'), emptyOutDir: !isMinify, minify: isMinify },
   };
 });

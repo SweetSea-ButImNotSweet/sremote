@@ -14,9 +14,9 @@ A client-side library for controlling embedded media players via [SRemote](https
 
 ## 📖 Documentation & Links
 
-- 📘 **Technical Documentation:** [API Guide](https://github.com/SweetSea-ButImNotSweet/sremote/blob/main/README.md)
-- 🍳 **Cookbook / Embed Recipes:** [Code Samples](https://sweetsea-butimnotsweet.github.io/sremote/docs/code-samples.html)
-- 🎮 **Developer Test Harness:** [Live Demo](https://sweetsea-butimnotsweet.github.io/sremote/demo/index.html)
+- 📘 **Technical Documentation:** [API Reference](https://sweetsea-butimnotsweet.github.io/sremote/api/)
+- 🍳 **Cookbook / Embed Recipes:** [Playground](https://sweetsea-butimnotsweet.github.io/sremote/playground)
+- 🎮 **SDK-less Cross-Origin Demo:** [Sandbox Demo](https://sweetsea-butimnotsweet.github.io/sremote/sdkless-demo)
 
 ---
 
@@ -138,14 +138,16 @@ if (!remote.isUserscriptAvailable()) {
 
 | Category | Key Methods |
 | :--- | :--- |
-| **Lifecycle & Status** | `.ready()`, `.isUserscriptAvailable()`, `.status(id?)`, `.list()` |
-| **Playback Controls** | `.play(id?)`, `.pause(id?)`, `.toggle(id?)`, `.stop(id?)` |
-| **Track & Audio** | `.seek(offset, id?)`, `.seekTo(time, id?)`, `.volume(val, id?)`, `.mute(state?, id?)`, `.speed(rate, id?)` |
-| **Adapters & Custom Drivers** | `.adapters.register(adapter, id?)`, `.adapters.get(id?)`, `.adapters.unregister(id?)` |
-| **Events** | `.on(event, handler)`, `.off(event, handler)` |
+| **Lifecycle & Discovery** | `.ready()`, `.isUserscriptAvailable()`, `.hello()`, `.lock()`, `.destroy()` |
+| **Fluent Targeting** | `remote(target?, options?)`, `remote.select(target?, options?)`, `remote.all(selector?, options?)` |
+| **Playback Controls** | `.play()`, `.pause()`, `.toggle()`, `.stop()`, `.next()`, `.previous()`, `.fullscreen(enable?)` |
+| **Track & Audio** | `.seek(offset)`, `.seekTo(time)`, `.seekToLive()`, `.volume(val)`, `.mute(state?)`, `.speed(rate)`, `.quality(level)`, `.subtitle(track)`, `.shuffle(enable?)`, `.repeat(mode?)`, `.load(src)`, `.swap(src)` |
+| **State & Inspection** | `.state` *(getter)*, `.capabilities()`, `.getIframe()`, `.getCss()`, `.css(cssText)` |
+| **Instances & Tags** | `.instances.list()`, `.instances.getByTag(tag)`, `.instances.note(dict)`, `.tag(name)`, `.untag(name)`, `.note(text)` |
+| **Adapters & Events** | `.adapters.register(adapter, tagOrOptions?)`, `.adapters.get(target)`, `.adapters.unregister(target)`, `.on(event, handler)`, `.off(event, handler)` |
 
 > 📖 **Full API Reference & TypeScript Definitions:**  
-> For detailed parameters, return types, payload schemas, and advanced configuration options, see the [SRemote Technical Documentation](../../docs/content/api/en/README.md) or explore the [Cookbook Recipes](https://sweetsea-butimnotsweet.github.io/sremote/docs/code-samples.html).
+> For detailed parameters, return types, payload schemas, and advanced configuration options, see the [API Reference](https://sweetsea-butimnotsweet.github.io/sremote/api/) or explore the [Cookbook Playground](https://sweetsea-butimnotsweet.github.io/sremote/playground).
 
 ---
 

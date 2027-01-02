@@ -9,20 +9,30 @@ import { getProvider } from './provider-registry.js';
 import { resolveProviderTarget } from './url-resolver.js';
 
 /**
- * Creates an in-place media swapper bound to an active mount instance.
- *
- * @param {Object} mountContext
- * @returns {(targetUrlOrOptions: string | Object) => Promise<Object>}
+ * In-place media swapper bound to an active mount context.
  */
-export function createSwapper(mountContext) {
-  let isSwapping = false;
+export class MediaSwapper {
+  #mountContext;
+  #isSwapping = false;
 
-  return async function swap(targetUrlOrOptions) {
-    if (isSwapping) {
+  /**
+   * @param {Object} mountContext
+   */
+  constructor(mountContext) {
+    this.#mountContext = mountContext;
+  }
+
+  /**
+   * @param {string | Object} targetUrlOrOptions
+   * @returns {Promise<Object>}
+   */
+  async swap(targetUrlOrOptions) {
+    if (this.#isSwapping) {
       throw new Error('[SRemote:Ready2Use] A media swap is already in progress');
     }
 
-    isSwapping = true;
+    this.#isSwapping = true;
+    const mountContext = this.#mountContext;
     const { container, sremoteClient, localClient, commonOptions = {} } = mountContext;
 
     try {
@@ -40,7 +50,7 @@ export function createSwapper(mountContext) {
       const loadOwner = mountContext.load ? mountContext : currentResult?.load ? currentResult : currentResult?.adapter?.load ? currentResult.adapter : null;
       const loadFn = loadOwner?.load;
       if (isSamePlatform && typeof loadFn === 'function') {
-        const source = targetOptions.videoId || targetOptions.trackUrl || targetOptions.url || targetOptions.id || targetOptions;
+        const source = targetOptions.id || targetOptions.channel || targetOptions.url || targetOptions;
         await loadFn.call(loadOwner, source, targetOptions);
 
         const payload = {
@@ -78,6 +88,7 @@ export function createSwapper(mountContext) {
         ...commonOptions,
         ...targetOptions,
         container,
+        _skipReadyEvent: true,
         ...(sremoteClient ? { sremote: sremoteClient } : {}),
         ...(localClient ? { _localClient: localClient } : {}),
       };
@@ -108,7 +119,7 @@ export function createSwapper(mountContext) {
 
       return newResult;
     } finally {
-      isSwapping = false;
+      this.#isSwapping = false;
     }
-  };
+  }
 }

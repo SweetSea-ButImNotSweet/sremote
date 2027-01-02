@@ -8,7 +8,7 @@ import {
 } from '../events/constants.js';
 import { toCanonical } from '../events/dialect.js';
 import { toEvent } from '../events/event-factory.js';
-import { captureMediaSnapshot, setMediaDiagnostics } from '../events/snapshot.js';
+import { readSnapshot, setMediaDiagnostics } from '../events/snapshot.js';
 
 /**
  * Attaches standardized event listeners to an HTMLMediaElement with smart end/almostend handling and throttled progress/timeupdate.
@@ -43,7 +43,7 @@ export function bindDomMedia(media, onEvent, options = {}) {
 
   const dispatchStandardizedEvent = (evtName, eventObj = null) => {
     const canonicalName = toCanonical(evtName, 'html5');
-    const ev = toEvent(canonicalName, { source, instanceId, mediaType: media.tagName?.toLowerCase() ?? 'video', state: captureMediaSnapshot(media), originalEvent: eventObj });
+    const ev = toEvent(canonicalName, { source, instanceId, mediaType: media.tagName?.toLowerCase() ?? 'video', state: readSnapshot(media), originalEvent: eventObj });
     onEvent(ev.event, ev);
   };
 
@@ -53,7 +53,7 @@ export function bindDomMedia(media, onEvent, options = {}) {
     if (!media.loop && dur && dur > ALMOST_END_MIN_DURATION_SEC && curTime >= dur - ALMOST_END_THRESHOLD_SEC && curTime <= dur) {
       if (!hasEmittedAlmostEnd) {
         hasEmittedAlmostEnd = true;
-        const ev = toEvent('almostend', { source, instanceId, mediaType: media.tagName?.toLowerCase() ?? 'video', state: captureMediaSnapshot(media) });
+        const ev = toEvent('almostend', { source, instanceId, mediaType: media.tagName?.toLowerCase() ?? 'video', state: readSnapshot(media) });
         onEvent(ev.event, ev);
       }
     } else if (dur && curTime < dur - ALMOST_END_RESET_THRESHOLD_SEC) {

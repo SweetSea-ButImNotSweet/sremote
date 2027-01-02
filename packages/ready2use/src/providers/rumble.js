@@ -7,7 +7,7 @@ import { createSimpleIframe } from '../core/dom-utils.js';
  */
 function buildRumbleEmbedUrl(input) {
   if (!input) {
-    throw new Error('[sremote:rumble] Missing required source option (video, videoId, or url).');
+    throw new Error('[sremote:rumble] Missing required source option (id or url).');
   }
   const str = String(input).trim();
   if (str.startsWith('http')) {
@@ -23,7 +23,7 @@ function buildRumbleEmbedUrl(input) {
 export const rumble = {
   name: 'rumble',
   async setup(options, { domKey }) {
-    const video = options.video || options.videoId || options.url;
+    const video = options.id || options.url;
     const iframe = await createSimpleIframe('rumble', options, domKey, { src: buildRumbleEmbedUrl(video), height: '400px' });
     return {
       element: iframe,

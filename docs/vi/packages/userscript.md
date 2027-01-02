@@ -1,1 +1,1 @@
-<!--@include: ../../../packages/userscript/README/vi.md{3,}-->
+<!--@include: ../../../packages/userscript/README.vi.md{3,}-->

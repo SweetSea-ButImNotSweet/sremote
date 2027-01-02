@@ -3,198 +3,190 @@ import { DEFAULT_EVENT_DIALECT, normalizeDialect, resolveCanonicalEvents, toDial
 const DEFAULT_PROVENANCE_CACHE_SIZE = 64;
 
 /**
- * Creates a Canonical Event Bus with:
- * - Per-subscription dialect snapshots (eliminates runtime dialect-switching races)
- * - AbortSignal & manual off() cleanup (prevents wrapped-listener leaks)
- * - Bounded source-provenance deduplication (prevents duplicate forwarding without dropping valid repeated events)
- * - Re-entrant safe listener iteration
- *
- * @param {Object} [options={}]
- * @param {'html5' | 'sremote' | 'vivid'} [options.defaultDialect='html5']
- * @param {Object | null} [options.logger=null]
- * @param {Function | null} [options.onSubscribe=null] - Hook `(meta) => void` for sticky replay / bridge sync
- * @param {number} [options.provenanceCacheSize=64]
+ * Canonical Event Bus with per-subscription dialect snapshots, AbortSignal cleanup,
+ * bounded source-provenance deduplication, and re-entrant safe listener iteration.
  */
-export function createCanonicalEventBus(options = {}) {
-  let defaultDialect = normalizeDialect(options.defaultDialect || DEFAULT_EVENT_DIALECT);
-  const logger = options.logger || null;
-  const onSubscribe = typeof options.onSubscribe === 'function' ? options.onSubscribe : null;
-  const provenanceCacheSize = Number.isFinite(options.provenanceCacheSize) ? options.provenanceCacheSize : DEFAULT_PROVENANCE_CACHE_SIZE;
+export class EventBus {
+  #defaultDialect;
+  #logger;
+  #onSubscribe;
+  #provenanceCacheSize;
+  #buckets = new Map();
+  #seenEventIds = [];
+  #seenEventIdSet = new Set();
 
-  /** @type {Map<string, Set<{ handler: Function, dialect: 'html5'|'sremote'|'vivid', registeredEvent: string, key: any, signal: AbortSignal|null, onAbort: Function|null }>>} */
-  const buckets = new Map();
-  const seenEventIds = [];
-  const seenEventIdSet = new Set();
+  /**
+   * @param {Object} [options={}]
+   * @param {'html5' | 'sremote' | 'vivid'} [options.defaultDialect='html5']
+   * @param {Object | null} [options.logger=null]
+   * @param {Function | null} [options.onSubscribe=null]
+   * @param {number} [options.provenanceCacheSize=64]
+   */
+  constructor(options = {}) {
+    this.#defaultDialect = normalizeDialect(options.defaultDialect || DEFAULT_EVENT_DIALECT);
+    this.#logger = options.logger || null;
+    this.#onSubscribe = typeof options.onSubscribe === 'function' ? options.onSubscribe : null;
+    this.#provenanceCacheSize = Number.isFinite(options.provenanceCacheSize) ? options.provenanceCacheSize : DEFAULT_PROVENANCE_CACHE_SIZE;
+  }
 
-  function recordAndCheckDuplicate(eventId) {
+  get buckets() {
+    return this.#buckets;
+  }
+
+  #recordAndCheckDuplicate(eventId) {
     if (eventId === undefined || eventId === null) return false;
-    if (seenEventIdSet.has(eventId)) return true;
-    seenEventIdSet.add(eventId);
-    seenEventIds.push(eventId);
-    if (seenEventIds.length > provenanceCacheSize) {
-      const oldest = seenEventIds.shift();
-      seenEventIdSet.delete(oldest);
+    if (this.#seenEventIdSet.has(eventId)) return true;
+    this.#seenEventIdSet.add(eventId);
+    this.#seenEventIds.push(eventId);
+    if (this.#seenEventIds.length > this.#provenanceCacheSize) {
+      const oldest = this.#seenEventIds.shift();
+      this.#seenEventIdSet.delete(oldest);
     }
     return false;
   }
 
-  function normEvent(event) {
+  #normalizeEvent(event) {
     return String(event || '')
       .toLowerCase()
       .trim();
   }
 
-  function resolveSubKeys(event, dialect) {
-    const ev = normEvent(event);
-    const keys = new Set(resolveCanonicalEvents(ev, dialect));
-    return { ev, keys };
+  #resolveSubKeys(event, dialect) {
+    const normalized = this.#normalizeEvent(event);
+    const keys = new Set(resolveCanonicalEvents(normalized, dialect));
+    return { normalized, keys };
   }
 
-  function removeSubscription(sub, targetKeys = null) {
-    if (sub.signal && sub.onAbort) {
+  #removeSubscription(subscription, targetKeys = null) {
+    if (subscription.signal && subscription.onAbort) {
       try {
-        sub.signal.removeEventListener('abort', sub.onAbort);
+        subscription.signal.removeEventListener('abort', subscription.onAbort);
       } catch {}
-      sub.onAbort = null;
+      subscription.onAbort = null;
     }
 
-    const keysToScan = targetKeys || buckets.keys();
-    for (const k of Array.from(keysToScan)) {
-      const set = buckets.get(k);
+    const keysToScan = targetKeys || this.#buckets.keys();
+    for (const key of Array.from(keysToScan)) {
+      const set = this.#buckets.get(key);
       if (set) {
-        set.delete(sub);
+        set.delete(subscription);
         if (set.size === 0) {
-          buckets.delete(k);
+          this.#buckets.delete(key);
         }
       }
     }
   }
 
-  function on(event, handler, keyOrOptions = null) {
+  on(event, handler, keyOrOptions = null) {
     if (typeof handler !== 'function') return () => {};
 
-    const opts = typeof keyOrOptions === 'object' && keyOrOptions !== null ? keyOrOptions : { key: keyOrOptions };
-    const signal = opts.signal || null;
+    const options = typeof keyOrOptions === 'object' && keyOrOptions !== null ? keyOrOptions : { key: keyOrOptions };
+    const signal = options.signal || null;
     if (signal?.aborted) {
       return () => {};
     }
 
-    const subDialect = normalizeDialect(opts.dialect || defaultDialect);
-    const { ev, keys } = resolveSubKeys(event, subDialect);
+    const subDialect = normalizeDialect(options.dialect || this.#defaultDialect);
+    const { normalized, keys } = this.#resolveSubKeys(event, subDialect);
 
-    const sub = { handler, dialect: subDialect, registeredEvent: ev, key: opts.key ?? null, signal, onAbort: null };
+    const subscription = { handler, dialect: subDialect, registeredEvent: normalized, key: options.key ?? null, signal, onAbort: null };
 
     if (signal && typeof signal.addEventListener === 'function') {
-      sub.onAbort = () => removeSubscription(sub, keys);
-      signal.addEventListener('abort', sub.onAbort, { once: true });
+      subscription.onAbort = () => this.#removeSubscription(subscription, keys);
+      signal.addEventListener('abort', subscription.onAbort, { once: true });
     }
 
-    for (const k of keys) {
-      if (!buckets.has(k)) buckets.set(k, new Set());
-      buckets.get(k).add(sub);
+    for (const key of keys) {
+      if (!this.#buckets.has(key)) this.#buckets.set(key, new Set());
+      this.#buckets.get(key).add(subscription);
     }
 
-    if (onSubscribe) {
+    if (this.#onSubscribe) {
       try {
-        onSubscribe({ rawEvent: ev, event: ev, dialect: subDialect, key: sub.key, handler, sub });
+        this.#onSubscribe({ rawEvent: normalized, event: normalized, dialect: subDialect, key: subscription.key, handler, sub: subscription });
       } catch {}
     }
 
-    return () => removeSubscription(sub, keys);
+    return () => this.#removeSubscription(subscription, keys);
   }
 
-  function off(event, handler) {
-    const ev = normEvent(event);
+  off(event, handler) {
+    const normalized = this.#normalizeEvent(event);
 
-    for (const [bucketKey, set] of Array.from(buckets.entries())) {
-      for (const sub of Array.from(set)) {
-        const matchesEvent = sub.registeredEvent === ev || resolveCanonicalEvents(ev, sub.dialect).includes(bucketKey);
-        if (matchesEvent && (!handler || sub.handler === handler)) {
-          removeSubscription(sub, [bucketKey]);
+    for (const [bucketKey, set] of Array.from(this.#buckets.entries())) {
+      for (const subscription of Array.from(set)) {
+        const matchesEvent = subscription.registeredEvent === normalized || resolveCanonicalEvents(normalized, subscription.dialect).includes(bucketKey);
+        if (matchesEvent && (!handler || subscription.handler === handler)) {
+          this.#removeSubscription(subscription, [bucketKey]);
         }
       }
     }
   }
 
-  function emit(canonicalEvent, payload = null) {
-    const canonicalId = String(canonicalEvent || '')
-      .toLowerCase()
-      .trim();
+  emit(canonicalEvent, payload = null) {
+    const canonicalId = this.#normalizeEvent(canonicalEvent);
     if (!canonicalId) return;
 
     const eventId = typeof payload === 'object' && payload !== null ? payload.eventId : undefined;
-    if (recordAndCheckDuplicate(eventId)) {
+    if (this.#recordAndCheckDuplicate(eventId)) {
       return;
     }
 
     const invokedDirect = new Set();
-
-    const directListeners = buckets.get(canonicalId);
+    const directListeners = this.#buckets.get(canonicalId);
     if (directListeners) {
-      for (const sub of Array.from(directListeners)) {
-        if (invokedDirect.has(sub.handler)) continue;
-        invokedDirect.add(sub.handler);
+      for (const subscription of Array.from(directListeners)) {
+        if (invokedDirect.has(subscription.handler)) continue;
+        invokedDirect.add(subscription.handler);
         try {
-          const dialectEv = toDialectEvent(canonicalId, sub.dialect);
-          const emittedPayload = typeof payload === 'object' && payload !== null ? { ...payload, event: sub.registeredEvent || dialectEv } : payload;
-          sub.handler(emittedPayload);
-        } catch (err) {
-          logger?.warn?.(`Error in '${canonicalId}' event handler:`, err);
+          const dialectEvent = toDialectEvent(canonicalId, subscription.dialect);
+          const emittedPayload = typeof payload === 'object' && payload !== null ? { ...payload, event: subscription.registeredEvent || dialectEvent } : payload;
+          subscription.handler(emittedPayload);
+        } catch (error) {
+          this.#logger?.warn?.(`Error in '${canonicalId}' event handler:`, error);
         }
       }
     }
 
     const invokedWildcard = new Set();
-    const wildcardListeners = buckets.get('*');
+    const wildcardListeners = this.#buckets.get('*');
     if (wildcardListeners) {
-      for (const sub of Array.from(wildcardListeners)) {
-        if (invokedWildcard.has(sub.handler)) continue;
-        invokedWildcard.add(sub.handler);
+      for (const subscription of Array.from(wildcardListeners)) {
+        if (invokedWildcard.has(subscription.handler)) continue;
+        invokedWildcard.add(subscription.handler);
         try {
-          const dialectEv = toDialectEvent(canonicalId, sub.dialect);
-          const starPayload = typeof payload === 'object' && payload !== null ? { ...payload, event: dialectEv } : { event: dialectEv, value: payload };
-          sub.handler(starPayload);
-        } catch (err) {
-          logger?.warn?.(`Error in '*' wildcard event handler:`, err);
+          const dialectEvent = toDialectEvent(canonicalId, subscription.dialect);
+          const starPayload = typeof payload === 'object' && payload !== null ? { ...payload, event: dialectEvent } : { event: dialectEvent, value: payload };
+          subscription.handler(starPayload);
+        } catch (error) {
+          this.#logger?.warn?.(`Error in '*' wildcard event handler:`, error);
         }
       }
     }
   }
 
-  function getDialect() {
-    return defaultDialect;
+  getDialect() {
+    return this.#defaultDialect;
   }
 
-  function setDialect(dialect) {
-    defaultDialect = normalizeDialect(dialect);
-    return defaultDialect;
+  setDialect(dialect) {
+    this.#defaultDialect = normalizeDialect(dialect);
+    return this.#defaultDialect;
   }
 
-  function destroy() {
-    for (const set of Array.from(buckets.values())) {
-      for (const sub of Array.from(set)) {
-        if (sub.signal && sub.onAbort) {
+  destroy() {
+    for (const set of Array.from(this.#buckets.values())) {
+      for (const subscription of Array.from(set)) {
+        if (subscription.signal && subscription.onAbort) {
           try {
-            sub.signal.removeEventListener('abort', sub.onAbort);
+            subscription.signal.removeEventListener('abort', subscription.onAbort);
           } catch {}
-          sub.onAbort = null;
+          subscription.onAbort = null;
         }
       }
     }
-    buckets.clear();
-    seenEventIds.length = 0;
-    seenEventIdSet.clear();
+    this.#buckets.clear();
+    this.#seenEventIds.length = 0;
+    this.#seenEventIdSet.clear();
   }
-
-  return {
-    on,
-    off,
-    emit,
-    getDialect,
-    setDialect,
-    destroy,
-    get buckets() {
-      return buckets;
-    },
-  };
 }

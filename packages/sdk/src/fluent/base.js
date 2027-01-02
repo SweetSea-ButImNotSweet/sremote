@@ -1,10 +1,20 @@
+export const ENQUEUE_STEP = Symbol('sremote.fluent.enqueue');
+
 /**
  * Shared Promise-like (Thenable) chaining base for FluentInstance and FluentGroupInstance.
  */
 export class FluentChainBase {
-  constructor(lenient = false) {
-    this._chain = Promise.resolve();
-    this._lenient = lenient;
+  #chain = Promise.resolve();
+  #lenient = false;
+  #runAction;
+  #setKey;
+  #getLogger;
+
+  constructor({ lenient = false, runAction, setKey, getLogger } = {}) {
+    this.#lenient = Boolean(lenient);
+    this.#runAction = runAction;
+    this.#setKey = setKey;
+    this.#getLogger = getLogger;
   }
 
   /**
@@ -12,7 +22,7 @@ export class FluentChainBase {
    * @returns {this}
    */
   lenient() {
-    this._lenient = true;
+    this.#lenient = true;
     return this;
   }
 
@@ -21,7 +31,7 @@ export class FluentChainBase {
    * @returns {this}
    */
   strict() {
-    this._lenient = false;
+    this.#lenient = false;
     return this;
   }
 
@@ -31,10 +41,7 @@ export class FluentChainBase {
    * @returns {this}
    */
   key(passkey) {
-    if (!this.options) {
-      this.options = {};
-    }
-    this.options.key = passkey ?? null;
+    this.#setKey?.(passkey ?? null);
     return this;
   }
 
@@ -44,111 +51,114 @@ export class FluentChainBase {
    * @returns {this}
    */
   tap(fn) {
-    const runTap = async prevResult => {
+    const runTap = async previousResult => {
       if (typeof fn === 'function') {
-        await fn(this.state, prevResult);
+        await fn(this.state, previousResult);
       }
-      return prevResult;
+      return previousResult;
     };
-    this._chain = this._chain.then(runTap, err => {
-      if (this._lenient) return runTap(undefined);
-      throw err;
+    this.#chain = this.#chain.then(runTap, error => {
+      if (this.#lenient) return runTap(undefined);
+      throw error;
     });
     return this;
   }
 
-  // --- Shared Control Actions ---
+  [ENQUEUE_STEP](stepName, runner) {
+    this.#chain = this.#chain.then(
+      async () => runner(this.#lenient),
+      async previousError => {
+        if (!this.#lenient) throw previousError;
+        const logger = this.#getLogger?.();
+        logger?.warn?.(`[sremote:lenient] Recovering chain before '${stepName}' after previous error:`, previousError);
+        try {
+          return await runner(this.#lenient);
+        } catch (retryError) {
+          logger?.warn?.(`[sremote:lenient] Skipped failed action '${stepName}':`, retryError);
+          return undefined;
+        }
+      },
+    );
+    return this;
+  }
 
-  _enqueue() {
-    throw new Error('[SRemote:Fluent] Subclass must implement _enqueue()');
+  #enqueueAction(action, payload) {
+    return this[ENQUEUE_STEP](action, lenient => this.#runAction(action, payload, lenient));
   }
 
   play() {
-    return this._enqueue('play');
+    return this.#enqueueAction('play');
   }
   pause() {
-    return this._enqueue('pause');
+    return this.#enqueueAction('pause');
   }
   toggle() {
-    return this._enqueue('toggle');
+    return this.#enqueueAction('toggle');
   }
   stop() {
-    return this._enqueue('stop');
+    return this.#enqueueAction('stop');
   }
   seek(offset) {
-    return this._enqueue('seek', offset);
+    return this.#enqueueAction('seek', offset);
   }
   seekTo(time) {
-    return this._enqueue('seekTo', time);
+    return this.#enqueueAction('seekTo', time);
   }
   seekToLive() {
-    return this._enqueue('seekToLive');
+    return this.#enqueueAction('seekToLive');
   }
   volume(level) {
-    return this._enqueue('volume', level);
+    return this.#enqueueAction('volume', level);
   }
   mute(muted) {
-    return this._enqueue('mute', muted);
+    return this.#enqueueAction('mute', muted);
   }
   speed(rate) {
-    return this._enqueue('speed', rate);
+    return this.#enqueueAction('speed', rate);
   }
   quality(level) {
-    return this._enqueue('quality', level);
-  }
-  getQualities() {
-    return this._enqueue('getQualities');
+    return this.#enqueueAction('quality', level);
   }
   subtitle(track) {
-    return this._enqueue('subtitle', track);
-  }
-  getSubtitles() {
-    return this._enqueue('getSubtitles');
+    return this.#enqueueAction('subtitle', track);
   }
   shuffle(enable) {
-    return this._enqueue('shuffle', enable);
+    return this.#enqueueAction('shuffle', enable);
   }
   repeat(mode) {
-    return this._enqueue('repeat', mode);
+    return this.#enqueueAction('repeat', mode);
   }
   next() {
-    return this._enqueue('next');
+    return this.#enqueueAction('next');
   }
   previous() {
-    return this._enqueue('previous');
+    return this.#enqueueAction('previous');
   }
   fullscreen(enable) {
-    return this._enqueue('fullscreen', enable);
-  }
-  requestFullscreen() {
-    return this._enqueue('enterFullscreen');
-  }
-  exitFullscreen() {
-    return this._enqueue('exitFullscreen');
+    return this.#enqueueAction('fullscreen', enable);
   }
   load(source) {
-    return this._enqueue('load', source);
+    return this.#enqueueAction('load', source);
   }
   swap(source) {
-    return this._enqueue('swap', source);
+    return this.#enqueueAction('swap', source);
   }
   bindMetadata(meta) {
-    return this._enqueue('bindMetadata', meta);
+    return this.#enqueueAction('bindMetadata', meta);
   }
 
   // --- Thenable Contract & Error Boundary ---
   then(onFulfilled, onRejected) {
-    return this._chain.then(onFulfilled, onRejected);
+    return this.#chain.then(onFulfilled, onRejected);
   }
 
   catch(onRejected) {
-    // If called with no arguments or undefined, swallow error and recover chain to resolved
     const handler = typeof onRejected === 'function' ? onRejected : () => undefined;
-    this._chain = this._chain.catch(handler);
+    this.#chain = this.#chain.catch(handler);
     return this;
   }
 
   finally(onFinally) {
-    return this._chain.finally(onFinally);
+    return this.#chain.finally(onFinally);
   }
 }

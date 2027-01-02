@@ -1,6 +1,11 @@
-import { normalizeTarget, toResult } from '@sremote/shared/internal';
+import { normalizeTarget, toActionResult } from '@sremote/shared/internal';
 import { ERROR_CODE, fail, HOST_BRIDGE_KEY, isActionResult } from '@sremote/shared/public';
-import { isSRemoteHostBridge } from '../guard.js';
+
+function isSRemoteHostBridge(target) {
+  if (!target || typeof target !== 'object') return false;
+  if (target[Symbol.for('__sremote_source__')] === 'sdk') return false;
+  return typeof target.getCapabilities === 'function' && typeof target.invoke === 'function' && typeof target.subscribe === 'function';
+}
 
 function createTauriHostAdapter() {
   if (typeof globalThis === 'undefined') return null;
@@ -37,6 +42,7 @@ function createTauriHostAdapter() {
 export class BridgeDriver {
   constructor(options = {}) {
     this.name = 'bridge';
+    this.enabled = options.enabled !== false;
     this.options = { passkey: null, ...options };
     this.logger = options.logger || null;
     this.instanceManager = options.instanceManager || null;
@@ -49,6 +55,12 @@ export class BridgeDriver {
   }
 
   getHostBridge(required = false) {
+    if (!this.enabled) {
+      if (required) {
+        throw new Error('[SRemote:BridgeDriver] BridgeDriver is disabled when scanDOM is false');
+      }
+      return null;
+    }
     if (this.hostBridge && isSRemoteHostBridge(this.hostBridge)) {
       return this.hostBridge;
     }
@@ -86,8 +98,13 @@ export class BridgeDriver {
   resolve(target) {
     if (!this.isAvailable()) return null;
     const descriptor = normalizeTarget(target);
-    const targetKey = descriptor.element || descriptor.adapter || descriptor.tag || descriptor.selector || this.instanceManager?.getLatestActiveKey?.() || null;
-    return { targetKey, instance: null };
+    const targetKey =
+      descriptor.kind === 'element'
+        ? descriptor.element
+        : descriptor.kind === 'selector'
+          ? descriptor.element || descriptor.selector
+          : descriptor.adapter || descriptor.tag || descriptor.element || descriptor.selector || this.instanceManager?.getLatestActiveKey?.() || null;
+    return { source: 'bridge', targetKey, instance: null };
   }
 
   inspect(target) {
@@ -110,7 +127,7 @@ export class BridgeDriver {
   async invoke(method, payload = null, context = {}) {
     const instanceId = context?.targetId ?? null;
     const passkey = this.getPasskey(context?.passkey);
-    const commandId = context?.commandId ?? context?.cmdId ?? null;
+    const commandId = context?.id ?? context?.commandId ?? context?.cmdId ?? null;
     const methodName = String(method || '');
 
     try {
@@ -122,7 +139,7 @@ export class BridgeDriver {
       const rawResult = await bridge.invoke(methodName, payload, { targetId: instanceId, passkey, commandId });
       if (isActionResult(rawResult)) return rawResult;
 
-      return toResult(
+      return toActionResult(
         rawResult,
         { action: methodName, ...(instanceId ? { instanceId } : {}) },
         { undefinedValue: true, falseCode: ERROR_CODE.UNSUPPORTED_ACTION, falseMessage: `Host bridge did not handle '${methodName}'` },

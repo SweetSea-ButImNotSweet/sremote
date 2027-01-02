@@ -42,12 +42,12 @@ if (!helloRes.ok) {
 Once connected, subscribe to playback events the same way as in-page players:
 
 ```javascript
-sremote.on('play', ({ instanceId, state }) => {
-  console.log(`Player ${instanceId} started at ${state?.currentTime}s`);
+sremote.on('play', ({ target, element, state }) => {
+  console.log('Player started at', state?.currentTime, target || element);
 });
 
-sremote.on('timeupdate', ({ instanceId, state }) => {
-  console.log(instanceId, state?.currentTime, state?.duration);
+sremote.on('timeupdate', ({ target, state }) => {
+  console.log(target, state?.currentTime, state?.duration);
 });
 ```
 

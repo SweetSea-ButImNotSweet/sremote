@@ -1,11 +1,11 @@
-import { HOST_EVENTS } from './constants.js';
-import { ConnectionStateMachine, TransportState } from './fsm.js';
+import { HOST_EVENTS } from '@sremote/shared/public';
+import { ConnectionStateMachine, TransportState } from '@sremote/shared/internal';
 
 /**
  * ConnectionManager
  *
  * Decouples transport handshaking, readiness detection, and liveness monitoring
- * from high-level client business logic using a Hierarchical FSM.
+ * from high-level client business logic using `ConnectionStateMachine`.
  */
 export class ConnectionManager {
   constructor(options = {}) {
@@ -24,6 +24,10 @@ export class ConnectionManager {
 
   get isConnected() {
     return this.fsm.state.isConnected;
+  }
+
+  get isTerminated() {
+    return this.fsm.transportState === TransportState.TERMINATED;
   }
 
   /**
@@ -46,8 +50,8 @@ export class ConnectionManager {
       let resolved = false;
       let timer = null;
 
-      const onReadyEvent = evt => {
-        completeConnection('userscript', `Received announce/ready event: ${evt?.type || 'ready'}`);
+      const onReadyEvent = event => {
+        completeConnection('userscript', `Received announce/ready event: ${event?.type || 'ready'}`);
       };
 
       const cleanup = () => {

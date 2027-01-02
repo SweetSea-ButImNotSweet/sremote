@@ -7,7 +7,7 @@ import { createSimpleIframe } from '../core/dom-utils.js';
  */
 function buildOdyseeEmbedUrl(input) {
   if (!input) {
-    throw new Error('[sremote:odysee] Missing required source option (video, url, or claim).');
+    throw new Error('[sremote:odysee] Missing required source option (id or url).');
   }
   const str = String(input).trim();
   if (str.startsWith('http')) {
@@ -20,7 +20,7 @@ function buildOdyseeEmbedUrl(input) {
 export const odysee = {
   name: 'odysee',
   async setup(options, { domKey }) {
-    const video = options.video || options.url || options.claim;
+    const video = options.id || options.url;
     const iframe = await createSimpleIframe('odysee', options, domKey, { src: buildOdyseeEmbedUrl(video) });
     return {
       element: iframe,

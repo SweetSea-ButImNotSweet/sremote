@@ -154,14 +154,15 @@ export function waitForIframeHandshake({ iframe, origin, predicate, timeoutMs = 
       resolved = true;
       if (timer) clearTimeout(timer);
       if (typeof window !== 'undefined') {
-        window.removeEventListener('message', onMsg);
+        window.removeEventListener('message', onMessage);
       }
       resolve();
     };
 
-    const onMsg = e => {
-      if (origin && e.origin !== origin) return;
-      let data = e.data;
+    const onMessage = event => {
+      if (origin && event.origin !== origin) return;
+      if (iframe?.contentWindow && event.source && event.source !== iframe.contentWindow) return;
+      let data = event.data;
       if (typeof data === 'string') {
         try {
           data = JSON.parse(data);
@@ -175,7 +176,7 @@ export function waitForIframeHandshake({ iframe, origin, predicate, timeoutMs = 
     };
 
     if (typeof window !== 'undefined') {
-      window.addEventListener('message', onMsg);
+      window.addEventListener('message', onMessage);
     }
 
     timer = setTimeout(onDone, timeoutMs);
@@ -199,14 +200,14 @@ export function pollForElement(container, selector, timeoutMs = 4000) {
     let observer = null;
     let timer = null;
 
-    const finish = el => {
+    const finish = element => {
       if (done) return;
       done = true;
       try {
         observer?.disconnect();
       } catch {}
       if (timer) clearTimeout(timer);
-      resolve(el || null);
+      resolve(element || null);
     };
 
     if (typeof MutationObserver === 'function') {

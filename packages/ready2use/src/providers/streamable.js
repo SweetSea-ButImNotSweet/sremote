@@ -7,7 +7,7 @@ import { createSimpleIframe } from '../core/dom-utils.js';
  */
 function buildStreamableEmbedUrl(input) {
   if (!input) {
-    throw new Error('[sremote:streamable] Missing required source option (shortcode, code, url, or videoId).');
+    throw new Error('[sremote:streamable] Missing required source option (id or url).');
   }
   const str = String(input).trim();
   if (str.startsWith('http')) {
@@ -22,7 +22,7 @@ function buildStreamableEmbedUrl(input) {
 export const streamable = {
   name: 'streamable',
   async setup(options, { domKey }) {
-    const shortcode = options.shortcode || options.code || options.url || options.videoId;
+    const shortcode = options.id || options.url;
     const iframe = await createSimpleIframe('streamable', options, domKey, { src: buildStreamableEmbedUrl(shortcode), allow: 'autoplay; fullscreen; encrypted-media' });
     return {
       element: iframe,

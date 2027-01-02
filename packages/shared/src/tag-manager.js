@@ -1,57 +1,71 @@
 /**
  * Dedicated 1-to-N Tag Registry for SRemote.
  * Keys instances by Element, Adapter object, or internal channel token.
- *
- * @param {Object} [options={}]
- * @param {Map<any, any>} [options.instances] - Active instances map
- * @param {WeakMap<Element, any>} [options.elementToKeyMap] - Element -> key map
- * @returns {Object} TagManager
  */
-export function createTagManager(options = {}) {
-  const instances = options.instances || new Map();
-  const elementToKeyMap = options.elementToKeyMap || new WeakMap();
+export class TagManager {
+  #instances;
+  #elementToKeyMap;
+  #tags = new Map();
+  #pendingElements = new WeakMap();
 
-  const tags = new Map(); // tagName -> Set<targetKey>
-  const pendingElements = new WeakMap(); // Element -> Set<tagName>
+  /**
+   * @param {Object} [options={}]
+   * @param {Map<any, any>} [options.instances] - Active instances map
+   * @param {WeakMap<Element, any>} [options.elementToKeyMap] - Element -> key map
+   */
+  constructor(options = {}) {
+    this.#instances = options.instances || new Map();
+    this.#elementToKeyMap = options.elementToKeyMap || new WeakMap();
+  }
 
-  function findKeyByElement(el) {
-    if (el?.nodeType !== 1) return null;
-    if (instances.has(el)) return el;
-    const mapped = elementToKeyMap.get(el);
-    if (mapped && instances.has(mapped)) return mapped;
-    for (const [key, item] of instances.entries()) {
-      if (item.element === el || item.iframeEl === el || item.mediaElement === el || item.hostElement === el) {
+  #findKeyByElement(element) {
+    if (element?.nodeType !== 1) return null;
+    if (this.#instances.has(element)) return element;
+    const mapped = this.#elementToKeyMap.get(element);
+    if (mapped && this.#instances.has(mapped)) return mapped;
+    for (const [key, item] of this.#instances.entries()) {
+      if (item.element === element || item.iframeEl === element || item.mediaElement === element || item.hostElement === element) {
         return key;
       }
     }
     return null;
   }
 
-  function resolve(target) {
+  #addPendingTag(element, cleanTag) {
+    if (element?.nodeType !== 1) return false;
+    let set = this.#pendingElements.get(element);
+    if (!set) {
+      set = new Set();
+      this.#pendingElements.set(element, set);
+    }
+    set.add(cleanTag);
+    return true;
+  }
+
+  resolve(target) {
     if (!target) return [];
-    if (target === 'all') return Array.from(instances.keys());
 
     const matched = new Set();
 
     if (typeof target === 'string') {
-      const tagSet = tags.get(target);
+      const tagSet = this.#tags.get(target);
       if (tagSet?.size > 0) {
         for (const key of tagSet) {
-          if (instances.has(key)) matched.add(key);
+          if (this.#instances.has(key)) matched.add(key);
         }
         if (matched.size > 0) return Array.from(matched);
       }
 
-      if (instances.has(target)) {
+      if (this.#instances.has(target)) {
         matched.add(target);
         return Array.from(matched);
       }
 
       if (typeof document !== 'undefined') {
         try {
-          const els = document.querySelectorAll(target);
-          for (const el of els) {
-            const key = findKeyByElement(el);
+          const elements = document.querySelectorAll(target);
+          for (const element of elements) {
+            const key = this.#findKeyByElement(element);
             if (key) matched.add(key);
           }
         } catch {}
@@ -61,15 +75,15 @@ export function createTagManager(options = {}) {
 
     if (typeof target === 'object' && target !== null) {
       if (target.nodeType === 1) {
-        const key = findKeyByElement(target);
+        const key = this.#findKeyByElement(target);
         if (key) matched.add(key);
         return Array.from(matched);
       }
-      if (instances.has(target)) {
+      if (this.#instances.has(target)) {
         matched.add(target);
         return Array.from(matched);
       }
-      for (const [key, item] of instances.entries()) {
+      for (const [key, item] of this.#instances.entries()) {
         if (item.adapter === target || item.target === target) {
           matched.add(key);
         }
@@ -79,41 +93,30 @@ export function createTagManager(options = {}) {
     return Array.from(matched);
   }
 
-  function addPendingTag(el, cleanTag) {
-    if (el?.nodeType !== 1) return false;
-    let set = pendingElements.get(el);
-    if (!set) {
-      set = new Set();
-      pendingElements.set(el, set);
-    }
-    set.add(cleanTag);
-    return true;
-  }
-
-  function tag(target, tagName) {
+  tag(target, tagName) {
     const cleanTag = typeof tagName === 'string' ? tagName.trim() : '';
     if (!cleanTag) return false;
 
-    const keys = resolve(target);
-    let hasPendingEl = false;
+    const keys = this.resolve(target);
+    let hasPendingElement = false;
 
     if (typeof target === 'object' && target !== null && target.nodeType === 1) {
-      hasPendingEl = addPendingTag(target, cleanTag);
+      hasPendingElement = this.#addPendingTag(target, cleanTag);
     } else if (typeof target === 'string' && typeof document !== 'undefined' && keys.length === 0) {
       try {
-        const els = document.querySelectorAll(target);
-        for (const el of els) {
-          if (addPendingTag(el, cleanTag)) hasPendingEl = true;
+        const elements = document.querySelectorAll(target);
+        for (const element of elements) {
+          if (this.#addPendingTag(element, cleanTag)) hasPendingElement = true;
         }
       } catch {}
     }
 
-    if (keys.length === 0) return hasPendingEl;
+    if (keys.length === 0) return hasPendingElement;
 
-    let tagSet = tags.get(cleanTag);
+    let tagSet = this.#tags.get(cleanTag);
     if (!tagSet) {
       tagSet = new Set();
-      tags.set(cleanTag, tagSet);
+      this.#tags.set(cleanTag, tagSet);
     }
     for (const key of keys) {
       tagSet.add(key);
@@ -121,67 +124,65 @@ export function createTagManager(options = {}) {
     return true;
   }
 
-  function untag(tagName, target = null) {
+  untag(tagName, target = null) {
     const cleanTag = typeof tagName === 'string' ? tagName.trim() : '';
     if (!cleanTag) return false;
-    const tagSet = tags.get(cleanTag);
+    const tagSet = this.#tags.get(cleanTag);
     if (!tagSet) return false;
 
     if (!target) {
-      tags.delete(cleanTag);
+      this.#tags.delete(cleanTag);
       return true;
     }
 
-    const keys = resolve(target);
+    const keys = this.resolve(target);
     let removed = false;
     for (const key of keys) {
       if (tagSet.delete(key)) removed = true;
     }
-    if (tagSet.size === 0) tags.delete(cleanTag);
+    if (tagSet.size === 0) this.#tags.delete(cleanTag);
     return removed;
   }
 
-  function getByTag(tagName) {
+  getByTag(tagName) {
     const cleanTag = typeof tagName === 'string' ? tagName.trim() : '';
     if (!cleanTag) return [];
-    const tagSet = tags.get(cleanTag);
+    const tagSet = this.#tags.get(cleanTag);
     if (!tagSet) return [];
-    return Array.from(tagSet).filter(key => instances.has(key));
+    return Array.from(tagSet).filter(key => this.#instances.has(key));
   }
 
-  function getTags(targetKey) {
+  getTags(targetKey) {
     if (!targetKey) return [];
     const result = [];
-    for (const [tagName, tagSet] of tags.entries()) {
+    for (const [tagName, tagSet] of this.#tags.entries()) {
       if (tagSet.has(targetKey)) result.push(tagName);
     }
     return result;
   }
 
-  function syncElement(targetKey, el) {
-    if (!targetKey || el?.nodeType !== 1) return;
-    const rawAttr = el.getAttribute?.('data-sremote-tag');
+  syncElement(targetKey, element) {
+    if (!targetKey || element?.nodeType !== 1) return;
+    const rawAttr = element.getAttribute?.('data-sremote-tag');
     if (rawAttr) {
       const parts = rawAttr
         .split(/[\s,]+/)
-        .map(s => s.trim())
+        .map(item => item.trim())
         .filter(Boolean);
-      for (const t of parts) tag(targetKey, t);
+      for (const part of parts) this.tag(targetKey, part);
     }
-    const pending = pendingElements.get(el);
+    const pending = this.#pendingElements.get(element);
     if (pending) {
-      for (const t of pending) tag(targetKey, t);
-      pendingElements.delete(el);
+      for (const part of pending) this.tag(targetKey, part);
+      this.#pendingElements.delete(element);
     }
   }
 
-  function cleanupInstance(targetKey) {
+  cleanupInstance(targetKey) {
     if (!targetKey) return;
-    for (const [tagName, tagSet] of tags.entries()) {
+    for (const [tagName, tagSet] of this.#tags.entries()) {
       tagSet.delete(targetKey);
-      if (tagSet.size === 0) tags.delete(tagName);
+      if (tagSet.size === 0) this.#tags.delete(tagName);
     }
   }
-
-  return { tag, untag, getByTag, getTags, resolve, syncElement, cleanupInstance };
 }

@@ -1,10 +1,10 @@
 import { TIMEUPDATE_LOG_THROTTLE_MS } from './events/constants.js';
-import { createCanonicalEventBus } from './events/event-bus.js';
+import { EventBus } from './events/event-bus.js';
 import { toEvent } from './events/event-factory.js';
-import { captureMediaSnapshot } from './events/snapshot.js';
+import { readSnapshot } from './events/snapshot.js';
 import { evaluateCapabilities } from './events/validator.js';
 import { createLogger, LOG_LEVELS } from './logger.js';
-import { createTagManager } from './tag-manager.js';
+import { TagManager } from './tag-manager.js';
 
 /**
  * Generates an internal ephemeral channel token for non-DOM transport routing.
@@ -16,150 +16,154 @@ export function generateInstanceId(prefix = 'ch') {
 }
 
 /**
- * Creates an InstanceManager keyed by Element / Adapter / internal channel token.
- *
- * @param {Object} [options={}]
- * @param {string} [options.ns='sremote:'] - Namespace prefix for event stripping
- * @param {Object} [options.logger] - Custom logger methods: { log, debug, warn, error }
- * @returns {Object} InstanceManager
+ * Registry and lifecycle coordinator for SRemote instances, keyed by Element,
+ * Adapter object, or internal channel token.
  */
-export function createInstanceManager(options = {}) {
-  const { ns = 'sremote:', logger = {} } = options;
+export class InstanceManager {
+  instances = new Map();
+  channelMap = new Map();
+  elementToKeyMap = new WeakMap();
 
-  const log = typeof logger?.log === 'function' ? logger.log : () => {};
-  const warn = typeof logger?.warn === 'function' ? logger.warn : typeof console !== 'undefined' ? console.warn.bind(console) : () => {};
+  #ns;
+  #log;
+  #eventLogger;
+  #currentActiveKey = null;
+  #lastAcceptedData = null;
+  #lastStateData = null;
+  #lastTimeupdateLogTime = 0;
 
-  const eventLogger = createLogger({
-    prefix: 'event',
-    getLevel: typeof logger?.level === 'number' ? () => logger.level : typeof logger?.getLevel === 'function' ? logger.getLevel : undefined,
-    defaultLevel: typeof logger?.level === 'number' ? logger.level : LOG_LEVELS.ERROR,
-  });
+  /**
+   * @param {Object} [options={}]
+   * @param {string} [options.ns='sremote:'] - Namespace prefix for event stripping
+   * @param {Object} [options.logger] - Custom logger methods
+   */
+  constructor(options = {}) {
+    const { ns = 'sremote:', logger = {} } = options;
+    this.#ns = ns;
+    this.#log = typeof logger?.log === 'function' ? logger.log : () => {};
+    const warn = typeof logger?.warn === 'function' ? logger.warn : typeof console !== 'undefined' ? console.warn.bind(console) : () => {};
 
-  const instances = new Map(); // targetKey (Element | adapter | channelToken) -> Session
-  const channelMap = new Map(); // internal channelToken -> targetKey
-  const elementToKeyMap = new WeakMap(); // Element -> targetKey
-  const tagManager = options.tagManager || createTagManager({ instances, elementToKeyMap });
-
-  let currentActiveKey = null;
-  let isSessionLocked = false;
-  let sessionPasskey = null;
-  let lastAcceptedData = null;
-  let lastStateData = null;
-
-  const eventBus =
-    options.eventBus ||
-    createCanonicalEventBus({
-      logger: { warn },
-      onSubscribe: ({ event, handler }) => {
-        if ((event === 'accept' || event === '*') && lastAcceptedData && instances.has(lastAcceptedData.target)) {
-          try {
-            const replayPayload = event === '*' ? { ...lastAcceptedData, event: 'accept' } : lastAcceptedData;
-            setTimeout(() => {
-              try {
-                handler(replayPayload);
-              } catch {}
-            }, 0);
-          } catch {}
-        }
-
-        if (event === 'state' && lastStateData && instances.has(lastStateData.target)) {
-          try {
-            const replayPayload = { ...lastStateData, event: 'state' };
-            setTimeout(() => {
-              try {
-                handler(replayPayload);
-              } catch {}
-            }, 0);
-          } catch {}
-        }
-      },
+    this.#eventLogger = createLogger({
+      prefix: 'event',
+      getLevel: typeof logger?.level === 'number' ? () => logger.level : typeof logger?.getLevel === 'function' ? logger.getLevel : undefined,
+      defaultLevel: typeof logger?.level === 'number' ? logger.level : LOG_LEVELS.ERROR,
     });
 
-  function getLatestActiveKey() {
-    if (instances.size === 1) {
-      currentActiveKey = Array.from(instances.keys())[0];
-      return currentActiveKey;
+    this.tagManager = new TagManager({ instances: this.instances, elementToKeyMap: this.elementToKeyMap });
+    this.eventBus = new EventBus({ logger: { warn }, onSubscribe: ({ event, handler }) => this.#replayStickyEvent(event, handler) });
+  }
+
+  get currentActiveInstanceId() {
+    return this.#currentActiveKey;
+  }
+
+  set currentActiveInstanceId(key) {
+    this.#currentActiveKey = key;
+  }
+
+  getLatestActiveKey() {
+    if (this.instances.size === 1) {
+      this.#currentActiveKey = Array.from(this.instances.keys())[0];
+      return this.#currentActiveKey;
     }
 
-    if (currentActiveKey && instances.has(currentActiveKey)) {
-      return currentActiveKey;
+    if (this.#currentActiveKey && this.instances.has(this.#currentActiveKey)) {
+      return this.#currentActiveKey;
     }
 
     let latestKey = null;
     let latestTime = -1;
-    for (const [key, item] of instances.entries()) {
+    for (const [key, item] of this.instances.entries()) {
       const seen = item.lastSeen || 0;
       if (seen > latestTime) {
         latestTime = seen;
         latestKey = key;
       }
     }
-    currentActiveKey = latestKey || Array.from(instances.keys())[instances.size - 1] || null;
-    return currentActiveKey;
+    this.#currentActiveKey = latestKey || Array.from(this.instances.keys())[this.instances.size - 1] || null;
+    return this.#currentActiveKey;
   }
 
-  let lastTimeupdateLogTime = 0;
-
-  function emitGlobalEvent(event, payload = {}) {
-    const rawEv = String(event || '').toLowerCase();
-    const stripNs = ns ? String(ns).toLowerCase() : 'sremote:';
-    const stripped = rawEv.startsWith(stripNs) ? rawEv.slice(stripNs.length) : rawEv;
-    const isReadyEvent = payload && typeof payload === 'object' && typeof payload.eventId === 'number' && 'causedBy' in payload && payload.event === stripped;
-    const normalizedPayload = isReadyEvent ? payload : toEvent(stripped, payload);
-    const ev = normalizedPayload.event;
-
-    const now = Date.now();
-    const shouldLogEvent = ev !== 'timeupdate' || now - lastTimeupdateLogTime >= TIMEUPDATE_LOG_THROTTLE_MS;
-    if (ev === 'timeupdate' && shouldLogEvent) {
-      lastTimeupdateLogTime = now;
+  #replayStickyEvent(event, handler) {
+    if ((event === 'accept' || event === '*') && this.#lastAcceptedData && this.instances.has(this.#lastAcceptedData.target)) {
+      const replayPayload = event === '*' ? { ...this.#lastAcceptedData, event: 'accept' } : this.#lastAcceptedData;
+      setTimeout(() => {
+        try {
+          handler(replayPayload);
+        } catch {}
+      }, 0);
     }
 
-    if (shouldLogEvent) {
+    if (event === 'state' && this.#lastStateData && this.instances.has(this.#lastStateData.target)) {
+      const replayPayload = { ...this.#lastStateData, event: 'state' };
+      setTimeout(() => {
+        try {
+          handler(replayPayload);
+        } catch {}
+      }, 0);
+    }
+  }
+
+  emitGlobalEvent(event, payload = {}) {
+    const rawEvent = String(event || '').toLowerCase();
+    const prefix = this.#ns ? String(this.#ns).toLowerCase() : 'sremote:';
+    const stripped = rawEvent.startsWith(prefix) ? rawEvent.slice(prefix.length) : rawEvent;
+    const isReadyEvent = payload && typeof payload === 'object' && typeof payload.eventId === 'number' && 'causedBy' in payload && payload.event === stripped;
+    const normalizedPayload = isReadyEvent ? payload : toEvent(stripped, payload);
+    const eventName = normalizedPayload.event;
+
+    const now = Date.now();
+    const shouldLog = eventName !== 'timeupdate' || now - this.#lastTimeupdateLogTime >= TIMEUPDATE_LOG_THROTTLE_MS;
+    if (eventName === 'timeupdate' && shouldLog) {
+      this.#lastTimeupdateLogTime = now;
+    }
+
+    if (shouldLog) {
       if (normalizedPayload?.mediaType === 'adapter' || normalizedPayload?.source === 'adapter' || normalizedPayload?.source === 'adapter-dom-fallback') {
-        const srcTag = normalizedPayload.source || 'adapter';
-        eventLogger.debug(`Adapter emit (${srcTag}) -> ${ev}`, normalizedPayload);
+        const sourceTag = normalizedPayload.source || 'adapter';
+        this.#eventLogger.debug(`Adapter emit (${sourceTag}) -> ${eventName}`, normalizedPayload);
       } else {
-        eventLogger.debug(`Dispatched -> ${ev}`, normalizedPayload);
+        this.#eventLogger.debug(`Dispatched -> ${eventName}`, normalizedPayload);
       }
     }
 
-    if ((ev === 'accept' || rawEv === 'accept') && normalizedPayload?.target) {
-      lastAcceptedData = normalizedPayload;
-    } else if ((ev === 'disconnect' || rawEv === 'disconnect') && normalizedPayload?.target && lastAcceptedData?.target === normalizedPayload.target) {
-      lastAcceptedData = null;
-      lastStateData = null;
+    if ((eventName === 'accept' || rawEvent === 'accept') && normalizedPayload?.target) {
+      this.#lastAcceptedData = normalizedPayload;
+    } else if ((eventName === 'disconnect' || rawEvent === 'disconnect') && normalizedPayload?.target && this.#lastAcceptedData?.target === normalizedPayload.target) {
+      this.#lastAcceptedData = null;
+      this.#lastStateData = null;
     }
 
     if (normalizedPayload?.state) {
-      lastStateData = { ...normalizedPayload, event: ev };
+      this.#lastStateData = { ...normalizedPayload, event: eventName };
     }
 
-    eventBus.emit(ev, normalizedPayload);
+    this.eventBus.emit(eventName, normalizedPayload);
   }
 
-  function on(event, handler, keyOrOptions = null) {
-    return eventBus.on(event, handler, keyOrOptions);
+  on(event, handler, keyOrOptions = null) {
+    return this.eventBus.on(event, handler, keyOrOptions);
   }
 
-  function off(event, handler) {
-    return eventBus.off(event, handler);
+  off(event, handler) {
+    return this.eventBus.off(event, handler);
   }
 
-  function resolveKey(targetKey) {
+  #resolveKey(targetKey) {
     if (!targetKey) return null;
-    if (instances.has(targetKey)) return targetKey;
-    if (typeof targetKey === 'string' && channelMap.has(targetKey)) return channelMap.get(targetKey);
-    if (typeof targetKey === 'object' && targetKey.nodeType === 1 && elementToKeyMap.has(targetKey)) {
-      return elementToKeyMap.get(targetKey);
+    if (this.instances.has(targetKey)) return targetKey;
+    if (typeof targetKey === 'string' && this.channelMap.has(targetKey)) return this.channelMap.get(targetKey);
+    if (typeof targetKey === 'object' && targetKey.nodeType === 1 && this.elementToKeyMap.has(targetKey)) {
+      return this.elementToKeyMap.get(targetKey);
     }
     return null;
   }
 
-  function register(targetKey, entry = {}) {
+  register(targetKey, entry = {}) {
     const key = targetKey ?? entry.element ?? entry.adapter ?? entry.channelToken;
     if (!key) return null;
 
-    const existing = instances.get(key) || {};
+    const existing = this.instances.get(key) || {};
     const element = entry.element ?? entry.mediaElement ?? entry.iframeEl ?? existing.element ?? (key?.nodeType === 1 ? key : null);
     const dispose = typeof entry.dispose === 'function' ? entry.dispose : existing.dispose || null;
     const isAdapter = entry.source === 'adapter' || Boolean(entry.isAdapter ?? existing.isAdapter);
@@ -184,39 +188,39 @@ export function createInstanceManager(options = {}) {
       lastSeen: entry.lastSeen ?? Date.now(),
     };
 
-    instances.set(key, merged);
+    this.instances.set(key, merged);
     if (channelToken) {
-      channelMap.set(channelToken, key);
+      this.channelMap.set(channelToken, key);
     }
     if (element?.nodeType === 1) {
-      elementToKeyMap.set(element, key);
-      tagManager.syncElement(key, element);
+      this.elementToKeyMap.set(element, key);
+      this.tagManager.syncElement(key, element);
     }
     return merged;
   }
 
-  function has(target) {
-    return Boolean(resolveKey(target));
+  has(target) {
+    return Boolean(this.#resolveKey(target));
   }
 
-  function setNote(target, note) {
-    const key = resolve(target) || resolveKey(target);
-    const item = key ? instances.get(key) : null;
+  setNote(target, note) {
+    const key = this.resolve(target) || this.#resolveKey(target);
+    const item = key ? this.instances.get(key) : null;
     if (!item) return false;
     item.note = String(note);
     return true;
   }
 
-  function updateState(target, state, _opts = {}) {
-    const key = resolveKey(target) || resolve(target);
-    const item = key ? instances.get(key) : null;
+  updateState(target, state, _options = {}) {
+    const key = this.#resolveKey(target) || this.resolve(target);
+    const item = key ? this.instances.get(key) : null;
     if (!item) return false;
     item.state = state;
     item.lastSeen = Date.now();
     return true;
   }
 
-  function toInfo(targetKey, info = instances.get(targetKey)) {
+  toInfo(targetKey, info = this.instances.get(targetKey)) {
     if (!targetKey || !info) return null;
     const source = info.source || (info.isAdapter ? 'adapter' : info.isTopMedia ? 'dom' : 'iframe');
     const element = info.element ?? info.mediaElement ?? info.iframeEl ?? null;
@@ -224,10 +228,10 @@ export function createInstanceManager(options = {}) {
     let capabilities = info.capabilities || null;
 
     if (source === 'adapter' && info.adapter) {
-      mediaState = captureMediaSnapshot(info.adapter);
+      mediaState = readSnapshot(info.adapter);
       capabilities = evaluateCapabilities(info.adapter);
     } else if (source === 'dom' && element) {
-      mediaState = captureMediaSnapshot(element);
+      mediaState = readSnapshot(element);
       capabilities = evaluateCapabilities(element);
     } else if (!capabilities) {
       capabilities = { ...evaluateCapabilities(null), hasNative: Boolean(info.mediaType === 'video' || info.mediaType === 'audio') };
@@ -243,7 +247,7 @@ export function createInstanceManager(options = {}) {
       status,
       mediaState,
       capabilities,
-      tags: tagManager?.getTags(targetKey) || [],
+      tags: this.tagManager?.getTags(targetKey) || [],
       note: info.note || '',
       ...(info.location !== undefined ? { location: info.location } : {}),
       ...(info.origin !== undefined ? { origin: info.origin } : {}),
@@ -252,123 +256,78 @@ export function createInstanceManager(options = {}) {
     };
   }
 
-  function list(filter = null) {
+  list(filter = null) {
     const sourceFilter = filter?.source || null;
-    const out = [];
-    for (const [key, info] of instances.entries()) {
+    const output = [];
+    for (const [key, info] of this.instances.entries()) {
       const entrySource = info.source || (info.isAdapter ? 'adapter' : info.isTopMedia ? 'dom' : 'iframe');
       if (sourceFilter && entrySource !== sourceFilter) continue;
-      out.push(toInfo(key, info));
+      output.push(this.toInfo(key, info));
     }
-    return out;
+    return output;
   }
 
-  function resolve(target) {
+  resolve(target) {
     if (!target) {
-      return instances.size === 1 ? Array.from(instances.keys())[0] : null;
+      return this.instances.size === 1 ? Array.from(this.instances.keys())[0] : null;
     }
-    const direct = resolveKey(target);
+    const direct = this.#resolveKey(target);
     if (direct) return direct;
-    const matched = tagManager?.resolve(target) || [];
+    const matched = this.tagManager?.resolve(target) || [];
     return matched[0] || null;
   }
 
-  function cleanupMaps(key, item) {
+  #cleanupMaps(key, item) {
     if (item?.channelToken) {
-      channelMap.delete(item.channelToken);
+      this.channelMap.delete(item.channelToken);
     }
     if (item?.element?.nodeType === 1) {
-      elementToKeyMap.delete(item.element);
+      this.elementToKeyMap.delete(item.element);
     }
-    tagManager.cleanupInstance(key);
-    if (currentActiveKey === key) {
-      currentActiveKey = null;
+    this.tagManager.cleanupInstance(key);
+    if (this.#currentActiveKey === key) {
+      this.#currentActiveKey = null;
     }
   }
 
-  function runEntryDispose(item) {
+  #disposeEntry(item) {
     if (typeof item?.dispose !== 'function') return;
     try {
       item.dispose();
     } catch {}
   }
 
-  function unregisterInstance(target) {
-    const key = resolveKey(target) || resolve(target);
-    if (!key) return false;
-    const item = instances.get(key);
+  #evictEntry(key, item) {
+    this.instances.delete(key);
+    this.#cleanupMaps(key, item);
+    this.#disposeEntry(item);
+  }
+
+  unregisterInstance(target) {
+    const key = this.#resolveKey(target) || this.resolve(target);
+    const item = key ? this.instances.get(key) : null;
     if (!item) return false;
-    instances.delete(key);
-    cleanupMaps(key, item);
-    runEntryDispose(item);
+    this.#evictEntry(key, item);
     return true;
   }
 
-  function removeInstance(target, reason = 'disconnected') {
-    const key = resolveKey(target) || resolve(target);
-    const item = key ? instances.get(key) : null;
+  removeInstance(target, reason = 'disconnected') {
+    const key = this.#resolveKey(target) || this.resolve(target);
+    const item = key ? this.instances.get(key) : null;
     if (!item) return;
-    log(`%c[SRemote:lifecycle] Instance removed (reason: ${reason})`, 'color: #ef4444; font-weight: bold;');
+    this.#log(`%c[SRemote:lifecycle] Instance removed (reason: ${reason})`, 'color: #ef4444; font-weight: bold;');
     try {
       item.port?.close();
     } catch {}
-    instances.delete(key);
-    cleanupMaps(key, item);
-    runEntryDispose(item);
-    emitGlobalEvent('disconnect', { target: item.target, element: item.element, reason, event: 'disconnect' });
+    this.#evictEntry(key, item);
+    this.emitGlobalEvent('disconnect', { target: item.target, element: item.element, reason, event: 'disconnect' });
   }
 
-  function destroy() {
-    for (const [key, item] of Array.from(instances.entries())) {
-      instances.delete(key);
-      cleanupMaps(key, item);
-      runEntryDispose(item);
+  destroy() {
+    for (const [key, item] of Array.from(this.instances.entries())) {
+      this.#evictEntry(key, item);
     }
-    channelMap.clear();
-    eventBus?.destroy?.();
+    this.channelMap.clear();
+    this.eventBus?.destroy?.();
   }
-
-  return {
-    instances,
-    channelMap,
-    elementToKeyMap,
-    eventBus,
-    get currentActiveInstanceId() {
-      return currentActiveKey;
-    },
-    setCurrentActiveInstanceId: key => {
-      currentActiveKey = key;
-    },
-    get isSessionLocked() {
-      return isSessionLocked;
-    },
-    verifySessionPasskey: candidateKey => {
-      if (!isSessionLocked) return true;
-      const cleanKey = candidateKey ? String(candidateKey).trim() : null;
-      if (!sessionPasskey) return Boolean(cleanKey && cleanKey.length > 0);
-      return Boolean(cleanKey && cleanKey === sessionPasskey);
-    },
-    setSessionLocked: (locked, passkey = null) => {
-      isSessionLocked = Boolean(locked);
-      sessionPasskey = passkey ? String(passkey).trim() : null;
-    },
-    tagManager,
-    getLatestActiveInstanceId: getLatestActiveKey,
-    getLatestActiveKey,
-    emitGlobalEvent,
-    on,
-    off,
-    register,
-    has,
-    setNote,
-    updateState,
-    toInfo,
-    list,
-    resolve,
-    unregisterInstance,
-    removeInstance,
-    destroy,
-  };
 }
-
-export const instance = { createManager: createInstanceManager, generateId: generateInstanceId };

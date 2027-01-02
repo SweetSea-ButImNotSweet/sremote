@@ -1,4 +1,5 @@
-import { actions, evaluateCapabilities, wrapAdapter } from '../src/index.js';
+import { evaluateCapabilities, wrapAdapter } from '../src/internal.js';
+import { actions } from '../src/public.js';
 
 let passed = 0;
 let failed = 0;

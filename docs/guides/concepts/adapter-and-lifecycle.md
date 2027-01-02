@@ -89,7 +89,7 @@ To prevent memory leaks in Single Page Applications (React, Vue, Svelte, Angular
   // Example in React useEffect cleanup:
   useEffect(() => {
     let cleanupFn;
-    mount('#box', youtube, { videoId: '...' }).then(res => {
+    mount('#box', youtube, { id: '...' }).then(res => {
       cleanupFn = res.destroy;
     });
 

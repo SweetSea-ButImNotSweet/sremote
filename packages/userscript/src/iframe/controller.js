@@ -1,7 +1,8 @@
-import { dom, evaluateCapabilities, readSnapshot } from '@sremote/shared/internal';
+import { evaluateCapabilities, readSnapshot } from '@sremote/shared/internal';
 import { actions, ERROR_CODE, fail, ok } from '@sremote/shared/public';
 import { logger, pageWindow } from '../core/config.js';
 import { mockMediaSessionInstance } from './media-session.js';
+import { getMediaSessionCapabilities } from './media-session-core.js';
 
 /**
  * Gets media state snapshot from the resolver (or an explicit media element).
@@ -18,40 +19,33 @@ export function getIframeCapabilities(resolver, overrideMedia = null) {
   const media = overrideMedia || resolver?.getActiveMedia?.() || null;
   const caps = evaluateCapabilities(media);
   const msHandlers = mockMediaSessionInstance._handlers;
-  const hasMs = action => msHandlers.has(action);
+  const msCaps = getMediaSessionCapabilities(msHandlers, caps);
 
-  return {
-    ...caps,
-    play: caps.play || hasMs('play'),
-    pause: caps.pause || hasMs('pause'),
-    toggle: caps.toggle || hasMs('play') || hasMs('pause'),
-    stop: caps.stop || hasMs('stop'),
-    seek: caps.seek || hasMs('seekto') || hasMs('seekforward') || hasMs('seekbackward'),
-    shuffle: caps.shuffle || hasMs('shuffle'),
-    next: caps.next || hasMs('nexttrack'),
-    previous: caps.previous || hasMs('previoustrack'),
-    hasMediaSession: Boolean((typeof navigator !== 'undefined' && navigator.mediaSession) || msHandlers.size > 0),
-  };
+  return { ...msCaps, hasMediaSession: Boolean((typeof navigator !== 'undefined' && navigator.mediaSession) || msHandlers.size > 0) };
 }
 
 /**
  * Binds metadata to MediaSession and internal mocks.
  */
-function handleBindMetadata({ metadata, sendMediaSessionState } = {}) {
-  if (!metadata || typeof metadata !== 'object') return;
-  const artwork = Array.isArray(metadata.artwork) ? metadata.artwork.filter(a => a?.src) : [];
-  const metaObj = { title: metadata.title || '', artist: metadata.artist || '', album: metadata.album || '', artwork };
+function handleBindMetadata({ metadata, sendMediaSessionState, commandId = null } = {}) {
+  if (!metadata || typeof metadata !== 'object') {
+    return fail(ERROR_CODE.INVALID_ARGUMENT, 'bindMetadata requires a metadata object', { action: 'bindMetadata', id: commandId });
+  }
+  const artwork = Array.isArray(metadata.artwork) ? metadata.artwork.filter(item => item?.src) : [];
+  const metaObject = { title: metadata.title || '', artist: metadata.artist || '', album: metadata.album || '', artwork };
 
   try {
     if (typeof MediaMetadata !== 'undefined') {
-      navigator.mediaSession.metadata = new MediaMetadata(metaObj);
+      navigator.mediaSession.metadata = new MediaMetadata(metaObject);
     }
-    mockMediaSessionInstance.metadata = metaObj;
-    logger.scope('mediaSession').log('(MediaSession) Bind metadata:', metaObj);
-  } catch (e) {
-    logger.warn('[sremote] Error setting MediaMetadata:', e);
+    mockMediaSessionInstance.metadata = metaObject;
+    logger.scope('mediaSession').log('(MediaSession) Bind metadata:', metaObject);
+  } catch (error) {
+    logger.warn('[sremote] Error setting MediaMetadata:', error);
+    return fail(ERROR_CODE.COMMAND_FAILED, String(error?.message || error), { action: 'bindMetadata', id: commandId });
   }
   sendMediaSessionState?.();
+  return ok(true, { action: 'bindMetadata', id: commandId });
 }
 
 function canMediaSessionHandle(canonical) {
@@ -93,8 +87,7 @@ export function createMediaController(options = {}) {
     const canonical = preResolvedCanonical || actions.resolve(action) || String(action || '').toLowerCase();
 
     if (canonical === 'bindMetadata') {
-      handleBindMetadata({ metadata: command?.value, sendMediaSessionState });
-      return ok(true, { action: 'bindMetadata', id: command?.id ?? null });
+      return handleBindMetadata({ metadata: command?.value, sendMediaSessionState, commandId: command?.id ?? null });
     }
 
     const { media, mediaType } = resolveActiveMedia(resolver);
@@ -116,9 +109,6 @@ export function createMediaController(options = {}) {
     }
 
     if ((mediaType === 'video' || mediaType === 'audio') && media) {
-      if (['play', 'toggle', 'seek', 'seekTo', 'seekToLive', 'stop'].includes(canonical) && !dom.hasSource(media)) {
-        return fail(ERROR_CODE.NO_MEDIA_SOURCE, `Media element has no source for action '${canonical}'`, { action: canonical, id: command?.id ?? null });
-      }
       const tag = media.tagName ? media.tagName.toLowerCase() : 'media';
       logger.scope('action').log(`(Userscript) Executing '${canonical}' via DOM <${tag}> [${instanceId}]`, { action: canonical, value: command.value, instanceId, id: command.id });
       const result = await actions.run(media, { ...command, action: canonical, target: instanceId, source: 'userscript' }, logger);

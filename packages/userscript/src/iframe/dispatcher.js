@@ -1,4 +1,4 @@
-import { actions, ERROR_CODE, fail, HANDSHAKE_STEPS, isHandshakePacket, ok, PACKET_TYPE, packet } from '@sremote/shared/public';
+import { actions, CONTROL_ACTIONS, ERROR_CODE, fail, HANDSHAKE_STEPS, isHandshakePacket, ok, PACKET_TYPE, packet } from '@sremote/shared/public';
 import { logger } from '../core/config.js';
 import { getIframeCapabilities, getVideoState } from './controller.js';
 import { TransportState } from '@sremote/shared/internal';
@@ -17,94 +17,96 @@ export function createIframeDispatcher(options) {
     handshake = options.handshake,
   } = options;
 
-  function reply(port, id, res) {
+  function reply(port, id, result) {
     if (!id || !port) return;
     try {
-      port.postMessage(packet.ack(id, res, { instanceId: instanceIdGetter() }));
+      port.postMessage(packet.ack(id, result, { instanceId: instanceIdGetter() }));
     } catch {}
   }
 
-  function replyErr(port, id, code, message, action) {
+  function replyError({ port, id, code, message, action }) {
     reply(port, id, fail(code, message, { action, instanceId: instanceIdGetter() }));
   }
 
-  async function runCmd(cmd, port) {
-    const { id, action, value } = cmd;
+  async function runCommand(command, port) {
+    const { id, action, value } = command;
     const instanceId = instanceIdGetter();
 
     if (rpcRegistry?.customRpcActions?.has(action)) {
       try {
-        const res = await rpcRegistry.executeRpc(action, value);
-        const normalized = res && typeof res === 'object' && 'ok' in res ? res : ok(res, { action, instanceId });
+        const result = await rpcRegistry.executeRpc(action, value);
+        const normalized = result && typeof result === 'object' && 'ok' in result ? result : ok(result, { action, instanceId });
         reply(port, id, normalized);
-      } catch (err) {
-        const code = String(err).includes('not found') ? ERROR_CODE.METHOD_NOT_FOUND : ERROR_CODE.RPC_ERROR;
-        replyErr(port, id, code, String(err?.message || err), action);
+      } catch (error) {
+        const code = String(error).includes('not found') ? ERROR_CODE.METHOD_NOT_FOUND : ERROR_CODE.RPC_ERROR;
+        replyError({ port, id, code, message: String(error?.message || error), action });
       }
       return;
     }
 
     const canonical = actions.resolve(action);
     if (!canonical) {
-      replyErr(port, id, ERROR_CODE.METHOD_NOT_FOUND, `Action '${action}' not found in iframe`, action);
+      replyError({ port, id, code: ERROR_CODE.METHOD_NOT_FOUND, message: `Action '${action}' not found in iframe`, action });
       return;
     }
 
-    const res = await executeControl(cmd, canonical);
-    if (!res?.ok) {
-      if (res?.error?.code === ERROR_CODE.NO_MEDIA_FOUND && !resolver.getActiveMedia()) {
+    const result = await executeControl(command, canonical);
+    if (!result?.ok) {
+      if (result?.error?.code === ERROR_CODE.NO_MEDIA_FOUND && !resolver.getActiveMedia()) {
         logger.warn(`[sremote] Command '${action}' failed: No media element or MediaSession handler found in frame.`);
-        emitToParent('noMedia', { action, reason: ERROR_CODE.NO_MEDIA_FOUND, message: res.error.message });
-      } else if (res?.autoplayBlocked) {
+        emitToParent('noMedia', { action, reason: ERROR_CODE.NO_MEDIA_FOUND, message: result.error.message });
+      } else if (result?.autoplayBlocked) {
         emitToParent('autoplay:blocked', {
-          error: res.error?.code || ERROR_CODE.NOT_ALLOWED_ERROR,
-          message: res.error?.message || 'Autoplay blocked by browser policy',
+          error: result.error?.code || ERROR_CODE.NOT_ALLOWED_ERROR,
+          message: result.error?.message || 'Autoplay blocked by browser policy',
           state: getVideoState(resolver),
         });
       }
     }
 
     const state = getVideoState(resolver);
-    reply(port, id, { ...res, state });
+    reply(port, id, { ...result, state });
   }
 
   async function dispatchPortMessage(event, port) {
-    const msg = packet.parse(event.data);
-    if (!msg) return;
+    const message = packet.parse(event.data);
+    if (!message) return;
 
     const instanceId = instanceIdGetter();
 
-    if (msg.type === PACKET_TYPE.COMMAND) {
-      logger.log(`%c[SRemote:command] Iframe received command -> ${msg.data.action}`, 'color: #8b5cf6; font-weight: bold;', msg);
-      await runCmd(msg.data, port);
+    if (message.type === PACKET_TYPE.COMMAND) {
+      logger.log(`%c[SRemote:command] Iframe received command -> ${message.data.action}`, 'color: #8b5cf6; font-weight: bold;', message);
+      await runCommand(message.data, port);
       return;
     }
 
-    if (msg.type !== PACKET_TYPE.CONTROL) return;
+    if (message.type !== PACKET_TYPE.CONTROL) return;
 
-    const action = msg.data.action.toLowerCase();
-    const payload = msg.data.payload && typeof msg.data.payload === 'object' ? msg.data.payload : {};
+    const action = message.data.action.toLowerCase();
+    const payload = message.data.payload && typeof message.data.payload === 'object' ? message.data.payload : {};
 
-    if (action === 'bridge_post') {
+    if (action === CONTROL_ACTIONS.BRIDGE_POST) {
       try {
         window.postMessage(payload.payload, payload.targetOrigin || '*');
-      } catch (err) {
-        logger.warn('[sremote] Error executing bridge postMessage in iframe:', err);
+      } catch (error) {
+        logger.warn('[sremote] Error executing bridge postMessage in iframe:', error);
       }
       return;
     }
 
-    if (action === 'ping') {
+    if (action === CONTROL_ACTIONS.PING) {
       resolver.resolveActiveMedia();
       const state = getVideoState(resolver);
       const capabilities = getIframeCapabilities(resolver);
       try {
-        port.postMessage(packet.control('pong', { mediaType: resolver.getMediaType(), hasMedia: Boolean(resolver.getActiveMedia()), capabilities, state }, instanceId));
+        port.postMessage(
+          packet.control(CONTROL_ACTIONS.PONG, { mediaType: resolver.getMediaType(), hasMedia: Boolean(resolver.getActiveMedia()), capabilities, state }, instanceId),
+        );
       } catch {}
       return;
     }
 
-    if (action === 'disconnect') {
+    if (action === CONTROL_ACTIONS.DISCONNECT) {
       const reason = payload.reason || 'parent_disconnect';
       logger.log(`[sremote] Iframe received disconnect signal: ${reason}`);
       if (handshake?.resetConnection) handshake.resetConnection(reason);

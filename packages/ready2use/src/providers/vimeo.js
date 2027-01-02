@@ -1,4 +1,5 @@
 import { applyElementAttributes } from '../core/dom-utils.js';
+import { extractPrefixedOptions } from '../core/options-utils.js';
 import { loadVimeoSdk } from '../core/sdk-loader.js';
 
 export const vimeo = {
@@ -7,9 +8,9 @@ export const vimeo = {
     const Vimeo = await loadVimeoSdk();
     const width = options.width || '100%';
     const height = options.height || '100%';
-    const rawId = options.videoId || options.id || options.url;
+    const rawId = options.id || options.url;
     if (!rawId) {
-      throw new Error('[sremote:vimeo] Missing required source option (videoId, id, or url).');
+      throw new Error('[sremote:vimeo] Missing required source option (id or url).');
     }
 
     let videoId = null;
@@ -28,19 +29,27 @@ export const vimeo = {
     }
 
     const autoplay = options.autoplay ? 1 : 0;
-    const muted = (options.muted ?? options.mute) ? 1 : 0;
-    const loop = (options.loop ?? options.repeat) ? 1 : 0;
+    const muted = options.muted ? 1 : 0;
+    const loop = options.loop ? 1 : 0;
+
+    const embedUrl = new URL(`https://player.vimeo.com/video/${videoId}`);
+    embedUrl.searchParams.set('autoplay', String(autoplay));
+    embedUrl.searchParams.set('muted', String(muted));
+    embedUrl.searchParams.set('loop', String(loop));
+    embedUrl.searchParams.set('api', '1');
+    if (options.color) embedUrl.searchParams.set('color', String(options.color).replace(/^#/, ''));
 
     const iframe = document.createElement('iframe');
     iframe.id = `sremote-vimeo-${domKey}`;
-    iframe.src = `https://player.vimeo.com/video/${videoId}?autoplay=${autoplay}&muted=${muted}&loop=${loop}&api=1`;
+    iframe.src = embedUrl.toString();
     iframe.allow = 'autoplay; fullscreen; picture-in-picture; encrypted-media';
     iframe.allowFullscreen = true;
     iframe.style.border = 'none';
 
     applyElementAttributes(iframe, width, height, domKey);
 
-    const player = new Vimeo.Player(iframe);
+    const vimeoExtra = extractPrefixedOptions(options, 'vimeo_');
+    const player = Object.keys(vimeoExtra).length > 0 ? new Vimeo.Player(iframe, vimeoExtra) : new Vimeo.Player(iframe);
 
     await Promise.race([player.ready().catch(() => {}), new Promise(resolve => setTimeout(resolve, options.timeout || 3000))]);
 
@@ -61,8 +70,29 @@ export const vimeo = {
     let volume = 1;
     let isMuted = false;
     let playbackRate = 1;
+    let qualities = [];
+    let subtitles = [];
 
-    // Prefetch duration
+    const refreshTracks = () => {
+      if (player && typeof player.getQualities === 'function') {
+        player
+          .getQualities()
+          .then(quals => {
+            qualities = Array.isArray(quals) ? quals.map(q => q.id || q.label || String(q)) : [];
+          })
+          .catch(() => {});
+      }
+      if (player && typeof player.getTextTracks === 'function') {
+        player
+          .getTextTracks()
+          .then(tracks => {
+            subtitles = Array.isArray(tracks) ? tracks : [];
+          })
+          .catch(() => {});
+      }
+    };
+
+    // Prefetch duration & tracks
     if (player && typeof player.getDuration === 'function') {
       player
         .getDuration()
@@ -71,6 +101,7 @@ export const vimeo = {
         })
         .catch(() => {});
     }
+    refreshTracks();
 
     const boundHandlers = [];
     const adapter = {
@@ -133,17 +164,6 @@ export const vimeo = {
       setQuality(level) {
         player?.setQuality?.(String(level))?.catch?.(() => {});
       },
-      async getQualities() {
-        if (player && typeof player.getQualities === 'function') {
-          try {
-            const quals = await player.getQualities();
-            return Array.isArray(quals) ? quals.map(q => q.id || q.label || String(q)) : [];
-          } catch {
-            return [];
-          }
-        }
-        return [];
-      },
       setSubtitle(track) {
         if (!player) return;
         if (!track || track === 'off') {
@@ -152,22 +172,14 @@ export const vimeo = {
           player.enableTextTrack?.(String(track))?.catch?.(() => {});
         }
       },
-      async getSubtitles() {
-        if (player && typeof player.getTextTracks === 'function') {
-          try {
-            const tracks = await player.getTextTracks();
-            return Array.isArray(tracks) ? tracks : [];
-          } catch {
-            return [];
-          }
-        }
-        return [];
-      },
       load(videoId) {
-        player?.loadVideo?.(videoId)?.catch?.(() => {});
+        player
+          ?.loadVideo?.(videoId)
+          ?.then?.(() => refreshTracks())
+          ?.catch?.(() => {});
       },
       getState() {
-        return { paused: isPaused, currentTime, duration, volume, muted: isMuted, playbackRate };
+        return { paused: isPaused, currentTime, duration, volume, muted: isMuted, playbackRate, qualities, subtitles };
       },
       destroy() {
         if (player && typeof player.off === 'function') {

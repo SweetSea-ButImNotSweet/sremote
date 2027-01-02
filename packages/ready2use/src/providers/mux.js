@@ -2,9 +2,9 @@ import { applyElementAttributes, createTempNode } from '../core/dom-utils.js';
 import { createPlayerJsAdapter } from '../core/playerjs-adapter.js';
 
 function buildMuxEmbedUrl(options) {
-  const input = options.playbackId || options.videoId || options.url;
+  const input = options.id || options.url;
   if (!input) {
-    throw new Error('[sremote:mux] Missing required source option (playbackId, videoId, or url).');
+    throw new Error('[sremote:mux] Missing required source option (id or url).');
   }
   const str = String(input).trim();
   if (/^https?:\/\//i.test(str)) {
@@ -58,14 +58,11 @@ export const mux = {
       } catch {}
     };
 
-    return {
-      element: iframe,
-      adapter,
-      load(source) {
-        const nextOpts = typeof source === 'string' ? { playbackId: source } : { ...options, ...source };
-        iframe.src = buildMuxEmbedUrl(nextOpts);
-      },
-      destroy,
+    adapter.load = source => {
+      const nextOpts = typeof source === 'string' ? { id: source } : { ...options, ...source };
+      iframe.src = buildMuxEmbedUrl(nextOpts);
     };
+
+    return { element: iframe, adapter, destroy };
   },
 };

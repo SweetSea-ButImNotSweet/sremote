@@ -6,9 +6,15 @@ Welcome to **SRemote**! This guide will get you embedding and controlling third-
 
 ## 1. Install Required Packages
 
+> [!NOTE]
+> **Minimum Browser Requirements**
+> - **Recommended (Vite 8 build baseline)**: **Chrome / Edge 107+**, **Firefox 104+**, **Safari 16.0+** *(minimum runtime JS floor: Chrome/Edge 84+, Firefox 90+, Safari 15.0+)*.
+> - **Userscript Bridge** *(optional)*: Requires a userscript manager supporting `@run-at document-start` and `GM_*` APIs (e.g. Tampermonkey, Violentmonkey, or Userscripts on Safari).
+> - **Node.js** *(for local dev/tests)*: **18+** (`20+ LTS` recommended).
+
 SRemote provides two complementary packages designed for modern frontend stacks:
 - **`@sremote/sdk`**: Universal Client SDK to control media, manage events, and handle cross-frame communication.
-- **`@sremote/ready2use`**: Ready-made presets for 22 platforms (YouTube, Vimeo, Spotify, SoundCloud, Twitch, TikTok, etc.).
+- **`@sremote/ready2use`**: Ready-made presets for 32 platforms (22 standard + 10 experimental B2B: YouTube, Vimeo, Spotify, SoundCloud, Twitch, TikTok, etc.).
 
 Install using your preferred package manager:
 
@@ -49,7 +55,7 @@ import { mount, youtube } from '@sremote/ready2use';
 
 // 1. Mount YouTube Player directly into the container
 await mount('#player-box', youtube, {
-  videoId: 'dQw4w9WgXcQ',
+  id: 'dQw4w9WgXcQ',
   width: '100%',
   height: '100%'
 });
@@ -61,8 +67,8 @@ document.getElementById('btn-seek').onclick = () => sremote().seek(10);
 document.getElementById('btn-mute').onclick = () => sremote().mute();
 
 // 3. Listen to unified media events
-sremote.on('timeupdate', ({ instanceId, state }) => {
-  console.log(`[${instanceId}] Current Time:`, state.currentTime);
+sremote.on('timeupdate', ({ target, state }) => {
+  console.log(`[${target}] Current Time:`, state.currentTime);
 });
 
 sremote.on('statechange', ({ state }) => {
@@ -93,4 +99,4 @@ sremote.on('statechange', ({ state }) => {
 - 💡 Read [Architecture Overview](../concepts/architecture-overview.md) to understand the Dual-Engine design.
 - 🛠️ Explore [Use-case 1: In-Page Control (Ready2Use & Same-Origin Media)](../use-cases/01-in-page-control.md).
 - 🔌 Need an in-house or custom player? Check [Use-case 2: Custom Player Adapters](../use-cases/02-custom-player-adapter.md).
-- 📊 See the full [Compatibility Matrix](../advanced/compatibility-matrix.md) across all 22 supported services.
+- 📊 See the full [Compatibility Matrix](../advanced/compatibility-matrix.md) across all 32 supported services.

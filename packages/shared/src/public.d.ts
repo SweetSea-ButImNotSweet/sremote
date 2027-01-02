@@ -78,7 +78,9 @@ export interface SRemoteMediaState {
   repeat?: 'off' | 'one' | 'all' | boolean;
   fullscreen?: boolean;
   quality?: string | number;
+  qualities?: QualityDTO[];
   subtitle?: string | null;
+  subtitles?: SubtitleDTO[];
   shuffle?: boolean;
   [key: string]: any;
 }
@@ -184,9 +186,7 @@ export declare const SREMOTE_ACTIONS: {
   readonly FULLSCREEN: 'fullscreen';
   readonly LOAD: 'load';
   readonly QUALITY: 'quality';
-  readonly GET_QUALITIES: 'getQualities';
   readonly SUBTITLE: 'subtitle';
-  readonly GET_SUBTITLES: 'getSubtitles';
   readonly SHUFFLE: 'shuffle';
   readonly REPEAT: 'repeat';
   readonly NEXT: 'next';
@@ -208,6 +208,7 @@ export declare const ERROR_CODE: {
   readonly RPC_ERROR: 'RPC_ERROR';
   readonly TIMEOUT: 'TIMEOUT';
   readonly DISCONNECTED: 'DISCONNECTED';
+  readonly NOT_CONNECTED: 'NOT_CONNECTED';
   readonly AUTH_FAILED: 'AUTH_FAILED';
   readonly INSTANCE_NOT_FOUND: 'INSTANCE_NOT_FOUND';
   readonly COMMAND_FAILED: 'COMMAND_FAILED';
@@ -294,16 +295,20 @@ export type WirePacket =
   | { type: 'CONTROL'; data: { action: string; payload?: any; instanceId?: string | null } }
   | { type: 'HANDSHAKE'; data: HandshakeData };
 
-export declare function toCmd(actionOrCmd: string | Partial<SRemoteCommand>, value?: any, opts?: { id?: string | null; target?: string | null; source?: string }): SRemoteCommand;
+export declare function toCommand(
+  actionOrCommand: string | Partial<SRemoteCommand>,
+  value?: any,
+  options?: { id?: string | null; target?: string | null; source?: string },
+): SRemoteCommand;
 
 export declare const packet: {
   parse(raw: any): WirePacket | null;
-  cmd(
-    actionOrCmd: string | Partial<SRemoteCommand>,
+  command(
+    actionOrCommand: string | Partial<SRemoteCommand>,
     value?: any,
-    opts?: { id?: string | null; target?: string | null; source?: string },
+    options?: { id?: string | null; target?: string | null; source?: string },
   ): { type: 'COMMAND'; data: SRemoteCommand };
-  ack(cmdId: string | null, result: SRemoteActionResult | any, extra?: Record<string, any>): { type: 'ACK'; data: SRemoteActionResult };
+  ack(commandId: string | null, result: SRemoteActionResult | any, extra?: Record<string, any>): { type: 'ACK'; data: SRemoteActionResult };
   control(action: string, payload?: any, instanceId?: string | null): { type: 'CONTROL'; data: { action: string; payload?: any; instanceId?: string | null } };
-  event(ev: SRemoteEvent): { type: 'EVENT'; data: SRemoteEvent };
+  event(event: SRemoteEvent): { type: 'EVENT'; data: SRemoteEvent };
 };

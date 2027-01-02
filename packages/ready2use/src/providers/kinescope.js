@@ -5,9 +5,9 @@ import { applyElementAttributes, createTempNode } from '../core/dom-utils.js';
 import { loadKinescopeSdk } from '../core/sdk-loader.js';
 
 function buildKinescopeEmbedUrl(options) {
-  const input = options.videoId || options.id || options.url;
+  const input = options.id || options.url;
   if (!input) {
-    throw new Error('[sremote:kinescope] Missing required source option (videoId, id, or url).');
+    throw new Error('[sremote:kinescope] Missing required source option (id or url).');
   }
   const str = String(input).trim();
   if (/^https?:\/\//i.test(str)) {

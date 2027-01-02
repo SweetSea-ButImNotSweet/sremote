@@ -5,9 +5,9 @@ import { applyElementAttributes, createTempNode } from '../core/dom-utils.js';
 import { loadWistiaSdk } from '../core/sdk-loader.js';
 
 function extractWistiaId(options) {
-  const input = options.hashedId || options.videoId || options.id || options.url;
+  const input = options.id || options.url;
   if (!input) {
-    throw new Error('[sremote:wistia] Missing required source option (hashedId, videoId, id, or url).');
+    throw new Error('[sremote:wistia] Missing required source option (id or url).');
   }
   const str = String(input).trim();
   const match = str.match(/wistia\.(?:com|net)\/(?:medias|embed\/iframe)\/([a-zA-Z0-9]+)/i);

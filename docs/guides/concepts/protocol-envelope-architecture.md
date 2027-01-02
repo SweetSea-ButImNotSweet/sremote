@@ -34,7 +34,8 @@ export interface SRemoteCommand<T = any> {
 export interface SRemoteEvent<T = any> {
   eventId: number;
   event: string; // always canonical internally
-  instanceId: string;
+  target?: any;
+  element?: Element | null;
   source: string;
   causedBy: string | null; // 'sdk' | 'parent' | 'userscript' | null (external)
   mediaType: string;
@@ -96,7 +97,7 @@ sequenceDiagram
 
     Client->>Bridge: execute('play', undefined, context)
     Bridge->>Parent: dispatchCommand(packet.cmd('play', undefined, meta))
-    Note over Parent: O(1) lookup portMap.get(instanceId)<br/>Zero querySelectorAll DOM scanning
+    Note over Parent: O(1) lookup portMap.get(target)<br/>Zero querySelectorAll DOM scanning
     Parent->>Port: port.postMessage(envelope)
     Port->>Iframe: onmessage(envelope)
     Note over Iframe: packet.parse() + ACTION_REGISTRY + FSM check
@@ -124,4 +125,4 @@ sequenceDiagram
 - Normalizes all host responses through `ensureActionResult()`, ensuring `SRemoteClient` never leaks raw exceptions or legacy `{ success, result }` objects.
 
 ### 5.3. O(1) Port-to-Instance Indexing (`packages/userscript/src/parent/transport.js`)
-- Parent Transport maps each verified `instanceId` directly to its dedicated `MessagePort` upon handshake completion, eliminating recursive DOM scanning.
+- Parent Transport maps each verified target (`HTMLIFrameElement` / internal `channelToken`) directly to its dedicated `MessagePort` upon handshake completion, eliminating recursive DOM scanning.

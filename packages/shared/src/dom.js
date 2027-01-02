@@ -5,4 +5,4 @@
 
 export { bindDomMedia } from './dom/dom-binder.js';
 export { ADAPTER_CLAIM_SYM, claimAdapter, dom, getAdapterClaim } from './dom/dom-hunter.js';
-export { callNative, getNativeMediaProp, getNativeMediaProp as getNative, setNativeMediaProp, setNativeMediaProp as setNative } from './dom/native-media.js';
+export { callNative, getNativeProperty, setNativeProperty } from './dom/native-media.js';

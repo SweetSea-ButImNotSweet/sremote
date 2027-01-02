@@ -1,160 +1,145 @@
-import { FluentChainBase } from './base.js';
+import { normalizeTarget } from '@sremote/shared/internal';
+import { ENQUEUE_STEP, FluentChainBase } from './base.js';
 
 const INTERNALS = Symbol.for('__sremote_internals__');
 
 /**
- * FluentInstance
- *
- * Implements a scoped, Promise-like (Thenable) pipeline queue for SRemote instances.
- * Enables fluent syntax:
- *   await sremote('#hero-video', { key: 'secret' }).play().seek(10).volume(0.8);
+ * Scoped, Promise-like (Thenable) pipeline queue for a single SRemote target.
  */
 export class FluentInstance extends FluentChainBase {
+  #client;
+  #target;
+  #options;
+  #controller;
+  #scopedListeners = new Map();
+
   /**
    * @param {import('../client.js').SRemoteClient} client
    * @param {string|HTMLElement|null} [target=null]
    * @param {Object} [options={}]
-   * @param {Object|null} [controller=null]
    */
-  constructor(client, target = null, options = {}, controller = null) {
+  constructor(client, target = null, options = {}) {
     const isLenient = typeof options?.lenient === 'boolean' ? options.lenient : Boolean(client?.options?.lenient);
-    super(isLenient);
-    this.client = client;
-    this.target = target;
-    this.options = options;
-    this._controller = controller || client?.[INTERNALS]?.controller;
-    this._scopedListeners = new Map();
+    super({
+      lenient: isLenient,
+      runAction: (action, payload, lenient) => this.#execute({ action, payload, lenient }),
+      setKey: passkey => {
+        this.#options.key = passkey;
+      },
+      getLogger: () => this.#client?.[INTERNALS]?.logger,
+    });
+    this.#client = client;
+    this.#target = target;
+    this.#options = { ...options };
+    this.#controller = options?.controller || client?.[INTERNALS]?.controller;
+  }
+
+  get target() {
+    return this.#target;
   }
 
   get state() {
-    return this._controller.query('state', this.target, this.options.key) || {};
+    return this.#controller.query('state', this.#target, this.#getPasskey()) || {};
   }
 
-  async _exec(action, payload, extraContext = {}) {
-    const res = await this._controller.dispatch(action, payload, { targetId: this.target, passkey: this.options.key || this.client.options.passkey, ...extraContext });
-    if (!this._lenient && res && typeof res === 'object' && res.ok === false) {
-      const code = res.error?.code || 'COMMAND_FAILED';
-      const msg = res.error?.message || `[SRemote:Fluent] Command '${action}' failed with code '${code}'`;
-      const err = new Error(msg);
-      err.code = code;
-      err.response = res;
-      throw err;
+  #getPasskey() {
+    return this.#options.key !== undefined ? this.#options.key : (this.#client?.options?.passkey ?? null);
+  }
+
+  async #execute({ action, payload, lenient, extraContext = {} }) {
+    const result = await this.#controller.dispatch(action, payload, { targetId: this.#target, passkey: this.#getPasskey(), ...extraContext });
+    if (!lenient && result && typeof result === 'object' && result.ok === false) {
+      const code = result.error?.code || 'COMMAND_FAILED';
+      const message = result.error?.message || `[SRemote:Fluent] Command '${action}' failed with code '${code}'`;
+      const error = new Error(message);
+      error.code = code;
+      error.response = result;
+      throw error;
     }
-    return res;
-  }
-
-  _enqueue(actionOrFn, payload) {
-    this._chain = this._chain.then(
-      async () => (typeof actionOrFn === 'function' ? actionOrFn() : this._exec(actionOrFn, payload)),
-      async err => {
-        if (!this._lenient) throw err;
-        const logger = this.client?.[INTERNALS]?.logger;
-        const stepName = typeof actionOrFn === 'string' ? actionOrFn : 'fn';
-        logger?.warn?.(`[sremote:lenient] Skipped failed action '${stepName}':`, err);
-        try {
-          return await (typeof actionOrFn === 'function' ? actionOrFn() : this._exec(actionOrFn, payload));
-        } catch (retryErr) {
-          logger?.warn?.(`[sremote:lenient] Skipped failed retry action '${stepName}':`, retryErr);
-          return undefined;
-        }
-      },
-    );
-    return this;
-  }
-
-  status() {
-    return this.state;
-  }
-
-  isFullscreen() {
-    return Boolean(this._controller.query('isFullscreen', this.target, this.options.key));
-  }
-
-  bufferedRanges() {
-    const currentState = this.state;
-    return Array.isArray(currentState?.bufferedRanges) ? currentState.bufferedRanges : [];
-  }
-
-  seekableRanges() {
-    const currentState = this.state;
-    return Array.isArray(currentState?.seekableRanges) ? currentState.seekableRanges : [];
-  }
-
-  isLive() {
-    return Boolean(this.state?.isLive);
+    return result;
   }
 
   capabilities() {
-    return this._controller.query('capabilities', this.target, this.options.key);
+    return this.#controller.query('capabilities', this.#target, this.#getPasskey());
   }
 
   rpc(action, params = {}) {
-    return this._enqueue(() => this._exec(action, params, { bridgeOnly: true }));
+    return this[ENQUEUE_STEP](action, lenient => this.#execute({ action, payload: params, lenient, extraContext: { bridgeOnly: true } }));
   }
 
   css(cssString) {
     if (cssString === null || cssString === undefined) {
-      return this.removeCss();
+      return this[ENQUEUE_STEP]('removeIframeCSS', lenient => this.#execute({ action: 'removeIframeCSS', payload: {}, lenient, extraContext: { bridgeOnly: true } }));
     }
-    return this._enqueue(() => this._exec('setIframeCSS', { css: String(cssString) }, { bridgeOnly: true }));
+    return this[ENQUEUE_STEP]('setIframeCSS', lenient =>
+      this.#execute({ action: 'setIframeCSS', payload: { css: String(cssString) }, lenient, extraContext: { bridgeOnly: true } }),
+    );
   }
 
   getCss() {
-    return this._enqueue(() => this._exec('getIframeCSS', {}, { bridgeOnly: true }));
-  }
-
-  removeCss() {
-    return this._enqueue(() => this._exec('removeIframeCSS', {}, { bridgeOnly: true }));
+    return this[ENQUEUE_STEP]('getIframeCSS', lenient => this.#execute({ action: 'getIframeCSS', payload: {}, lenient, extraContext: { bridgeOnly: true } }));
   }
 
   getIframe() {
-    return this._controller.manage('getIframe', this.target, null, this.options.key || this.client.options.passkey);
+    return this.#controller.manage({ operation: 'getIframe', targetId: this.#target, payload: null, passkey: this.#getPasskey() });
   }
 
   destroy() {
-    return this._enqueue(() => this._controller.manage('destroy', this.target, null, this.options.key || this.client.options.passkey));
+    return this[ENQUEUE_STEP]('destroy', () => {
+      this.#clearAllScopedListeners();
+      return this.#controller.manage({ operation: 'destroy', targetId: this.#target, payload: null, passkey: this.#getPasskey() });
+    });
   }
 
   note(text) {
-    this._controller.manage('note', this.target, text, this.options.key);
+    this.#controller.manage('note', this.#target, text, this.#getPasskey());
     return this;
   }
 
   tag(tagName) {
-    this._controller.manage('tag', this.target, tagName, this.options.key);
+    this.#controller.manage('tag', this.#target, tagName, this.#getPasskey());
     return this;
   }
 
   untag(tagName) {
-    this._controller.manage('untag', this.target, tagName, this.options.key);
+    this.#controller.manage('untag', this.#target, tagName, this.#getPasskey());
     return this;
   }
 
-  _matchesTarget(payload) {
+  #matchesTarget(payload) {
     const payloadTarget = payload?.target;
     const payloadElement = payload?.element;
-    if ((!payloadTarget && !payloadElement) || !this.target) return true;
-
-    if (this.target === payloadTarget || this.target === payloadElement) {
+    if ((!payloadTarget && !payloadElement) || !this.#target) return true;
+    if (this.#target === payloadTarget || this.#target === payloadElement) return true;
+    if (
+      typeof this.#target === 'object' &&
+      typeof payloadTarget === 'object' &&
+      payloadTarget !== null &&
+      (Object.getPrototypeOf(this.#target) === payloadTarget || Object.getPrototypeOf(payloadTarget) === this.#target)
+    ) {
       return true;
     }
 
-    if (typeof this.target === 'string') {
-      if (Array.isArray(payload?.tags) && payload.tags.includes(this.target)) return true;
-      const tagged = this.client.instances?.getByTag?.(this.target);
-      if (Array.isArray(tagged) && tagged.some(item => item.target === payloadTarget || item.element === payloadElement)) return true;
-      if (typeof document !== 'undefined') {
-        try {
-          const el = document.querySelector(this.target);
-          if (el && (el === payloadElement || el === payloadTarget)) {
-            return true;
-          }
-        } catch {}
-      }
-      return false;
+    if (typeof this.#target !== 'string') return false;
+    if (Array.isArray(payload?.tags) && payload.tags.includes(this.#target)) return true;
+
+    const tagged = this.#client.instances?.getByTag?.(this.#target);
+    if (Array.isArray(tagged) && tagged.some(item => item.target === payloadTarget || item.element === payloadElement)) {
+      return true;
     }
 
-    return false;
+    const queried = normalizeTarget(this.#target).element;
+    return Boolean(queried && (queried === payloadElement || queried === payloadTarget));
+  }
+
+  #clearAllScopedListeners() {
+    for (const [eventKey, wrappedMap] of this.#scopedListeners.entries()) {
+      for (const wrappedHandler of wrappedMap.values()) {
+        this.#client.off(eventKey, wrappedHandler);
+      }
+      wrappedMap.clear();
+    }
+    this.#scopedListeners.clear();
   }
 
   on(event, handler, options = {}) {
@@ -163,21 +148,21 @@ export class FluentInstance extends FluentChainBase {
       .toLowerCase()
       .trim();
 
-    let wrappedMap = this._scopedListeners.get(eventKey);
+    let wrappedMap = this.#scopedListeners.get(eventKey);
     if (!wrappedMap) {
       wrappedMap = new Map();
-      this._scopedListeners.set(eventKey, wrappedMap);
+      this.#scopedListeners.set(eventKey, wrappedMap);
     }
 
     const wrappedHandler = payload => {
-      if (this._matchesTarget(payload)) {
+      if (this.#matchesTarget(payload)) {
         handler(payload);
       }
     };
 
     wrappedMap.set(handler, wrappedHandler);
-    const subscribeOpts = typeof options === 'object' && options !== null ? { ...options, key: options.key ?? this.options.key } : { key: options || this.options.key };
-    const unbind = this.client.on(eventKey, wrappedHandler, subscribeOpts);
+    const subscribeOptions = typeof options === 'object' && options !== null ? { ...options, key: options.key ?? this.#getPasskey() } : { key: options || this.#getPasskey() };
+    const unbind = this.#client.on(eventKey, wrappedHandler, subscribeOptions);
 
     return () => {
       unbind();
@@ -186,24 +171,29 @@ export class FluentInstance extends FluentChainBase {
   }
 
   off(event, handler) {
+    if (event === undefined) {
+      this.#clearAllScopedListeners();
+      return this;
+    }
     const eventKey = String(event || '')
       .toLowerCase()
       .trim();
-    const wrappedMap = this._scopedListeners.get(eventKey);
+    const wrappedMap = this.#scopedListeners.get(eventKey);
     if (!wrappedMap) return this;
 
     if (handler) {
       const wrappedHandler = wrappedMap.get(handler);
       if (wrappedHandler) {
-        this.client.off(eventKey, wrappedHandler);
+        this.#client.off(eventKey, wrappedHandler);
         wrappedMap.delete(handler);
       }
-    } else {
-      for (const wrappedHandler of wrappedMap.values()) {
-        this.client.off(eventKey, wrappedHandler);
-      }
-      wrappedMap.clear();
+      return this;
     }
+
+    for (const wrappedHandler of wrappedMap.values()) {
+      this.#client.off(eventKey, wrappedHandler);
+    }
+    wrappedMap.clear();
     return this;
   }
 }

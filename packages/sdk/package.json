@@ -9,7 +9,7 @@
   "exports": { ".": { "types": "./src/index.d.ts", "import": "./dist/index.mjs", "default": "./dist/index.mjs" } },
   "files": ["dist", "src/index.d.ts", "README.md"],
   "publishConfig": { "access": "public" },
-  "scripts": { "build": "vite build", "dev": "vite build --watch" },
+  "scripts": { "build": "vite build", "dev": "vite build --watch", "test": "node --test test/*.test.js" },
   "devDependencies": { "@sremote/shared": "*" },
   "keywords": ["sremote", "iframe", "media", "video-controller", "sdk", "client"],
   "author": "sweetsea (https://github.com/SweetSea-ButImNotSweet)",

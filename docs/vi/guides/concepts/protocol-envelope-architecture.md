@@ -34,7 +34,8 @@ export interface SRemoteCommand<T = any> {
 export interface SRemoteEvent<T = any> {
   eventId: number;
   event: string; // luôn là canonical ở tầng nội bộ
-  instanceId: string;
+  target?: any;
+  element?: Element | null;
   source: string;
   causedBy: string | null; // 'sdk' | 'parent' | 'userscript' | null (external)
   mediaType: string;
@@ -96,7 +97,7 @@ sequenceDiagram
 
     Client->>Bridge: execute('play', undefined, context)
     Bridge->>Parent: dispatchCommand(packet.cmd('play', undefined, meta))
-    Note over Parent: Tra bảng O(1) portMap.get(instanceId)<br/>Không quét DOM querySelectorAll
+    Note over Parent: Tra bảng O(1) portMap.get(target)<br/>Không quét DOM querySelectorAll
     Parent->>Port: port.postMessage(envelope)
     Port->>Iframe: onmessage(envelope)
     Note over Iframe: packet.parse() + ACTION_REGISTRY + kiểm tra FSM
@@ -124,4 +125,4 @@ sequenceDiagram
 - Chuẩn hóa mọi phản hồi từ host qua `ensureActionResult()`, đảm bảo `SRemoteClient` không làm rò rỉ exception thô hay object `{ success, result }` cũ.
 
 ### 5.3. Lập chỉ mục Port-to-Instance O(1) (`packages/userscript/src/parent/transport.js`)
-- Parent Transport ánh xạ trực tiếp `instanceId` sang `MessagePort` ngay khi hoàn tất bắt tay, đạt độ phức tạp **O(1)** và loại bỏ hoàn toàn việc quét DOM đệ quy.
+- Parent Transport ánh xạ trực tiếp target đã xác thực (`HTMLIFrameElement` / `channelToken` nội bộ) sang `MessagePort` ngay khi hoàn tất bắt tay, đạt độ phức tạp **O(1)** và loại bỏ hoàn toàn việc quét DOM đệ quy.

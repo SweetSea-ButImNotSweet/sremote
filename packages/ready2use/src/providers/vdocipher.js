@@ -8,9 +8,9 @@ function buildVdoCipherEmbedUrl(options) {
   if (options.url && /^https?:\/\//i.test(String(options.url).trim())) {
     return String(options.url).trim();
   }
-  const { otp, playbackInfo } = options;
+  const { vdocipher_otp: otp, vdocipher_playbackInfo: playbackInfo } = options;
   if (!otp || !playbackInfo) {
-    throw new Error('[sremote:vdocipher] Missing required source option (url, or otp + playbackInfo).');
+    throw new Error('[sremote:vdocipher] Missing required source option (url, or vdocipher_otp + vdocipher_playbackInfo).');
   }
   const url = new URL('https://player.vdocipher.com/v2/');
   url.searchParams.set('otp', String(otp));

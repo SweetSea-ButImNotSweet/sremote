@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createInstanceManager } from '../src/instance-manager.js';
+import { InstanceManager } from '../src/instance-manager.js';
 
 test('InstanceRegistry unifies adapter, dom, and iframe entries with toInfo, filter, note, and resolve', () => {
-  const manager = createInstanceManager({ ns: 'sremote:' });
+  const manager = new InstanceManager({ ns: 'sremote:' });
 
   const mockAdapter = { name: 'mock-yt', play() {}, pause() {}, getState: () => ({ paused: false, currentTime: 12, duration: 100, volume: 0.8, muted: false }) };
   const mockVideo = { nodeType: 1, tagName: 'VIDEO', id: 'vid-1', paused: true, currentTime: 5, duration: 60, volume: 1, muted: false, getAttribute: () => null };
@@ -38,7 +38,7 @@ test('InstanceRegistry unifies adapter, dom, and iframe entries with toInfo, fil
 });
 
 test('InstanceRegistry invokes dispose hooks on unregisterInstance, removeInstance, and destroy', () => {
-  const manager = createInstanceManager({ ns: 'sremote:' });
+  const manager = new InstanceManager({ ns: 'sremote:' });
   const disposed = [];
   const a = { name: 'a' };
   const b = { nodeType: 1, tagName: 'VIDEO' };

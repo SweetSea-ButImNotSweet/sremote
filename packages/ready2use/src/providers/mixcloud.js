@@ -6,15 +6,15 @@ export const mixcloud = {
   async setup(options, { domKey }) {
     const Mixcloud = await loadMixcloudSdk();
     const width = options.width || '100%';
-    const height = options.height || (options.mini ? '60' : '120');
-    const feed = options.feed || options.url;
+    const height = options.height || (options.mixcloud_mini ? '60' : '120');
+    const feed = options.url || options.id;
     if (!feed) {
-      throw new Error('[sremote:mixcloud] Missing required source option (feed or url).');
+      throw new Error('[sremote:mixcloud] Missing required source option (url or id).');
     }
-    const autoPlay = options.autoplay ?? options.auto_play ?? false;
-    const mini = options.mini ?? true;
+    const autoPlay = options.autoplay ?? false;
+    const mini = options.mixcloud_mini ?? true;
     const hideCover = options.hideCover ?? true;
-    const light = options.light ?? true;
+    const light = options.theme ? options.theme !== 'dark' : true;
 
     const iframe = document.createElement('iframe');
     iframe.id = `sremote-mixcloud-${domKey}`;

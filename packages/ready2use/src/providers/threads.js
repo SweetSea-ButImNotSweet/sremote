@@ -3,7 +3,7 @@ import { loadThreadsSdk } from '../core/sdk-loader.js';
 
 function normalizeThreadsUrl(input, options = {}) {
   if (!input) {
-    throw new Error('[sremote:threads] Missing required source option (postUrl, url, id, or videoId).');
+    throw new Error('[sremote:threads] Missing required source option (url or id).');
   }
   const str = String(input).trim();
   if (str.startsWith('http://') || str.startsWith('https://')) {
@@ -12,8 +12,8 @@ function normalizeThreadsUrl(input, options = {}) {
   if (str.includes('/post/')) {
     return `https://www.threads.net/${str.replace(/^\//, '')}`;
   }
-  if (options.username) {
-    const user = String(options.username).replace(/^@/, '');
+  if (options.threads_username) {
+    const user = String(options.threads_username).replace(/^@/, '');
     return `https://www.threads.net/@${user}/post/${str}`;
   }
   return `https://www.threads.net/post/${str}`;
@@ -25,7 +25,7 @@ export const threads = {
     await loadThreadsSdk();
     const width = options.width || '540px';
     const height = options.height || 'auto';
-    const postUrl = normalizeThreadsUrl(options.postUrl || options.url || options.id || options.videoId, options);
+    const postUrl = normalizeThreadsUrl(options.url || options.id, options);
 
     const { hiddenWrapper, tempNode, cleanup } = createTempNode(domKey, width, height);
 

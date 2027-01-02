@@ -13,10 +13,9 @@ To inspect which players are currently registered and online:
 ```javascript
 import { sremote } from '@sremote/sdk';
 
-// Returns an array of all connected instance IDs
+// Returns an array of InstanceInfo objects ({ target, element, source, note, tags, ... })
 const activeInstances = sremote.instances.list();
 console.log('Connected players:', activeInstances);
-// Output: ['sv_youtube_1', 'sv_vimeo_2', 'slot_course_intro']
 ```
 
 ---
@@ -33,10 +32,12 @@ await sremote('.feed-video').tag('feed').pause();
 If you need exclusive playback (pausing other players when one starts), you can implement it in a few lines with `sremote.on('play', ...)`:
 
 ```javascript
-sremote.on('play', ({ instanceId }) => {
+sremote.on('play', ({ element, target }) => {
+  const activeTarget = element || target;
   for (const inst of sremote.instances.list()) {
-    if (inst.instanceId !== instanceId) {
-      sremote(inst.instanceId).pause();
+    const instTarget = inst.element || inst.target;
+    if (instTarget && instTarget !== activeTarget) {
+      sremote(instTarget).pause();
     }
   }
 });
@@ -46,7 +47,7 @@ sremote.on('play', ({ instanceId }) => {
 
 ## 3. Declarative Tagging via `data-sremote-tag`
 
-By default, players receive generated instance IDs (e.g. `sv_youtube_1a2b3c`). For cleaner application architecture and tests, attach semantic tags directly in HTML or via `.tag()`:
+By default, players are identified by their **Element or Object reference** (`WeakMap`-backed). For cleaner application architecture and tests, attach semantic tags directly in HTML or via `.tag()`:
 
 ```html
 <iframe src="..." data-sremote-tag="hero-player featured"></iframe>
@@ -121,4 +122,4 @@ const allStates = sremote.all().state; // Array of SRemoteMediaState[]
 
 ## ⏭️ Next Steps
 - Learn how to diagnose connection issues in [Troubleshooting & Debugging Guide](./troubleshooting-and-debugging.md).
-- See the full [Compatibility Matrix](./compatibility-matrix.md) across all 22 supported services.
+- See the full [Compatibility Matrix](./compatibility-matrix.md) across all 32 supported services.

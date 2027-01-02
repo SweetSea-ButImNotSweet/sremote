@@ -2,7 +2,8 @@ import { createSRemote } from '../../sdk/dist/index.mjs';
 import { createHostBridge } from '../../userscript/src/parent/host-bridge.js';
 import { CANONICAL_EVENTS, EVENT_DIALECT_TABLE, normalizeDialect, resolveCanonicalEvents, toCanonical, toDialectEvent } from '../src/events/dialect.js';
 import { normalizeMediaSnapshot } from '../src/events/snapshot.js';
-import { actions, captureMediaSnapshot, createCanonicalEventBus, instance, toEvent } from '../src/index.js';
+import { EventBus, InstanceManager, readSnapshot, toEvent } from '../src/internal.js';
+import { actions } from '../src/public.js';
 
 let passed = 0;
 let failed = 0;
@@ -104,7 +105,7 @@ async function runTests() {
 
   // 5. InstanceManager zero-config dialect support
   console.log('\nTest 5: InstanceManager zero-config dialect support');
-  const mgr = instance.createManager();
+  const mgr = new InstanceManager();
   let mgrCatchBreath = 0;
   const mgrHandler = () => mgrCatchBreath++;
   mgr.on('catch-breath', mgrHandler);
@@ -129,7 +130,7 @@ async function runTests() {
     buffered: createMockTimeRanges([[100, 140]]),
     seekable: createMockTimeRanges([[60, 138.5]]),
   };
-  const liveSnap = captureMediaSnapshot(liveMediaEl);
+  const liveSnap = readSnapshot(liveMediaEl);
   assert(liveSnap.isLive === true, 'duration === Infinity marks snapshot.isLive = true');
   assert(liveSnap.duration === null, 'duration === Infinity still normalizes duration to null');
   assert(liveSnap.ended === false, 'live stream snapshot never marks ended = true');
@@ -174,7 +175,7 @@ async function runTests() {
     'live_stream_1',
   );
   const inst = fluentClient.select('live_stream_1');
-  assert(inst.isLive() === true, 'FluentInstance.isLive() returns true for live adapter');
+  assert(inst.state.isLive === true, 'FluentInstance.state.isLive returns true for live adapter');
   await inst.seekToLive();
   assert(fluentSeekedToLive === true, 'await FluentInstance.seekToLive() executes seekToLive on live adapter');
 
@@ -197,7 +198,7 @@ async function runTests() {
 
   // 10. Runtime Dialect Switching (Snapshot Policy), AbortSignal, Re-entrancy & Provenance Dedup
   console.log('\nTest 10: CanonicalEventBus Snapshot Policy, AbortSignal, Re-entrancy & Provenance Dedup');
-  const bus = createCanonicalEventBus({ defaultDialect: 'html5' });
+  const bus = new EventBus({ defaultDialect: 'html5' });
   let html5ProgressHits = 0;
   let sremoteProgressHits = 0;
   bus.on('progress', () => html5ProgressHits++); // Snapshot: html5 -> buffer:progress
@@ -239,7 +240,7 @@ async function runTests() {
 
   // 11. Userscript HostBridge Subscribe Delegation
   console.log('\nTest 11: Userscript HostBridge.subscribe delegates dialect events through InstanceManager');
-  const usMgr = instance.createManager();
+  const usMgr = new InstanceManager();
   const hostBridge = createHostBridge({
     kernel: { instanceManager: usMgr, transportManager: null, validateDomainAccess: () => true, activate: () => true, dispatchCommand: async () => {} },
     logger: { level: 1, scope: () => ({ log: () => {}, error: () => {}, warn: () => {} }) },

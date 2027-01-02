@@ -9,7 +9,7 @@ Returns `boolean` (`true`).
 
 ## Notes
 - **No programmatic `unlock()` method:** Once `sremote.lock()` is invoked, the session remains locked until the webpage is reloaded. It **cannot** be unlocked via JavaScript code on the page.
-- **Mandatory Passkey:** All subsequent API calls (such as `hello()`, `play()`, `status()`, `list()`, etc.) will be rejected and throw an error unless a valid `key` is supplied.
+- **Mandatory Passkey:** All subsequent API calls (such as `hello()`, `play()`, `capabilities()`, `list()`, etc.) will be rejected and throw an error unless a valid `key` is supplied.
 - **How to proceed:**
   1. The user opens the extension menu (Tampermonkey/Violentmonkey) on the current page.
   2. Selects **🔑 Generate & Copy Passkey** to obtain a secret passkey (formatted like `SR-XXXX-XXXX-XXXX-XXXX`).

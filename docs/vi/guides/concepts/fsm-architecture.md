@@ -110,13 +110,13 @@ sequenceDiagram
 
 ### 3.3. Cấu trúc Multi-Instance
 - **1 Global Transport FSM**: Quản lý trạng thái kết nối tổng thể của trang mẹ với Userscript host.
-- **Map<instanceId, InstanceMediaFSM>**: Mỗi iframe/player instance giữ một Media Sub-FSM độc lập. Player A có thể đang `PLAYING` trong khi Player B đang `PAUSED` hoặc `NO_MEDIA`.
+- **Map<target, InstanceMediaFSM>**: Mỗi iframe/player instance giữ một Media Sub-FSM độc lập. Player A có thể đang `PLAYING` trong khi Player B đang `PAUSED` hoặc `NO_MEDIA`.
 
 ---
 
 ## 4. Đặc tả Kỹ thuật của FSM Engine (`@sremote/shared`)
 
-`HierarchicalFSM` (`packages/shared/src/state/fsm.js`) được thiết kế gọn nhẹ (~115 dòng code, không dependencies):
+`ConnectionStateMachine` (`packages/shared/src/fsm.js`) được thiết kế gọn nhẹ, không dependencies:
 
 ### 4.1. Trạng thái & Transition API
 - **`TransportState`**: `DISCONNECTED`, `CONNECTING`, `CONNECTED`, `TERMINATED`
@@ -126,7 +126,7 @@ sequenceDiagram
 const fsm = createFSM({ transportState: TransportState.DISCONNECTED });
 
 fsm.transitionTransport(TransportState.CONNECTING, { reason: 'connect' });
-fsm.transitionTransport(TransportState.CONNECTED, { mode: 'userscript' });
+fsm.transitionTransport(TransportState.CONNECTED, { mode: 'bridge' });
 fsm.transitionMedia(MediaState.READY);
 
 const unbind = fsm.onChange((state, changeEvent) => {

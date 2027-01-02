@@ -1,7 +1,9 @@
-import { ERROR_CODE, fail, isActionResult, ok, packet } from '@sremote/shared/public';
+import { CONTROL_ACTIONS, ERROR_CODE, fail, HOST_BRIDGE_KEY, HOST_EVENTS, isActionResult, ok, packet } from '@sremote/shared/public';
+import { resolveTarget } from '@sremote/shared/internal';
 
 function resolveIframeElement(instanceManager, target) {
-  const key = instanceManager.resolve(target);
+  const resolved = resolveTarget(target, { instanceManager, scanDOM: false });
+  const key = resolved?.targetKey ? instanceManager.resolve(resolved.targetKey) : null;
   if (!key) return null;
   const entry = instanceManager.instances.get(key);
   const element = entry?.element || entry?.iframeEl;
@@ -10,7 +12,8 @@ function resolveIframeElement(instanceManager, target) {
 }
 
 function sendWindowMessage({ instanceManager, logger, payload, targetId }) {
-  const resolvedKey = targetId ? instanceManager.resolve(targetId) : instanceManager.getLatestActiveInstanceId();
+  const resolved = targetId ? resolveTarget(targetId, { instanceManager, scanDOM: false }) : null;
+  const resolvedKey = resolved?.targetKey ? instanceManager.resolve(resolved.targetKey) : instanceManager.getLatestActiveKey();
   const message = payload?.message;
   const targetOrigin = typeof payload?.targetOrigin === 'string' ? payload.targetOrigin : '*';
   const fromSource = String(payload?.from || 'parent').toLowerCase();
@@ -35,7 +38,7 @@ function sendWindowMessage({ instanceManager, logger, payload, targetId }) {
   }
 
   try {
-    target.port.postMessage(packet.control('bridge_post', { payload: message, targetOrigin }, target.channelToken || null));
+    target.port.postMessage(packet.control(CONTROL_ACTIONS.BRIDGE_POST, { payload: message, targetOrigin }, target.channelToken || null));
     return ok(true, { target: target.target, channel: 'messagePort' });
   } catch (error) {
     logger.scope('rpc').warn('Error in postWindowMessage via MessagePort bridge:', error);
@@ -44,7 +47,7 @@ function sendWindowMessage({ instanceManager, logger, payload, targetId }) {
 }
 
 function createMethodRegistry({ kernel, logger }) {
-  const { instanceManager, transportManager } = kernel;
+  const { instanceManager, sessionManager, transportManager } = kernel;
 
   return new Map([
     ['instances.list', { requiresAuth: true, handler: () => ok(instanceManager.list()) }],
@@ -72,10 +75,7 @@ function createMethodRegistry({ kernel, logger }) {
         requiresAuth: true,
         handler: ({ payload }) => {
           const options = payload && typeof payload === 'object' ? payload : {};
-          const activated = kernel.activate({
-            target: options.target || null,
-            trackParent: typeof options.trackParent === 'boolean' ? options.trackParent : undefined,
-          });
+          const activated = kernel.activate({ target: options.target || null, trackParent: typeof options.trackParent === 'boolean' ? options.trackParent : undefined });
           logger.scope('hello').log('Parent initiated hello discovery ->', { hasTarget: Boolean(options.target) });
           return ok(activated);
         },
@@ -86,7 +86,7 @@ function createMethodRegistry({ kernel, logger }) {
       {
         requiresAuth: false,
         handler: ({ passkey }) => {
-          instanceManager.setSessionLocked(true, passkey);
+          sessionManager?.lock(passkey);
           logger.scope('lock').log('SRemote is now session-locked for this page', { hasKey: Boolean(passkey) });
           return ok(true);
         },
@@ -112,7 +112,7 @@ export function createHostBridge({ kernel, logger, version }) {
 
     const entry = registry.get(methodName);
     if (!entry) {
-      return kernel.dispatchCommand(methodName, payload, targetId, passkey, commandId);
+      return kernel.dispatchCommand(methodName, payload, targetId, passkey, commandId, { all: Boolean(context?.all) });
     }
 
     if (entry.requiresAuth && !kernel.validateDomainAccess(passkey)) {
@@ -138,4 +138,64 @@ export function createHostBridge({ kernel, logger, version }) {
   };
 
   return Object.freeze({ getCapabilities, invoke, subscribe });
+}
+
+function defineNonEnumerableHost(target, bridge) {
+  if (!target || typeof target !== 'object') return false;
+  try {
+    Object.defineProperty(target, HOST_BRIDGE_KEY, { value: bridge, enumerable: false, configurable: true, writable: false });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function removeNonEnumerableHost(target) {
+  if (!target || typeof target !== 'object') return;
+  try {
+    if (HOST_BRIDGE_KEY in target) {
+      delete target[HOST_BRIDGE_KEY];
+    }
+  } catch {}
+}
+
+/**
+ * Exports the HostBridge onto the page global and manages the ready/ping discovery handshake.
+ */
+export function exportUserscriptHostBridge(bridge, { version, logger }) {
+  const fallbackWindow = typeof window !== 'undefined' ? window : globalThis;
+  const targetWindow = typeof unsafeWindow !== 'undefined' ? unsafeWindow : fallbackWindow;
+
+  defineNonEnumerableHost(targetWindow, bridge);
+  if (typeof globalThis !== 'undefined' && globalThis !== targetWindow) {
+    defineNonEnumerableHost(globalThis, bridge);
+  }
+
+  const dispatchReady = () => {
+    try {
+      if (typeof targetWindow?.dispatchEvent !== 'function') return;
+      const detail = { host: 'userscript', version };
+      const readyEvent = typeof CustomEvent === 'function' ? new CustomEvent(HOST_EVENTS.READY, { detail }) : Object.assign(new Event(HOST_EVENTS.READY), { detail });
+      targetWindow.dispatchEvent(readyEvent);
+    } catch (error) {
+      logger.scope('bootstrap').warn(`Failed to dispatch ${HOST_EVENTS.READY} event:`, error);
+    }
+  };
+
+  dispatchReady();
+  try {
+    targetWindow?.addEventListener?.(HOST_EVENTS.PING, dispatchReady);
+  } catch {}
+
+  logger.scope('bootstrap').log('SRemote Userscript Host Bridge is ready');
+
+  return function cleanupHostExport() {
+    try {
+      targetWindow?.removeEventListener?.(HOST_EVENTS.PING, dispatchReady);
+    } catch {}
+    removeNonEnumerableHost(targetWindow);
+    if (typeof globalThis !== 'undefined' && globalThis !== targetWindow) {
+      removeNonEnumerableHost(globalThis);
+    }
+  };
 }

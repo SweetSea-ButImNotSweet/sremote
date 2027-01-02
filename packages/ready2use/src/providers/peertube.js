@@ -3,7 +3,7 @@ import { loadPeerTubeSdk } from '../core/sdk-loader.js';
 
 function normalizePeerTubeEmbedUrl(url) {
   if (!url) {
-    throw new Error('[sremote:peertube] Missing required source option (videoUrl, url, or videoId).');
+    throw new Error('[sremote:peertube] Missing required source option (url or id).');
   }
   let embedUrl = url;
   if (embedUrl.includes('/videos/watch/')) {
@@ -23,7 +23,7 @@ export const peertube = {
     const PeerTubePlayer = await loadPeerTubeSdk();
     const width = options.width || '100%';
     const height = options.height || '100%';
-    const videoUrl = options.videoUrl || options.url || options.videoId;
+    const videoUrl = options.url || options.id;
 
     const { tempNode, cleanup } = createTempNode(domKey, width, height);
 

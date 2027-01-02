@@ -18,19 +18,19 @@ export const soundcloud = {
   async setup(options, { domKey }) {
     const SC = await loadSoundCloudSdk();
     const width = options.width || '100%';
-    const height = options.height || (options.visual ? '300' : '166');
-    const trackUrl = options.trackUrl || options.url;
+    const height = options.height || (options.soundcloud_visual ? '300' : '166');
+    const trackUrl = options.url || options.id;
     if (!trackUrl) {
-      throw new Error('[sremote:soundcloud] Missing required source option (trackUrl or url).');
+      throw new Error('[sremote:soundcloud] Missing required source option (url or id).');
     }
     const normalizedTrackUrl = normalizeSoundCloudTrackUrl(trackUrl);
-    const autoPlay = options.autoplay ?? options.auto_play ?? false;
-    const visual = options.visual ?? false;
+    const autoPlay = options.autoplay ?? false;
+    const visual = options.soundcloud_visual ?? false;
 
     const iframe = document.createElement('iframe');
     iframe.id = `sremote-sc-${domKey}`;
     iframe.allow = 'autoplay';
-    iframe.src = `https://w.soundcloud.com/player/?url=${encodeURIComponent(normalizedTrackUrl)}&color=${encodeURIComponent(options.color || '#ff5500')}&auto_play=${autoPlay}&visual=${visual}&hide_cover=${Boolean(options.hideCover)}&show_teaser=${Boolean(options.showTeaser)}`;
+    iframe.src = `https://w.soundcloud.com/player/?url=${encodeURIComponent(normalizedTrackUrl)}&color=${encodeURIComponent(options.color || '#ff5500')}&auto_play=${autoPlay}&visual=${visual}&hide_cover=${Boolean(options.hideCover)}&show_teaser=${Boolean(options.soundcloud_showTeaser)}`;
 
     applyElementAttributes(iframe, width, height, domKey);
 

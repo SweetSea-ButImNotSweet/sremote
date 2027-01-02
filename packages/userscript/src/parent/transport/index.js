@@ -1,16 +1,16 @@
-import { ERROR_CODE, packet } from '@sremote/shared/public';
+import { CONTROL_ACTIONS, ERROR_CODE, packet } from '@sremote/shared/public';
 import { TransportState } from '@sremote/shared/internal';
-import { failPendingCommandsForInstance } from './queue.js';
-import { createDomLifecycle } from './transport/dom-lifecycle.js';
-import { createHandshakeHandler } from './transport/handshake.js';
-import { startHeartbeat } from './transport/heartbeat.js';
+import { failPendingCommandsForInstance } from '../queue.js';
+import { createDomLifecycle } from './dom-lifecycle.js';
+import { createHandshakeHandler } from './handshake.js';
+import { startHeartbeat } from './heartbeat.js';
 
 /**
  * Parent Transport Coordinator (Handshake v5).
  * Orchestrates handshake, MessagePort channel, DOM lifecycle, and heartbeat.
  */
 export function createParentTransport({ instanceManager, isHelloInitiated = () => false }) {
-  const { instances, removeInstance } = instanceManager;
+  const { instances } = instanceManager;
 
   function terminateInstance(instanceId, reason = 'disconnected') {
     const item = instances.get(instanceId);
@@ -18,13 +18,13 @@ export function createParentTransport({ instanceManager, isHelloInitiated = () =
     item.fsm?.transitionTransport?.(TransportState.TERMINATED);
     const wireId = item.channelToken || (typeof instanceId === 'string' ? instanceId : null);
     try {
-      item.port?.postMessage(packet.control('disconnect', { reason, instanceId: wireId }, wireId));
+      item.port?.postMessage(packet.control(CONTROL_ACTIONS.DISCONNECT, { reason, instanceId: wireId }, wireId));
     } catch {}
     try {
       item.port?.close();
     } catch {}
     failPendingCommandsForInstance(instanceId, ERROR_CODE.DISCONNECTED, `Instance '${instanceId}' terminated (${reason})`);
-    removeInstance(instanceId, reason);
+    instanceManager.removeInstance(instanceId, reason);
   }
 
   const handshake = createHandshakeHandler({ instanceManager, isHelloInitiated, terminateInstance });
@@ -37,7 +37,7 @@ export function createParentTransport({ instanceManager, isHelloInitiated = () =
   });
   const stopHeartbeat = startHeartbeat({
     instances,
-    onTopMediaRemoved: id => removeInstance(id, 'dom_removed'),
+    onTopMediaRemoved: id => instanceManager.removeInstance(id, 'dom_removed'),
     onIframeDetached: domLifecycle.scheduleReap,
     onInstanceDead: terminateInstance,
   });

@@ -1,5 +1,5 @@
 import { PACKET_TYPE as PUB_PACKET_TYPE, packet as pubPacket } from '@sremote/shared/public';
-import { createConnectionStateMachine, MediaState, TransportState } from '@sremote/shared/internal';
+import { ConnectionStateMachine, MediaState, TransportState } from '@sremote/shared/internal';
 import { logger } from '../../core/config.js';
 import { flushPendingCommands, pendingCmds } from '../queue.js';
 
@@ -45,21 +45,14 @@ function handleCommandAck({ item, body, data }) {
 }
 
 function handleControlPacket({ instanceManager, targetKey, item, port, lowerAction, data }) {
-  const { tagManager, emitGlobalEvent } = instanceManager;
+  const { tagManager } = instanceManager;
 
   if (lowerAction === 'pong') {
     if (item.authenticated && item.fsm.transportState === TransportState.CONNECTING) {
       item.fsm.transitionTransport(TransportState.CONNECTED);
-      flushPendingCommands(targetKey, port, tagManager?.resolve);
+      flushPendingCommands(targetKey, port, target => tagManager.resolve(target));
     }
     syncItemSnapshot(item, data);
-    return true;
-  }
-
-  if (lowerAction === 'bridge_message') {
-    const bridgePayload = { source: 'iframe', target: item.target, element: item.element, data: data.data, origin: data.origin, location: item.location };
-    emitGlobalEvent('iframe:message', bridgePayload);
-    emitGlobalEvent('message', bridgePayload);
     return true;
   }
 
@@ -67,7 +60,7 @@ function handleControlPacket({ instanceManager, targetKey, item, port, lowerActi
 }
 
 function handleHandshakeAck({ instanceManager, targetKey, item, port, data }) {
-  const { tagManager, emitGlobalEvent } = instanceManager;
+  const { tagManager } = instanceManager;
   item.authenticated = true;
   item.fsm.transitionTransport(TransportState.CONNECTED);
   if (typeof data.hasMedia === 'boolean') {
@@ -75,13 +68,11 @@ function handleHandshakeAck({ instanceManager, targetKey, item, port, data }) {
     if (data.hasMedia) item.fsm.transitionMedia(MediaState.READY);
   }
   syncItemSnapshot(item, data);
-  flushPendingCommands(targetKey, port, tagManager?.resolve);
-  emitGlobalEvent('accept', { ...data, target: item.target, element: item.element, event: 'accept' });
+  flushPendingCommands(targetKey, port, target => tagManager.resolve(target));
+  instanceManager.emitGlobalEvent('accept', { ...data, target: item.target, element: item.element, event: 'accept' });
 }
 
 function handleMediaEvent({ instanceManager, targetKey, item, action, lowerAction, data }) {
-  const { emitGlobalEvent, setCurrentActiveInstanceId } = instanceManager;
-
   if (lowerAction === 'nomedia') {
     logger.scope('media').log('Instance has no active media. Port preserved.');
     item.hasMedia = false;
@@ -89,7 +80,7 @@ function handleMediaEvent({ instanceManager, targetKey, item, action, lowerActio
     if (item.state && typeof item.state === 'object') {
       item.state = { ...item.state, paused: true };
     }
-    emitGlobalEvent('noMedia', { target: item.target, element: item.element, hasMedia: false, reason: data.reason || 'detached', event: 'noMedia' });
+    instanceManager.emitGlobalEvent('noMedia', { target: item.target, element: item.element, hasMedia: false, reason: data.reason || 'detached', event: 'noMedia' });
     return;
   }
 
@@ -103,7 +94,7 @@ function handleMediaEvent({ instanceManager, targetKey, item, action, lowerActio
 
   if (lowerAction === 'play' || lowerAction === 'playing') {
     item.fsm.transitionMedia(MediaState.PLAYING);
-    setCurrentActiveInstanceId(targetKey);
+    instanceManager.currentActiveInstanceId = targetKey;
   } else if (lowerAction === 'pause') {
     item.fsm.transitionMedia(MediaState.PAUSED);
   } else if (lowerAction === 'ended') {
@@ -114,11 +105,11 @@ function handleMediaEvent({ instanceManager, targetKey, item, action, lowerActio
     typeof data === 'object' && data !== null
       ? { ...data, target: item.target, element: item.element, event: data.event || action }
       : { value: data, target: item.target, element: item.element, event: action };
-  emitGlobalEvent(action, forwardedPayload);
+  instanceManager.emitGlobalEvent(action, forwardedPayload);
 }
 
 function evictReplacedIframe({ instanceManager, targetKey, iframeEl, newLocationOrOrigin }) {
-  const { instances, removeInstance } = instanceManager;
+  const { instances } = instanceManager;
   if (instances.size === 0 || !newLocationOrOrigin || !iframeEl) return;
 
   for (const [oldKey, oldInst] of Array.from(instances.entries())) {
@@ -129,7 +120,7 @@ function evictReplacedIframe({ instanceManager, targetKey, iframeEl, newLocation
     try {
       oldInst?.port?.close();
     } catch {}
-    removeInstance(oldKey, 'iframe_navigated');
+    instanceManager.removeInstance(oldKey, 'iframe_navigated');
   }
 }
 
@@ -138,14 +129,14 @@ export function setupPort(
   { targetKey, channelToken = null, instanceId = null, port, initialLocation, initialOrigin, iframeEl = null, initialTransportState = TransportState.CONNECTED, sessionId = null },
 ) {
   const key = targetKey || iframeEl || instanceId || channelToken;
-  const { tagManager, setCurrentActiveInstanceId, register } = instanceManager;
+  const { tagManager } = instanceManager;
   evictReplacedIframe({ instanceManager, targetKey: key, iframeEl, newLocationOrOrigin: initialLocation || initialOrigin || '' });
 
-  setCurrentActiveInstanceId(key);
+  instanceManager.currentActiveInstanceId = key;
 
-  const fsm = createConnectionStateMachine({ transportState: initialTransportState === TransportState.CONNECTED ? TransportState.CONNECTED : TransportState.CONNECTING });
+  const fsm = new ConnectionStateMachine({ transportState: initialTransportState === TransportState.CONNECTED ? TransportState.CONNECTED : TransportState.CONNECTING });
   const resolvedIframe = iframeEl || (key?.nodeType === 1 ? key : null);
-  const item = register(key, {
+  const item = instanceManager.register(key, {
     source: 'iframe',
     port,
     channelToken: channelToken || (typeof key === 'string' ? key : null),

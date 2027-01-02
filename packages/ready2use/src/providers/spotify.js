@@ -1,4 +1,5 @@
 import { applyElementAttributes, createHiddenMountTarget } from '../core/dom-utils.js';
+import { extractPrefixedOptions } from '../core/options-utils.js';
 import { loadSpotifySdk } from '../core/sdk-loader.js';
 
 function createSpotifyAdapter(EmbedController) {
@@ -103,10 +104,10 @@ export const spotify = {
   async setup(options, { domKey }) {
     const IFrameAPI = await loadSpotifySdk();
     const width = options.width || '100%';
-    const height = options.height || (options.compact ? '152' : '352');
-    const uri = options.uri || options.url;
+    const height = options.height || (options.theme === 'dark' ? '152' : '352');
+    const uri = options.id || options.url;
     if (!uri) {
-      throw new Error('[sremote:spotify] Missing required source option (uri or url).');
+      throw new Error('[sremote:spotify] Missing required source option (id or url).');
     }
 
     const { targetNode, cleanup: cleanupTemp } = createHiddenMountTarget(options, domKey, 'spotify', width, height);
@@ -144,7 +145,7 @@ export const spotify = {
       };
 
       try {
-        IFrameAPI.createController(targetNode, { uri, width, height, ...options.controllerOptions }, EmbedController => {
+        IFrameAPI.createController(targetNode, { uri, width, height, ...extractPrefixedOptions(options, 'spotify_') }, EmbedController => {
           finish(EmbedController);
         });
 

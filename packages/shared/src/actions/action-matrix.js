@@ -5,7 +5,7 @@
  */
 
 import { dom } from '../dom/dom-hunter.js';
-import { callNative, getNativeMediaProp, setNativeMediaProp } from '../dom/native-media.js';
+import { callNative, getNativeProperty, setNativeProperty } from '../dom/native-media.js';
 import { setMediaDiagnostics } from '../events/snapshot.js';
 import { ERROR_CODE, fail } from '../protocol/result.js';
 
@@ -35,7 +35,7 @@ async function safePlayMedia(el, options = {}) {
     const dur = el.duration ?? 0;
 
     if (isEnded || (dur > 0 && Math.abs(dur - curTime) <= 0.1)) {
-      setNativeMediaProp(el, 'currentTime', 0);
+      setNativeProperty(el, 'currentTime', 0);
     }
 
     if (el.seeking) {
@@ -221,7 +221,7 @@ export const ACTION_MATRIX = {
       return { handled: false };
     },
     executeNative: async (mediaElement, _payload, options) => {
-      const isPaused = getNativeMediaProp(mediaElement, 'paused', true);
+      const isPaused = getNativeProperty(mediaElement, 'paused', true);
       if (isPaused) {
         const res = await safePlayMedia(mediaElement, options);
         if (res && typeof res === 'object' && res.ok === false) {
@@ -265,7 +265,7 @@ export const ACTION_MATRIX = {
     },
     executeNative: async mediaElement => {
       safePauseMedia(mediaElement);
-      setNativeMediaProp(mediaElement, 'currentTime', 0);
+      setNativeProperty(mediaElement, 'currentTime', 0);
       return { handled: true, result: true };
     },
     mediaSessionAction: 'stop',
@@ -301,10 +301,10 @@ export const ACTION_MATRIX = {
     },
     executeNative: async (mediaElement, actionPayload) => {
       if (actionPayload !== undefined && actionPayload !== null) {
-        const dur = getNativeMediaProp(mediaElement, 'duration', 0) || 0;
-        const curTime = getNativeMediaProp(mediaElement, 'currentTime', 0) ?? 0;
+        const dur = getNativeProperty(mediaElement, 'duration', 0) || 0;
+        const curTime = getNativeProperty(mediaElement, 'currentTime', 0) ?? 0;
         const targetTime = Math.max(0, Math.min(dur || Infinity, curTime + Number(actionPayload)));
-        setNativeMediaProp(mediaElement, 'currentTime', targetTime);
+        setNativeProperty(mediaElement, 'currentTime', targetTime);
       }
       return { handled: true, result: true };
     },
@@ -327,9 +327,9 @@ export const ACTION_MATRIX = {
     },
     executeNative: async (mediaElement, actionPayload) => {
       if (actionPayload !== undefined && actionPayload !== null) {
-        const dur = getNativeMediaProp(mediaElement, 'duration', 0) || 0;
+        const dur = getNativeProperty(mediaElement, 'duration', 0) || 0;
         const targetTime = Math.max(0, Math.min(dur || Infinity, Number(actionPayload)));
-        setNativeMediaProp(mediaElement, 'currentTime', targetTime);
+        setNativeProperty(mediaElement, 'currentTime', targetTime);
       }
       return { handled: true, result: true };
     },
@@ -370,14 +370,14 @@ export const ACTION_MATRIX = {
     polyfill: null,
     executeNative: async mediaElement => {
       let edge = null;
-      const seekable = getNativeMediaProp(mediaElement, 'seekable', null);
+      const seekable = getNativeProperty(mediaElement, 'seekable', null);
       if (seekable && seekable.length > 0) {
         try {
           edge = seekable.end(seekable.length - 1);
         } catch {}
       }
       if (!Number.isFinite(edge)) {
-        const buffered = getNativeMediaProp(mediaElement, 'buffered', null);
+        const buffered = getNativeProperty(mediaElement, 'buffered', null);
         if (buffered && buffered.length > 0) {
           try {
             edge = buffered.end(buffered.length - 1);
@@ -385,13 +385,13 @@ export const ACTION_MATRIX = {
         }
       }
       if (!Number.isFinite(edge)) {
-        const dur = getNativeMediaProp(mediaElement, 'duration', null);
+        const dur = getNativeProperty(mediaElement, 'duration', null);
         if (Number.isFinite(dur) && dur > 0) {
           edge = dur;
         }
       }
       if (Number.isFinite(edge) && edge >= 0) {
-        setNativeMediaProp(mediaElement, 'currentTime', edge);
+        setNativeProperty(mediaElement, 'currentTime', edge);
         return { handled: true, result: true };
       }
       return { handled: false };
@@ -433,8 +433,8 @@ export const ACTION_MATRIX = {
     executeNative: async (mediaElement, actionPayload) => {
       if (actionPayload !== undefined && actionPayload !== null) {
         const targetVol = Math.max(0, Math.min(1, Number(actionPayload)));
-        setNativeMediaProp(mediaElement, 'volume', targetVol);
-        setNativeMediaProp(mediaElement, 'muted', false);
+        setNativeProperty(mediaElement, 'volume', targetVol);
+        setNativeProperty(mediaElement, 'muted', false);
         try {
           mediaElement.dispatchEvent(new Event('volumechange'));
         } catch {}
@@ -493,9 +493,9 @@ export const ACTION_MATRIX = {
       return { handled: false };
     },
     executeNative: async (mediaElement, actionPayload) => {
-      const curMuted = getNativeMediaProp(mediaElement, 'muted', false);
+      const curMuted = getNativeProperty(mediaElement, 'muted', false);
       const nextMuted = typeof actionPayload === 'boolean' ? actionPayload : !curMuted;
-      setNativeMediaProp(mediaElement, 'muted', nextMuted);
+      setNativeProperty(mediaElement, 'muted', nextMuted);
       try {
         mediaElement.dispatchEvent(new Event('volumechange'));
       } catch {}
@@ -534,7 +534,7 @@ export const ACTION_MATRIX = {
     executeNative: async (mediaElement, actionPayload) => {
       if (actionPayload !== undefined && actionPayload !== null) {
         const rate = Number(actionPayload) || 1;
-        setNativeMediaProp(mediaElement, 'playbackRate', rate);
+        setNativeProperty(mediaElement, 'playbackRate', rate);
         try {
           mediaElement.dispatchEvent(new Event('ratechange'));
         } catch {}
@@ -618,8 +618,9 @@ export const ACTION_MATRIX = {
     executeAdapter: (targetAdapter, actionPayload) => tryAdapterMethods(targetAdapter, ['load'], actionPayload),
     polyfill: null,
     executeNative: async (mediaElement, actionPayload) => {
-      if (typeof actionPayload === 'string' && actionPayload) {
-        mediaElement.src = actionPayload;
+      const source = typeof actionPayload === 'string' ? actionPayload : actionPayload?.src || actionPayload?.url;
+      if (typeof source === 'string' && source.trim().length > 0) {
+        mediaElement.src = source;
         if (typeof mediaElement.load === 'function') mediaElement.load();
         return { handled: true, result: true };
       }
@@ -636,20 +637,6 @@ export const ACTION_MATRIX = {
     executeAdapter: (targetAdapter, actionPayload) => tryAdapterMethods(targetAdapter, ['setQuality'], actionPayload),
     polyfill: null,
     executeNative: async () => ({ handled: false }), // Native media elements do not have standard setQuality API
-    mediaSessionAction: null,
-    eventsToEmit: null,
-  },
-
-  getQualities: {
-    executeAdapter: async targetAdapter => {
-      if (typeof targetAdapter.getQualities === 'function') {
-        const res = await targetAdapter.getQualities();
-        return { handled: true, result: res || [] };
-      }
-      return { handled: false };
-    },
-    polyfill: null,
-    executeNative: async () => ({ handled: true, result: [] }),
     mediaSessionAction: null,
     eventsToEmit: null,
   },
@@ -682,30 +669,6 @@ export const ACTION_MATRIX = {
         return { handled: true, result: true };
       }
       return { handled: false };
-    },
-    mediaSessionAction: null,
-    eventsToEmit: null,
-  },
-
-  getSubtitles: {
-    executeAdapter: async targetAdapter => {
-      if (typeof targetAdapter.getSubtitles === 'function') {
-        const res = await targetAdapter.getSubtitles();
-        return { handled: true, result: res || [] };
-      }
-      return { handled: false };
-    },
-    polyfill: null,
-    executeNative: async mediaElement => {
-      if (mediaElement.textTracks) {
-        const tracks = [];
-        for (let i = 0; i < mediaElement.textTracks.length; i++) {
-          const t = mediaElement.textTracks[i];
-          tracks.push({ id: t.id || String(i), label: t.label || t.language || `Track ${i + 1}`, language: t.language });
-        }
-        return { handled: true, result: tracks };
-      }
-      return { handled: true, result: [] };
     },
     mediaSessionAction: null,
     eventsToEmit: null,
