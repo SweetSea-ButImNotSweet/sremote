@@ -27,12 +27,7 @@ const {
   removeSlot,
   sendSlotCommand,
   sendGlobalCommand,
-} = useSandboxRuntime({
-  isVi,
-  totalSlots: TOTAL_SLOTS,
-  defaultUrl: withBase('/demo-frames/sample-player.html'),
-  hostReadyEvent: 'sremote:host:ready',
-});
+} = useSandboxRuntime({ isVi, totalSlots: TOTAL_SLOTS, defaultUrl: withBase('/demo-frames/sample-player.html'), hostReadyEvent: 'sremote:host:ready' });
 </script>
 
 <template>

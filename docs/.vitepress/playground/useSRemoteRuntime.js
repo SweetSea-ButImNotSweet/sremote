@@ -4,16 +4,7 @@ import { getProviderPresets } from './recipesData.js';
 import { applyMediaState, executeFluentAction, formatActionError, loadSRemoteModules, matchesTarget } from './sremoteSession.js';
 
 function createInitialMediaState() {
-  return {
-    paused: true,
-    currentTime: 0,
-    duration: 100,
-    volume: 1,
-    muted: false,
-    playbackRate: 1,
-    isLive: false,
-    fullscreen: false,
-  };
+  return { paused: true, currentTime: 0, duration: 100, volume: 1, muted: false, playbackRate: 1, isLive: false, fullscreen: false };
 }
 
 /**
@@ -88,7 +79,10 @@ export function useSRemoteRuntime(currentPlatformId, playerMountRef, dict) {
       adapter: null,
       remote: null,
       destroy: () => {
-        sremoteClient?.(iframe)?.lenient()?.destroy?.()?.catch?.(() => {});
+        sremoteClient?.(iframe)
+          ?.lenient()
+          ?.destroy?.()
+          ?.catch?.(() => {});
         iframe.remove();
       },
     };
@@ -238,16 +232,5 @@ export function useSRemoteRuntime(currentPlatformId, playerMountRef, dict) {
     cleanupRuntime();
   });
 
-  return {
-    statusText,
-    statusConnected,
-    mediaState,
-    triggerAction,
-    reloadCurrentPlayer,
-    onSeekInput,
-    onSeekChange,
-    onVolumeInput,
-    onVolumeChange,
-    onRateChange,
-  };
+  return { statusText, statusConnected, mediaState, triggerAction, reloadCurrentPlayer, onSeekInput, onSeekChange, onVolumeInput, onVolumeChange, onRateChange };
 }

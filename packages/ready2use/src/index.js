@@ -160,12 +160,7 @@ function hasAdapterMethods(adapter) {
 
 async function instantiate(descriptor, options = {}, container = null) {
   const providerName = descriptor?.name || 'custom-provider';
-  const opts =
-    typeof options === 'string'
-      ? /^(?:https?:\/\/|spotify:)/i.test(options.trim())
-        ? { url: options.trim() }
-        : { id: options }
-      : { ...options };
+  const opts = typeof options === 'string' ? (/^(?:https?:\/\/|spotify:)/i.test(options.trim()) ? { url: options.trim() } : { id: options }) : { ...options };
   const domKey = `${providerName}-${++providerCounter}`;
 
   const shouldRegister = opts.register !== false;

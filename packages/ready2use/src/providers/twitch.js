@@ -63,9 +63,7 @@ export const twitch = {
     };
 
     const isLive = Boolean(
-      context?.options?.isLive !== undefined
-        ? context.options.isLive
-        : context?.options?.channel || (!context?.options?.id && !context?.options?.twitch_collection),
+      context?.options?.isLive !== undefined ? context.options.isLive : context?.options?.channel || (!context?.options?.id && !context?.options?.twitch_collection),
     );
 
     const adapter = {

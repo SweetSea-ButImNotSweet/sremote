@@ -192,7 +192,10 @@ export function useSandboxRuntime({ isVi, totalSlots = 6, defaultUrl = '', hostR
   function removeSlot(slot, clearUrl = false) {
     if (clearUrl) slot.url = '';
     if (slot.iframeElement && typeof sremoteClient === 'function') {
-      sremoteClient(slot.iframeElement).lenient().destroy()?.catch?.(() => {});
+      sremoteClient(slot.iframeElement)
+        .lenient()
+        .destroy()
+        ?.catch?.(() => {});
     }
     try {
       slot.iframeElement?.remove();

@@ -57,14 +57,7 @@ const URL_RESOLVER_RULES = [
       else if (avMatch) aid = avMatch[1];
       const p = u.searchParams.get('p');
       const t = u.searchParams.get('t') || u.searchParams.get('start');
-      return {
-        id: bvid || aid,
-        bilibili_bvid: bvid,
-        bilibili_aid: aid,
-        url,
-        bilibili_page: p ? Number(p) : undefined,
-        startTime: t ? parseTimeParam(t) : undefined,
-      };
+      return { id: bvid || aid, bilibili_bvid: bvid, bilibili_aid: aid, url, bilibili_page: p ? Number(p) : undefined, startTime: t ? parseTimeParam(t) : undefined };
     },
   },
 

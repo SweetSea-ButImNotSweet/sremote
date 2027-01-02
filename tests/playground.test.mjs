@@ -81,17 +81,11 @@ describe('sremoteSession core helpers', () => {
   });
 
   it('executeFluentAction normalizes ActionResult and catches errors', async () => {
-    const okController = {
-      lenient: () => okController,
-      play: async () => ({ ok: true, data: { playing: true }, error: null }),
-    };
+    const okController = { lenient: () => okController, play: async () => ({ ok: true, data: { playing: true }, error: null }) };
     const okResult = await executeFluentAction(okController, 'play');
     assert.equal(okResult.ok, true);
 
-    const failController = {
-      lenient: () => failController,
-      play: async () => ({ ok: false, data: null, error: { code: 'NOT_ALLOWED_ERROR', message: 'Blocked' } }),
-    };
+    const failController = { lenient: () => failController, play: async () => ({ ok: false, data: null, error: { code: 'NOT_ALLOWED_ERROR', message: 'Blocked' } }) };
     const failResult = await executeFluentAction(failController, 'play');
     assert.equal(failResult.ok, false);
     assert.equal(formatActionError(failResult.error), '[NOT_ALLOWED_ERROR] Blocked');

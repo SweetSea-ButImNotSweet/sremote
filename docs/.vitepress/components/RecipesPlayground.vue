@@ -41,18 +41,11 @@ const jsBlockTitle = computed(() =>
 
 const { highlightedHtml, highlightedJs } = useShikiHighlight(htmlSnippet, jsSnippet, isDark);
 
-const {
-  statusText,
-  statusConnected,
-  mediaState,
-  triggerAction,
-  reloadCurrentPlayer,
-  onSeekInput,
-  onSeekChange,
-  onVolumeInput,
-  onVolumeChange,
-  onRateChange,
-} = useSRemoteRuntime(currentPlatformId, playerMountRef, dict);
+const { statusText, statusConnected, mediaState, triggerAction, reloadCurrentPlayer, onSeekInput, onSeekChange, onVolumeInput, onVolumeChange, onRateChange } = useSRemoteRuntime(
+  currentPlatformId,
+  playerMountRef,
+  dict,
+);
 
 function selectPlatform(id) {
   currentPlatformId.value = id;

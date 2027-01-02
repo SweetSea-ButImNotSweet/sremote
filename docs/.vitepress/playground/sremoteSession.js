@@ -9,10 +9,7 @@ export async function loadSRemoteModules() {
   }
   if (!cachedModulesPromise) {
     cachedModulesPromise = (async () => {
-      const [sdkModule, ready2useModule] = await Promise.all([
-        import('@sremote/sdk').catch(() => null),
-        import('@sremote/ready2use').catch(() => null),
-      ]);
+      const [sdkModule, ready2useModule] = await Promise.all([import('@sremote/sdk').catch(() => null), import('@sremote/ready2use').catch(() => null)]);
       const sremote = sdkModule?.sremote || window.sremote || null;
       if (sremote && typeof sremote.ready === 'function') {
         try {
@@ -59,11 +56,7 @@ export function applyMediaState(targetState, rawState, options = {}) {
  */
 export async function executeFluentAction(controller, action, value) {
   if (!controller || typeof controller[action] !== 'function') {
-    return {
-      ok: false,
-      data: null,
-      error: { code: 'UNSUPPORTED_ACTION', message: `Action '${action}' is unavailable` },
-    };
+    return { ok: false, data: null, error: { code: 'UNSUPPORTED_ACTION', message: `Action '${action}' is unavailable` } };
   }
   const chain = typeof controller.lenient === 'function' ? controller.lenient() : controller;
   try {
@@ -71,11 +64,7 @@ export async function executeFluentAction(controller, action, value) {
     if (result && typeof result === 'object' && 'ok' in result) return result;
     return { ok: true, data: result ?? null, error: null };
   } catch (error) {
-    return {
-      ok: false,
-      data: null,
-      error: { code: 'COMMAND_FAILED', message: error?.message || String(error) },
-    };
+    return { ok: false, data: null, error: { code: 'COMMAND_FAILED', message: error?.message || String(error) } };
   }
 }
 

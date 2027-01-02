@@ -46,13 +46,7 @@ const testAdapter = {
     return [{ id: 'vi', label: 'Vietnamese' }];
   },
   getState() {
-    return {
-      paused,
-      currentTime: currentOffset,
-      volume: currentVolume,
-      qualities: this.getQualities(),
-      subtitles: this.getSubtitles(),
-    };
+    return { paused, currentTime: currentOffset, volume: currentVolume, qualities: this.getQualities(), subtitles: this.getSubtitles() };
   },
   capabilities: { play: true, pause: true, volume: true, seek: true },
 };
