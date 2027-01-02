@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-## [6.0.0] - 2027-01-01
+## [6.0.0] - 2027-01-02
 
 ### ⚠️ Migration Guide (v5.x → v6.0.0 Element-First)
 v6.0.0 replaces public string `instanceId` and `data-sremote-id` with **Element / Object reference** identity (`WeakMap` + `FluentInstance` handles). See [MIGRATION.md](./MIGRATION.md) for full before/after upgrade tables.
