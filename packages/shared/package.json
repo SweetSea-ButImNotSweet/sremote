@@ -1,13 +1,25 @@
 {
   "name": "@sremote/shared",
   "version": "6.0.0",
+  "description": "[Internal] Shared runtime, protocol contracts, and DOM utilities for SRemote",
   "type": "module",
-  "private": true,
   "exports": {
     "./public": { "types": "./src/public.d.ts", "default": "./src/public.js" },
     "./internal": { "types": "./src/internal.d.ts", "default": "./src/internal.js" },
     "./dom": { "types": "./src/dom.d.ts", "default": "./src/dom.js" },
     "./css/*": "./src/css/*",
     "./src/css/*": "./src/css/*"
-  }
+  },
+  "files": ["src", "README.md"],
+  "publishConfig": { "access": "public" },
+  "keywords": ["sremote", "internal"],
+  "author": "sweetsea (https://github.com/SweetSea-ButImNotSweet)",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/SweetSea-ButImNotSweet/sremote.git",
+    "directory": "packages/shared"
+  },
+  "homepage": "https://github.com/SweetSea-ButImNotSweet/sremote#readme",
+  "bugs": { "url": "https://github.com/SweetSea-ButImNotSweet/sremote/issues" },
+  "license": "LGPL-3.0"
 }

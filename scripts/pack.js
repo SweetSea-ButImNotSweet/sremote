@@ -27,6 +27,7 @@ if (!fs.existsSync(outputDir)) {
 
 // 3. Define packages to pack
 const packagesToPack = [
+  { name: '@sremote/shared', dir: path.resolve(rootDir, 'packages/shared') },
   { name: '@sremote/sdk', dir: path.resolve(rootDir, 'packages/sdk') },
   { name: '@sremote/ready2use', dir: path.resolve(rootDir, 'packages/ready2use') },
 ];
