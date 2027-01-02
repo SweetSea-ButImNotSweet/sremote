@@ -9,7 +9,6 @@ export declare const dom: {
     onMediaAdded: (mediaElement: HTMLMediaElement) => void,
     options?: { getKnownShadowRoots?: () => Array<any>; doc?: Document; onMediaRemoved?: (node: Element) => void },
   ): { disconnect: () => void; scanNow: () => HTMLMediaElement[] };
-  isValid(media: any, options?: { minSize?: number; requireConnected?: boolean }): boolean;
   hasSource(media: any): boolean;
   getFullscreenElement(): Element | null;
   isElementFullscreen(element?: Element | null): boolean;

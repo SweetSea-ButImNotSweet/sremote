@@ -48,8 +48,8 @@ registerHooks({
 const { enqueuePendingCommand, failPendingCommandsForInstance, failQueuedCommands, flushPendingCommands, pendingCmds, pendingCommandQueue, trackCmd } = await import(
   '../packages/userscript/src/parent/queue.js'
 );
-const { executeSingleTarget } = await import('../packages/userscript/src/parent/dispatch.js');
-const { createParentTransport } = await import('../packages/userscript/src/parent/transport.js');
+const { executeSingleTarget } = await import('../packages/userscript/src/parent/dispatcher.js');
+const { createParentTransport } = await import('../packages/userscript/src/parent/transport/index.js');
 
 test('enqueuePendingCommand resolves with TIMEOUT when no flush occurs', async () => {
   pendingCommandQueue.length = 0;
@@ -328,7 +328,7 @@ test('resolveTarget + AdapterDriver inspect() follow unified target resolution c
 });
 
 test('createMediaSessionHook captures setActionHandler and runs via actions.runMediaSession', async () => {
-  const { createMediaSessionHook } = await import('../packages/userscript/src/iframe/mediasession-core.js');
+  const { createMediaSessionHook } = await import('../packages/userscript/src/iframe/media-session-core.js');
   const { actions } = await import('../packages/shared/src/public.js');
   let playCalled = 0;
   const handlers = new Map();

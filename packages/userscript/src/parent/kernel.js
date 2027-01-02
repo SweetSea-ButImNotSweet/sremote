@@ -1,9 +1,9 @@
 import { InstanceManager } from '@sremote/shared/internal';
 import { Storage } from '../core/storage.js';
-import { createCommandDispatcher } from './dispatch.js';
+import { createCommandDispatcher } from './dispatcher.js';
 import { SessionManager } from './session.js';
 import { setupTopMediaTracker } from './top-media.js';
-import { createParentTransport } from './transport.js';
+import { createParentTransport } from './transport/index.js';
 
 function createAccessValidator(sessionManager) {
   return function validateDomainAccess(providedKey = null) {

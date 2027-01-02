@@ -1,5 +1,3 @@
-export { hasMediaSource, isValidMedia } from '../dom/dom-hunter.js';
-
 /**
  * Evaluates standard capabilities for a media element or adapter.
  *

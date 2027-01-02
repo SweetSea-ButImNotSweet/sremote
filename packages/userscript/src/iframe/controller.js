@@ -2,7 +2,7 @@ import { evaluateCapabilities, readSnapshot } from '@sremote/shared/internal';
 import { actions, ERROR_CODE, fail, ok } from '@sremote/shared/public';
 import { logger, pageWindow } from '../core/config.js';
 import { mockMediaSessionInstance } from './media-session.js';
-import { getMediaSessionCapabilities } from './mediasession-core.js';
+import { getMediaSessionCapabilities } from './media-session-core.js';
 
 /**
  * Gets media state snapshot from the resolver (or an explicit media element).

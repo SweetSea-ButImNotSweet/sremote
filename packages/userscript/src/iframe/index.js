@@ -1,7 +1,7 @@
 import { packet } from '@sremote/shared/public';
 import { generateInstanceId, setNativeProperty, toEvent } from '@sremote/shared/internal';
 import { logger } from '../core/config.js';
-import { VERSION } from '../core/const.js';
+import { VERSION } from '../core/constants.js';
 import { Storage } from '../core/storage.js';
 import { checkPermission, normalizeOrigin } from '../core/utils.js';
 import { hideConnectedIndicator, showConnectedIndicator } from '../ui/indicator-badge.js';

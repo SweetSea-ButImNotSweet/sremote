@@ -1,6 +1,11 @@
 import { normalizeTarget, toActionResult } from '@sremote/shared/internal';
 import { ERROR_CODE, fail, HOST_BRIDGE_KEY, isActionResult } from '@sremote/shared/public';
-import { isSRemoteHostBridge } from '../guard.js';
+
+function isSRemoteHostBridge(target) {
+  if (!target || typeof target !== 'object') return false;
+  if (target[Symbol.for('__sremote_source__')] === 'sdk') return false;
+  return typeof target.getCapabilities === 'function' && typeof target.invoke === 'function' && typeof target.subscribe === 'function';
+}
 
 function createTauriHostAdapter() {
   if (typeof globalThis === 'undefined') return null;
@@ -96,7 +101,9 @@ export class BridgeDriver {
     const targetKey =
       descriptor.kind === 'element'
         ? descriptor.element
-        : descriptor.adapter || descriptor.tag || descriptor.element || descriptor.selector || this.instanceManager?.getLatestActiveKey?.() || null;
+        : descriptor.kind === 'selector'
+          ? descriptor.element || descriptor.selector
+          : descriptor.adapter || descriptor.tag || descriptor.element || descriptor.selector || this.instanceManager?.getLatestActiveKey?.() || null;
     return { targetKey, instance: null };
   }
 

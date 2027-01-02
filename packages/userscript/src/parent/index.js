@@ -1,10 +1,9 @@
 import { logger } from '../core/config.js';
-import { VERSION } from '../core/const.js';
+import { VERSION } from '../core/constants.js';
 import { t } from '../core/i18n.js';
 import { GM, Storage } from '../core/storage.js';
 import { normalizeOrigin } from '../core/utils.js';
-import { exportUserscriptHostBridge } from './exporter.js';
-import { createHostBridge } from './host-bridge.js';
+import { createHostBridge, exportUserscriptHostBridge } from './host-bridge.js';
 import { ParentKernel } from './kernel.js';
 import { registerMenuCommands } from './menu.js';
 

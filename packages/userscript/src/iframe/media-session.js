@@ -1,4 +1,4 @@
-import { createMediaSessionHook } from './mediasession-core.js';
+import { createMediaSessionHook } from './media-session-core.js';
 import { logger, pageWindow } from '../core/config.js';
 
 class MockMediaMetadata {

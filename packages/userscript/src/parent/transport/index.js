@@ -1,9 +1,9 @@
 import { ERROR_CODE, packet } from '@sremote/shared/public';
 import { TransportState } from '@sremote/shared/internal';
-import { failPendingCommandsForInstance } from './queue.js';
-import { createDomLifecycle } from './transport/dom-lifecycle.js';
-import { createHandshakeHandler } from './transport/handshake.js';
-import { startHeartbeat } from './transport/heartbeat.js';
+import { failPendingCommandsForInstance } from '../queue.js';
+import { createDomLifecycle } from './dom-lifecycle.js';
+import { createHandshakeHandler } from './handshake.js';
+import { startHeartbeat } from './heartbeat.js';
 
 /**
  * Parent Transport Coordinator (Handshake v5).

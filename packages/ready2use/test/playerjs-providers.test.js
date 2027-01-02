@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createPlayerJsAdapter } from '../packages/ready2use/src/core/playerjs-adapter.js';
-import { getProvider, hasProvider, listProviders } from '../packages/ready2use/src/core/provider-registry.js';
-import { resolveProviderFromUrl } from '../packages/ready2use/src/core/url-resolver.js';
+import { createPlayerJsAdapter } from '../src/core/playerjs-adapter.js';
+import { getProvider, hasProvider, listProviders } from '../src/core/provider-registry.js';
+import { resolveProviderFromUrl } from '../src/core/url-resolver.js';
 
 function createMockWindow() {
   const listeners = new Map();

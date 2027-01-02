@@ -1,4 +1,4 @@
-[ English ](../README.md) | [ Tiếng Việt ]
+[ English ](README.md) | [ Tiếng Việt ]
 
 # SRemote
 
@@ -154,9 +154,9 @@ remote.on('play', ({ state, target }) => {
 
 | Gói | Mục đích | Tài liệu |
 | :--- | :--- | :--- |
-| **`@sremote/sdk`** | SDK phía client giúp tự động nhận diện, kết nối, điều khiển player và hiển thị modal hướng dẫn cài đặt | [SDK README](../packages/sdk/README.md) |
-| **`@sremote/ready2use`** | Bộ preset & adapter dựng sẵn cho nhiều nền tảng (YouTube, Spotify, Apple Music, v.v.) | [Ready2Use README](../packages/ready2use/README.md) |
-| **`@sremote/userscript`** | Cầu nối Userscript cho trình duyệt giúp điều khiển các iframe bị chặn bởi Same-Origin Policy | [Userscript Hướng Dẫn](../packages/userscript/README/vi.md) |
+| **`@sremote/sdk`** | SDK phía client giúp tự động nhận diện, kết nối, điều khiển player và hiển thị modal hướng dẫn cài đặt | [SDK README](packages/sdk/README.md) |
+| **`@sremote/ready2use`** | Bộ preset & adapter dựng sẵn cho nhiều nền tảng (YouTube, Spotify, Apple Music, v.v.) | [Ready2Use README](packages/ready2use/README.md) |
+| **`@sremote/userscript`** | Cầu nối Userscript cho trình duyệt giúp điều khiển các iframe bị chặn bởi Same-Origin Policy | [Userscript Hướng Dẫn](packages/userscript/README.vi.md) |
 
 ---
 
@@ -235,7 +235,7 @@ await yt.remote.seek(15);
 ## 👤 Dành cho người dùng cuối (Cài đặt Userscript)
 
 Nếu bạn được trang web chuyển hướng sang đây để cài Userscript:
-- 👉 Hãy đọc [Hướng dẫn Userscript](../packages/userscript/README/vi.md) để hiểu tại sao trang web cần cầu nối này.
+- 👉 Hãy đọc [Hướng dẫn Userscript](packages/userscript/README.vi.md) để hiểu tại sao trang web cần cầu nối này.
 - Link tải Userscript trực tiếp: [`dist/sremote.user.js`](https://raw.githubusercontent.com/SweetSea-ButImNotSweet/sremote/main/dist/sremote.user.js)
 
 ---

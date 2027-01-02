@@ -7,7 +7,7 @@ export { EventBus } from './event-bus.js';
 export { toEvent } from './event-factory.js';
 export { getCause, withCause } from './origin-detector.js';
 export { readSnapshot, serializeTimeRanges, setMediaDiagnostics } from './snapshot.js';
-export { evaluateCapabilities, hasMediaSource, isValidMedia } from './validator.js';
+export { evaluateCapabilities } from './validator.js';
 
 import { bindDomMedia } from '../dom/dom-binder.js';
 

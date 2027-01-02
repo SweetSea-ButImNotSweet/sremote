@@ -70,7 +70,7 @@ for (const def of exportDefs) {
 }
 
 const namespaces = {
-  dom: ['resolve', 'findAll', 'watch', 'isValid', 'hasSource', 'getFullscreenElement', 'isElementFullscreen', 'requestFullscreen', 'exitFullscreen'],
+  dom: ['resolve', 'findAll', 'watch', 'hasSource', 'getFullscreenElement', 'isElementFullscreen', 'requestFullscreen', 'exitFullscreen'],
   events: ['bind'],
   actions: ['run', 'can', 'resolve', 'validate', 'wrapAdapter'],
   packet: ['parse', 'command', 'ack', 'control', 'event'],

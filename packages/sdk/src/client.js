@@ -1,5 +1,6 @@
 import {
   ConnectionStateMachine,
+  DomDriver,
   EventBus,
   evaluateCapabilities,
   getGlobalLogLevel,
@@ -15,7 +16,6 @@ import { actions, ERROR_CODE, fail } from '@sremote/shared/public';
 import { ConnectionManager } from './connection-manager.js';
 import { AdapterDriver } from './drivers/adapter.js';
 import { BridgeDriver } from './drivers/bridge.js';
-import { DomDriver } from './drivers/dom.js';
 import { FluentGroupInstance } from './fluent/group.js';
 import { FluentInstance } from './fluent/instance.js';
 import { getIframeElement, isHostFullscreen, tryHostFullscreen } from './host-fullscreen.js';

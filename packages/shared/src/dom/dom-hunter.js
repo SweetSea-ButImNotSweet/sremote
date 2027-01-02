@@ -23,7 +23,7 @@ export function hasMediaSource(media) {
  * @param {boolean} [options.requireConnected=true] - Require media to be connected to DOM
  * @returns {boolean}
  */
-export function isValidMedia(media, options = {}) {
+function isValidMedia(media, options = {}) {
   if (!media) return false;
 
   const { minSize = 32, requireConnected = true } = options;
@@ -354,7 +354,6 @@ export const dom = {
   resolve: resolveMediaElement,
   findAll: findAllMedia,
   watch: createMediaWatcher,
-  isValid: isValidMedia,
   hasSource: hasMediaSource,
   getFullscreenElement,
   isElementFullscreen,

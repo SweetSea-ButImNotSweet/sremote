@@ -1,7 +1,7 @@
 import { createHandshakePacket, DEFAULT_TIMEOUTS, HANDSHAKE_STEPS } from '@sremote/shared/public';
 import { generateInstanceId, TransportState } from '@sremote/shared/internal';
 import { logger } from '../core/config.js';
-import { VERSION } from '../core/const.js';
+import { VERSION } from '../core/constants.js';
 import { showConnectedIndicator } from '../ui/indicator-badge.js';
 import { getIframeCapabilities, getVideoState } from './controller.js';
 

@@ -1,4 +1,4 @@
-[ English ](../README.md) | [ Tiếng Việt ]
+[ English ](README.md) | [ Tiếng Việt ]
 
 # SRemote Userscript
 *(hay, Sea's Remote - Cầu nối Userscript)*
